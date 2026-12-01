@@ -1,0 +1,130 @@
+# Store builds. GitHub Actions (.github/workflows/ci.yml) checks every push.
+# These two workflows run when a version tag such as v1.0.0 is pushed, and can also be started by hand in Codemagic.
+#
+# Before the first green build, in the Codemagic UI:
+#   1. Add the GitHub repo o1oblivian/regista-vault and choose the codemagic.yaml configuration.
+#   2. Code signing identities: upload the Android upload keystore with the reference name regista_upload.
+#      Keep a copy of that keystore. Play rejects later updates signed with a different one.
+#   3. Team integrations: add an App Store Connect API key named regista-app-store.
+#   4. Variable group release_env:
+#        EXPO_PUBLIC_SUPABASE_URL
+#        EXPO_PUBLIC_SUPABASE_ANON_KEY
+#        APP_STORE_APPLE_ID          (numeric Apple ID, App Store Connect > App Information; iOS only)
+#   5. Variable group google_play:
+#        GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS   (the whole JSON key, marked secret)
+#   6. Create the app records in App Store Connect and Play Console with the ids in app.json
+#      (com.oblivian.regista). Upload the first Android .aab by hand. After that, these workflows can publish.
+#
+# Play receives the internal-testing track. TestFlight receives the iOS build.
+# Switch the Play track to production, and set submit_to_app_store: true, once the store listings exist.
+
+workflows:
+  android-play:
+    name: Android Play
+    max_build_duration: 90
+    instance_type: mac_mini_m2
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: v*
+          include: true
+    environment:
+      android_signing:
+        - regista_upload
+      groups:
+        - google_play
+        - release_env
+      vars:
+        PACKAGE_NAME: com.oblivian.regista
+      node: v22.14.0
+    scripts:
+      - name: Install dependencies
+        script: npm ci
+      - name: Generate the Android project
+        script: npx expo prebuild --platform android --no-install
+      - name: Set the Android version
+        script: |
+          set -e
+          export UPDATED_VERSION_NAME="$(node -p "require('./app.json').expo.version")"
+          set +e
+          LATEST="$(google-play get-latest-build-number --package-name "$PACKAGE_NAME" 2>/dev/null)"
+          set -e
+          if [ -n "$LATEST" ]; then
+            export UPDATED_BUILD_NUMBER="$((LATEST + 1))"
+          else
+            export UPDATED_BUILD_NUMBER="${BUILD_NUMBER:-1}"
+          fi
+          node scripts/codemagic-android-version.mjs
+      - name: Sign the release with the upload key
+        script: |
+          echo "apply from: new File(projectRoot, \"scripts/codemagic-android-release.gradle\")" >> android/app/build.gradle
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > android/local.properties
+      - name: Build the Android App Bundle
+        script: cd android && ./gradlew bundleRelease
+    artifacts:
+      - android/app/build/outputs/**/*.aab
+    publishing:
+      google_play:
+        credentials: $GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS
+        track: internal
+
+  ios-app-store:
+    name: iOS App Store
+    max_build_duration: 120
+    instance_type: mac_mini_m2
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: v*
+          include: true
+    integrations:
+      app_store_connect: regista-app-store
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.oblivian.regista
+      groups:
+        - release_env
+      vars:
+        XCODE_WORKSPACE: Regista.xcworkspace
+        XCODE_SCHEME: Regista
+      node: v22.14.0
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Install dependencies
+        script: npm ci
+      - name: Generate the iOS project
+        script: npx expo prebuild --platform ios --no-install
+      - name: Install CocoaPods
+        script: cd ios && pod install
+      - name: Use the App Store signing profile
+        script: xcode-project use-profiles --warn-only
+      - name: Set the build number
+        script: |
+          set -e
+          cd "$CM_BUILD_DIR/ios"
+          NEXT="${BUILD_NUMBER:-1}"
+          if [ -n "$APP_STORE_APPLE_ID" ]; then
+            set +e
+            LATEST="$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" 2>/dev/null)"
+            set -e
+            if [ -n "$LATEST" ]; then
+              NEXT="$((LATEST + 1))"
+            fi
+          fi
+          agvtool new-version -all "$NEXT"
+      - name: Build the App Store ipa
+        script: |
+          xcode-project build-ipa \
+            --workspace "$CM_BUILD_DIR/ios/$XCODE_WORKSPACE" \
+            --scheme "$XCODE_SCHEME"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true

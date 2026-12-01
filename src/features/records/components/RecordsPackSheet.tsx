@@ -1,0 +1,195 @@
+import { useActiveCurrency } from '@/db/hooks';
+import { SymbolView } from 'expo-symbols';
+import { useState } from 'react';
+import {
+  Alert,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { FactStrip } from '@/components/FactStrip';
+import { RedRule } from '@/components/RedRule';
+import { PrimaryButton } from '@/components/primary-button';
+import { DISPLAY_FONT, SERIF_FONT, Spacing, useTheme } from '@/core/theme';
+import { FormField } from '@/features/assets/form/components/FormField';
+import { formatMoney } from '@/lib/money';
+import {
+  collectRecordsPack,
+  previewRecordsPackPdf,
+  shareAccountantSchedule,
+  shareRecordsPackCsv,
+  shareRecordsPackPdf,
+} from '@/services/recordsPackService';
+import type { Asset, VaultDocument } from '@/types/asset';
+
+import { EXPORT_NOTICE } from '../disclaimers';
+import { receiptRefsFor } from '../pack/packItems';
+
+interface RecordsPackSheetProps {
+  visible: boolean;
+  onClose: () => void;
+  /** The items the owner picked. */
+  assets: readonly Asset[];
+  documents: readonly VaultDocument[];
+}
+
+type Busy = 'preview' | 'pdf' | 'csv' | 'schedule' | null;
+
+function plural(count: number, one: string, many: string): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+/**
+ * The export sheet. It says what is in the pack, then hands the file to the system share sheet so the owner
+ * decides where it goes. The notice under the buttons is the mandatory record-keeping disclaimer.
+ */
+export function RecordsPackSheet({ visible, onClose, assets, documents }: RecordsPackSheetProps) {
+  const colors = useTheme();
+  const currency = useActiveCurrency();
+  const insets = useSafeAreaInsets();
+  const [preparedFor, setPreparedFor] = useState('');
+  const [busy, setBusy] = useState<Busy>(null);
+
+  const refs = assets.map((asset) => receiptRefsFor(asset, documents));
+  const withReceipt = refs.filter((list) => list.length > 0).length;
+  const withoutReceipt = assets.length - withReceipt;
+  const unembeddable = refs.reduce((sum, list) => sum + list.filter((ref) => ref.kind !== 'image').length, 0);
+  const total = assets.reduce((sum, asset) => sum + asset.purchasePrice, 0);
+
+  const run = async (kind: Exclude<Busy, null>) => {
+    setBusy(kind);
+    try {
+      if (kind === 'schedule') {
+        await shareAccountantSchedule(assets, documents);
+        return;
+      }
+      const pack = await collectRecordsPack(assets, documents);
+      if (kind === 'preview') await previewRecordsPackPdf(pack, preparedFor);
+      else if (kind === 'pdf') await shareRecordsPackPdf(pack, preparedFor);
+      else await shareRecordsPackCsv(pack);
+    } catch (error) {
+      Alert.alert('Could not create the pack', error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <Modal visible={visible} animationType="slide" onRequestClose={busy ? undefined : onClose} presentationStyle="pageSheet">
+      <KeyboardAvoidingView
+        style={[styles.root, { backgroundColor: colors.background, paddingTop: Platform.OS === 'ios' ? Spacing.three : insets.top }]}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={styles.top}>
+          <Text style={[styles.heading, { color: colors.text }]} accessibilityRole="header">
+            Records pack
+          </Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close" hitSlop={12} disabled={busy !== null} onPress={onClose}>
+            <SymbolView name={{ ios: 'xmark', android: 'close' }} tintColor={colors.text} size={20} />
+          </Pressable>
+        </View>
+        <RedRule style={styles.rule} />
+
+        <ScrollView
+          contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, Spacing.three) + Spacing.three }]}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}>
+          <Text style={[styles.lede, { color: colors.text }]}>
+            A schedule of the {plural(assets.length, 'item', 'items')} you picked, followed by their receipts at full size. The preview opens first, so you can check every page before printing, saving or sharing.
+          </Text>
+
+          <FactStrip
+            facts={[
+              { label: 'Items', value: String(assets.length) },
+              { label: 'With a receipt', value: String(withReceipt) },
+              { label: 'Price paid', value: formatMoney(total, currency, true) },
+            ]}
+          />
+
+          {withoutReceipt > 0 ? (
+            <Text style={[styles.note, { color: colors.textSecondary }]}>
+              {plural(withoutReceipt, 'picked item has', 'picked items have')} no receipt on file. They are listed in the
+              schedule without one.
+            </Text>
+          ) : null}
+          {unembeddable > 0 ? (
+            <Text style={[styles.note, { color: colors.textSecondary }]}>
+              {plural(unembeddable, 'receipt is a PDF or unreadable file', 'receipts are PDFs or unreadable files')}. They
+              are listed in the schedule but cannot be placed in the PDF, so send the originals separately.
+            </Text>
+          ) : null}
+
+          <FormField
+            label="Prepared for (optional)"
+            value={preparedFor}
+            onChangeText={setPreparedFor}
+            autoCapitalize="words"
+            placeholder="Your accountant or adviser"
+          />
+
+          <View style={styles.buttons}>
+            <PrimaryButton
+              label="Export Accountant Pack (Excel / Sheets)"
+              onPress={() => {
+                void run('schedule');
+              }}
+              loading={busy === 'schedule'}
+              disabled={busy !== null || assets.length === 0}
+            />
+            <PrimaryButton
+              label="Preview & export PDF"
+              onPress={() => {
+                void run('preview');
+              }}
+              loading={busy === 'preview'}
+              disabled={busy !== null || assets.length === 0}
+            />
+            <PrimaryButton
+              label="Share simple CSV"
+              variant="secondary"
+              onPress={() => {
+                void run('csv');
+              }}
+              loading={busy === 'csv'}
+              disabled={busy !== null || assets.length === 0}
+            />
+            <Pressable
+              accessibilityRole="button"
+              hitSlop={8}
+              disabled={busy !== null || assets.length === 0}
+              onPress={() => {
+                void run('pdf');
+              }}
+              style={styles.fileLink}>
+              <Text style={[styles.fileLinkLabel, { color: colors.textSecondary }]}>
+                {busy === 'pdf' ? 'Preparing the file…' : 'Share the PDF file instead'}
+              </Text>
+            </Pressable>
+          </View>
+
+          <Text style={[styles.notice, { color: colors.textMuted }]}>{EXPORT_NOTICE}</Text>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, paddingHorizontal: Spacing.four },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
+  heading: { fontFamily: DISPLAY_FONT, fontSize: 18, letterSpacing: 2, textTransform: 'uppercase' },
+  rule: { marginTop: Spacing.two, marginBottom: Spacing.three },
+  content: { gap: Spacing.four },
+  lede: { fontFamily: SERIF_FONT, fontSize: 20, lineHeight: 28 },
+  note: { fontSize: 13, lineHeight: 19 },
+  buttons: { gap: Spacing.two },
+  fileLink: { alignSelf: 'center', paddingVertical: Spacing.two },
+  fileLinkLabel: { fontSize: 13, textDecorationLine: 'underline' },
+  notice: { fontSize: 11, lineHeight: 16 },
+});

@@ -1,0 +1,81 @@
+Add-Type -AssemblyName System.Drawing
+
+$srcPath = 'C:\Users\pathi\.cursor\projects\c-Users-pathi-OneDrive-Desktop-second-app\assets\Gemini_Generated_Image_w5r5pzw5r5pzw5r5-6c3938ff-3bda-4abe-a4c3-f04ef9357d99.jpg'
+$root = 'C:\dev\second-app\assets'
+$src = [System.Drawing.Bitmap]::FromFile($srcPath)
+
+function Save-Png([System.Drawing.Image]$image, [string]$path) {
+  $image.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+}
+
+# Opaque master icon, the artwork as supplied.
+$icon = New-Object System.Drawing.Bitmap 1024, 1024
+$g = [System.Drawing.Graphics]::FromImage($icon)
+$g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+$g.Clear([System.Drawing.Color]::Black)
+$g.DrawImage($src, 0, 0, 1024, 1024)
+$g.Dispose()
+Save-Png $icon (Join-Path $root 'icon.png')
+Save-Png $icon 'C:\dev\second-app\assets\images\icon.png'
+Save-Png $icon (Join-Path $root 'splash.png')
+
+# Find the shield so the adaptive icon keeps it inside the circle mask.
+$minX = 1024; $minY = 1024; $maxX = 0; $maxY = 0
+for ($y = 0; $y -lt 1024; $y += 2) {
+  for ($x = 0; $x -lt 1024; $x += 2) {
+    $c = $src.GetPixel($x, $y)
+    if ($c.R -gt 16 -or $c.G -gt 14 -or $c.B -gt 12) {
+      if ($x -lt $minX) { $minX = $x }
+      if ($y -lt $minY) { $minY = $y }
+      if ($x -gt $maxX) { $maxX = $x }
+      if ($y -gt $maxY) { $maxY = $y }
+    }
+  }
+}
+$crop = New-Object System.Drawing.Rectangle $minX, $minY, ($maxX - $minX), ($maxY - $minY)
+"shield bounds $($crop.X),$($crop.Y) $($crop.Width)x$($crop.Height)"
+
+$target = 660
+$scale = [Math]::Min($target / $crop.Width, $target / $crop.Height)
+$dw = [int]($crop.Width * $scale)
+$dh = [int]($crop.Height * $scale)
+$dx = [int]((1024 - $dw) / 2)
+$dy = [int]((1024 - $dh) / 2)
+
+$fg = New-Object System.Drawing.Bitmap 1024, 1024, ([System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+$gf = [System.Drawing.Graphics]::FromImage($fg)
+$gf.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+$gf.Clear([System.Drawing.Color]::Transparent)
+$dest = New-Object System.Drawing.Rectangle $dx, $dy, $dw, $dh
+$gf.DrawImage($src, $dest, $crop, [System.Drawing.GraphicsUnit]::Pixel)
+$gf.Dispose()
+Save-Png $fg (Join-Path $root 'adaptive-icon.png')
+
+$bg = New-Object System.Drawing.Bitmap 1024, 1024
+$gb = [System.Drawing.Graphics]::FromImage($bg)
+$gb.Clear([System.Drawing.Color]::Black)
+$gb.Dispose()
+Save-Png $bg (Join-Path $root 'android-icon-background.png')
+
+# Themed icon: the gold mark in white, the black field clear.
+$mono = New-Object System.Drawing.Bitmap 1024, 1024, ([System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+for ($y = 0; $y -lt 1024; $y++) {
+  for ($x = 0; $x -lt 1024; $x++) {
+    $c = $fg.GetPixel($x, $y)
+    if ($c.A -gt 0 -and ($c.R -gt 40 -or $c.G -gt 32)) {
+      $mono.SetPixel($x, $y, [System.Drawing.Color]::FromArgb(255, 255, 255, 255))
+    }
+  }
+}
+Save-Png $mono (Join-Path $root 'android-icon-monochrome.png')
+
+$fav = New-Object System.Drawing.Bitmap 48, 48
+$gfv = [System.Drawing.Graphics]::FromImage($fav)
+$gfv.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+$gfv.DrawImage($icon, 0, 0, 48, 48)
+$gfv.Dispose()
+Save-Png $fav (Join-Path $root 'favicon.png')
+Save-Png $fav 'C:\dev\second-app\assets\images\favicon.png'
+
+$src.Dispose(); $icon.Dispose(); $fg.Dispose(); $bg.Dispose(); $mono.Dispose(); $fav.Dispose()
+'wrote icons'

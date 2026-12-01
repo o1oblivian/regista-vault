@@ -1,0 +1,43 @@
+import { MIGRATION_V1 } from './v1';
+import { MIGRATION_V2 } from './v2';
+import { MIGRATION_V3 } from './v3';
+import { MIGRATION_V4 } from './v4';
+import { MIGRATION_V5 } from './v5';
+import { MIGRATION_V6 } from './v6';
+import { MIGRATION_V7 } from './v7';
+import { MIGRATION_V8 } from './v8';
+import { MIGRATION_V9 } from './v9';
+import { MIGRATION_V10 } from './v10';
+import { MIGRATION_V11 } from './v11';
+import { MIGRATION_V12 } from './v12';
+import { MIGRATION_V13 } from './v13';
+import { MIGRATION_V14 } from './v14';
+import { MIGRATION_V15 } from './v15';
+import { MIGRATION_V16 } from './v16';
+import { MIGRATION_V17 } from './v17';
+
+/**
+ * Ordered migrations. Index 0 upgrades user_version 0 -> 1, and so on.
+ * Never edit a shipped migration; append a new one instead.
+ */
+export const MIGRATIONS: readonly string[] = [
+  MIGRATION_V1,
+  MIGRATION_V2,
+  MIGRATION_V3,
+  MIGRATION_V4,
+  MIGRATION_V5,
+  MIGRATION_V6,
+  MIGRATION_V7,
+  MIGRATION_V8,
+  MIGRATION_V9,
+  MIGRATION_V10,
+  MIGRATION_V11,
+  MIGRATION_V12,
+  MIGRATION_V13,
+  MIGRATION_V14,
+  MIGRATION_V15,
+  MIGRATION_V16,
+  MIGRATION_V17,
+];
+
+export const DATABASE_VERSION = MIGRATIONS.length;

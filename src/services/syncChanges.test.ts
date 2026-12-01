@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+
+import { runMigrations } from '@/db/connection';
+import { MIGRATIONS } from '@/db/migrations';
+import { createTestDb } from '@/test/sqliteTestDb';
+
+import { applyPulledChanges, collectLocalChanges, emptyChanges, fromRemoteChanges, readCursor, readPushCursor, toRemoteChanges, writeCursor, writePushCursor } from './syncChanges';
+
+const asset = (id: string, updatedAt: number, name = 'Laptop') => ({
+  id,
+  name,
+  brand: 'Apple',
+  model_number: 'A1',
+  category: 'tech',
+  purchase_price_cents: 179900,
+  purchase_date: '2026-01-01',
+  warranty_end_date: '2028-01-01',
+  photo_uri: 'file://remote-device/photo.jpg',
+  location: 'Office',
+  created_at: 1000,
+  updated_at: updatedAt,
+});
+
+describe('workspace sync, on the device', () => {
+  it('collects only this workspace\'s changes since the cursor, without device file paths', async () => {
+    const { db, raw } = createTestDb();
+    await runMigrations(db, MIGRATIONS);
+    const insert = raw.prepare(
+      `INSERT INTO assets (id, name, brand, model_number, category, purchase_price_cents, purchase_date,
+        warranty_end_date, photo_uri, location, created_at, updated_at, workspace_id)
+       VALUES (?, 'Laptop', 'Apple', 'A1', 'tech', 179900, '2026-01-01', '2028-01-01', 'file://p.jpg', 'Office', 5000, 5000, ?)`
+    );
+    insert.run('mine', 'w1');
+    insert.run('theirs', 'w2');
+    insert.run('unassigned', null);
+
+    const changes = await collectLocalChanges(db, 'w1', 0);
+    assert.deepEqual(
+      [...changes.assets.created, ...changes.assets.updated].map((row) => row.id),
+      ['mine']
+    );
+    assert.ok(!('photo_uri' in (changes.assets.created[0] ?? {})), 'device paths are not sent');
+    assert.equal((await collectLocalChanges(db, 'w1', 6000)).assets.created.length, 0, 'nothing newer than the cursor');
+  });
+
+  it('applies pulled rows newer-wins, keeps local file paths, and deletes by id', async () => {
+    const { db, raw } = createTestDb();
+    await runMigrations(db, MIGRATIONS);
+    raw
+      .prepare(
+        `INSERT INTO assets (id, name, brand, model_number, category, purchase_price_cents, purchase_date,
+          warranty_end_date, photo_uri, location, created_at, updated_at, workspace_id)
+         VALUES ('a1', 'Local name', 'Apple', 'A1', 'tech', 179900, '2026-01-01', '2028-01-01', 'file://local.jpg', 'Office', 1000, 2000, 'w1')`
+      )
+      .run();
+
+    const changes = emptyChanges();
+    changes.assets.updated.push(asset('a1', 3000, 'Remote name'), asset('a1b', 100, 'Stale'));
+    changes.assets.created.push(asset('a2', 3000, 'New from partner'));
+    await applyPulledChanges(db, 'w1', changes);
+
+    const get = (id: string) =>
+      raw.prepare('SELECT name, photo_uri, workspace_id FROM assets WHERE id = ?').get(id) as
+        | { name: string; photo_uri: string; workspace_id: string }
+        | undefined;
+    assert.equal(get('a1')?.name, 'Remote name', 'newer remote row wins');
+    assert.equal(get('a1')?.photo_uri, 'file://local.jpg', 'the local photo path is kept');
+    assert.equal(get('a2')?.workspace_id, 'w1');
+    assert.equal(get('a2')?.photo_uri, '', 'a new row has no local file yet');
+
+    const older = emptyChanges();
+    older.assets.updated.push(asset('a1', 2500, 'Older remote'));
+    await applyPulledChanges(db, 'w1', older);
+    assert.equal(get('a1')?.name, 'Remote name', 'an older remote row does not overwrite');
+
+    const deletion = emptyChanges();
+    deletion.assets.deleted.push('a2');
+    await applyPulledChanges(db, 'w1', deletion);
+    assert.equal(get('a2'), undefined);
+  });
+
+  it('keeps one cursor per workspace', async () => {
+    const { db } = createTestDb();
+    await runMigrations(db, MIGRATIONS);
+    assert.equal(await readCursor(db, 'w1'), 0);
+    await writeCursor(db, 'w1', 1234);
+    assert.equal(await readCursor(db, 'w1'), 1234);
+    assert.equal(await readCursor(db, 'w2'), 0);
+  });
+});
+
+describe('push cursor', () => {
+  it('is kept apart from the pull cursor, and leaves demo and sample deletions out of what is sent', async () => {
+    const { db, raw } = createTestDb();
+    await runMigrations(db, MIGRATIONS);
+    await writeCursor(db, 'w1', 999_999_999);
+    assert.equal(await readPushCursor(db, 'w1'), 0, 'the server clock does not move the local push cursor');
+    await writePushCursor(db, 'w1', 42);
+    assert.equal(await readPushCursor(db, 'w1'), 42);
+    assert.equal(await readCursor(db, 'w1'), 999_999_999);
+
+    for (const id of ['real-1', 'demo-1', 'seed-1']) {
+      raw.prepare("INSERT INTO deleted_records (table_name, record_id, deleted_at) VALUES ('assets', ?, 100)").run(id);
+    }
+    assert.deepEqual((await collectLocalChanges(db, 'w1', 0)).assets.deleted, ['real-1']);
+  });
+});
+
+describe('server table names', () => {
+  it('sends maintenance_records as maintenance_logs and reads it back', () => {
+    const changes = emptyChanges();
+    changes.maintenance_records.created.push({ id: 'svc_1' });
+    const remote = toRemoteChanges(changes);
+    assert.deepEqual(Object.keys(remote).sort(), ['assets', 'documents', 'maintenance_logs']);
+    assert.equal(remote.maintenance_logs.created.length, 1);
+    assert.equal(fromRemoteChanges(remote).maintenance_records.created[0].id, 'svc_1');
+  });
+
+  it('treats a missing or malformed reply as no changes', () => {
+    assert.deepEqual(fromRemoteChanges(null), emptyChanges());
+    assert.deepEqual(fromRemoteChanges({ assets: { created: 'nope' } }), emptyChanges());
+  });
+});

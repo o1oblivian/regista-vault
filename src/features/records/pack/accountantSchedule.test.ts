@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { parseCsv } from '@/lib/csv';
+import type { Asset } from '@/types/asset';
+
+import {
+  DEPRECIATION_LABEL,
+  ELIGIBLE_LABEL,
+  SCHEDULE_HEADER,
+  buildAccountantScheduleCsv,
+  ddmmyyyy,
+  scheduleFigures,
+} from './accountantSchedule';
+
+const asset = (overrides: Partial<Asset>): Asset => ({
+  id: 'a1',
+  name: 'Sony A7R V',
+  brand: 'Sony',
+  modelNumber: 'ILCE-7RM5',
+  category: 'cameras',
+  purchasePrice: 1100,
+  currency: 'AUD',
+  purchaseDate: '2026-03-14',
+  warrantyEndDate: '2028-03-14',
+  photoUrl: '',
+  location: 'Studio',
+  status: 'unverified',
+  specs: {},
+  recordClass: 'work',
+  ...overrides,
+});
+
+test('figures: GST is one eleventh, credit and basis follow the work-use share', () => {
+  const figures = scheduleFigures({ purchasePrice: 1100, workUsePct: 50 });
+  assert.equal(figures.gstCents, 10000);
+  assert.equal(figures.gstCreditCents, 5000);
+  assert.equal(figures.basisCents, 50000);
+  assert.equal(figures.classification, ELIGIBLE_LABEL);
+});
+
+test('figures: work use defaults to 100 and a large purchase is a capital asset', () => {
+  const figures = scheduleFigures({ purchasePrice: 62500 });
+  assert.equal(figures.usePct, 100);
+  assert.equal(figures.classification, DEPRECIATION_LABEL);
+  assert.equal(figures.gstCreditCents + Math.round(figures.basisCents), figures.grossCents);
+});
+
+test('dates are written DD/MM/YYYY', () => {
+  assert.equal(ddmmyyyy('2026-03-04'), '04/03/2026');
+});
+
+test('the CSV has the exact columns, a row per item and the summary block', () => {
+  const csv = buildAccountantScheduleCsv([
+    {
+      asset: asset({ purchasePrice: 1100, workUsePct: 50, serialNumber: 'SN1', store: 'Digidirect' }),
+      receipts: [{ fileName: 'm_1.png', sha256: 'ABC' }],
+    },
+    { asset: asset({ id: 'a2', name: 'Hilti hammer', purchasePrice: 2200, purchaseDate: '2026-01-02' }), receipts: [] },
+  ]);
+  const rows = parseCsv(csv);
+  assert.deepEqual(rows[0], [...SCHEDULE_HEADER]);
+  assert.equal(rows[0]?.length, 12);
+  assert.equal(rows[1]?.[0], '02/01/2026');
+  assert.equal(rows[1]?.[11], 'No receipt on file');
+  assert.equal(rows[2]?.[5], '1100.00');
+  assert.equal(rows[2]?.[6], '100.00');
+  assert.equal(rows[2]?.[7], '50');
+  assert.equal(rows[2]?.[8], '50.00');
+  assert.equal(rows[2]?.[9], '500.00');
+  assert.match(rows[2]?.[11] ?? '', /m_1\.png \(SHA-256 ABC\)/);
+  const flat = rows.map((row) => row.join('|'));
+  assert.ok(flat.includes('Total Spend (AUD, gross)|3300.00'));
+  assert.ok(flat.includes('Total Claimable GST|250.00'));
+  assert.ok(flat.includes('Total Deductible Base|2500.00'));
+  assert.ok(flat.includes('Count of Receipts on file|1'));
+  assert.ok(flat.some((line) => line.startsWith('IMPORTANT:')));
+});

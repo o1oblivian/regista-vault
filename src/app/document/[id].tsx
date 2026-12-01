@@ -1,0 +1,79 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useEffect } from 'react';
+import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
+
+import { PrimaryButton } from '@/components/primary-button';
+import { useTheme } from '@/core/theme';
+import { useDocument } from '@/db/hooks';
+import { BIN_RETENTION_DAYS } from '@/db/repositories/bin';
+import { deleteDocument } from '@/db/repositories/documentBin';
+import { shareDocument } from '@/features/media/documents';
+import { printDocument } from '@/features/media/printDocument';
+import { DocumentLightbox } from '@/features/vault/components/DocumentLightbox';
+import type { VaultDocument } from '@/types/asset';
+
+/** Studio Lightbox: opens a vault document full screen. Sharing, printing and deleting are explicit actions. */
+export default function DocumentLightboxScreen() {
+  const db = useSQLiteContext();
+  const colors = useTheme();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { data: document, isLoading } = useDocument(id);
+
+  // Closes itself if the document disappears (deleted here or from elsewhere).
+  useEffect(() => {
+    if (!isLoading && document === null) router.back();
+  }, [isLoading, document]);
+
+  const confirmDelete = (target: VaultDocument) => {
+    Alert.alert('Delete document?', `"${target.title}" moves to the bin. You can restore it within ${BIN_RETENTION_DAYS} days.`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: () => {
+          deleteDocument(db, target.id).then(
+            () => router.back(),
+            (error: unknown) =>
+              Alert.alert('Could not delete', error instanceof Error ? error.message : String(error))
+          );
+        },
+      },
+    ]);
+  };
+
+  if (!document) {
+    return (
+      <View style={[styles.center, { backgroundColor: colors.darkroom }]}>
+        <StatusBar style="light" />
+        {isLoading ? (
+          <ActivityIndicator color={colors.onMedia} />
+        ) : (
+          <>
+            <Text style={[styles.message, { color: colors.onMedia }]}>This document no longer exists.</Text>
+            <PrimaryButton label="Close" onPress={router.back} />
+          </>
+        )}
+      </View>
+    );
+  }
+
+  return (
+    <>
+      <StatusBar style="light" />
+      <DocumentLightbox
+        document={document}
+        onClose={router.back}
+        onShare={() => void shareDocument(document.fileUri, document.mimeType)}
+        onPrint={() => void printDocument(document.fileUri, document.mimeType)}
+        onDelete={() => confirmDelete(document)}
+      />
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 },
+  message: { fontSize: 15 },
+});

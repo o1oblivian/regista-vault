@@ -1,0 +1,224 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+
+import { runMigrations } from '@/db/connection';
+import { MIGRATIONS } from '@/db/migrations';
+import { setAccountType } from '@/db/repositories/preferences';
+import { activateSubscription } from '@/db/repositories/subscriptions';
+import { createTestDb } from '@/test/sqliteTestDb';
+
+import {
+  activeWorkspaceId,
+  assignWorkspace,
+  currentPlan,
+  deactivateWorkspace,
+  ensureWorkspace,
+  planFromSubscription,
+  syncWorkspacePlan,
+  type WorkspacePlan,
+  type WorkspaceRemote,
+} from './workspaceService';
+
+async function setup() {
+  const { db, raw } = createTestDb();
+  await runMigrations(db, MIGRATIONS);
+  const asset = (id: string) =>
+    raw
+      .prepare(
+        `INSERT INTO assets (id, name, brand, model_number, category, purchase_price_cents, purchase_date,
+          warranty_end_date, photo_uri, location, created_at, updated_at)
+         VALUES (?, 'Laptop', 'Apple', 'A1', 'tech', 179900, '2026-01-01', '2028-01-01', '', 'Office', 5000, 5000)`
+      )
+      .run(id);
+  const doc = (id: string, assetId: string | null) =>
+    raw
+      .prepare(`INSERT INTO documents (id, asset_id, kind, title, file_uri, created_at) VALUES (?, ?, 'receipt', 'R', 'file://r', 5000)`)
+      .run(id, assetId);
+  const service = (id: string, assetId: string) =>
+    raw
+      .prepare(`INSERT INTO maintenance_records (id, asset_id, title, due_date, created_at) VALUES (?, ?, 'Service', '2027-01-01', 5000)`)
+      .run(id, assetId);
+  const workspaceOf = (table: string, id: string) =>
+    (raw.prepare(`SELECT workspace_id AS w FROM ${table} WHERE id = ?`).get(id) as { w: string | null }).w;
+  return { db, raw, asset, doc, service, workspaceOf };
+}
+
+interface FakeRemote extends WorkspaceRemote {
+  calls: string[];
+  created: unknown[];
+}
+
+function fakeRemote(existing: { workspaceId: string; role: string }[] = []): FakeRemote {
+  const remote: FakeRemote = {
+    calls: [],
+    created: [],
+    async memberships() {
+      remote.calls.push('memberships');
+      return existing;
+    },
+    async createWorkspace(input) {
+      remote.calls.push('create');
+      remote.created.push(input);
+      return 'ws-new';
+    },
+    async updatePlan(workspaceId: string, plan: WorkspacePlan) {
+      remote.calls.push(`update:${workspaceId}:${plan.planTier}:${plan.maxSeats}`);
+    },
+  };
+  return remote;
+}
+
+describe('workspace assignment', () => {
+  it('leaves new rows unassigned until a workspace is switched on', async () => {
+    const t = await setup();
+    t.asset('a1');
+    assert.equal(t.workspaceOf('assets', 'a1'), null);
+    assert.equal(await activeWorkspaceId(t.db), null);
+  });
+
+  it('assigns existing rows once, but never sample or demo items, nor children of items it skipped', async () => {
+    const t = await setup();
+    t.asset('a1');
+    t.asset('demo-1');
+    t.asset('seed-1');
+    t.doc('d1', 'a1');
+    t.doc('d2', 'demo-1');
+    t.doc('d3', null);
+    t.service('m1', 'a1');
+    t.service('m2', 'seed-1');
+
+    await assignWorkspace(t.db, 'ws-1');
+
+    assert.equal(t.workspaceOf('assets', 'a1'), 'ws-1');
+    assert.equal(t.workspaceOf('assets', 'demo-1'), null);
+    assert.equal(t.workspaceOf('assets', 'seed-1'), null);
+    assert.equal(t.workspaceOf('documents', 'd1'), 'ws-1');
+    assert.equal(t.workspaceOf('documents', 'd2'), null, 'a document of a demo item stays on the phone');
+    assert.equal(t.workspaceOf('documents', 'd3'), 'ws-1', 'a document with no item joins the workspace');
+    assert.equal(t.workspaceOf('maintenance_records', 'm1'), 'ws-1');
+    assert.equal(t.workspaceOf('maintenance_records', 'm2'), null);
+    assert.equal(await activeWorkspaceId(t.db), 'ws-1');
+
+    await assignWorkspace(t.db, 'ws-1'); // again: nothing changes
+    assert.equal(t.workspaceOf('assets', 'demo-1'), null);
+  });
+
+  it('makes assigned rows look changed, so the next sync uploads them', async () => {
+    const t = await setup();
+    t.asset('a1');
+    await assignWorkspace(t.db, 'ws-1');
+    const row = t.raw.prepare("SELECT updated_at FROM assets WHERE id = 'a1'").get() as { updated_at: number };
+    assert.ok(row.updated_at > 5000);
+  });
+
+  it('assigns rows added afterwards on its own, with the same rules', async () => {
+    const t = await setup();
+    await assignWorkspace(t.db, 'ws-1');
+    t.asset('a2');
+    t.asset('demo-2');
+    t.doc('d1', 'a2');
+    t.doc('d2', 'demo-2');
+    t.service('m1', 'a2');
+    t.service('m2', 'demo-2');
+    assert.equal(t.workspaceOf('assets', 'a2'), 'ws-1');
+    assert.equal(t.workspaceOf('assets', 'demo-2'), null);
+    assert.equal(t.workspaceOf('documents', 'd1'), 'ws-1');
+    assert.equal(t.workspaceOf('documents', 'd2'), null);
+    assert.equal(t.workspaceOf('maintenance_records', 'm1'), 'ws-1');
+    assert.equal(t.workspaceOf('maintenance_records', 'm2'), null);
+  });
+
+  it('stops assigning after sign-out, and keeps what was already assigned', async () => {
+    const t = await setup();
+    t.asset('a1');
+    await assignWorkspace(t.db, 'ws-1');
+    await deactivateWorkspace(t.db);
+    t.asset('a2');
+    assert.equal(t.workspaceOf('assets', 'a1'), 'ws-1');
+    assert.equal(t.workspaceOf('assets', 'a2'), null);
+    await assignWorkspace(t.db, 'ws-1'); // signing back in picks up what was added while signed out
+    assert.equal(t.workspaceOf('assets', 'a2'), 'ws-1');
+  });
+});
+
+describe('finding or creating the workspace', () => {
+  const user = { id: 'u1', email: 'sam@example.com' };
+
+  it('creates one on first sign-in, then remembers it without asking the server again', async () => {
+    const t = await setup();
+    t.asset('a1');
+    const remote = fakeRemote();
+    assert.equal(await ensureWorkspace(t.db, remote, user), 'ws-new');
+    assert.deepEqual(remote.calls, ['memberships', 'create']);
+    assert.deepEqual(remote.created[0], { name: "sam's collection", ownerId: 'u1', type: 'residential', planTier: 'solo', maxSeats: 1 });
+    assert.equal(t.workspaceOf('assets', 'a1'), 'ws-new');
+
+    const again = fakeRemote();
+    assert.equal(await ensureWorkspace(t.db, again, user), 'ws-new');
+    assert.deepEqual(again.calls, []);
+  });
+
+  it('reuses the workspace the account already owns, such as on a new phone', async () => {
+    const t = await setup();
+    const remote = fakeRemote([
+      { workspaceId: 'partner-ws', role: 'partner' },
+      { workspaceId: 'own-ws', role: 'owner' },
+    ]);
+    assert.equal(await ensureWorkspace(t.db, remote, user), 'own-ws');
+    assert.ok(!remote.calls.includes('create'));
+  });
+
+  it('creates the workspace to match the account type and plan', async () => {
+    const business = await setup();
+    await setAccountType(business.db, 'business');
+    const b = fakeRemote();
+    await ensureWorkspace(business.db, b, user);
+    assert.equal((b.created[0] as WorkspacePlan).type, 'industrial');
+
+    const duo = await setup();
+    await activateSubscription(duo.db, {
+      tierId: 'RESIDENTIAL_DUO',
+      name: 'Residential Duo',
+      priceAud: 6.99,
+      maxScreens: 2,
+      startedAt: '2026-11-01',
+      renewsAt: '2026-12-01',
+    });
+    const d = fakeRemote();
+    await ensureWorkspace(duo.db, d, user);
+    assert.deepEqual(
+      { tier: (d.created[0] as WorkspacePlan).planTier, seats: (d.created[0] as WorkspacePlan).maxSeats },
+      { tier: 'duo', seats: 2 }
+    );
+  });
+
+  it('maps every plan to a tier and seat count', () => {
+    assert.deepEqual(planFromSubscription('RESIDENTIAL_SINGLE', 'residential'), { type: 'residential', planTier: 'solo', maxSeats: 1 });
+    assert.deepEqual(planFromSubscription('RESIDENTIAL_DUO', 'residential'), { type: 'residential', planTier: 'duo', maxSeats: 2 });
+    assert.deepEqual(planFromSubscription('INDUSTRIAL_SOLO', 'residential'), { type: 'industrial', planTier: 'solo', maxSeats: 1 });
+    assert.deepEqual(planFromSubscription('INDUSTRIAL_FLEET', 'residential'), { type: 'industrial', planTier: 'fleet', maxSeats: 999 });
+    assert.deepEqual(planFromSubscription(null, 'industrial'), { type: 'industrial', planTier: 'solo', maxSeats: 1 });
+  });
+
+  it('tells the server about a plan change once, not on every sync', async () => {
+    const t = await setup();
+    const remote = fakeRemote();
+    await ensureWorkspace(t.db, remote, { id: 'u1' }); // created as solo
+    remote.calls.length = 0;
+    await syncWorkspacePlan(t.db, remote, 'ws-new');
+    assert.deepEqual(remote.calls, [], 'unchanged plan sends nothing');
+
+    await activateSubscription(t.db, {
+      tierId: 'RESIDENTIAL_DUO',
+      name: 'Residential Duo',
+      priceAud: 6.99,
+      maxScreens: 2,
+      startedAt: '2026-11-02',
+      renewsAt: '2026-12-02',
+    });
+    assert.equal((await currentPlan(t.db)).planTier, 'duo');
+    await syncWorkspacePlan(t.db, remote, 'ws-new');
+    await syncWorkspacePlan(t.db, remote, 'ws-new');
+    assert.deepEqual(remote.calls, ['update:ws-new:duo:2']);
+  });
+});

@@ -1,0 +1,108 @@
+import { convertAmount } from '@/lib/exchange';
+import { fromCents, getActiveCurrency } from '@/lib/money';
+import type {
+  Asset,
+  BinnedAsset,
+  BinnedDocument,
+  MaintenanceItem,
+  MaintenanceRecord,
+  VaultDocument,
+} from '@/types/asset';
+
+import type { AssetRow, DocumentRow, MaintenanceItemRow, MaintenanceRow } from './rows';
+
+function orUndefined<T>(value: T | null): T | undefined {
+  return value === null ? undefined : value;
+}
+
+/** Specs are free-form text pairs; anything that is not a string value is dropped. */
+export function parseSpecs(json: string): Record<string, string> {
+  try {
+    const parsed: unknown = JSON.parse(json);
+    if (typeof parsed !== 'object' || parsed === null) return {};
+    return Object.fromEntries(
+      Object.entries(parsed).filter((entry): entry is [string, string] => typeof entry[1] === 'string')
+    );
+  } catch {
+    return {};
+  }
+}
+
+export function rowToAsset(row: AssetRow): Asset {
+  const home = getActiveCurrency();
+  const paid = fromCents(row.purchase_price_cents);
+  return {
+    id: row.id,
+    name: row.name,
+    brand: row.brand,
+    modelNumber: row.model_number,
+    category: row.category,
+    itemType: row.item_type ?? undefined,
+    recordClass: row.filed_as ?? undefined,
+    workUsePct: row.work_use_pct ?? 100,
+    gstPaid: row.gst_cents === null || row.gst_cents === undefined ? undefined : fromCents(row.gst_cents),
+    serialNumber: orUndefined(row.serial_number),
+    purchasePrice: convertAmount(paid, row.currency, home),
+    currency: home,
+    originalPrice: paid,
+    originalCurrency: row.currency,
+    purchaseDate: row.purchase_date,
+    warrantyEndDate: row.warranty_end_date,
+    warrantyProvider: orUndefined(row.warranty_provider),
+    store: orUndefined(row.store),
+    photoUrl: row.photo_uri,
+    receiptUrl: orUndefined(row.receipt_uri),
+    location: row.location,
+    status: row.status,
+    specs: parseSpecs(row.specs_json),
+    maintenanceIntervalDays: orUndefined(row.maintenance_interval_days),
+    nextServiceDate: orUndefined(row.next_service_date),
+    serviceNotes: orUndefined(row.service_notes),
+  };
+}
+
+/** A row from the bin. `deleted_at` is always set there, so a missing value is treated as "just now". */
+export function rowToBinnedAsset(row: AssetRow): BinnedAsset {
+  return { ...rowToAsset(row), deletedAt: row.deleted_at ?? row.updated_at };
+}
+
+/** ISO dates compare correctly as strings, so overdue needs no date parsing. */
+export function rowToMaintenance(row: MaintenanceRow, todayIso: string): MaintenanceRecord {
+  const isPending = row.completed_date === null;
+  return {
+    id: row.id,
+    assetId: row.asset_id,
+    title: row.title,
+    dueDate: row.due_date,
+    completedDate: orUndefined(row.completed_date),
+    isOverdue: isPending && row.due_date < todayIso,
+    cost: row.cost_cents === null ? undefined : fromCents(row.cost_cents),
+    notes: orUndefined(row.notes),
+  };
+}
+
+export function rowToMaintenanceItem(row: MaintenanceItemRow, todayIso: string): MaintenanceItem {
+  return {
+    ...rowToMaintenance(row, todayIso),
+    assetName: row.asset_name,
+    assetPhotoUrl: row.asset_photo_uri,
+  };
+}
+
+export function rowToBinnedDocument(row: DocumentRow): BinnedDocument {
+  return { ...rowToDocument(row), deletedAt: row.deleted_at ?? row.created_at };
+}
+
+export function rowToDocument(row: DocumentRow): VaultDocument {
+  return {
+    id: row.id,
+    assetId: orUndefined(row.asset_id),
+    assetName: orUndefined(row.asset_name),
+    kind: row.kind,
+    title: row.title,
+    fileUri: row.file_uri,
+    mimeType: orUndefined(row.mime_type),
+    sizeBytes: orUndefined(row.size_bytes),
+    createdAt: row.created_at,
+  };
+}

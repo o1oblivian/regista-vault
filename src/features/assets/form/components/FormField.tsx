@@ -1,0 +1,94 @@
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import Svg, { Circle, Path } from 'react-native-svg';
+
+import { LABEL_FONT, useTheme } from '@/core/theme';
+
+interface FormFieldProps extends Omit<TextInputProps, 'style' | 'value' | 'onChangeText'> {
+  label: string;
+  value: string;
+  onChangeText: (text: string) => void;
+  error?: string;
+}
+
+/** Labelled text input drawn as a single underline (black while focused) with an inline validation message. */
+export function FormField({
+  label,
+  value,
+  onChangeText,
+  error,
+  multiline,
+  onFocus,
+  onBlur,
+  secureTextEntry,
+  ...inputProps
+}: FormFieldProps) {
+  const colors = useTheme();
+  const [isFocused, setIsFocused] = useState(false);
+  const [isHidden, setIsHidden] = useState(true);
+
+  const borderColor = error ? colors.danger : isFocused ? colors.text : colors.border;
+  const canReveal = Boolean(secureTextEntry) && !multiline;
+
+  return (
+    <View style={styles.container}>
+      <Text style={[styles.label, { color: isFocused ? colors.text : colors.textSecondary }]}>{label}</Text>
+      <View style={[styles.field, { borderBottomColor: borderColor }]}>
+        <TextInput
+          {...inputProps}
+          accessibilityLabel={label}
+          value={value}
+          onChangeText={onChangeText}
+          onFocus={(event) => {
+            setIsFocused(true);
+            onFocus?.(event);
+          }}
+          onBlur={(event) => {
+            setIsFocused(false);
+            onBlur?.(event);
+          }}
+          multiline={multiline}
+          secureTextEntry={canReveal ? isHidden : secureTextEntry}
+          placeholderTextColor={colors.textMuted}
+          selectionColor={colors.accent}
+          style={[styles.input, multiline && styles.multiline, { color: colors.text }]}
+        />
+        {canReveal ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={isHidden ? 'Show password' : 'Hide password'}
+            hitSlop={10}
+            onPress={() => setIsHidden((hidden) => !hidden)}
+            style={styles.eye}>
+            <EyeIcon open={!isHidden} color={colors.textSecondary} />
+          </Pressable>
+        ) : null}
+      </View>
+      {error ? <Text style={[styles.error, { color: colors.tones.danger.foreground }]}>{error}</Text> : null}
+    </View>
+  );
+}
+
+function EyeIcon({ open, color }: { open: boolean; color: string }) {
+  return (
+    <Svg width={22} height={22} viewBox="0 0 24 24">
+      <Path
+        d="M2 12 C5.5 7 8.8 5 12 5 C15.2 5 18.5 7 22 12 C18.5 17 15.2 19 12 19 C8.8 19 5.5 17 2 12 Z"
+        fill="none"
+        stroke={color}
+        strokeWidth={1.4}
+      />
+      {open ? <Circle cx={12} cy={12} r={2.5} fill={color} /> : <Path d="M5 19 L19 5" stroke={color} strokeWidth={1.4} />}
+    </Svg>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { gap: 6 },
+  label: { fontFamily: LABEL_FONT, fontSize: 10, letterSpacing: 1.4, textTransform: 'uppercase' },
+  field: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1 },
+  input: { flex: 1, minHeight: 50, paddingHorizontal: 0, fontSize: 16 },
+  eye: { paddingLeft: 12, paddingVertical: 12 },
+  multiline: { minHeight: 88, paddingTop: 12, textAlignVertical: 'top' },
+  error: { fontSize: 12 },
+});

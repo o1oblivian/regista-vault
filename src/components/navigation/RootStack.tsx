@@ -1,0 +1,46 @@
+import { Stack } from 'expo-router';
+
+/**
+ * Modal screens share one header: a centred title with no back label, so a custom Cancel on the left can never run into the title or the name of the screen underneath.
+ */
+const MODAL_WITH_HEADER = {
+  presentation: 'modal',
+  headerShown: true,
+  headerTitleAlign: 'center',
+  headerBackButtonDisplayMode: 'minimal',
+  headerTitleStyle: { fontSize: 16 },
+} as const;
+
+/** Tabs at the root, with the Add screen, forms and item screens presented over them. */
+export function RootStack() {
+  return (
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="add" options={{ ...MODAL_WITH_HEADER, title: 'Add' }} />
+      <Stack.Screen name="value" options={{ ...MODAL_WITH_HEADER, title: 'Collection value' }} />
+      <Stack.Screen name="bin" options={{ ...MODAL_WITH_HEADER, title: 'Bin' }} />
+      <Stack.Screen name="account" options={{ ...MODAL_WITH_HEADER, title: 'Account' }} />
+      <Stack.Screen name="new-password" options={{ ...MODAL_WITH_HEADER, title: 'New password' }} />
+      <Stack.Screen name="subscription" options={{ ...MODAL_WITH_HEADER, title: 'Plans' }} />
+      <Stack.Screen name="add-product" options={{ ...MODAL_WITH_HEADER, title: 'Add a product' }} />
+      <Stack.Screen name="asset/new" options={{ ...MODAL_WITH_HEADER, title: 'Add item' }} />
+      <Stack.Screen
+        name="asset/[id]"
+        options={{
+          headerShown: true,
+          title: '',
+          headerBackButtonDisplayMode: 'minimal',
+          headerShadowVisible: false,
+          headerTitleAlign: 'center',
+          headerTitleStyle: { fontSize: 15 },
+        }}
+      />
+      <Stack.Screen name="asset/setup/[id]" options={{ ...MODAL_WITH_HEADER, title: 'Attach proof & set up', gestureEnabled: false }} />
+      <Stack.Screen name="asset/edit/[id]" options={{ ...MODAL_WITH_HEADER, title: 'Edit item' }} />
+      <Stack.Screen name="maintenance/complete/[id]" options={{ ...MODAL_WITH_HEADER, title: 'Complete service' }} />
+      <Stack.Screen name="document/new" options={{ ...MODAL_WITH_HEADER, title: 'Add document' }} />
+      <Stack.Screen name="verify" options={{ ...MODAL_WITH_HEADER, title: 'Verify dossier' }} />
+      <Stack.Screen name="document/[id]" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
+    </Stack>
+  );
+}

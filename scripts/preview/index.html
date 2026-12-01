@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Regista – scan to portfolio preview</title>
+<style>
+  :root { --ink:#111; --muted:#6b6b6b; --line:#e4e1da; --bg:#f6f4ef; --brass:#a8802f; --ok:#1d7a4b; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.4 system-ui,Segoe UI,sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:14px 20px; border-bottom:1px solid var(--line); display:flex; gap:12px; align-items:baseline; }
+  header b { letter-spacing:.2em; text-transform:uppercase; font-size:13px; }
+  header span { color:var(--muted); font-size:12px; }
+  main { display:grid; grid-template-columns: 330px 380px 1fr; gap:20px; padding:20px; align-items:start; }
+  @media (max-width: 1100px) { main { grid-template-columns: minmax(0,1fr); } main > section:nth-child(2) { order:-1; } main > section:nth-child(2) .phone { margin:0 auto; } }
+  .codes svg { width:100%; height:auto; display:block; } .codes > div { min-width:0; }
+  h2 { font-size:11px; letter-spacing:.16em; text-transform:uppercase; color:var(--muted); margin:0 0 10px; }
+  .box { background:#fff; border:1px solid var(--line); padding:14px; margin-bottom:14px; cursor:pointer; transition:.15s; }
+  .box:hover { border-color:var(--ink); }
+  .box.on { border-color:var(--brass); box-shadow:0 0 0 2px #a8802f33; }
+  .box h3 { margin:0 0 8px; font-size:14px; }
+  .codes { display:grid; grid-template-columns: 1fr 96px; gap:10px; align-items:center; }
+  .codes small { display:block; color:var(--muted); font-size:11px; margin-top:4px; word-break:break-all; }
+  .phone { width:min(360px,100%); height:690px; border:10px solid #111; border-radius:34px; background:#fff; overflow:hidden; position:relative; display:flex; flex-direction:column; }
+  .bar { padding:12px 14px; border-bottom:1px solid var(--line); text-align:center; font-weight:600; font-size:14px; }
+  .screen { flex:1; overflow:auto; padding:14px; display:flex; flex-direction:column; gap:12px; }
+  .cam { position:relative; flex:1; background:#161616; color:#fff; display:flex; align-items:center; justify-content:center; }
+  .cam .frame { width:250px; height:150px; border:2px solid #fff8; position:relative; overflow:hidden; background:#fff; }
+  .cam .frame svg { position:absolute; inset:0; width:100%; height:100%; }
+  .scanline { position:absolute; left:0; right:0; height:2px; background:#ff3b30; box-shadow:0 0 10px #ff3b30; animation: sweep 1.1s ease-in-out infinite alternate; }
+  @keyframes sweep { from { top:6%; } to { top:94%; } }
+  .cam p { position:absolute; bottom:18px; margin:0; font-size:13px; color:#ddd; text-align:center; width:100%; }
+  button { font:600 13px system-ui; padding:12px 14px; border:1px solid var(--ink); background:var(--ink); color:#fff; cursor:pointer; width:100%; }
+  button.sec { background:#fff; color:var(--ink); }
+  button:disabled { opacity:.45; cursor:default; }
+  .link { background:none; border:0; color:var(--muted); text-decoration:underline; font-weight:400; padding:4px; }
+  .progress { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+  .progress div { font-size:9px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); }
+  .progress i { display:block; height:3px; background:var(--line); margin-bottom:4px; }
+  .progress .on i { background:var(--brass); } .progress .on { color:var(--ink); }
+  h1 { font-size:22px; margin:2px 0; line-height:1.2; }
+  .row { display:flex; justify-content:space-between; gap:12px; font-size:13px; padding:4px 0; }
+  .row span:first-child { color:var(--muted); }
+  .note { font-size:12px; color:var(--muted); }
+  .hero { width:100%; height:170px; object-fit:contain; background:#f3f1ec; }
+  .doc { width:100%; aspect-ratio:4/3; border:1px solid var(--line); background:#f3f1ec; display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:13px; overflow:hidden; }
+  .doc svg { width:100%; height:100%; }
+  .badge { display:inline-block; padding:3px 8px; font-size:11px; border:1px solid var(--ok); color:var(--ok); }
+  .badge.warn { border-color:#b26a00; color:#b26a00; }
+  .log { background:#111; color:#cfe8cf; font:12px/1.5 ui-monospace,Consolas,monospace; padding:12px; height:560px; overflow:auto; white-space:pre-wrap; }
+  .log .t { color:#8ab4f8; } .log .e { color:#ff8a80; } .log .k { color:#ffd479; }
+</style>
+</head>
+<body>
+<header><b>Regista</b><span>Scan → product → receipt → warranty card → portfolio · live preview using the app’s own lookup code</span></header>
+<main>
+  <section>
+    <h2>1 · Pick a box to scan</h2>
+    <div id="boxes"></div>
+    <p class="note">Each box shows its EAN barcode and a QR code. Pick one, then press <b>Scan</b> on the phone. On a real phone, point the app’s camera at these.</p>
+  </section>
+
+  <section>
+    <h2>2 · The app</h2>
+    <div class="phone"><div class="bar" id="title">Add</div><div class="screen" id="screen"></div></div>
+  </section>
+
+  <section>
+    <h2>3 · What happens behind it</h2>
+    <div class="log" id="log"></div>
+  </section>
+</main>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const state = { products: [], pick: null, mode: 'barcode', step: 'start', data: null, receipt: false, card: false };
+const log = (html) => { const el = $('#log'); el.insertAdjacentHTML('beforeend', html + '\n'); el.scrollTop = el.scrollHeight; };
+
+const receiptSvg = `<svg viewBox="0 0 160 120"><rect width="160" height="120" fill="#e9e6df"/><g transform="rotate(-3 80 60)"><rect x="40" y="8" width="80" height="104" fill="#fff" stroke="#ccc"/><g fill="#999"><rect x="50" y="20" width="60" height="4"/><rect x="50" y="32" width="40" height="3"/><rect x="50" y="42" width="52" height="3"/><rect x="50" y="52" width="36" height="3"/><rect x="50" y="62" width="48" height="3"/></g><rect x="50" y="82" width="60" height="6" fill="#333"/></g></svg>`;
+const cardSvg = `<svg viewBox="0 0 160 120"><rect width="160" height="120" fill="#e9e6df"/><g transform="rotate(2 80 60)"><rect x="22" y="22" width="116" height="76" fill="#fff" stroke="#bbb"/><rect x="22" y="22" width="116" height="14" fill="#a8802f"/><g fill="#999"><rect x="32" y="48" width="70" height="4"/><rect x="32" y="58" width="52" height="3"/><rect x="32" y="68" width="62" height="3"/></g><circle cx="118" cy="76" r="10" fill="none" stroke="#a8802f" stroke-width="2"/></g></svg>`;
+
+async function boot() {
+  state.products = await (await fetch('/api/products')).json();
+  $('#boxes').innerHTML = state.products.map((p, i) => `
+    <div class="box" data-i="${i}"><h3>${p.label}</h3>
+      <div class="codes"><div>${p.barcodeSvg}<small>EAN ${p.code}</small></div><div>${p.qrSvg}<small>QR</small></div></div>
+    </div>`).join('');
+  document.querySelectorAll('.box').forEach((b) => b.onclick = () => pick(Number(b.dataset.i)));
+  pick(0);
+}
+
+function pick(i) {
+  state.pick = state.products[i]; state.step = 'start'; state.data = null; state.receipt = state.card = false;
+  document.querySelectorAll('.box').forEach((b, j) => b.classList.toggle('on', i === j));
+  render();
+}
+
+function scanner() {
+  const p = state.pick; const svg = state.mode === 'qr' ? p.qrSvg : p.barcodeSvg;
+  return `<div class="cam"><div class="frame">${svg}<div class="scanline"></div></div><p>Point at the product barcode or QR code</p></div>`;
+}
+
+function steps(n) { return `<div class="progress">${['Product', 'Receipt', 'Warranty card'].map((s, i) => `<div class="${i <= n ? 'on' : ''}"><i></i>${i < n ? '✓ ' : ''}${s}</div>`).join('')}</div>`; }
+
+function render() {
+  const s = $('#screen'); const d = state.data; const p = state.pick;
+  if (state.step === 'start') {
+    $('#title').textContent = 'Add';
+    s.innerHTML = `<div class="note">Search a product by name, or scan its code.</div>
+      <button id="scan">Scan barcode</button><button class="sec" id="scanqr">Scan QR code</button>`;
+    $('#scan').onclick = () => scan('barcode'); $('#scanqr').onclick = () => scan('qr');
+  } else if (state.step === 'scanning') {
+    $('#title').textContent = 'Scanning…'; s.style.padding = 0; s.innerHTML = scanner();
+  } else if (state.step === 'error') {
+    s.style.padding = ''; $('#title').textContent = 'Add';
+    s.innerHTML = `<div class="note" style="color:#b00020">${state.error}</div><button id="back">Back</button>`; $('#back').onclick = () => { state.step = 'start'; render(); };
+  } else if (state.step === 'found') {
+    s.style.padding = ''; $('#title').textContent = 'Product identified';
+    s.innerHTML = `${d.product.imageUrl ? `<img class="hero" src="${d.product.imageUrl}">` : ''}
+      <h1>${d.product.title}</h1>
+      <div>${row('Brand', d.product.brand)}${row('Model', d.product.model || d.spec.model)}${row('Category', d.spec.category)}
+      ${row(d.known ? 'Manufacturer warranty' : 'Usual warranty', d.spec.warrantyMonths + ' months')}${row('Barcode', d.code)}</div>
+      <div class="note">${d.cached ? 'Found on this device.' : 'Found online.'} ${d.known ? d.known.note + ' ' : ''}Next you will add the receipt and the warranty card, then it joins your portfolio.</div>
+      <button id="yes">Yes, add this product</button><button class="sec" id="no">Not this one</button>`;
+    $('#yes').onclick = () => { state.step = 'receipt'; render(); }; $('#no').onclick = () => { state.step = 'start'; render(); };
+  } else if (state.step === 'receipt' || state.step === 'card') {
+    const isR = state.step === 'receipt'; const have = isR ? state.receipt : state.card;
+    $('#title').textContent = 'Add a product';
+    s.innerHTML = `${steps(isR ? 1 : 2)}<h1>${isR ? 'Add your receipt' : 'Add the warranty card'}</h1>
+      <div class="note" style="font-size:14px">${isR ? 'Your receipt proves when you bought it, which starts the warranty clock. It is the first thing a claim or a buyer asks for.' : (d.known ? d.known.note + ' ' : '') + 'Photograph the card from the box, or the registration or order email, so the term is on file.'}</div>
+      <div class="doc">${have ? (isR ? receiptSvg : cardSvg) : 'Tap to scan or choose'}</div>
+      ${have ? `<button id="next">${isR ? 'Continue' : 'Review and add to portfolio'}</button><button class="sec" id="retake">Retake or replace</button>`
+             : `<button id="cap">${isR ? 'Scan or choose receipt' : 'Scan or choose warranty card'}</button><button class="link" id="skip">I don’t have it right now</button>`}`;
+    const cap = () => { isR ? state.receipt = true : state.card = true; log(`<span class="k">camera</span> ${isR ? 'receipt' : 'warranty card'} photo captured (simulated here; the phone opens its camera)`); render(); };
+    if ($('#cap')) $('#cap').onclick = cap; if ($('#retake')) $('#retake').onclick = cap;
+    if ($('#skip')) $('#skip').onclick = () => { if (confirm('Without it this item will show as missing proof. Skip for now?')) { state.step = isR ? 'card' : 'review'; render(); } };
+    if ($('#next')) $('#next').onclick = () => { state.step = isR ? 'card' : 'review'; render(); };
+  } else if (state.step === 'review') {
+    $('#title').textContent = 'Add item';
+    const months = d.spec.warrantyMonths; const end = new Date(); end.setMonth(end.getMonth() + months);
+    s.innerHTML = `<h1>${d.product.title}</h1>
+      <div>${row('Brand', d.product.brand)}${row('Model', d.product.model)}${row('Warranty ends', end.toLocaleDateString('en-AU', { dateStyle: 'medium' }))}
+      ${row('Receipt', state.receipt ? '✓ attached' : 'missing')}${row('Warranty card', state.card ? '✓ attached' : 'missing')}</div>
+      <div class="note">Add the purchase date, price and serial number, then save.</div>
+      <button id="save">Save to Regista</button>`;
+    $('#save').onclick = () => { state.step = 'done'; log(`<span class="k">save</span> asset + ${state.receipt ? 'receipt ' : ''}${state.card ? 'warranty-card ' : ''}documents written in one transaction`); render(); };
+  } else if (state.step === 'done') {
+    const full = state.receipt && state.card;
+    $('#title').textContent = 'Saved';
+    s.innerHTML = `<h1>Added to your portfolio</h1><img class="hero" src="${d.product.imageUrl || ''}">
+      <div><b>${d.product.title}</b></div><div><span class="badge ${full ? '' : 'warn'}">${full ? 'Proof complete · Verified' : 'Proof missing'}</span></div>
+      <div class="note">${full ? 'Receipt and warranty card are on file, so this item is ready for a claim, an insurer or a buyer.' : 'Add the missing documents from the item any time.'}</div>
+      <button id="again" class="sec">Scan another product</button>`;
+    $('#again').onclick = () => { state.step = 'start'; state.receipt = state.card = false; render(); };
+  }
+}
+const row = (a, b) => `<div class="row"><span>${a}</span><span>${b ?? ''}</span></div>`;
+
+async function scan(mode) {
+  state.mode = mode; state.step = 'scanning'; render();
+  const p = state.pick; const raw = mode === 'qr' ? p.qrText : p.code;
+  log(`<span class="t">scan</span> ${mode === 'qr' ? 'QR' : 'barcode'} read: <b>${raw}</b>`);
+  await new Promise((r) => setTimeout(r, 1800));
+  const t0 = performance.now();
+  const res = await (await fetch('/api/lookup?code=' + encodeURIComponent(raw))).json();
+  const ms = Math.round(performance.now() - t0);
+  if (res.error) { log(`<span class="e">lookup failed</span> ${res.error}`); state.error = res.error; state.step = 'error'; return render(); }
+  if (mode === 'qr') log(`<span class="t">qr</span> GS1 Digital Link → product code <b>${res.code}</b>`);
+  log(`<span class="t">lookup</span> UPCitemdb ${res.code} → ${ms} ms${res.cached ? ' (cached)' : ''}\n  title : ${res.product.title}\n  brand : ${res.product.brand}\n  model : ${res.product.model}\n  photo : ${res.product.imageUrl ? 'yes' : 'no'}\n  category (app rules): ${res.spec.category}\n  warranty: ${res.spec.warrantyMonths} months ${res.known ? '← manufacturer term: ' + res.known.note : '← category default (no manufacturer entry)'}`);
+  state.data = res; state.step = 'found'; document.querySelector('#screen').style.padding = ''; render();
+}
+boot();
+</script>
+</body>
+</html>

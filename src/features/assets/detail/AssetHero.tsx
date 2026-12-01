@@ -1,0 +1,106 @@
+import { useMemo } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+
+import { RedRule } from '@/components/RedRule';
+import { HEADING_FONT, LABEL_FONT, SERIF_FONT, Spacing, useTheme } from '@/core/theme';
+import { useAssetDocuments } from '@/db/hooks';
+import { daysUntil } from '@/lib/dates';
+import { formatMoney } from '@/lib/money';
+import type { Asset, VaultDocument } from '@/types/asset';
+
+import { kindLabel } from '@/features/registry/registry';
+import { PROOF_TIER_LABELS, computeProofScore } from '../logic/proofScore';
+import { PhotoGallery } from './PhotoGallery';
+
+const NO_DOCUMENTS: VaultDocument[] = [];
+
+interface FactProps {
+  label: string;
+  value: string;
+  note: string;
+  /** Colors the value with the danger tone. */
+  alert?: boolean;
+  first?: boolean;
+}
+
+function Fact({ label, value, note, alert, first }: FactProps) {
+  const colors = useTheme();
+
+  return (
+    <View style={[styles.fact, !first && { borderLeftColor: colors.border, borderLeftWidth: StyleSheet.hairlineWidth }]}>
+      <Text style={[styles.factLabel, { color: colors.textSecondary }]}>{label}</Text>
+      <Text
+        style={[styles.factValue, { color: alert ? colors.danger : colors.text }]}
+        numberOfLines={1}
+        adjustsFontSizeToFit>
+        {value}
+      </Text>
+      <Text style={[styles.factNote, { color: colors.textMuted }]} numberOfLines={1}>
+        {note}
+      </Text>
+    </View>
+  );
+}
+
+/**
+ * The top of an item's page: an edge-to-edge photograph, what it is called, and the three facts people
+ * look for first (what it cost, how long it is covered, how well it is documented), each said once.
+ */
+export function AssetHero({ asset }: { asset: Asset }) {
+  const colors = useTheme();
+  const { data } = useAssetDocuments(asset.id);
+  const proof = useMemo(() => computeProofScore(asset, data ?? NO_DOCUMENTS), [asset, data]);
+
+  const daysRemaining = daysUntil(asset.warrantyEndDate);
+  const cover =
+    daysRemaining > 1
+      ? { value: `${daysRemaining} days`, note: 'of cover left' }
+      : daysRemaining === 1
+        ? { value: '1 day', note: 'of cover left' }
+        : daysRemaining === 0
+          ? { value: 'Today', note: 'cover ends' }
+          : { value: 'Expired', note: `${Math.abs(daysRemaining)} days ago` };
+
+  return (
+    <View>
+      <PhotoGallery asset={asset} />
+
+      <View style={styles.identity}>
+        <Text style={[styles.eyebrow, { color: colors.textSecondary }]} numberOfLines={1}>
+          {`${asset.brand}  ·  ${kindLabel(asset)}`}
+        </Text>
+        <Text style={[styles.name, { color: colors.text }]}>{asset.name}</Text>
+        <RedRule style={styles.rule} />
+      </View>
+
+      <View style={[styles.strip, { borderColor: colors.border }]}>
+        <Fact first label="Paid" value={formatMoney(asset.purchasePrice, asset.currency)}
+          note={
+            asset.originalCurrency && asset.originalCurrency !== asset.currency
+              ? `paid ${formatMoney(asset.originalPrice ?? asset.purchasePrice, asset.originalCurrency, true)}`
+              : asset.currency
+          }
+        />
+        <Fact label="Warranty" value={cover.value} note={cover.note} alert={daysRemaining < 0} />
+        <Fact label="Proof" value={`${proof.score}%`} note={PROOF_TIER_LABELS[proof.tier]} />
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  identity: { gap: 6, paddingHorizontal: Spacing.three, paddingTop: Spacing.three + 4, paddingBottom: Spacing.three },
+  eyebrow: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.8, textTransform: 'uppercase' },
+  name: { fontFamily: SERIF_FONT, fontSize: 30, lineHeight: 36 },
+  rule: { marginTop: Spacing.one },
+  strip: {
+    flexDirection: 'row',
+    marginHorizontal: Spacing.three,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  fact: { flex: 1, gap: 3, paddingVertical: Spacing.three, paddingHorizontal: Spacing.two + 2 },
+  factLabel: { fontFamily: LABEL_FONT, fontSize: 10, letterSpacing: 1.6, textTransform: 'uppercase' },
+  factValue: { fontFamily: HEADING_FONT, fontSize: 18, letterSpacing: 0 },
+  factNote: { fontSize: 12 },
+});

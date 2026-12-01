@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+
+import { makeAsset, makeMaintenanceItem } from '@/test/factories';
+
+import { describeNextMove } from './nextMoveCopy';
+
+describe('describeNextMove', () => {
+  it('invites a first item and sends the person to the Add screen', () => {
+    const copy = describeNextMove({ kind: 'empty' });
+    assert.deepEqual(copy.action?.target, { to: 'add' });
+  });
+
+  it('words overdue and upcoming services, with correct singular and plural', () => {
+    const item = makeMaintenanceItem({ assetName: 'Boiler', title: 'Annual service', assetId: 'a1' });
+    assert.match(describeNextMove({ kind: 'service', item, daysUntilDue: -14 }).body, /^Overdue by 14 days\./);
+    assert.match(describeNextMove({ kind: 'service', item, daysUntilDue: -1 }).body, /^Overdue by 1 day\./);
+    assert.match(describeNextMove({ kind: 'service', item, daysUntilDue: 0 }).body, /^Due today\./);
+    assert.match(describeNextMove({ kind: 'service', item, daysUntilDue: 1 }).body, /^Due tomorrow\./);
+    assert.match(describeNextMove({ kind: 'service', item, daysUntilDue: 5 }).body, /^Due in 5 days\./);
+
+    const copy = describeNextMove({ kind: 'service', item, daysUntilDue: -3 });
+    assert.equal(copy.title, 'Boiler: Annual service');
+    assert.equal(copy.label, 'OVERDUE');
+    assert.deepEqual(copy.action?.target, { to: 'asset', assetId: 'a1' });
+  });
+
+  it('names the item and the time left for an ending warranty', () => {
+    const asset = makeAsset({ name: 'Sony TV' });
+    const copy = describeNextMove({ kind: 'warranty', asset, daysRemaining: 0 });
+    assert.equal(copy.title, "Sony TV's warranty ends today");
+    assert.equal(copy.emphasis, 'urgent');
+  });
+
+  it('turns a missing proof item into a concrete step with the score', () => {
+    const asset = makeAsset({ name: 'Camera' });
+    const copy = describeNextMove({
+      kind: 'proof',
+      asset,
+      score: 35,
+      step: { key: 'receipt', label: 'Proof of purchase', hint: 'Scan the receipt or invoice.', points: 30, isDone: false },
+    });
+    assert.equal(copy.title, 'Camera: proof of purchase');
+    assert.match(copy.body, /Scan the receipt or invoice\. Its record is 35 of 100/);
+  });
+
+  it('has no action when everything is in order', () => {
+    const copy = describeNextMove({ kind: 'done' });
+    assert.equal(copy.action, null);
+    assert.equal(copy.emphasis, 'calm');
+  });
+});

@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+
+import { filingSummary, identitySummary, proofSummary, serviceSummary, specsSummary, warrantySummary } from './formSummaries';
+import { emptyFormValues, newSpecRow } from './formValues';
+
+describe('closed form section summaries', () => {
+  it('say Optional when there is nothing in a section', () => {
+    const values = emptyFormValues();
+    assert.equal(identitySummary(values), 'Optional');
+    assert.equal(filingSummary(values), 'Optional');
+    assert.equal(specsSummary(values), 'Optional');
+  });
+
+  it('list what is filled in, in order', () => {
+    const values = { ...emptyFormValues(), brand: 'LG', modelNumber: 'C3', serialNumber: 'SN1' };
+    assert.equal(identitySummary(values), 'LG · C3 · Serial SN1');
+
+    const filing = { ...emptyFormValues(), store: 'JB Hi-Fi', gstPaid: '163.55', recordClass: 'work' as const };
+    assert.match(filingSummary(filing), /^JB Hi-Fi · GST 163\.55 · /);
+  });
+
+  it('state the warranty end and the service rhythm', () => {
+    assert.match(warrantySummary(emptyFormValues()), /^Ends /);
+    assert.equal(warrantySummary({ ...emptyFormValues(), warrantyEndDate: '' }), 'Pick an end date');
+    assert.equal(serviceSummary(emptyFormValues()), 'Not scheduled');
+    assert.equal(serviceSummary({ ...emptyFormValues(), maintenanceIntervalDays: '180' }), 'Every 180 days');
+  });
+
+  it('count only complete spec rows, and name the proof attached', () => {
+    const values = { ...emptyFormValues(), specs: [newSpecRow('Screen', '65in'), newSpecRow('Panel', '')] };
+    assert.equal(specsSummary(values), '1 added');
+    assert.equal(proofSummary(emptyFormValues()), 'None attached yet');
+    assert.equal(proofSummary({ ...emptyFormValues(), receiptUri: 'file://r', warrantyCardUri: 'file://w' }), 'Receipt · Warranty card');
+  });
+});

@@ -1,0 +1,150 @@
+/**
+ * The sixteen places a personal item can be filed, in the order the category menu lists them. Earlier taxonomies
+ * (electronics, tools, audiovisual, luxury, office, fleet) were folded into these by migrations v11 and v12, and
+ * `normalizeCategory` maps them for older backups and imports.
+ */
+export const PERSONAL_CATEGORY_IDS = [
+  'footwear',
+  'bags',
+  'watches',
+  'jewellery',
+  'tech',
+  'cameras',
+  'audio',
+  'machinery',
+  'appliances',
+  'mobility',
+  'fitness',
+  'gaming',
+  'outdoor',
+  'instruments',
+  'eyewear',
+  'furniture',
+] as const;
+export type PersonalCategory = (typeof PERSONAL_CATEGORY_IDS)[number];
+
+/** The fourteen places a business item can be filed (migration v13). Ids are distinct from every personal and legacy id. */
+export const BUSINESS_CATEGORY_IDS = [
+  'it',
+  'plant',
+  'trades',
+  'vehicles',
+  'fitout',
+  'hospitality',
+  'retail',
+  'studio',
+  'warehouse',
+  'security',
+  'facility',
+  'clinical',
+  'telecom',
+  'testing',
+] as const;
+export type BusinessCategory = (typeof BUSINESS_CATEGORY_IDS)[number];
+
+/** Every id an item can carry: the personal deck first, then the business deck. */
+export const ASSET_CATEGORIES = [...PERSONAL_CATEGORY_IDS, ...BUSINESS_CATEGORY_IDS] as const;
+export type AssetCategory = (typeof ASSET_CATEGORIES)[number];
+
+/**
+ * How the owner chooses to file a record: work or business, personal, or collectible or luxury. This is a
+ * filing label the owner picks, not a tax classification, and the app never assigns it.
+ */
+export const RECORD_CLASSES = ['work', 'personal', 'school', 'collectible'] as const;
+export type RecordClass = (typeof RECORD_CLASSES)[number];
+
+/** How well ownership is evidenced. Derived from the serial number and receipt, never typed in. */
+export type AssetStatus = 'verified' | 'partial' | 'unverified';
+
+export interface Asset {
+  id: string;
+  name: string;
+  brand: string;
+  modelNumber: string;
+  category: AssetCategory;
+  /** Registry type id such as "fridge", when the item was registered by type. Older items have none. */
+  itemType?: string;
+  /** The owner's own filing label. Absent until they choose one. */
+  recordClass?: RecordClass;
+  /** Share of use (1 to 100) the owner recorded for a work item. Treated as 100 when absent. */
+  workUsePct?: number;
+  /** The GST amount printed on the receipt, exactly as the owner entered it. Never calculated or checked. */
+  gstPaid?: number;
+  serialNumber?: string;
+  /**
+   * The price shown to the owner: what was paid, converted to their home currency at the current rate.
+   * Whole currency units (for example 1799 or 1799.5). Equals `originalPrice` when no conversion is needed.
+   */
+  purchasePrice: number;
+  /** The currency `purchasePrice` is in: the owner's home currency. */
+  currency: string;
+  /** What was actually paid, in `originalCurrency`. This is what is stored, and what an edit shows. */
+  originalPrice?: number;
+  originalCurrency?: string;
+  purchaseDate: string; // ISO YYYY-MM-DD
+  warrantyEndDate: string; // ISO YYYY-MM-DD
+  warrantyProvider?: string;
+  /** The shop or seller it was bought from, for example "JB Hi-Fi". */
+  store?: string;
+  /** High-res asset image, a `file://` URI inside the app's document directory. */
+  photoUrl: string;
+  /** Captured receipt or invoice image. */
+  receiptUrl?: string;
+  location: string; // e.g. "Main Kitchen", "Office Rack", "Safe"
+  status: AssetStatus;
+  specs: Record<string, string>;
+  maintenanceIntervalDays?: number;
+  nextServiceDate?: string; // ISO
+  serviceNotes?: string;
+}
+
+/** An item in the bin: everything it was, plus when it was moved there (epoch milliseconds). */
+export interface BinnedAsset extends Asset {
+  deletedAt: number;
+}
+
+/** What the caller supplies when creating an asset. The id and proof status are assigned by the repository. */
+export type NewAssetInput = Omit<Asset, 'id' | 'status'> & {
+  /** Captured warranty card. Stored in the Vault; with a receipt it makes the asset fully verified. */
+  warrantyCardUrl?: string;
+};
+
+export interface MaintenanceRecord {
+  id: string;
+  assetId: string;
+  title: string;
+  dueDate: string;
+  completedDate?: string;
+  /** Derived on read: pending and past its due date. Never stored, so it cannot go stale. */
+  isOverdue: boolean;
+  cost?: number;
+  notes?: string;
+}
+
+/** A maintenance record joined with the asset it belongs to, for list screens. */
+export interface MaintenanceItem extends MaintenanceRecord {
+  assetName: string;
+  assetPhotoUrl: string;
+}
+
+export const DOCUMENT_KINDS = ['receipt', 'warranty', 'manual', 'insurance', 'other'] as const;
+export type DocumentKind = (typeof DOCUMENT_KINDS)[number];
+
+export interface VaultDocument {
+  id: string;
+  assetId?: string;
+  assetName?: string;
+  kind: DocumentKind;
+  title: string;
+  fileUri: string;
+  mimeType?: string;
+  sizeBytes?: number;
+  createdAt: number;
+}
+
+/** A document waiting in the bin. */
+export interface BinnedDocument extends VaultDocument {
+  deletedAt: number;
+}
+
+export type NewDocumentInput = Omit<VaultDocument, 'id' | 'assetName' | 'createdAt'>;

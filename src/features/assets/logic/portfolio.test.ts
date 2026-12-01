@@ -1,0 +1,151 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+
+import { makeAsset } from '@/test/factories';
+
+import { computePortfolioStats, filterAssets, warrantyTermDays } from './assetSelectors';
+import { computeCategoryBreakdown } from './categoryBreakdown';
+import { computeCollectionGrowth, computeProofCoverage, findNextWarrantyExpiry } from './portfolioInsights';
+
+describe('computeCategoryBreakdown', () => {
+  it('is empty when there is no value', () => {
+    assert.deepEqual(computeCategoryBreakdown([]), []);
+    assert.deepEqual(computeCategoryBreakdown([makeAsset({ purchasePrice: 0 })]), []);
+  });
+
+  it('always adds up to exactly 100 percent, even when shares do not divide evenly', () => {
+    const slices = computeCategoryBreakdown([
+      makeAsset({ category: 'watches', purchasePrice: 100 }),
+      makeAsset({ category: 'bags', purchasePrice: 100 }),
+      makeAsset({ category: 'machinery', purchasePrice: 100 }),
+    ]);
+    assert.equal(
+      slices.reduce((sum, slice) => sum + slice.percent, 0),
+      100
+    );
+    assert.deepEqual(slices.map((slice) => slice.percent).sort(), [33, 33, 34]);
+  });
+
+  it('orders largest first and leaves out empty categories', () => {
+    const slices = computeCategoryBreakdown([
+      makeAsset({ category: 'bags', purchasePrice: 100 }),
+      makeAsset({ category: 'watches', purchasePrice: 900 }),
+    ]);
+    assert.deepEqual(
+      slices.map((slice) => slice.category),
+      ['watches', 'bags']
+    );
+  });
+});
+
+describe('computeCollectionGrowth', () => {
+  it('accumulates spend in date order regardless of input order', () => {
+    const growth = computeCollectionGrowth([
+      makeAsset({ purchaseDate: '2026-03-01', purchasePrice: 300 }),
+      makeAsset({ purchaseDate: '2026-01-01', purchasePrice: 100 }),
+      makeAsset({ purchaseDate: '2026-02-01', purchasePrice: 200 }),
+    ]);
+    assert.deepEqual(growth, [
+      { date: '2026-01-01', total: 100 },
+      { date: '2026-02-01', total: 300 },
+      { date: '2026-03-01', total: 600 },
+    ]);
+  });
+
+  it('collapses same-day purchases into one point', () => {
+    const growth = computeCollectionGrowth([
+      makeAsset({ purchaseDate: '2026-01-01', purchasePrice: 100 }),
+      makeAsset({ purchaseDate: '2026-01-01', purchasePrice: 50 }),
+    ]);
+    assert.deepEqual(growth, [{ date: '2026-01-01', total: 150 }]);
+  });
+
+  it('is empty for an empty collection', () => {
+    assert.deepEqual(computeCollectionGrowth([]), []);
+  });
+});
+
+describe('computeProofCoverage', () => {
+  it('reports 0 percent, not NaN, for an empty collection', () => {
+    assert.deepEqual(computeProofCoverage([]), { verified: 0, total: 0, percent: 0 });
+  });
+
+  it('rounds the verified share', () => {
+    const coverage = computeProofCoverage([
+      makeAsset({ status: 'verified' }),
+      makeAsset({ status: 'partial' }),
+      makeAsset({ status: 'unverified' }),
+    ]);
+    assert.deepEqual(coverage, { verified: 1, total: 3, percent: 33 });
+  });
+});
+
+describe('findNextWarrantyExpiry', () => {
+  const today = '2026-06-01';
+
+  it('picks the soonest warranty that is still running', () => {
+    const next = findNextWarrantyExpiry(
+      [
+        makeAsset({ name: 'Far', warrantyEndDate: '2028-01-01' }),
+        makeAsset({ name: 'Soon', warrantyEndDate: '2026-06-11' }),
+        makeAsset({ name: 'Gone', warrantyEndDate: '2026-01-01' }),
+      ],
+      today
+    );
+    assert.deepEqual(next, { assetName: 'Soon', date: '2026-06-11', daysRemaining: 10 });
+  });
+
+  it('counts a warranty ending today as still running', () => {
+    const next = findNextWarrantyExpiry([makeAsset({ name: 'Edge', warrantyEndDate: today })], today);
+    assert.equal(next?.daysRemaining, 0);
+  });
+
+  it('is null when every warranty has ended', () => {
+    assert.equal(findNextWarrantyExpiry([makeAsset({ warrantyEndDate: '2025-01-01' })], today), null);
+  });
+});
+
+describe('filterAssets', () => {
+  const watch = makeAsset({ name: 'Submariner', brand: 'Rolex', category: 'watches', serialNumber: 'AB12' });
+  const laptop = makeAsset({ name: 'MacBook', brand: 'Apple', category: 'tech', location: 'Home Office' });
+  const assets = [watch, laptop];
+
+  it('filters by category', () => {
+    assert.deepEqual(filterAssets(assets, 'watches', ''), [watch]);
+    assert.deepEqual(filterAssets(assets, 'all', ''), assets);
+  });
+
+  it('matches name, brand, serial and location case-insensitively', () => {
+    assert.deepEqual(filterAssets(assets, 'all', 'rolex'), [watch]);
+    assert.deepEqual(filterAssets(assets, 'all', 'ab12'), [watch]);
+    assert.deepEqual(filterAssets(assets, 'all', 'HOME'), [laptop]);
+  });
+
+  it('combines category and query, and ignores surrounding whitespace', () => {
+    assert.deepEqual(filterAssets(assets, 'tech', '  mac  '), [laptop]);
+    assert.deepEqual(filterAssets(assets, 'watches', 'mac'), []);
+  });
+});
+
+describe('computePortfolioStats', () => {
+  it('assembles totals and insights deterministically for a given day', () => {
+    const stats = computePortfolioStats(
+      [
+        makeAsset({ purchasePrice: 1000, status: 'verified', warrantyEndDate: '2026-07-01' }),
+        makeAsset({ purchasePrice: 500, status: 'unverified', warrantyEndDate: '2030-01-01' }),
+      ],
+      '2026-06-01'
+    );
+    assert.equal(stats.assetCount, 2);
+    assert.equal(stats.totalValue, 1500);
+    assert.equal(stats.proofCoverage.percent, 50);
+    assert.equal(stats.nextExpiry?.daysRemaining, 30);
+  });
+});
+
+describe('warrantyTermDays', () => {
+  it('is the span of the warranty, never below one day', () => {
+    assert.equal(warrantyTermDays({ purchaseDate: '2026-01-01', warrantyEndDate: '2027-01-01' }), 365);
+    assert.equal(warrantyTermDays({ purchaseDate: '2026-01-01', warrantyEndDate: '2026-01-01' }), 1);
+  });
+});

@@ -1,0 +1,75 @@
+import type { NextMove } from './nextBestMove';
+
+export type NextMoveTarget = { to: 'add' } | { to: 'asset'; assetId: string };
+
+export interface NextMoveCopy {
+  /** Small caps eyebrow. */
+  label: string;
+  title: string;
+  body: string;
+  /** Null when there is nothing to do. */
+  action: { label: string; target: NextMoveTarget } | null;
+  /** Visual weight: `urgent` and `suggest` use the accent card, `calm` a quiet one. */
+  emphasis: 'urgent' | 'suggest' | 'calm';
+}
+
+function inDays(days: number): string {
+  if (days === 0) return 'today';
+  return days === 1 ? 'tomorrow' : `in ${days} days`;
+}
+
+/** The words for a next best move. Pure, so the wording is tested and the card stays a thin view. */
+export function describeNextMove(move: NextMove): NextMoveCopy {
+  switch (move.kind) {
+    case 'empty':
+      return {
+        label: 'GET STARTED',
+        title: 'Add your first piece',
+        body: 'Photograph a receipt or scan a serial number. Regista builds the passport around it.',
+        action: { label: 'Add an item', target: { to: 'add' } },
+        emphasis: 'suggest',
+      };
+
+    case 'service': {
+      const { daysUntilDue, item } = move;
+      const timing =
+        daysUntilDue < 0
+          ? `Overdue by ${Math.abs(daysUntilDue)} ${Math.abs(daysUntilDue) === 1 ? 'day' : 'days'}.`
+          : `Due ${inDays(daysUntilDue)}.`;
+      return {
+        label: daysUntilDue < 0 ? 'OVERDUE' : 'COMING UP',
+        title: `${item.assetName}: ${item.title}`,
+        body: `${timing} Mark it done from the item once it is looked after.`,
+        action: { label: 'Open item', target: { to: 'asset', assetId: item.assetId } },
+        emphasis: 'urgent',
+      };
+    }
+
+    case 'warranty':
+      return {
+        label: 'WARRANTY ENDING',
+        title: `${move.asset.name}'s warranty ends ${inDays(move.daysRemaining)}`,
+        body: 'Check it over now. Anything wrong is far easier to claim while it is still covered.',
+        action: { label: 'Review item', target: { to: 'asset', assetId: move.asset.id } },
+        emphasis: 'urgent',
+      };
+
+    case 'proof':
+      return {
+        label: 'STRENGTHEN YOUR RECORD',
+        title: `${move.asset.name}: ${move.step.label.toLowerCase()}`,
+        body: `${move.step.hint} Its record is ${move.score} of 100 so far.`,
+        action: { label: 'Open item', target: { to: 'asset', assetId: move.asset.id } },
+        emphasis: 'suggest',
+      };
+
+    case 'done':
+      return {
+        label: 'ALL IN ORDER',
+        title: 'Every item is claim-ready',
+        body: 'Each piece has the proof an insurer or a buyer will ask for.',
+        action: null,
+        emphasis: 'calm',
+      };
+  }
+}

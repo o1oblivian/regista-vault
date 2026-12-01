@@ -1,0 +1,50 @@
+import { router } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import { Alert } from 'react-native';
+
+import { replaceReceipt } from '@/db/repositories/assets';
+import { acquireImage } from '@/features/media/acquireImage';
+import { attachImageToAsset } from '@/features/vault/attachProof';
+import { haptics } from '@/lib/haptics';
+import type { Asset } from '@/types/asset';
+
+import type { ProofItemKey } from '../logic/proofScore';
+
+/** Every way to add evidence to one asset, shared by the Documents section and the proof checklist. */
+export function useProofActions(asset: Asset) {
+  const db = useSQLiteContext();
+
+  const scanReceipt = async () => {
+    const image = await acquireImage('Receipt or invoice', { quality: 0.9 });
+    if (!image) return;
+    try {
+      await replaceReceipt(db, asset.id, image.uri);
+      haptics.success();
+    } catch (error) {
+      haptics.error();
+      Alert.alert('Could not save receipt', error instanceof Error ? error.message : String(error));
+    }
+  };
+
+  const editDetails = () => router.push({ pathname: '/asset/edit/[id]', params: { id: asset.id } });
+
+  /** Runs the right capture flow for a checklist item. */
+  const complete = async (key: ProofItemKey) => {
+    switch (key) {
+      case 'receipt':
+        return scanReceipt();
+      case 'warranty':
+        await attachImageToAsset(db, asset, 'warranty');
+        return;
+      case 'extras':
+        await attachImageToAsset(db, asset, 'other');
+        return;
+      case 'serial':
+      case 'photo':
+      case 'provider':
+        return editDetails();
+    }
+  };
+
+  return { scanReceipt, editDetails, complete };
+}

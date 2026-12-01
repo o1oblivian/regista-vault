@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+
+import { emptyFormValues } from '../assets/form/formValues';
+import { applyDraft, draftFromProduct, draftFromTypedName } from './draft';
+
+const PRODUCT = {
+  id: '012345678905',
+  title: 'Sonos Era 300 Wireless Speaker',
+  brand: 'Sonos',
+  model: 'E30G1',
+  categoryPath: 'Electronics > Audio > Speakers',
+  imageUrl: 'https://images.example.com/era300.jpg',
+};
+
+describe('draftFromProduct', () => {
+  it('carries the name, brand, model and photo, plus the category warranty and service', () => {
+    const draft = draftFromProduct(PRODUCT);
+    assert.equal(draft.brand, 'Sonos');
+    assert.equal(draft.modelNumber, 'E30G1');
+    assert.equal(draft.photo, 'https://images.example.com/era300.jpg');
+    assert.equal(draft.category, 'audio');
+    assert.match(draft.name ?? '', /Era 300/);
+    assert.ok(Number(draft.warrantyMonths) > 0);
+    assert.ok(Number(draft.serviceDays) > 0);
+  });
+
+  it('leaves the model blank rather than writing "Not specified" into the form', () => {
+    assert.equal(draftFromProduct({ ...PRODUCT, model: '' }).modelNumber, '');
+  });
+});
+
+describe('applyDraft', () => {
+  it('fills the form from a draft and picks the usual place for the category', () => {
+    const values = applyDraft(emptyFormValues(), draftFromProduct(PRODUCT));
+    assert.equal(values.brand, 'Sonos');
+    assert.equal(values.category, 'audio');
+    assert.equal(values.location, 'Living Room');
+    assert.equal(values.photoUri, 'https://images.example.com/era300.jpg');
+    assert.notEqual(values.maintenanceIntervalDays, '');
+  });
+
+  it('changes nothing for an empty draft except a default location', () => {
+    const base = emptyFormValues();
+    const values = applyDraft(base, {});
+    assert.deepEqual({ ...values, location: '' }, base);
+    assert.equal(values.location, 'Office');
+  });
+
+  it('ignores a category or number it does not recognise', () => {
+    const base = emptyFormValues();
+    const values = applyDraft(base, { category: 'spaceship', warrantyMonths: 'abc', serviceDays: '-4' });
+    assert.equal(values.category, base.category);
+    assert.equal(values.warrantyEndDate, base.warrantyEndDate);
+    assert.equal(values.maintenanceIntervalDays, base.maintenanceIntervalDays);
+  });
+
+  it('keeps a name the person typed when the draft only offers a name', () => {
+    assert.equal(applyDraft(emptyFormValues(), { name: 'Standing desk' }).name, 'Standing desk');
+  });
+});
+
+describe('draftFromTypedName', () => {
+  it('works out category, warranty and servicing from a name that no lookup knows', () => {
+    const { draft, warrantyNote } = draftFromTypedName('Ninja blendboss');
+    assert.equal(draft.name, 'Ninja blendboss');
+    assert.equal(draft.photo, undefined);
+    assert.equal(draft.warrantyMonths, '12');
+    assert.match(warrantyNote, /SharkNinja/);
+    assert.ok(Number(draft.serviceDays) > 0);
+  });
+
+  it('gives no manufacturer note for a brand that is not on the list', () => {
+    assert.equal(draftFromTypedName('Acme gizmo 3000').warrantyNote, '');
+  });
+});

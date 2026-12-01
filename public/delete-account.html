@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Regista — Account &amp; Data Deletion</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #000;
+      --line: #2b2b2b;
+      --text: #fff;
+      --muted: #b8b8b8;
+      --faint: #808080;
+      --rule: #ff5a5f;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--bg); color: var(--text); }
+    body {
+      font-family: "Avenir Next", "Segoe UI", Helvetica, Arial, sans-serif;
+      font-size: 17px;
+      line-height: 1.55;
+      padding: 48px 24px 80px;
+    }
+    main { max-width: 680px; margin: 0 auto; }
+    p.kicker {
+      margin: 0 0 12px;
+      font-size: 12px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--faint);
+    }
+    h1 {
+      margin: 0;
+      font-weight: 500;
+      font-size: 40px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+    .rule { width: 48px; height: 2px; background: var(--rule); margin: 18px 0 28px; }
+    .lede { font-family: Georgia, "Iowan Old Style", Palatino, serif; font-style: italic; color: var(--muted); font-size: 20px; }
+    h2 { margin: 36px 0 8px; font-size: 13px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; }
+    p, li { color: var(--muted); }
+    strong { color: var(--text); font-weight: 600; }
+    a { color: var(--text); }
+    ol { padding-left: 1.2em; }
+    li { margin: 14px 0; }
+    code { color: var(--text); font-size: 0.92em; }
+    footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--faint); font-size: 13px; }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="kicker">Regista</p>
+    <h1>Account &amp; data deletion</h1>
+    <div class="rule"></div>
+    <p class="lede">The collection is yours. You delete it. Nobody else has to.</p>
+
+    <h2>Who holds the data</h2>
+    <p>Regista is offline-first. Assets, receipt files and maintenance logs are stored on the device, in a SQLite database named <code>gear-os.db</code> and in the app’s local document directory. You do not need an account to use the app, and with no account there is no cloud copy to delete.</p>
+    <p>If you did sign in, a backup of receipts, warranty cards and insurance documents can exist in your private cloud folder, and a sync copy of your records can exist with that account. Item photos are not part of that backup. Deleting the account removes that cloud copy. It does not wipe the phone.</p>
+
+    <h2>How to delete it</h2>
+    <ol>
+      <li>
+        <strong>Delete items in the app.</strong> Delete an item from its own screen. It goes to the Bin. Open Regista, then Settings, then Bin. Tap “Delete forever” on an item, or empty the bin. That removes the item, its receipts and its service logs from <code>gear-os.db</code> on this phone. There is no separate “Reset Local Database” control.
+      </li>
+      <li>
+        <strong>Delete the account, if you made one.</strong> Open Regista, then Settings, then “Delete my account”. Confirm it. That permanently deletes the account, the synced records and the cloud backup. Items and documents still on this phone are kept.
+      </li>
+      <li>
+        <strong>Remove the app.</strong> Uninstall Regista. The operating system deletes the app’s storage, including <code>gear-os.db</code> and the saved vault documents. That is the complete removal of everything stored locally. It does not, by itself, delete a cloud account you still have. Do step 2 first if you signed in.
+      </li>
+    </ol>
+
+    <p>What the app stores, and what it does not sell, is in the <a href="privacy.html">privacy policy</a>.</p>
+
+    <footer>Regista · Last updated 1 December 2026 · Package on this build: com.oblivian.regista</footer>
+  </main>
+</body>
+</html>

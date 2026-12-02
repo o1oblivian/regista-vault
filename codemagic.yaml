@@ -12,8 +12,8 @@
 #        APP_STORE_APPLE_ID          (numeric Apple ID, App Store Connect > App Information; iOS only)
 #   5. Variable group google_play:
 #        GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS   (the whole JSON key, marked secret)
-#   6. Create the app records in App Store Connect and Play Console with the ids in app.json
-#      (com.oblivian.regista). Upload the first Android .aab by hand. After that, these workflows can publish.
+#   6. Create the app records in App Store Connect and Play Console for com.regista.vault.
+#      Upload the first Android .aab by hand. After that, these workflows can publish.
 #
 # Play receives the internal-testing track. TestFlight receives the iOS build.
 # Switch the Play track to production, and set submit_to_app_store: true, once the store listings exist.
@@ -36,7 +36,7 @@ workflows:
         - google_play
         - release_env
       vars:
-        PACKAGE_NAME: com.oblivian.regista
+        PACKAGE_NAME: com.regista.vault
       node: v22.14.0
     scripts:
       - name: Install dependencies
@@ -84,7 +84,7 @@ workflows:
     environment:
       ios_signing:
         distribution_type: app_store
-        bundle_identifier: com.oblivian.regista
+        bundle_identifier: com.regista.vault
       groups:
         - release_env
       vars:

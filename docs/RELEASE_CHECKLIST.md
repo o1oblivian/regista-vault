@@ -5,7 +5,7 @@ Items marked **name** wait for the final app name.
 ## Identity (name)
 
 - [ ] Final app name and slug
-- [ ] `app.json`: `name`, `slug`, `scheme`, `ios.bundleIdentifier`, `android.package` (currently `com.oblivian.regista`)
+- [ ] `app.json`: `name`, `slug`, `scheme`, `ios.bundleIdentifier`, `android.package` (`com.regista.vault`)
 - [ ] Real app icon, adaptive icon and splash artwork (the files in `assets/images` are still the Expo template)
 - [ ] Privacy policy, terms and support email (`EXPO_PUBLIC_PRIVACY_URL`, `EXPO_PUBLIC_TERMS_URL`, `EXPO_PUBLIC_SUPPORT_EMAIL`)
 - [ ] Store listing: name, subtitle, description, screenshots

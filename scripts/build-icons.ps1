@@ -1,6 +1,6 @@
 Add-Type -AssemblyName System.Drawing
 
-$srcPath = 'C:\Users\pathi\.cursor\projects\c-Users-pathi-OneDrive-Desktop-second-app\assets\Gemini_Generated_Image_w5r5pzw5r5pzw5r5-6c3938ff-3bda-4abe-a4c3-f04ef9357d99.jpg'
+$srcPath = 'C:\Users\pathi\.cursor\projects\c-Users-pathi-OneDrive-Desktop-second-app\assets\Gemini_Generated_Image_w5r5pzw5r5pzw5r5__1_-035aeb05-b5a4-4360-aee2-15d67f308e23.jpg'
 $root = 'C:\dev\second-app\assets'
 $src = [System.Drawing.Bitmap]::FromFile($srcPath)
 
@@ -20,9 +20,9 @@ Save-Png $icon 'C:\dev\second-app\assets\images\icon.png'
 Save-Png $icon (Join-Path $root 'splash.png')
 
 # Find the shield so the adaptive icon keeps it inside the circle mask.
-$minX = 1024; $minY = 1024; $maxX = 0; $maxY = 0
-for ($y = 0; $y -lt 1024; $y += 2) {
-  for ($x = 0; $x -lt 1024; $x += 2) {
+$minX = $src.Width; $minY = $src.Height; $maxX = 0; $maxY = 0
+for ($y = 0; $y -lt $src.Height; $y += 2) {
+  for ($x = 0; $x -lt $src.Width; $x += 2) {
     $c = $src.GetPixel($x, $y)
     if ($c.R -gt 16 -or $c.G -gt 14 -or $c.B -gt 12) {
       if ($x -lt $minX) { $minX = $x }
@@ -62,7 +62,7 @@ $mono = New-Object System.Drawing.Bitmap 1024, 1024, ([System.Drawing.Imaging.Pi
 for ($y = 0; $y -lt 1024; $y++) {
   for ($x = 0; $x -lt 1024; $x++) {
     $c = $fg.GetPixel($x, $y)
-    if ($c.A -gt 0 -and ($c.R -gt 40 -or $c.G -gt 32)) {
+    if ($c.A -gt 0 -and $c.R -gt 100) {
       $mono.SetPixel($x, $y, [System.Drawing.Color]::FromArgb(255, 255, 255, 255))
     }
   }

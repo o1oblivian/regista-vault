@@ -6,13 +6,14 @@
 #   2. Code signing identities: upload the Android upload keystore with the reference name regista_upload.
 #      Keep a copy of that keystore. Play rejects later updates signed with a different one.
 #   3. Team integrations: add an App Store Connect API key named regista-app-store.
-#   4. Variable group release_env:
+#   4. Variable group regista_env:
 #        EXPO_PUBLIC_SUPABASE_URL
 #        EXPO_PUBLIC_SUPABASE_ANON_KEY
-#        APP_STORE_APPLE_ID          (numeric Apple ID, App Store Connect > App Information; iOS only)
 #   5. Variable group google_play:
 #        GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS   (the whole JSON key, marked secret)
-#   6. Create the app records in App Store Connect and Play Console for com.regista.vault.
+#   6. Variable group appstore_credentials:
+#        APP_STORE_APPLE_ID          (numeric Apple ID, App Store Connect > App Information)
+#   7. Create the app records in App Store Connect and Play Console for com.regista.vault.
 #      Upload the first Android .aab by hand. After that, these workflows can publish.
 #
 # Play receives the internal-testing track. TestFlight receives the iOS build.
@@ -33,10 +34,12 @@ workflows:
       android_signing:
         - regista_upload
       groups:
+        - regista_env
         - google_play
-        - release_env
+        - appstore_credentials
       vars:
         PACKAGE_NAME: com.regista.vault
+        BUNDLE_IDENTIFIER: com.regista.vault
       node: v22.14.0
     scripts:
       - name: Install dependencies
@@ -86,8 +89,12 @@ workflows:
         distribution_type: app_store
         bundle_identifier: com.regista.vault
       groups:
-        - release_env
+        - regista_env
+        - google_play
+        - appstore_credentials
       vars:
+        PACKAGE_NAME: com.regista.vault
+        BUNDLE_IDENTIFIER: com.regista.vault
         XCODE_WORKSPACE: Regista.xcworkspace
         XCODE_SCHEME: Regista
       node: v22.14.0

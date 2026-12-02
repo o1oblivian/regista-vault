@@ -59,15 +59,15 @@ Check: with a sandbox tester, buy a plan, see it in Settings > Plans, then "Rest
 
 ## 3. Apple
 
-- Apple Developer account, App ID `com.oblivian.regista` with the **Sign in with Apple** capability. EAS adds it from
+- Apple Developer account, App ID `com.regista.vault` with the **Sign in with Apple** capability. EAS adds it from
   `app.json` (`usesAppleSignIn`) when it builds.
 - Sign in with Apple is required by the App Store because the app also offers Google sign in.
-- Supabase > Providers > Apple: add the bundle id `com.oblivian.regista` under authorized client ids.
+- Supabase > Providers > Apple: add the bundle id `com.regista.vault` under authorized client ids.
 - Native sign in works in a development or production build, not in Expo Go.
 
 ## 4. Google Play
 
-- Create the app in Play Console with package `com.oblivian.regista`, upload the first build (internal testing) so
+- Create the app in Play Console with package `com.regista.vault`, upload the first build (internal testing) so
   subscriptions can be created, then link the Play service account in RevenueCat.
 
 ## Product lookup (live search on the Add screen)

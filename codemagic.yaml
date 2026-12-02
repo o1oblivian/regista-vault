@@ -3,9 +3,12 @@
 #
 # Before the first green build, in the Codemagic UI:
 #   1. Add the GitHub repo o1oblivian/regista-vault and choose the codemagic.yaml configuration.
-#   2. Code signing identities: upload the Android upload keystore with the reference name regista_upload.
+#   2. Code signing identities already in Codemagic:
+#        Android keystore reference: regista_upload_v2
+#        iOS provisioning profile reference: regista_app_store
+#        iOS distribution certificate reference: O1FC_DISTRIBUTION
 #      Keep a copy of that keystore. Play rejects later updates signed with a different one.
-#   3. Team integrations: add an App Store Connect API key named regista-app-store.
+#   3. Team integrations: the App Store Connect API key label must match exactly: O1FC Admin key.
 #   4. Variable group regista_env:
 #        EXPO_PUBLIC_SUPABASE_URL
 #        EXPO_PUBLIC_SUPABASE_ANON_KEY
@@ -32,7 +35,7 @@ workflows:
           include: true
     environment:
       android_signing:
-        - regista_upload
+        - regista_upload_v2
       groups:
         - regista_env
         - google_play
@@ -82,12 +85,15 @@ workflows:
       tag_patterns:
         - pattern: v*
           include: true
+    # This label must match the App Store Connect integration name in Codemagic exactly.
     integrations:
-      app_store_connect: regista-app-store
+      app_store_connect: "O1FC Admin key"
     environment:
       ios_signing:
-        distribution_type: app_store
-        bundle_identifier: com.regista.vault
+        provisioning_profiles:
+          - regista_app_store
+        certificates:
+          - O1FC_DISTRIBUTION
       groups:
         - regista_env
         - google_play

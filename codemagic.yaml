@@ -6,7 +6,7 @@
 #   2. Code signing identities already in Codemagic:
 #        Android keystore reference: regista_upload_v2
 #        iOS provisioning profile reference: regista_app_store
-#        iOS distribution certificate reference: OIFC_DISTRIBUTION
+#        iOS distribution certificate reference: O1FC_DISTRIBUTION
 #      Keep a copy of that keystore. Play rejects later updates signed with a different one.
 #   3. Team integrations: the App Store Connect API key label must match exactly: O1FC Admin key.
 #   4. Variable group regista_env:
@@ -102,7 +102,7 @@ workflows:
         provisioning_profiles:
           - regista_app_store
         certificates:
-          - OIFC_DISTRIBUTION
+          - O1FC_DISTRIBUTION
       groups:
         - regista_env
         - google_play

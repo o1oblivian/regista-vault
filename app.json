@@ -71,7 +71,8 @@
       [
         "expo-notifications",
         {
-          "color": "#000000"
+          "color": "#000000",
+          "mode": "production"
         }
       ],
       "expo-asset",

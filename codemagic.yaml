@@ -123,7 +123,7 @@ workflows:
       - name: Install CocoaPods
         script: cd ios && pod install
       - name: Use the App Store signing profile
-        script: xcode-project use-profiles
+        script: bash scripts/codemagic-ios-signing.sh
       - name: Set the build number
         script: |
           set -e

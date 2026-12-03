@@ -64,10 +64,19 @@ workflows:
           node scripts/codemagic-android-version.mjs
       - name: Sign the release with the upload key
         script: |
-          echo "apply from: new File(projectRoot, \"scripts/codemagic-android-release.gradle\")" >> android/app/build.gradle
+          node scripts/codemagic-android-signing.mjs
           echo "sdk.dir=$ANDROID_SDK_ROOT" > android/local.properties
       - name: Build the Android App Bundle
         script: cd android && ./gradlew bundleRelease
+      - name: Reject a debug-signed bundle
+        script: |
+          set -e
+          AAB="android/app/build/outputs/bundle/release/app-release.aab"
+          keytool -printcert -jarfile "$AAB" | tee /tmp/aab-cert.txt
+          if grep -q "Android Debug" /tmp/aab-cert.txt; then
+            echo "app-release.aab is signed with the Android debug certificate."
+            exit 1
+          fi
     artifacts:
       - android/app/build/outputs/**/*.aab
     publishing:

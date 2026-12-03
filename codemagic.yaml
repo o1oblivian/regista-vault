@@ -98,11 +98,11 @@ workflows:
     integrations:
       app_store_connect: "O1FC Admin key"
     environment:
+      # Codemagic fetches the uploaded App Store certificate and profile for this
+      # bundle id. A certificate reference does not match the stored identity.
       ios_signing:
-        provisioning_profiles:
-          - regista_app_store
-        certificates:
-          - O1FC_DISTRIBUTION
+        distribution_type: app_store
+        bundle_identifier: com.regista.vault
       groups:
         - regista_env
         - google_play

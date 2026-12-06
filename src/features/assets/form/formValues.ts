@@ -116,7 +116,7 @@ function blankToUndefined(text: string): string | undefined {
 function validate(values: AssetFormValues): FormErrors {
   const errors: FormErrors = {};
   if (values.name.trim() === '') errors.name = 'Enter a name.';
-  if (values.location.trim() === '') errors.location = 'Where is it kept? For example "Office Rack".';
+  if (values.location.trim() === '') errors.location = 'Choose where it is kept.';
   if (parseMoneyInput(values.purchasePrice) === null) errors.purchasePrice = 'Enter the price you paid.';
   if (values.gstPaid.trim() !== '' && parseMoneyInput(values.gstPaid) === null) errors.gstPaid = 'Enter the GST amount as printed on the receipt.';
 

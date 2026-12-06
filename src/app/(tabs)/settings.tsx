@@ -44,7 +44,6 @@ export default function SettingsScreen() {
   const [isImporting, setIsImporting] = useState(false);
   const [showDeveloper, setShowDeveloper] = useState(false);
   const [versionTaps, setVersionTaps] = useState(0);
-  const hasHelp = Boolean(ENV.supportEmail || ENV.privacyUrl || ENV.termsUrl);
 
   useEffect(() => {
     let active = true;
@@ -207,32 +206,29 @@ export default function SettingsScreen() {
             />
           </SettingGroup>
 
-          {hasHelp ? (
-            <SettingGroup index={6} title="Help and legal">
-              {ENV.supportEmail ? (
-                <SettingRow
-                  icon={{ ios: 'questionmark.circle', android: 'help' }}
-                  title="Contact support"
-                  subtitle={ENV.supportEmail}
-                  onPress={() => void Linking.openURL(`mailto:${ENV.supportEmail}?subject=Regista%20support`)}
-                />
-              ) : null}
-              {ENV.privacyUrl ? (
-                <SettingRow
-                  icon={{ ios: 'hand.raised', android: 'policy' }}
-                  title="Privacy policy"
-                  onPress={() => void Linking.openURL(ENV.privacyUrl as string)}
-                />
-              ) : null}
-              {ENV.termsUrl ? (
-                <SettingRow
-                  icon={{ ios: 'doc.text', android: 'description' }}
-                  title="Terms of use"
-                  onPress={() => void Linking.openURL(ENV.termsUrl as string)}
-                />
-              ) : null}
-            </SettingGroup>
-          ) : null}
+          <SettingGroup index={6} title="Help and legal">
+            {ENV.supportEmail ? (
+              <SettingRow
+                icon={{ ios: 'questionmark.circle', android: 'help' }}
+                title="Contact support"
+                subtitle={ENV.supportEmail}
+                onPress={() => void Linking.openURL(`mailto:${ENV.supportEmail}?subject=Regista%20support`)}
+              />
+            ) : null}
+            {ENV.privacyUrl ? (
+              <SettingRow
+                icon={{ ios: 'hand.raised', android: 'policy' }}
+                title="Privacy policy"
+                onPress={() => void Linking.openURL(ENV.privacyUrl as string)}
+              />
+            ) : null}
+            <SettingRow
+              icon={{ ios: 'doc.text', android: 'description' }}
+              title="Terms of use"
+              subtitle="Resale figures are estimates, not a guaranteed price."
+              onPress={() => router.push('/terms')}
+            />
+          </SettingGroup>
 
           <DeleteAccountSection />
 

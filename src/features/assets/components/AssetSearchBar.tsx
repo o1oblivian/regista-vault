@@ -14,7 +14,7 @@ interface AssetSearchBarProps {
   style?: StyleProp<ViewStyle>;
 }
 
-/** A search field with no box: black magnifier, an underline that turns black on focus, and an italic serif voice. */
+/** A search field with no box: a magnifier, an underline that takes the accent on focus, and an italic serif voice. */
 export function AssetSearchBar({
   value,
   onChangeText,
@@ -30,7 +30,7 @@ export function AssetSearchBar({
     <View
       style={[
         styles.container,
-        { borderBottomColor: isFocused ? colors.text : colors.border },
+        { borderBottomColor: isFocused ? colors.accent : colors.border },
         style,
       ]}>
       <SymbolView name={{ ios: 'magnifyingglass', android: 'search' }} tintColor={colors.text} size={18} />

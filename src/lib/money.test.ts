@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { formatMoney, fromCents, parseMoneyInput, toCents } from './money';
+import { formatCompactMoney, formatMoney, fromCents, parseMoneyInput, toCents } from './money';
 
 describe('money', () => {
   it('converts to integer cents without floating point drift', () => {
@@ -25,5 +25,11 @@ describe('money', () => {
   it('formats whole units with grouping, and cents on request', () => {
     assert.match(formatMoney(1799), /1,799$/);
     assert.match(formatMoney(1799.5, 'AUD', true), /1,799\.50$/);
+  });
+
+  it('compacts an axis label in the currency itself', () => {
+    assert.match(formatCompactMoney(296000, 'AUD'), /296/);
+    assert.match(formatCompactMoney(296000, 'EUR'), /296/);
+    assert.doesNotMatch(formatCompactMoney(296000, 'EUR'), /A\$|AU\$/);
   });
 });

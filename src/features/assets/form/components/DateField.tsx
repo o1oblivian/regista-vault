@@ -1,8 +1,10 @@
-import DateTimePicker, { DateTimePickerAndroid, type DateTimePickerEvent } from '@react-native-community/datetimepicker';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Radius, useTheme } from '@/core/theme';
-import { formatShortDate, isValidIsoDate, parseIsoDate, toIsoDate, todayIso } from '@/lib/dates';
+import { formatShortDate, isValidIsoDate } from '@/lib/dates';
+
+import { DateCalendar } from './DateCalendar';
 
 interface DateFieldProps {
   label: string;
@@ -14,18 +16,11 @@ interface DateFieldProps {
   clearable?: boolean;
 }
 
-/** Native date picker: a compact inline control on iOS, the system dialog on Android. */
+/** Opens the in-app calendar. The day you tap is the day that is saved. */
 export function DateField({ label, value, onChange, error, clearable = false }: DateFieldProps) {
   const colors = useTheme();
   const hasDate = isValidIsoDate(value);
-  const pickerDate = parseIsoDate(hasDate ? value : todayIso());
-
-  const handleChange = (event: DateTimePickerEvent, date?: Date) => {
-    if (event.type === 'set' && date) onChange(toIsoDate(date));
-  };
-
-  const openAndroidPicker = () =>
-    DateTimePickerAndroid.open({ value: pickerDate, mode: 'date', onChange: handleChange });
+  const [open, setOpen] = useState(false);
 
   return (
     <View style={styles.container}>
@@ -35,19 +30,15 @@ export function DateField({ label, value, onChange, error, clearable = false }: 
           styles.control,
           { backgroundColor: colors.backgroundElement, borderColor: error ? colors.danger : colors.borderSubtle },
         ]}>
-        {Platform.OS === 'ios' && hasDate ? (
-          <DateTimePicker value={pickerDate} mode="date" display="compact" onChange={handleChange} />
-        ) : (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`${label}: ${hasDate ? formatShortDate(value) : 'not set'}`}
-            onPress={Platform.OS === 'android' ? openAndroidPicker : () => onChange(todayIso())}
-            style={styles.valueButton}>
-            <Text style={[styles.value, { color: hasDate ? colors.text : colors.textMuted }]}>
-              {hasDate ? formatShortDate(value) : 'Set date'}
-            </Text>
-          </Pressable>
-        )}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${label}: ${hasDate ? formatShortDate(value) : 'not set'}`}
+          onPress={() => setOpen(true)}
+          style={styles.valueButton}>
+          <Text style={[styles.value, { color: hasDate ? colors.text : colors.textMuted }]}>
+            {hasDate ? formatShortDate(value) : 'Set date'}
+          </Text>
+        </Pressable>
         {clearable && hasDate ? (
           <Pressable accessibilityRole="button" accessibilityLabel={`Clear ${label}`} onPress={() => onChange('')}>
             <Text style={[styles.clear, { color: colors.accent }]}>Clear</Text>
@@ -55,6 +46,16 @@ export function DateField({ label, value, onChange, error, clearable = false }: 
         ) : null}
       </View>
       {error ? <Text style={[styles.error, { color: colors.tones.danger.foreground }]}>{error}</Text> : null}
+      <DateCalendar
+        visible={open}
+        label={label}
+        value={hasDate ? value : ''}
+        onClose={() => setOpen(false)}
+        onSelect={(iso) => {
+          onChange(iso);
+          setOpen(false);
+        }}
+      />
     </View>
   );
 }

@@ -61,7 +61,7 @@ export function CustomiseGroup() {
           onChange={changeMode}
         />
         <Text style={[styles.note, { color: colors.textSecondary }]}>
-          {ACCOUNT_TYPE_DESCRIPTIONS[mode]} Only changes which categories the Assets menu offers; nothing is deleted.
+          {ACCOUNT_TYPE_DESCRIPTIONS[mode]} Nothing already saved is deleted.
         </Text>
       </SettingRow>
       <SettingRow

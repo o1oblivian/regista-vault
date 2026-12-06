@@ -1,20 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { PrimaryButton } from '@/components/primary-button';
 import { RedRule } from '@/components/RedRule';
 import { LABEL_FONT, Spacing, Typography, useTheme } from '@/core/theme';
 import { FormField } from '@/features/assets/form/components/FormField';
-import {
-  ACCOUNTS_AVAILABLE,
-  isAppleSignInAvailable,
-  sendPasswordReset,
-  signIn,
-  signInWithApple,
-  signInWithGoogle,
-  signUp,
-  type AuthResult,
-} from '@/services/authService';
+import { ACCOUNTS_AVAILABLE, sendPasswordReset, signIn, signUp, type AuthResult } from '@/services/authService';
 
 import { hasErrors, isValidEmail, validateSignIn, validateSignUp, type CredentialErrors } from './validate';
 
@@ -59,15 +50,6 @@ export function AuthForm({ mode, onChangeMode, onSuccess, onSkip, skipLabel = 'C
   const [errors, setErrors] = useState<CredentialErrors>({});
   const [message, setMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [appleAvailable, setAppleAvailable] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    void isAppleSignInAvailable().then((available) => active && setAppleAvailable(available));
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const switchMode = () => {
     setErrors({});
@@ -184,26 +166,6 @@ export function AuthForm({ mode, onChangeMode, onSuccess, onSkip, skipLabel = 'C
 
       <PrimaryButton label={copy.submit} onPress={() => void submit()} loading={isSubmitting} />
 
-      {ACCOUNTS_AVAILABLE ? (
-        <View style={styles.social}>
-          <Text style={[styles.or, { color: colors.textMuted }]}>or</Text>
-          {appleAvailable ? (
-            <PrimaryButton
-              label="Continue with Apple"
-              variant="secondary"
-              disabled={isSubmitting}
-              onPress={() => void attempt(signInWithApple)}
-            />
-          ) : null}
-          <PrimaryButton
-            label="Continue with Google"
-            variant="secondary"
-            disabled={isSubmitting}
-            onPress={() => void attempt(signInWithGoogle)}
-          />
-        </View>
-      ) : null}
-
       <View style={styles.links}>
         <Pressable accessibilityRole="button" onPress={switchMode} hitSlop={8}>
           <Text style={[styles.link, { color: colors.textSecondary }]}>
@@ -226,8 +188,6 @@ const styles = StyleSheet.create({
   rule: { marginTop: Spacing.two },
   forgot: { alignSelf: 'flex-end' },
   message: { fontSize: 14, lineHeight: 20 },
-  social: { gap: Spacing.three },
-  or: { ...Typography.serif, fontSize: 16, textAlign: 'center' },
   links: { gap: Spacing.three, alignItems: 'center', paddingTop: Spacing.two },
   link: { fontSize: 14 },
   skip: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.6, textTransform: 'uppercase', paddingVertical: 8 },

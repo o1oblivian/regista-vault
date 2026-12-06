@@ -1,6 +1,6 @@
 import type { CategoryDeck } from '@/features/assets/categories';
 
-/** What the owner uses Regista for. It decides which category deck the Assets menu offers. */
+/** What the owner uses Regista for. It decides the category deck and whether places are household, workplace, or both. */
 export const ACCOUNT_TYPES = ['personal', 'business', 'dual'] as const;
 export type AccountType = (typeof ACCOUNT_TYPES)[number];
 
@@ -13,9 +13,9 @@ export const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
 };
 
 export const ACCOUNT_TYPE_DESCRIPTIONS: Record<AccountType, string> = {
-  personal: 'Luxury, lifestyle and household warranties.',
-  business: 'Equipment, tax record-keeping and operational gear.',
-  dual: 'Full access to both asset ecosystems.',
+  personal: 'Household places, such as home, and the personal categories.',
+  business: 'Workplace places, such as the office, and the business categories.',
+  dual: 'Household and workplace places, and both sets of categories.',
 };
 
 /** A stored value as an account type, or the default when it is missing or unknown. */

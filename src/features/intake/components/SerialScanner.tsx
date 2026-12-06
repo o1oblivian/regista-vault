@@ -1,11 +1,20 @@
-import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
+import { CameraView, useCameraPermissions, type BarcodeScanningResult, type BarcodeType } from 'expo-camera';
 import { useRef } from 'react';
 import { ActivityIndicator, Linking, StyleSheet, Text, View } from 'react-native';
 
 import { PrimaryButton } from '@/components/primary-button';
 import { Radius, Spacing, useTheme } from '@/core/theme';
 
-const BARCODE_TYPES = ['code128', 'code39', 'code93', 'qr', 'ean13', 'ean8', 'upc_a', 'upc_e', 'datamatrix', 'pdf417'] as const;
+const LINEAR_TYPES: BarcodeType[] = ['codabar', 'code128', 'code39', 'code93', 'ean13', 'ean8', 'itf14', 'upc_a', 'upc_e'];
+const QR_TYPES: BarcodeType[] = ['qr'];
+
+export type ScanMode = 'barcode' | 'qr';
+
+function typesFor(mode?: ScanMode): BarcodeType[] {
+  if (mode === 'qr') return QR_TYPES;
+  if (mode === 'barcode') return LINEAR_TYPES;
+  return [...LINEAR_TYPES, ...QR_TYPES, 'aztec', 'datamatrix', 'pdf417'];
+}
 
 interface SerialScannerProps {
   /** Called once with the trimmed barcode text. */
@@ -14,10 +23,12 @@ interface SerialScannerProps {
   onManual: () => void;
   /** What to tell the person to point at. */
   hint?: string;
+  /** Limits the camera to barcodes or to QR codes. Omitted, it reads both. */
+  mode?: ScanMode;
 }
 
-/** Live camera that reads the barcode or QR code on a serial plate. */
-export function SerialScanner({ onScan, onManual, hint = 'Point at the barcode or QR code on the plate' }: SerialScannerProps) {
+/** Live camera that reads a barcode or a QR code. */
+export function SerialScanner({ onScan, onManual, hint = 'Point at the barcode or QR code', mode }: SerialScannerProps) {
   const colors = useTheme();
   const [permission, requestPermission] = useCameraPermissions();
   const hasScanned = useRef(false);
@@ -37,7 +48,7 @@ export function SerialScanner({ onScan, onManual, hint = 'Point at the barcode o
     return (
       <View style={[styles.fill, styles.centered, { backgroundColor: colors.background }]}>
         <Text style={[styles.message, { color: colors.text }]}>
-          Regista needs the camera to read serial barcodes.
+          Regista needs the camera to read barcodes and QR codes.
         </Text>
         <PrimaryButton
           label={permission.canAskAgain ? 'Allow camera' : 'Open Settings'}
@@ -53,11 +64,11 @@ export function SerialScanner({ onScan, onManual, hint = 'Point at the barcode o
       <CameraView
         style={styles.fill}
         facing="back"
-        barcodeScannerSettings={{ barcodeTypes: [...BARCODE_TYPES] }}
+        barcodeScannerSettings={{ barcodeTypes: typesFor(mode) }}
         onBarcodeScanned={handleScan}
       />
       <View style={styles.overlay} pointerEvents="box-none">
-        <View style={[styles.frame, { borderColor: colors.accent }]} />
+        <View style={[mode === 'qr' ? styles.qrFrame : styles.frame, { borderColor: colors.accent }]} />
         <Text style={[styles.hint, { color: colors.onMedia }]}>{hint}</Text>
         <PrimaryButton
           label="Enter manually"
@@ -76,6 +87,7 @@ const styles = StyleSheet.create({
   message: { fontSize: 16, textAlign: 'center' },
   overlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', gap: Spacing.three },
   frame: { width: '78%', height: 140, borderRadius: Radius.card, borderWidth: 2 },
+  qrFrame: { width: '72%', aspectRatio: 1, borderRadius: Radius.card, borderWidth: 2 },
   hint: { fontSize: 14, fontWeight: '600', textAlign: 'center' },
   manual: { position: 'absolute', bottom: Spacing.five },
 });

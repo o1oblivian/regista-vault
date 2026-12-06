@@ -26,10 +26,6 @@ const getApple = optionalModule(
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   () => require('expo-apple-authentication') as typeof import('expo-apple-authentication')
 );
-const getWebBrowser = optionalModule(
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  () => require('expo-web-browser') as typeof import('expo-web-browser')
-);
 
 function failure(error: unknown): AuthResult {
   const message = error instanceof Error ? error.message : String(error);
@@ -114,32 +110,9 @@ export async function signInWithApple(): Promise<AuthResult> {
   }
 }
 
-export async function signInWithGoogle(): Promise<AuthResult> {
-  const supabase = getSupabase();
-  const WebBrowser = getWebBrowser();
-  if (!supabase) return NOT_CONFIGURED;
-  if (!WebBrowser) return { ok: false, message: 'Sign in with Google is not available in this build.' };
-
-  try {
-    const redirectTo = Linking.createURL('auth/callback');
-    const { data, error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo, skipBrowserRedirect: true },
-    });
-    if (error || !data.url) return failure(error ?? new Error('Could not start Google sign in.'));
-
-    const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
-    if (result.type !== 'success') return CANCELLED;
-
-    return await completeAuthLink(result.url);
-  } catch (error) {
-    return failure(error);
-  }
-}
-
 /**
- * Turns the address Supabase sends people back to (Google sign in, the email confirmation link, the password
- * reset link) into a signed-in session. `recovery` is true for a password reset, which then needs a new password.
+ * Turns the address Supabase sends people back to (the email confirmation link, the password reset link)
+ * into a signed-in session. `recovery` is true for a password reset, which then needs a new password.
  */
 export async function completeAuthLink(url: string): Promise<AuthResult & { recovery?: boolean }> {
   const supabase = getSupabase();

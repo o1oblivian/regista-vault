@@ -32,3 +32,74 @@ export function productCodeFromScan(scanned: string): string | null {
   if (DIGITS.test(text)) return text;
   return fromUrl(text);
 }
+
+const MODEL_PARAMS = ['model', 'sku', 'mpn', 'item', 'pn', 'part', 'product'];
+const SERIAL_PARAMS = ['serial', 'serialnumber', 'sn'];
+const BRAND_PARAMS = ['brand', 'make', 'manufacturer'];
+const NOT_A_PRODUCT = /^(WIFI|mailto:|tel:|geo:|MECARD|BEGIN:VCARD)/i;
+/** A label code such as DB351SDANZ: letters and digits, not a sentence. */
+const LABEL_CODE = /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z0-9-]{4,24}$/;
+
+export type ScanReading =
+  | { kind: 'barcode'; code: string }
+  | { kind: 'item'; brand?: string; model?: string; serial?: string; search: string }
+  | { kind: 'link' }
+  | { kind: 'empty' };
+
+function param(url: URL, names: readonly string[]): string | undefined {
+  const wanted = new Set(names);
+  for (const [key, value] of url.searchParams) {
+    const trimmed = value.trim();
+    if (trimmed && wanted.has(key.toLowerCase())) return trimmed;
+  }
+  return undefined;
+}
+
+function modelInPath(url: URL): string | undefined {
+  const segments = url.pathname.split('/').filter(Boolean);
+  for (let i = segments.length - 1; i >= 0; i--) {
+    const segment = decodeURIComponent(segments[i] ?? '');
+    if (LABEL_CODE.test(segment)) return segment;
+  }
+  return undefined;
+}
+
+/**
+ * A barcode scan is a product number. A QR code often is not: it can be a registration link carrying the
+ * model and serial, or the model printed on the plate. Anything else (a bare website, a Wi-Fi code) is a link.
+ */
+export function readScan(scanned: string): ScanReading {
+  const text = scanned.trim();
+  if (!text) return { kind: 'empty' };
+  const code = productCodeFromScan(text);
+  if (code) return { kind: 'barcode', code };
+  if (NOT_A_PRODUCT.test(text)) return { kind: 'link' };
+
+  let url: URL | null = null;
+  try {
+    url = new URL(text);
+  } catch {
+    url = null;
+  }
+
+  if (url && (url.protocol === 'http:' || url.protocol === 'https:')) {
+    const model = param(url, MODEL_PARAMS) ?? modelInPath(url);
+    const serial = param(url, SERIAL_PARAMS);
+    const brand = param(url, BRAND_PARAMS);
+    const search = [brand, model].filter(Boolean).join(' ');
+    if (search || serial) return { kind: 'item', brand, model, serial, search };
+    return { kind: 'link' };
+  }
+
+  if (text.length <= 40 && LABEL_CODE.test(text)) return { kind: 'item', model: text, search: text };
+  return { kind: 'link' };
+}
+
+/** The serial to write into the serial field, or null when the code is a link with no serial in it. */
+export function serialFromScan(scanned: string): string | null {
+  const reading = readScan(scanned);
+  if (reading.kind === 'item' && reading.serial) return reading.serial;
+  if (reading.kind === 'barcode') return reading.code;
+  if (reading.kind === 'item' && reading.model && !scanned.includes('://')) return reading.model;
+  return null;
+}

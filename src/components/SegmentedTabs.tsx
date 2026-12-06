@@ -26,11 +26,11 @@ export function SegmentedTabs<Id extends string>({ options, value, onChange }: S
               if (!isSelected) haptics.select();
               onChange(option.id);
             }}
-            style={[styles.tab, { borderBottomColor: isSelected ? colors.text : colors.border }]}>
+            style={[styles.tab, { borderBottomColor: isSelected ? colors.accent : colors.border }]}>
             <Text
               numberOfLines={1}
               adjustsFontSizeToFit
-              style={[styles.label, { color: isSelected ? colors.text : colors.textMuted }]}>
+              style={[styles.label, { color: isSelected ? colors.accent : colors.textMuted }]}>
               {option.label}
             </Text>
           </Pressable>

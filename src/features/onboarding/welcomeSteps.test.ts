@@ -17,4 +17,12 @@ describe('WELCOME_STEPS', () => {
     const text = WELCOME_STEPS.map((step) => step.body.toLowerCase()).join(' ');
     assert.doesNotMatch(text, /\bsync\b|\bcloud\b|\bbackup\b/);
   });
+
+  it('names the home figure as cost basis from recorded purchase cost', () => {
+    const collection = WELCOME_STEPS.find((step) => step.id === 'collection');
+    assert.ok(collection);
+    assert.match(collection.body, /Cost basis/);
+    assert.match(collection.body, /recorded purchase cost/);
+    assert.match(collection.body, /not a market value/);
+  });
 });

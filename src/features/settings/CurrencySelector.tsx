@@ -38,8 +38,8 @@ export function CurrencySelector() {
             accessibilityState={{ selected: isSelected }}
             onPress={() => choose(option.code)}
             style={[styles.row, { borderTopColor: colors.border }]}>
-            <View style={[styles.radio, { borderColor: isSelected ? colors.text : colors.textMuted }]}>
-              {isSelected ? <View style={[styles.dot, { backgroundColor: colors.text }]} /> : null}
+            <View style={[styles.radio, { borderColor: isSelected ? colors.accent : colors.textMuted }]}>
+              {isSelected ? <View style={[styles.dot, { backgroundColor: colors.accent }]} /> : null}
             </View>
             <Text style={[styles.country, { color: colors.text }]}>{option.country}</Text>
             <Text style={[styles.code, { color: colors.textSecondary }]}>{option.code}</Text>

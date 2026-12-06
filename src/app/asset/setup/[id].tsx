@@ -15,10 +15,11 @@ import {
   scheduleRecurringService,
   updatePurchaseDetails,
 } from '@/db/repositories/intake';
+import { DateField } from '@/features/assets/form/components/DateField';
+import { parseDollars } from '@/features/assets/resale/resale';
 import { attachImageToAsset } from '@/features/vault/attachProof';
 import { formatShortDate } from '@/lib/dates';
 import { haptics } from '@/lib/haptics';
-import { parseDollars } from '@/features/assets/resale/resale';
 import type { Asset } from '@/types/asset';
 
 const PRESETS = [
@@ -86,7 +87,7 @@ function ReceiptDetails({ asset }: { asset: Asset }) {
         Check these against the receipt. Regista does not read the receipt for you.
       </Text>
       <Field label={`Total paid (${currency})`} value={price} onChangeText={(v) => { setPrice(v); setSaved(false); }} keyboardType="decimal-pad" />
-      <Field label="Date of purchase (YYYY-MM-DD)" value={date} onChangeText={(v) => { setDate(v); setSaved(false); }} autoCapitalize="none" />
+      <DateField label="Date of purchase" value={date} onChange={(iso) => { setDate(iso); setSaved(false); }} />
       <Field label="Store" value={store} onChangeText={(v) => { setStore(v); setSaved(false); }} autoCapitalize="words" />
       <PrimaryButton label={saved ? 'Details confirmed' : 'Confirm details'} variant={saved ? 'secondary' : 'primary'} onPress={() => void confirm()} />
     </View>

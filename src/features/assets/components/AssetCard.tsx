@@ -2,18 +2,14 @@ import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AssetPhoto } from '@/components/AssetPhoto';
-import { Card } from '@/components/Card';
-import { RedRule } from '@/components/RedRule';
-import { ToneBadge } from '@/components/ToneBadge';
-import { HEADING_FONT, Radius, Typography, useTheme } from '@/core/theme';
-import { getActiveCurrency, formatMoney } from '@/lib/money';
+import { HEADING_FONT, Spacing, subtleAccent, Typography, useTheme, useThemeScheme } from '@/core/theme';
+import { daysUntil, formatShortDate } from '@/lib/dates';
+import { formatMoney, getActiveCurrency } from '@/lib/money';
 import type { Asset } from '@/types/asset';
 
-import { kindLabel } from '@/features/registry/registry';
 import { STATUS_CAPSULE_LABELS } from '../categories';
-import { WarrantyBadge } from './WarrantyBadge';
-
-const STATUS_TONE = { verified: 'success', partial: 'warning', unverified: 'danger' } as const;
+import { ledgerItemTitle, ledgerMeta } from '../logic/ledgerLine';
+import { describeWarranty } from '../logic/warrantyCountdown';
 
 interface AssetCardProps {
   asset: Asset;
@@ -21,43 +17,41 @@ interface AssetCardProps {
 }
 
 /**
- * One item of the collection, laid out like a product row: a square photo on pale grey, the name in tracked
- * capitals over a short red rule, the kind in italic serif, the price, then proof and warranty as plain text.
- * No box: a single hairline under the row separates it from the next.
+ * One holding: a small photograph, the item, the identifying line, and the cost on a tabular column.
+ * The brand lives on the lower line, with the date and proof. Red is used only when the warranty has already lapsed.
  */
 function AssetCardComponent({ asset, onPress }: AssetCardProps) {
   const colors = useTheme();
+  const scheme = useThemeScheme();
+  const currency = asset.currency || getActiveCurrency();
+  const price = formatMoney(asset.purchasePrice, currency, true);
+  const expired = describeWarranty(daysUntil(asset.warrantyEndDate)).tone === 'danger';
+  const title = ledgerItemTitle(asset.name, asset.brand);
+  const meta = ledgerMeta({
+    brand: asset.brand,
+    modelNumber: asset.modelNumber,
+    title,
+    date: formatShortDate(asset.purchaseDate),
+    status: STATUS_CAPSULE_LABELS[asset.status],
+  });
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={asset.name}
+      accessibilityLabel={`${title}, ${meta}${expired ? ', Warranty expired' : ''}, ${price}`}
       onPress={() => onPress(asset)}
-      style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}>
-      <Card style={styles.card}>
-        <View style={[styles.photoFrame, { backgroundColor: colors.backgroundSelected }]}>
-          <AssetPhoto uri={asset.photoUrl} style={StyleSheet.absoluteFill} />
-        </View>
-
-        <View style={styles.details}>
-          <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>
-            {asset.name}
-          </Text>
-          <RedRule style={styles.rule} />
-          <Text style={[styles.subtitle, { color: colors.textSecondary }]} numberOfLines={1}>
-            {`${kindLabel(asset)} · ${asset.modelNumber}`}
-          </Text>
-
-          <Text style={[styles.price, { color: colors.text }]} numberOfLines={1}>
-            {formatMoney(asset.purchasePrice, asset.currency || getActiveCurrency(), true)}
-          </Text>
-
-          <View style={styles.chips}>
-            <ToneBadge label={STATUS_CAPSULE_LABELS[asset.status]} tone={STATUS_TONE[asset.status]} />
-            <WarrantyBadge warrantyEndDate={asset.warrantyEndDate} />
-          </View>
-        </View>
-      </Card>
+      style={({ pressed }) => [styles.row, { borderTopColor: colors.border, opacity: pressed ? 0.6 : 1 }]}>
+      <AssetPhoto uri={asset.photoUrl} style={[styles.thumb, { backgroundColor: colors.backgroundElement }]} />
+      <View style={styles.names}>
+        <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
+          {title}
+        </Text>
+        <Text style={[styles.meta, { color: subtleAccent(colors.accent, scheme) }]} numberOfLines={1}>
+          {meta}
+          {expired ? <Text style={{ color: colors.danger }}> · Warranty expired</Text> : null}
+        </Text>
+      </View>
+      <Text style={[styles.amount, { color: colors.text }]}>{price}</Text>
     </Pressable>
   );
 }
@@ -65,18 +59,16 @@ function AssetCardComponent({ asset, onPress }: AssetCardProps) {
 export const AssetCard = memo(AssetCardComponent);
 
 const styles = StyleSheet.create({
-  card: { flexDirection: 'row', gap: 16, paddingVertical: 18, paddingHorizontal: 16 },
-  photoFrame: {
-    width: 108,
-    height: 108,
-    borderRadius: Radius.chip,
-    overflow: 'hidden',
-    alignSelf: 'flex-start',
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+    paddingVertical: Spacing.three,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
-  details: { flex: 1, minWidth: 0, gap: 4, paddingVertical: 2 },
-  title: { fontFamily: HEADING_FONT, fontSize: 12, lineHeight: 18, letterSpacing: 1.2, textTransform: 'uppercase' },
-  rule: { marginVertical: 2 },
-  subtitle: { ...Typography.serif, fontSize: 15 },
-  chips: { flexDirection: 'column', alignItems: 'flex-start', gap: 4, marginTop: 4 },
-  price: { fontFamily: HEADING_FONT, ...Typography.tabular, fontSize: 16, letterSpacing: 1, marginTop: 2 },
+  thumb: { width: 44, height: 44 },
+  names: { flex: 1, minWidth: 0, gap: 2 },
+  name: { fontFamily: HEADING_FONT, fontSize: 15, lineHeight: 20 },
+  meta: { fontSize: 12, lineHeight: 16 },
+  amount: { ...Typography.tabular, fontFamily: HEADING_FONT, fontSize: 15, letterSpacing: 0.2 },
 });

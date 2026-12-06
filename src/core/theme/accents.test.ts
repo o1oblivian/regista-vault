@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { ACCENT_IDS, ACCENTS, applyAccent, DEFAULT_ACCENT, isAccentId } from './accents';
+import { ACCENT_IDS, ACCENTS, applyAccent, DEFAULT_ACCENT, isAccentId, subtleAccent } from './accents';
 import { darkPalette, lightPalette } from './palettes';
 
 /** WCAG relative luminance contrast between two #rrggbb colors. */
@@ -51,6 +51,20 @@ describe('accents', () => {
       assert.ok(contrast(ACCENTS[id].dark.color, darkPalette.background) >= 4.5, `${id} on dark canvas`);
       assert.ok(contrast(ACCENTS[id].light.color, lightPalette.background) >= 4.5, `${id} on light canvas`);
     }
+  });
+
+  it('softens every accent into a ledger tint that still clears its canvas', () => {
+    const seen = new Set<string>();
+    for (const id of ACCENT_IDS) {
+      const dark = subtleAccent(ACCENTS[id].dark.color, 'dark');
+      const light = subtleAccent(ACCENTS[id].light.color, 'light');
+      assert.ok(contrast(dark, darkPalette.background) >= 4.5, `${id} ledger tint on dark is ${contrast(dark, darkPalette.background).toFixed(2)}:1`);
+      assert.ok(contrast(light, lightPalette.background) >= 4.5, `${id} ledger tint on light is ${contrast(light, lightPalette.background).toFixed(2)}:1`);
+      assert.notEqual(dark, ACCENTS[id].dark.color);
+      seen.add(dark);
+    }
+    assert.equal(seen.size, ACCENT_IDS.length);
+    assert.notEqual(subtleAccent(ACCENTS.ink.dark.color, 'dark'), '#ffffff');
   });
 
   it('recognises stored ids and rejects anything else', () => {

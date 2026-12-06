@@ -8,9 +8,9 @@ import { Spacing, useTheme } from '@/core/theme';
 import { addMonthsIso } from '@/lib/dates';
 import { useAccountType } from '@/db/hooks';
 import { DEFAULT_ACCOUNT_TYPE, decksFor, type AccountType } from '@/features/account/accountType';
-import { RECORD_CLASSES, type AssetCategory, type NewAssetInput } from '@/types/asset';
-
+import { serialFromScan } from '@/features/catalog/online/scannedCode';
 import { SerialScanModal } from '@/features/intake/components/SerialScanModal';
+import { RECORD_CLASSES, type AssetCategory, type NewAssetInput } from '@/types/asset';
 
 import { RECORD_CLASS_LABELS } from '../../records/recordClass';
 import { SEGMENT_LABELS, findGroup, findType } from '../../registry/registry';
@@ -18,6 +18,7 @@ import { CATEGORY_SHORT_LABELS, categoriesInDeck, deckOf, type CategoryDeck } fr
 import { ChoiceChips } from './components/ChoiceChips';
 import { DateField } from './components/DateField';
 import { FormField } from './components/FormField';
+import { LocationField } from './components/LocationField';
 import { FormProofMeter } from './components/FormProofMeter';
 import { PhotoField } from './components/PhotoField';
 import { ReceiptField } from './components/ReceiptField';
@@ -102,7 +103,13 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, onSubmit }:
         )}
         <FormField label={`Price paid (${values.currency})`} value={values.purchasePrice} onChangeText={(t) => setValue('purchasePrice', t)} error={errors.purchasePrice} keyboardType="decimal-pad" placeholder="1799" />
         <DateField label="Purchase date" value={values.purchaseDate} onChange={(d) => setValue('purchaseDate', d)} error={errors.purchaseDate} />
-        <FormField label="Where is it kept?" value={values.location} onChangeText={(t) => setValue('location', t)} error={errors.location} placeholder="Main Kitchen, Office Rack, Safe" />
+        <LocationField
+          accountType={accountType ?? DEFAULT_ACCOUNT_TYPE}
+          currency={values.currency}
+          value={values.location}
+          onChange={(place) => setValue('location', place)}
+          error={errors.location}
+        />
 
         <View style={styles.more}>
           {showReceipt ? (
@@ -123,7 +130,7 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, onSubmit }:
             <FormField label="Brand" value={values.brand} onChangeText={(t) => setValue('brand', t)} placeholder="LG" />
             <FormField label="Model number" value={values.modelNumber} onChangeText={(t) => setValue('modelNumber', t)} autoCapitalize="characters" placeholder="OLED65C3PUA" />
             <FormField label="Serial number" value={values.serialNumber} onChangeText={(t) => setValue('serialNumber', t)} autoCapitalize="characters" autoCorrect={false} />
-            <PrimaryButton label="Scan serial barcode" variant="secondary" onPress={() => setIsScanning(true)} />
+            <PrimaryButton label="Scan barcode or QR" variant="secondary" onPress={() => setIsScanning(true)} />
           </Disclosure>
 
           <Disclosure title="Warranty" summary={warrantySummary(values)} forceOpen={errors.warrantyEndDate !== undefined}>
@@ -176,8 +183,9 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, onSubmit }:
       <SerialScanModal
         visible={isScanning}
         onClose={() => setIsScanning(false)}
-        onScan={(serialNumber) => {
-          setValue('serialNumber', serialNumber);
+        onScan={(raw) => {
+          const serial = serialFromScan(raw);
+          if (serial) setValue('serialNumber', serial);
           setIsScanning(false);
         }}
       />

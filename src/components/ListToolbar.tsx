@@ -90,8 +90,8 @@ function ModeButton({
         haptics.select();
         onPress();
       }}
-      style={[styles.mode, { borderBottomColor: isActive ? colors.text : 'transparent' }]}>
-      <SymbolView name={symbol} tintColor={isActive ? colors.text : colors.textMuted} size={22} />
+      style={[styles.mode, { borderBottomColor: isActive ? colors.accent : 'transparent' }]}>
+      <SymbolView name={symbol} tintColor={isActive ? colors.accent : colors.textMuted} size={22} />
     </Pressable>
   );
 }

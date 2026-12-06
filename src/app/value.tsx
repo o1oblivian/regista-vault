@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { Stack, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -8,7 +7,8 @@ import { PrimaryButton } from '@/components/primary-button';
 import { ThemedView } from '@/components/themed-view';
 import { LABEL_FONT, Spacing, Typography, useTheme } from '@/core/theme';
 import { useActiveCurrency, useAssets } from '@/db/hooks';
-import { formatMoney } from '@/lib/money';
+import { AssetCard } from '@/features/assets/components/AssetCard';
+import { CostBasisTotal } from '@/features/assets/components/CostBasisTotal';
 import type { Asset } from '@/types/asset';
 
 type Order = 'high' | 'low' | 'new' | 'name';
@@ -43,7 +43,7 @@ function SortIcon({ color }: { color: string }) {
     </Svg>
   );
 }
-/** Every item with what it cost, so the total on the portfolio can be traced line by line. */
+/** Every holding at its recorded purchase cost, so the cost basis can be traced line by line. */
 export default function ValueScreen() {
   const colors = useTheme();
   const router = useRouter();
@@ -84,45 +84,25 @@ export default function ValueScreen() {
         showsVerticalScrollIndicator={false}
         ListHeaderComponent={
           <View style={styles.header}>
-            <Text style={[styles.label, { color: colors.textMuted }]}>TOTAL AT PURCHASE COST</Text>
-            <Text style={[styles.total, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit>
-              {formatMoney(total, currency)}
-            </Text>
+            <Text style={[styles.label, { color: colors.textSecondary }]}>Cost basis</Text>
+            <CostBasisTotal
+              value={total}
+              currency={currency}
+              valueStyle={[styles.total, { color: colors.text }]}
+              codeStyle={[styles.currency, { color: colors.textSecondary }]}
+            />
+            <Text style={[styles.basis, { color: colors.textMuted }]}>Based on recorded purchase cost</Text>
             <Text style={[styles.count, { color: colors.textSecondary }]}>
-              {sorted.length} {sorted.length === 1 ? 'item' : 'items'}
+              {sorted.length} {sorted.length === 1 ? 'holding' : 'holdings'}
             </Text>
+            <View style={styles.columns}>
+              <Text style={[styles.column, { color: colors.textMuted }]}>Holding</Text>
+              <Text style={[styles.column, { color: colors.textMuted }]}>Cost</Text>
+            </View>
           </View>
         }
         ListEmptyComponent={<Text style={[styles.empty, { color: colors.textSecondary }]}>No items yet.</Text>}
-        renderItem={({ item, index }) => (
-          <Pressable
-            onPress={() => open(item)}
-            accessibilityRole="button"
-            accessibilityLabel={`${item.name}, ${formatMoney(item.purchasePrice, item.currency)}`}
-            style={({ pressed }) => [styles.row, { borderTopColor: colors.border }, pressed && { opacity: 0.6 }]}>
-            <Text style={[styles.rank, { color: colors.brand }]}>{String(index + 1).padStart(2, '0')}</Text>
-            {item.photoUrl ? (
-              <Image
-                source={{ uri: item.photoUrl }}
-                style={[styles.thumb, { backgroundColor: colors.backgroundElement }]}
-                contentFit="cover"
-              />
-            ) : (
-              <View style={[styles.thumb, { backgroundColor: colors.backgroundElement }]} />
-            )}
-            <View style={styles.names}>
-              <Text style={[styles.name, { color: colors.text }]} numberOfLines={2}>
-                {item.name}
-              </Text>
-              {item.brand ? (
-                <Text style={[styles.brand, { color: colors.textSecondary }]} numberOfLines={1}>
-                  {item.brand}
-                </Text>
-              ) : null}
-            </View>
-            <Text style={[styles.amount, { color: colors.text }]}>{formatMoney(item.purchasePrice, item.currency)}</Text>
-          </Pressable>
-        )}
+        renderItem={({ item }) => <AssetCard asset={item} onPress={open} />}
       />
       <Modal visible={isSortOpen} animationType="slide" transparent onRequestClose={() => setIsSortOpen(false)}>
         <View style={styles.backdrop}>
@@ -173,10 +153,19 @@ export default function ValueScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { padding: Spacing.three, paddingBottom: Spacing.six },
-  header: { gap: 6, paddingBottom: Spacing.three },
-  label: { ...Typography.micro },
-  total: { ...Typography.display, fontSize: 36, lineHeight: 46 },
-  count: { fontSize: 14 },
+  header: { gap: Spacing.one, paddingBottom: Spacing.three },
+  label: { ...Typography.serif, fontSize: 17 },
+  total: { ...Typography.display, fontSize: 36, lineHeight: 44 },
+  currency: { ...Typography.heading, fontSize: 14, letterSpacing: 1 },
+  basis: { fontSize: 13, lineHeight: 18 },
+  count: { fontSize: 13, lineHeight: 18 },
+  columns: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: Spacing.three,
+    paddingBottom: Spacing.two,
+  },
+  column: { ...Typography.micro },
   sortButton: { paddingHorizontal: Spacing.two + 2, paddingVertical: Spacing.two },
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
   backdropTap: { flex: 1 },
@@ -193,12 +182,6 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   optionText: { fontSize: 17 },
-  sheetFoot: { paddingHorizontal: Spacing.three, paddingTop: Spacing.three, marginTop: Spacing.three, borderTopWidth: StyleSheet.hairlineWidth },  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderTopWidth: StyleSheet.hairlineWidth },
-  rank: { width: 24, fontSize: 12, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  thumb: { width: 48, height: 48 },
-  names: { flex: 1, gap: 2 },
-  name: { fontSize: 15, fontWeight: '600', lineHeight: 20 },
-  brand: { fontSize: 13 },
-  amount: { fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  sheetFoot: { paddingHorizontal: Spacing.three, paddingTop: Spacing.three, marginTop: Spacing.three, borderTopWidth: StyleSheet.hairlineWidth },
   empty: { textAlign: 'center', paddingVertical: Spacing.five },
 });

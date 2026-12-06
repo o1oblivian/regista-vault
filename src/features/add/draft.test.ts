@@ -35,7 +35,7 @@ describe('applyDraft', () => {
     const values = applyDraft(emptyFormValues(), draftFromProduct(PRODUCT));
     assert.equal(values.brand, 'Sonos');
     assert.equal(values.category, 'audio');
-    assert.equal(values.location, 'Living Room');
+    assert.equal(values.location, 'Living room');
     assert.equal(values.photoUri, 'https://images.example.com/era300.jpg');
     assert.notEqual(values.maintenanceIntervalDays, '');
   });
@@ -44,7 +44,7 @@ describe('applyDraft', () => {
     const base = emptyFormValues();
     const values = applyDraft(base, {});
     assert.deepEqual({ ...values, location: '' }, base);
-    assert.equal(values.location, 'Office');
+    assert.equal(values.location, 'Home');
   });
 
   it('ignores a category or number it does not recognise', () => {

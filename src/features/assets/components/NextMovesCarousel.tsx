@@ -4,24 +4,29 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
 
-import { Radius, Spacing, Typography, useTheme } from '@/core/theme';
+import { HEADING_FONT, Radius, Spacing, Typography, useTheme } from '@/core/theme';
 import { haptics } from '@/lib/haptics';
 
 import type { NextMove } from '../logic/nextBestMove';
 import { describeNextMove, type NextMoveTarget } from '../logic/nextMoveCopy';
 
-const GAP = 10;
+const GAP = 8;
 /** How much of the next card shows at the edge, so it is obvious the row slides. */
-const PEEK = 28;
+const PEEK = 24;
 
 function open(target: NextMoveTarget) {
   if (target.to === 'add') router.push('/add');
   else router.push({ pathname: '/asset/[id]', params: { id: target.assetId } });
 }
 
+const PROMPT_SURFACE = '#111113';
+const PROMPT_INK = '#F4F4F5';
+const PROMPT_SOFT = '#A1A1AA';
+const PROMPT_LINE = 'rgba(255,255,255,0.14)';
+
 /**
- * What is worth doing now, as a row of slim cards that slide sideways: the most urgent first, the rest a swipe
- * away. Urgent and suggested moves sit on the accent colour; "all in order" is a quiet outlined card.
+ * What is worth doing now, as a row of dark cards with a hairline.
+ * Only an overdue service, a service due today, or a warranty inside a week takes a red mark.
  */
 export function NextMovesCarousel({ moves }: { moves: readonly NextMove[] }) {
   const colors = useTheme();
@@ -81,11 +86,9 @@ function moveKey(move: NextMove, index: number): string {
 function MoveCard({ move, width }: { move: NextMove; width: number }) {
   const colors = useTheme();
   const copy = describeNextMove(move);
-  const isQuiet = copy.emphasis === 'calm';
-
-  const ink = isQuiet ? colors.text : colors.onBrand;
-  const soft = isQuiet ? colors.textSecondary : colors.onBrand;
+  const isUrgent = copy.emphasis === 'urgent';
   const action = copy.action;
+  const line = isUrgent ? colors.danger : PROMPT_LINE;
 
   return (
     <Pressable
@@ -100,26 +103,29 @@ function MoveCard({ move, width }: { move: NextMove; width: number }) {
         styles.card,
         {
           width,
-          backgroundColor: isQuiet ? 'transparent' : colors.accent,
-          borderColor: isQuiet ? colors.border : colors.accent,
+          backgroundColor: PROMPT_SURFACE,
+          borderColor: PROMPT_LINE,
+          borderLeftColor: isUrgent ? colors.danger : PROMPT_LINE,
           opacity: pressed ? 0.88 : 1,
         },
       ]}>
       <View style={styles.top}>
-        <Text style={[styles.eyebrow, { color: soft, opacity: isQuiet ? 1 : 0.72 }]} numberOfLines={1}>
-          {copy.label}
-        </Text>
+        <View style={[styles.badge, { borderColor: line }]}>
+          <Text style={[styles.eyebrow, { color: isUrgent ? colors.danger : PROMPT_SOFT }]} numberOfLines={1}>
+            {copy.label}
+          </Text>
+        </View>
         {action ? (
           <View style={styles.action}>
-            <Text style={[styles.actionLabel, { color: ink }]}>{action.label}</Text>
-            <SymbolView name={{ ios: 'arrow.right', android: 'arrow_forward' }} tintColor={ink} size={12} />
+            <Text style={[styles.actionLabel, { color: PROMPT_INK }]}>{action.label}</Text>
+            <SymbolView name={{ ios: 'arrow.right', android: 'arrow_forward' }} tintColor={PROMPT_INK} size={12} />
           </View>
         ) : null}
       </View>
-      <Text style={[styles.title, { color: ink }]} numberOfLines={2}>
+      <Text style={[styles.title, { color: PROMPT_INK }]} numberOfLines={2}>
         {copy.title}
       </Text>
-      <Text style={[styles.body, { color: soft, opacity: isQuiet ? 1 : 0.82 }]} numberOfLines={2}>
+      <Text style={[styles.body, { color: PROMPT_SOFT }]} numberOfLines={2}>
         {copy.body}
       </Text>
     </Pressable>
@@ -127,22 +133,28 @@ function MoveCard({ move, width }: { move: NextMove; width: number }) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: 10 },
+  wrap: { gap: Spacing.two },
   row: { paddingHorizontal: Spacing.three, gap: GAP },
   card: {
-    minHeight: 112,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    gap: 6,
+    minHeight: 108,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.three,
+    gap: Spacing.two,
     borderRadius: Radius.panel,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  eyebrow: { ...Typography.micro, flexShrink: 1 },
-  action: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  badge: {
+    flexShrink: 1,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
+  eyebrow: { ...Typography.micro, fontSize: 10, flexShrink: 1 },
+  action: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   actionLabel: { ...Typography.label, fontSize: 10 },
-  title: { ...Typography.display, fontSize: 15, lineHeight: 21 },
-  body: { fontSize: 12.5, lineHeight: 17 },
-  dots: { flexDirection: 'row', alignSelf: 'center', alignItems: 'center', gap: 4 },
-  dot: { height: 2 },
+  title: { fontFamily: HEADING_FONT, fontSize: 15, lineHeight: 20 },
+  body: { fontSize: 13, lineHeight: 18 },
+  dots: { flexDirection: 'row', alignSelf: 'center', alignItems: 'center', gap: Spacing.one },
+  dot: { height: 1 },
 });

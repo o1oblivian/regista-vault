@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RedRule } from '@/components/RedRule';
 import { SegmentedTabs } from '@/components/SegmentedTabs';
-import { DISPLAY_FONT, SIGNAL_RED, Spacing, useTheme } from '@/core/theme';
+import { DISPLAY_FONT, Spacing, useTheme } from '@/core/theme';
 import { decksFor, type AccountType } from '@/features/account/accountType';
 import type { AssetCategory } from '@/types/asset';
 
@@ -43,7 +43,7 @@ function Row({ label, count, icon, isSelected, onPress }: RowProps) {
         styles.row,
         { borderBottomColor: colors.border, backgroundColor: pressed || isSelected ? colors.backgroundSelected : 'transparent' },
       ]}>
-      {isSelected ? <View style={[styles.marker, { backgroundColor: SIGNAL_RED }]} /> : null}
+      {isSelected ? <View style={[styles.marker, { backgroundColor: colors.accent }]} /> : null}
       <View style={[styles.iconBox, { borderColor: colors.border }]}>
         <SymbolView name={icon} tintColor={colors.text} size={20} />
       </View>

@@ -9,8 +9,8 @@ export interface NextMoveCopy {
   body: string;
   /** Null when there is nothing to do. */
   action: { label: string; target: NextMoveTarget } | null;
-  /** Visual weight: `urgent` and `suggest` use the accent card, `calm` a quiet one. */
-  emphasis: 'urgent' | 'suggest' | 'calm';
+  /** `urgent` is overdue or due within a week. Everything else stays a quiet prompt. */
+  emphasis: 'urgent' | 'calm';
 }
 
 function inDays(days: number): string {
@@ -27,7 +27,7 @@ export function describeNextMove(move: NextMove): NextMoveCopy {
         title: 'Add your first piece',
         body: 'Photograph a receipt or scan a serial number. Regista builds the passport around it.',
         action: { label: 'Add an item', target: { to: 'add' } },
-        emphasis: 'suggest',
+        emphasis: 'calm',
       };
 
     case 'service': {
@@ -41,7 +41,7 @@ export function describeNextMove(move: NextMove): NextMoveCopy {
         title: `${item.assetName}: ${item.title}`,
         body: `${timing} Mark it done from the item once it is looked after.`,
         action: { label: 'Open item', target: { to: 'asset', assetId: item.assetId } },
-        emphasis: 'urgent',
+        emphasis: daysUntilDue <= 0 ? 'urgent' : 'calm',
       };
     }
 
@@ -51,7 +51,7 @@ export function describeNextMove(move: NextMove): NextMoveCopy {
         title: `${move.asset.name}'s warranty ends ${inDays(move.daysRemaining)}`,
         body: 'Check it over now. Anything wrong is far easier to claim while it is still covered.',
         action: { label: 'Review item', target: { to: 'asset', assetId: move.asset.id } },
-        emphasis: 'urgent',
+        emphasis: move.daysRemaining <= 7 ? 'urgent' : 'calm',
       };
 
     case 'proof':
@@ -60,7 +60,7 @@ export function describeNextMove(move: NextMove): NextMoveCopy {
         title: `${move.asset.name}: ${move.step.label.toLowerCase()}`,
         body: `${move.step.hint} Its record is ${move.score} of 100 so far.`,
         action: { label: 'Open item', target: { to: 'asset', assetId: move.asset.id } },
-        emphasis: 'suggest',
+        emphasis: 'calm',
       };
 
     case 'done':

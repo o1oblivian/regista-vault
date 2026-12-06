@@ -17,7 +17,7 @@ export function RootStack() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="add" options={{ ...MODAL_WITH_HEADER, title: 'Add' }} />
-      <Stack.Screen name="value" options={{ ...MODAL_WITH_HEADER, title: 'Collection value' }} />
+      <Stack.Screen name="value" options={{ ...MODAL_WITH_HEADER, title: 'Cost basis' }} />
       <Stack.Screen name="bin" options={{ ...MODAL_WITH_HEADER, title: 'Bin' }} />
       <Stack.Screen name="account" options={{ ...MODAL_WITH_HEADER, title: 'Account' }} />
       <Stack.Screen name="new-password" options={{ ...MODAL_WITH_HEADER, title: 'New password' }} />
@@ -40,6 +40,7 @@ export function RootStack() {
       <Stack.Screen name="maintenance/complete/[id]" options={{ ...MODAL_WITH_HEADER, title: 'Complete service' }} />
       <Stack.Screen name="document/new" options={{ ...MODAL_WITH_HEADER, title: 'Add document' }} />
       <Stack.Screen name="verify" options={{ ...MODAL_WITH_HEADER, title: 'Verify dossier' }} />
+      <Stack.Screen name="terms" options={{ ...MODAL_WITH_HEADER, title: 'Terms of use' }} />
       <Stack.Screen name="document/[id]" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
     </Stack>
   );

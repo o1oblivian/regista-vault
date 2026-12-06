@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Svg, { Rect } from 'react-native-svg';
 
 import type { ViewMode } from '@/components/ListToolbar';
-import { LABEL_FONT, SERIF_FONT, SIGNAL_RED, useTheme } from '@/core/theme';
+import { LABEL_FONT, SERIF_FONT, useTheme } from '@/core/theme';
 import { haptics } from '@/lib/haptics';
 
 const BAR_HEIGHT = 56;
@@ -87,7 +87,7 @@ export function CollectionToolbar({
         }}
         style={[styles.cell, styles.divider, frame]}>
         <SymbolView name={{ ios: 'line.3.horizontal', android: 'menu' }} tintColor={colors.text} size={24} />
-        {isFiltering ? <View style={[styles.dot, { backgroundColor: SIGNAL_RED }]} /> : null}
+        {isFiltering ? <View style={[styles.dot, { backgroundColor: colors.accent }]} /> : null}
       </Pressable>
       <Pressable
         accessibilityRole="button"
@@ -145,7 +145,7 @@ function ModeButton({
         onPress();
       }}
       style={[styles.cell, withDivider && styles.dividerLeft, { borderColor: colors.border }]}>
-      <ViewIcon shape={shape} color={isActive ? colors.text : colors.textMuted} />
+      <ViewIcon shape={shape} color={isActive ? colors.accent : colors.textMuted} />
     </Pressable>
   );
 }
@@ -173,8 +173,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'stretch',
     height: BAR_HEIGHT,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   cell: { width: CELL, alignItems: 'center', justifyContent: 'center' },
   divider: { borderRightWidth: StyleSheet.hairlineWidth },

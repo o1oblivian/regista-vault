@@ -162,7 +162,7 @@ export function WelcomeOverlay() {
                 <RedRule />
                 <AccountTypeSelector value={accountType} onChange={setAccountTypeChoice} />
                 <Text style={[styles.modeNote, { color: colors.textMuted }]}>
-                  You can change this any time in Settings.
+                  Personal offers household places. Business offers workplace places. Both offers each list. This does not decide what you can claim as GST or sales tax. You can change this any time in Settings.
                 </Text>
               </View>
               <PrimaryButton label="Continue" onPress={() => void chooseMode()} />

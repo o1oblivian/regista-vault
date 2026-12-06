@@ -9,7 +9,7 @@ interface CategoryPillProps {
   onPress: () => void;
 }
 
-/** One filter. No chip: tracked uppercase text, black with a short black underline when selected, grey otherwise. */
+/** One filter. Tracked uppercase text, the chosen accent with a short underline when selected. */
 export function CategoryPill({ label, isSelected, onPress }: CategoryPillProps) {
   const colors = useTheme();
 
@@ -21,12 +21,12 @@ export function CategoryPill({ label, isSelected, onPress }: CategoryPillProps) 
         haptics.select();
         onPress();
       }}
-      style={[styles.pill, { borderBottomColor: isSelected ? colors.text : 'transparent' }]}>
+      style={[styles.pill, { borderBottomColor: isSelected ? colors.accent : 'transparent' }]}>
       {({ pressed }) => (
         <Text
           style={[
             styles.label,
-            { color: isSelected || pressed ? colors.text : colors.textMuted },
+            { color: isSelected || pressed ? colors.accent : colors.textMuted },
           ]}>
           {label}
         </Text>

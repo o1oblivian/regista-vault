@@ -12,7 +12,7 @@ export const WELCOME_STEPS: readonly WelcomeStep[] = [
   {
     id: 'collection',
     title: 'Everything you own, in one place',
-    body: 'Add a piece with its photo, what you paid and where you keep it. The total on the home screen is those prices added up, shown in your currency.',
+    body: 'Add a piece with its photo, what you paid and where you keep it. Cost basis on the home screen is those prices added up, based on recorded purchase cost, in your currency. It is the cost you recorded, not a market value.',
   },
   {
     id: 'proof',

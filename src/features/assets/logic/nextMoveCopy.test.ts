@@ -22,6 +22,8 @@ describe('describeNextMove', () => {
     const copy = describeNextMove({ kind: 'service', item, daysUntilDue: -3 });
     assert.equal(copy.title, 'Boiler: Annual service');
     assert.equal(copy.label, 'OVERDUE');
+    assert.equal(copy.emphasis, 'urgent');
+    assert.equal(describeNextMove({ kind: 'service', item, daysUntilDue: 5 }).emphasis, 'calm');
     assert.deepEqual(copy.action?.target, { to: 'asset', assetId: 'a1' });
   });
 
@@ -30,6 +32,7 @@ describe('describeNextMove', () => {
     const copy = describeNextMove({ kind: 'warranty', asset, daysRemaining: 0 });
     assert.equal(copy.title, "Sony TV's warranty ends today");
     assert.equal(copy.emphasis, 'urgent');
+    assert.equal(describeNextMove({ kind: 'warranty', asset, daysRemaining: 20 }).emphasis, 'calm');
   });
 
   it('turns a missing proof item into a concrete step with the score', () => {

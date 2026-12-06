@@ -5,17 +5,19 @@ import { HeaderTextButton } from '@/components/HeaderTextButton';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/core/theme';
 
-import { SerialScanner } from './SerialScanner';
+import { SerialScanner, type ScanMode } from './SerialScanner';
 
 interface SerialScanModalProps {
   visible: boolean;
   onScan: (serialNumber: string) => void;
   onClose: () => void;
   hint?: string;
+  /** Limits the camera to barcodes or to QR codes. Omitted, it reads both. */
+  mode?: ScanMode;
 }
 
 /** Full-screen serial scanner that returns the barcode to the form without leaving it. */
-export function SerialScanModal({ visible, onScan, onClose, hint }: SerialScanModalProps) {
+export function SerialScanModal({ visible, onScan, onClose, hint, mode }: SerialScanModalProps) {
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
       <ThemedView style={styles.fill}>
@@ -24,7 +26,7 @@ export function SerialScanModal({ visible, onScan, onClose, hint }: SerialScanMo
             <HeaderTextButton label="Cancel" onPress={onClose} />
           </View>
           {/* Mounted only while visible so the camera is released as soon as the modal closes. */}
-          {visible ? <SerialScanner onScan={onScan} onManual={onClose} hint={hint} /> : null}
+          {visible ? <SerialScanner onScan={onScan} onManual={onClose} hint={hint} mode={mode} /> : null}
         </SafeAreaView>
       </ThemedView>
     </Modal>

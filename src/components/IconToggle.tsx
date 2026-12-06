@@ -29,9 +29,9 @@ export function IconToggle<Id extends string>({ options, value, onChange }: Icon
               if (!isSelected) haptics.select();
               onChange(option.id);
             }}
-            style={[styles.item, { borderBottomColor: isSelected ? colors.text : colors.border }]}>
-            <SymbolView name={option.symbol} tintColor={isSelected ? colors.text : colors.textMuted} size={22} />
-            <Text style={[styles.label, { color: isSelected ? colors.text : colors.textMuted }]}>{option.label}</Text>
+            style={[styles.item, { borderBottomColor: isSelected ? colors.accent : colors.border }]}>
+            <SymbolView name={option.symbol} tintColor={isSelected ? colors.accent : colors.textMuted} size={22} />
+            <Text style={[styles.label, { color: isSelected ? colors.accent : colors.textMuted }]}>{option.label}</Text>
           </Pressable>
         );
       })}

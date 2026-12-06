@@ -30,6 +30,8 @@ export type GuidedParams = AddDraft & {
   barcode?: string;
   /** One line saying who gives the warranty, when the manufacturer's term is known. */
   warrantyNote?: string;
+  /** Read from a QR code on the plate, and written onto the item when it is saved. */
+  serialNumber?: string;
 };
 
 const STEPS = ['Product', 'Receipt', 'Warranty', 'Reminders'] as const;

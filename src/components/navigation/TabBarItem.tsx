@@ -15,7 +15,7 @@ interface TabBarItemProps {
   onLongPress: () => void;
 }
 
-/** One tab: an icon over a tracked capital label. The active tab is full-strength with a black bar above it. */
+/** One tab: an icon over a tracked capital label. The active tab takes the chosen accent. */
 export function TabBarItem({
   label,
   accessibilityLabel,
@@ -25,7 +25,7 @@ export function TabBarItem({
   onLongPress,
 }: TabBarItemProps) {
   const colors = useTheme();
-  const tint = isFocused ? colors.text : colors.textMuted;
+  const tint = isFocused ? colors.accent : colors.textMuted;
 
   return (
     <Pressable
@@ -38,7 +38,7 @@ export function TabBarItem({
       }}
       onLongPress={onLongPress}
       style={styles.item}>
-      <View style={[styles.indicator, { backgroundColor: isFocused ? colors.text : 'transparent' }]} />
+      <View style={[styles.indicator, { backgroundColor: isFocused ? colors.accent : 'transparent' }]} />
       {renderIcon(tint)}
       <Text style={[styles.label, { color: tint }]} numberOfLines={1}>
         {label}

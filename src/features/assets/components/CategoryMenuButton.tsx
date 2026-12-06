@@ -1,11 +1,11 @@
 import { SymbolView } from 'expo-symbols';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { SIGNAL_RED, useTheme } from '@/core/theme';
+import { useTheme } from '@/core/theme';
 
 interface CategoryMenuButtonProps {
   onPress: () => void;
-  /** A category is selected: the button wears a small red mark. */
+  /** A category is selected: the button wears a small mark in the chosen accent. */
   isFiltering: boolean;
 }
 
@@ -19,7 +19,7 @@ export function CategoryMenuButton({ onPress, isFiltering }: CategoryMenuButtonP
       onPress={onPress}
       style={[styles.button, { borderColor: colors.border }]}>
       <SymbolView name={{ ios: 'line.3.horizontal', android: 'menu' }} tintColor={colors.text} size={22} />
-      {isFiltering ? <View style={[styles.dot, { backgroundColor: SIGNAL_RED }]} /> : null}
+      {isFiltering ? <View style={[styles.dot, { backgroundColor: colors.accent }]} /> : null}
     </Pressable>
   );
 }

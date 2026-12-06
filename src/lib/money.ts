@@ -62,6 +62,17 @@ export function formatMoney(amount: number, currency: string = activeCurrency, s
   return getFormatter(currency, showCents ? 2 : 0).format(amount);
 }
 
+/** A short axis label, for example `296000` AUD -> "$296K". Uses the currency's own symbol. */
+export function formatCompactMoney(amount: number, currency: string = activeCurrency): string {
+  const locale = CURRENCY_OPTIONS.find((option) => option.code === currency)?.locale ?? 'en-AU';
+  return new Intl.NumberFormat(locale, {
+    style: 'currency',
+    currency,
+    notation: 'compact',
+    maximumFractionDigits: Math.abs(amount) >= 1_000_000 ? 1 : 0,
+  }).format(amount);
+}
+
 /** US dollars as on a price tag: 6.99 -> "$6.99". The en-US locale keeps a plain $ symbol (en-AU would print US$). */
 export function formatUsd(amount: number): string {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount);

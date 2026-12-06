@@ -1,0 +1,62 @@
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { LABEL_FONT, useTheme } from '@/core/theme';
+import type { AccountType } from '@/features/account/accountType';
+
+import { ChoiceChips } from './ChoiceChips';
+import { locationInfo, locationOptions, selectedPlace } from '../locationPlaces';
+
+/**
+ * Where the item is kept, chosen from a short list. A personal account sees household places.
+ * A business account sees workplace places. The info button explains the tax name for the currency
+ * and that Regista does not decide a claim.
+ */
+export function LocationField({
+  accountType,
+  currency,
+  value,
+  onChange,
+  error,
+}: {
+  accountType: AccountType;
+  currency: string;
+  value: string;
+  onChange: (place: string) => void;
+  error?: string;
+}) {
+  const colors = useTheme();
+  const options = locationOptions(accountType, value);
+  const selected = selectedPlace(accountType, value);
+
+  const showInfo = () => {
+    const info = locationInfo(accountType, currency);
+    Alert.alert(info.title, info.message);
+  };
+
+  return (
+    <View style={styles.block}>
+      <View style={styles.labelRow}>
+        <Text style={[styles.label, { color: colors.textSecondary }]}>Where is it kept?</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="About where it is kept"
+          hitSlop={10}
+          onPress={showInfo}
+          style={[styles.info, { borderColor: colors.textSecondary }]}>
+          <Text style={[styles.infoMark, { color: colors.textSecondary }]}>i</Text>
+        </Pressable>
+      </View>
+      <ChoiceChips options={options} selected={selected} onSelect={onChange} />
+      {error ? <Text style={[styles.error, { color: colors.tones.danger.foreground }]}>{error}</Text> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  block: { gap: 4 },
+  labelRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  label: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.6, textTransform: 'uppercase' },
+  info: { width: 16, height: 16, borderRadius: 8, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
+  infoMark: { fontFamily: LABEL_FONT, fontSize: 10, lineHeight: 12 },
+  error: { fontSize: 13, lineHeight: 18 },
+});

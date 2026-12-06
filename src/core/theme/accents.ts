@@ -79,6 +79,31 @@ export function isAccentId(value: string | null | undefined): value is AccentId 
   return ACCENT_IDS.some((id) => id === value);
 }
 
+function hexChannel(hex: string, offset: number): number {
+  return parseInt(hex.slice(offset, offset + 2), 16);
+}
+
+/** `weight` is how much of `source` to keep. The rest comes from `target`. */
+export function mixHex(source: string, target: string, weight: number): string {
+  const channels = [1, 3, 5].map((offset) => {
+    const mixed = hexChannel(source, offset) * weight + hexChannel(target, offset) * (1 - weight);
+    return Math.max(0, Math.min(255, Math.round(mixed)))
+      .toString(16)
+      .padStart(2, '0');
+  });
+  return `#${channels.join('')}`;
+}
+
+/**
+ * The accent, pulled toward a quiet neutral. Used for the ledger's lower line so the hue shows
+ * without matching the white or black title.
+ */
+export function subtleAccent(color: string, scheme: ThemeScheme): string {
+  const quiet = scheme === 'dark' ? '#8E8E8E' : '#4E4E4E';
+  const weight = scheme === 'dark' ? 0.58 : 0.78;
+  return mixHex(color, quiet, weight);
+}
+
 /** The palette with the chosen accent swapped in. The default accent returns the palette untouched. */
 export function applyAccent(palette: ThemePalette, scheme: ThemeScheme, accent: AccentId): ThemePalette {
   if (accent === DEFAULT_ACCENT) return palette;

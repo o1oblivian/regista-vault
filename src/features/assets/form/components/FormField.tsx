@@ -11,7 +11,7 @@ interface FormFieldProps extends Omit<TextInputProps, 'style' | 'value' | 'onCha
   error?: string;
 }
 
-/** Labelled text input drawn as a single underline (black while focused) with an inline validation message. */
+/** Labelled text input drawn as a single underline (the chosen accent while focused) with an inline validation message. */
 export function FormField({
   label,
   value,
@@ -27,12 +27,12 @@ export function FormField({
   const [isFocused, setIsFocused] = useState(false);
   const [isHidden, setIsHidden] = useState(true);
 
-  const borderColor = error ? colors.danger : isFocused ? colors.text : colors.border;
+  const borderColor = error ? colors.danger : isFocused ? colors.accent : colors.border;
   const canReveal = Boolean(secureTextEntry) && !multiline;
 
   return (
     <View style={styles.container}>
-      <Text style={[styles.label, { color: isFocused ? colors.text : colors.textSecondary }]}>{label}</Text>
+      <Text style={[styles.label, { color: isFocused ? colors.accent : colors.textSecondary }]}>{label}</Text>
       <View style={[styles.field, { borderBottomColor: borderColor }]}>
         <TextInput
           {...inputProps}

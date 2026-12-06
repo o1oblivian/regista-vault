@@ -1,13 +1,55 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { dbFirst, dbRun } from '@/db/query';
-import type { Asset, AssetCategory } from '@/types/asset';
+import { ASSET_CATEGORIES, type Asset, type AssetCategory } from '@/types/asset';
 
-/** Categories with an active second-hand market, where a resale check is worth offering. */
-export const RESALE_CATEGORIES: readonly AssetCategory[] = ['watches', 'cameras', 'tech', 'audio', 'bags', 'machinery'];
-
+/**
+ * Every filed category can show an estimated resale. The figure is an estimate from the price paid and the
+ * age of the item, or a number the owner typed. It is not a sale price.
+ */
 export function isResaleCategory(category: AssetCategory): boolean {
-  return RESALE_CATEGORIES.includes(category);
+  return (ASSET_CATEGORIES as readonly string[]).includes(category);
+}
+
+/**
+ * Share of the price paid that the estimate starts from, how much that share falls each year, and the floor.
+ * A rough age curve, not a quote from a marketplace and not what the item will sell for.
+ */
+const RESALE_CURVE: Partial<Record<AssetCategory, { start: number; drop: number; floor: number }>> = {
+  watches: { start: 0.9, drop: 0.02, floor: 0.55 },
+  jewellery: { start: 0.7, drop: 0.03, floor: 0.35 },
+  bags: { start: 0.62, drop: 0.04, floor: 0.25 },
+  cameras: { start: 0.58, drop: 0.07, floor: 0.15 },
+  tech: { start: 0.5, drop: 0.1, floor: 0.1 },
+  audio: { start: 0.5, drop: 0.08, floor: 0.12 },
+  appliances: { start: 0.42, drop: 0.1, floor: 0.1 },
+  machinery: { start: 0.45, drop: 0.08, floor: 0.12 },
+  gaming: { start: 0.48, drop: 0.1, floor: 0.1 },
+  furniture: { start: 0.4, drop: 0.08, floor: 0.1 },
+};
+const DEFAULT_CURVE = { start: 0.45, drop: 0.08, floor: 0.1 };
+
+/** Whole years since the purchase date. Zero when the date is missing, invalid, or still ahead. */
+export function ageInYears(purchaseDate: string, today: string): number {
+  const bought = Date.parse(purchaseDate);
+  const now = Date.parse(today);
+  if (Number.isNaN(bought) || Number.isNaN(now)) return 0;
+  const days = (now - bought) / 86_400_000;
+  return days <= 0 ? 0 : days / 365.25;
+}
+
+/**
+ * Estimated resale in the same currency as the price paid. Zero when nothing was paid.
+ * This is not a valuation and not a price the item is expected to fetch.
+ */
+export function estimateResale(
+  asset: Pick<Asset, 'category' | 'purchasePrice' | 'purchaseDate'>,
+  today: string
+): number {
+  if (!(asset.purchasePrice > 0)) return 0;
+  const curve = RESALE_CURVE[asset.category] ?? DEFAULT_CURVE;
+  const share = Math.max(curve.floor, curve.start - curve.drop * ageInYears(asset.purchaseDate, today));
+  return Math.round(asset.purchasePrice * share);
 }
 
 /** Brand, model and reference, without repeating a word. Falls back to the name when there is no model. */

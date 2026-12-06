@@ -2,15 +2,11 @@ import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AssetPhoto } from '@/components/AssetPhoto';
-import { RedRule } from '@/components/RedRule';
-import { ToneBadge } from '@/components/ToneBadge';
 import { HEADING_FONT, Typography, useTheme } from '@/core/theme';
-import { getActiveCurrency, formatMoney } from '@/lib/money';
+import { formatMoney, getActiveCurrency } from '@/lib/money';
 import type { Asset } from '@/types/asset';
 
 import { STATUS_CAPSULE_LABELS } from '../categories';
-
-const STATUS_TONE = { verified: 'success', partial: 'warning', unverified: 'danger' } as const;
 
 interface AssetTileProps {
   asset: Asset;
@@ -18,28 +14,30 @@ interface AssetTileProps {
   onPress: (asset: Asset) => void;
 }
 
-/** The tile view of one item: a square photo, the name in tracked capitals, a red rule, the price and the proof. */
+/** The gallery view of one holding: the photograph, the name, the cost, and a quiet proof word. */
 function AssetTileComponent({ asset, width, onPress }: AssetTileProps) {
   const colors = useTheme();
+  const currency = asset.currency || getActiveCurrency();
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={asset.name}
+      accessibilityLabel={`${asset.name}, ${formatMoney(asset.purchasePrice, currency)}`}
       onPress={() => onPress(asset)}
       style={({ pressed }) => [{ width, opacity: pressed ? 0.85 : 1 }]}>
-      <View style={[styles.photo, { width, height: width, backgroundColor: colors.backgroundSelected }]}>
+      <View style={[styles.photo, { width, height: width, backgroundColor: colors.backgroundElement }]}>
         <AssetPhoto uri={asset.photoUrl} style={StyleSheet.absoluteFill} />
       </View>
       <View style={styles.details}>
         <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>
           {asset.name}
         </Text>
-        <RedRule style={styles.rule} />
         <Text style={[styles.price, { color: colors.text }]} numberOfLines={1}>
-          {formatMoney(asset.purchasePrice, asset.currency || getActiveCurrency(), true)}
+          {formatMoney(asset.purchasePrice, currency, true)}
         </Text>
-        <ToneBadge label={STATUS_CAPSULE_LABELS[asset.status]} tone={STATUS_TONE[asset.status]} variant="micro" />
+        <Text style={[styles.proof, { color: colors.textMuted }]} numberOfLines={1}>
+          {STATUS_CAPSULE_LABELS[asset.status]}
+        </Text>
       </View>
     </Pressable>
   );
@@ -49,8 +47,8 @@ export const AssetTile = memo(AssetTileComponent);
 
 const styles = StyleSheet.create({
   photo: { overflow: 'hidden' },
-  details: { gap: 4, paddingTop: 10, paddingBottom: 6 },
-  title: { fontFamily: HEADING_FONT, fontSize: 11, lineHeight: 16, letterSpacing: 1.2, textTransform: 'uppercase' },
-  rule: { marginVertical: 2 },
-  price: { fontFamily: HEADING_FONT, ...Typography.tabular, fontSize: 14, letterSpacing: 1 },
+  details: { gap: 3, paddingTop: 10, paddingBottom: 4 },
+  title: { fontFamily: HEADING_FONT, fontSize: 13, lineHeight: 18 },
+  price: { fontFamily: HEADING_FONT, ...Typography.tabular, fontSize: 14, letterSpacing: 0.3 },
+  proof: { fontSize: 12, lineHeight: 16 },
 });

@@ -1,0 +1,29 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+
+import { locationInfo, locationOptions, placesFor, selectedPlace, taxName } from './locationPlaces';
+
+describe('where it is kept', () => {
+  it('offers household places to a personal account and workplace places to a business', () => {
+    assert.deepEqual(placesFor('personal'), ['Home', 'Kitchen', 'Living room', 'Bedroom', 'Garage', 'Safe']);
+    assert.deepEqual(placesFor('business'), ['Office', 'Workshop', 'Warehouse', 'Shop', 'Site', 'Vehicle']);
+    assert.ok(placesFor('dual').includes('Home'));
+    assert.ok(placesFor('dual').includes('Office'));
+  });
+
+  it('keeps a saved place that is not on the list', () => {
+    const options = locationOptions('personal', 'Hallway');
+    assert.equal(options[0].value, 'Hallway');
+    assert.equal(selectedPlace('business', 'office'), 'Office');
+  });
+
+  it('names the tax for the currency and says a household place is generally not claimed', () => {
+    assert.equal(taxName('AUD'), 'GST');
+    assert.equal(taxName('USD'), 'sales tax');
+    assert.equal(taxName('GBP'), 'VAT');
+    assert.equal(taxName('JPY'), 'consumption tax');
+    assert.match(locationInfo('personal', 'AUD').message, /not claimed as GST/);
+    assert.match(locationInfo('business', 'USD').message, /sales tax/);
+    assert.match(locationInfo('personal', 'AUD').message, /does not decide/);
+  });
+});

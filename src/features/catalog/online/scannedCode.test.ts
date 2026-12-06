@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { findKnownWarranty } from './knownWarranties';
-import { productCodeFromScan } from './scannedCode';
+import { productCodeFromScan, readScan, serialFromScan } from './scannedCode';
 
 describe('productCodeFromScan', () => {
   it('accepts plain EAN and UPC numbers', () => {
@@ -24,6 +24,39 @@ describe('productCodeFromScan', () => {
     assert.equal(productCodeFromScan('WIFI:S:home;T:WPA;P:secret;;'), null);
     assert.equal(productCodeFromScan('12345'), null);
     assert.equal(productCodeFromScan(''), null);
+  });
+});
+
+describe('readScan', () => {
+  it('keeps a product barcode as a barcode, including one carried in a QR link', () => {
+    assert.deepEqual(readScan('0194644177744'), { kind: 'barcode', code: '0194644177744' });
+    assert.deepEqual(readScan('https://id.example.com/01/09506000134352/10/ABC'), {
+      kind: 'barcode',
+      code: '09506000134352',
+    });
+  });
+
+  it('reads the model and serial from a registration QR code', () => {
+    assert.deepEqual(readScan('https://register.example/go?brand=Ninja&model=DB351SDANZ&serial=R13X3099F3A4'), {
+      kind: 'item',
+      brand: 'Ninja',
+      model: 'DB351SDANZ',
+      serial: 'R13X3099F3A4',
+      search: 'Ninja DB351SDANZ',
+    });
+  });
+
+  it('reads a model printed into the QR code itself', () => {
+    assert.deepEqual(readScan('DB351SDANZ'), { kind: 'item', model: 'DB351SDANZ', search: 'DB351SDANZ' });
+    assert.equal(serialFromScan('DB351SDANZ'), 'DB351SDANZ');
+    assert.equal(serialFromScan('https://register.example/go?serial=R13X3099F3A4'), 'R13X3099F3A4');
+  });
+
+  it('does not treat a website or a Wi-Fi code as a product', () => {
+    assert.deepEqual(readScan('https://example.com/manual'), { kind: 'link' });
+    assert.deepEqual(readScan('WIFI:S:home;T:WPA;P:secret;;'), { kind: 'link' });
+    assert.equal(serialFromScan('https://example.com/manual'), null);
+    assert.deepEqual(readScan(''), { kind: 'empty' });
   });
 });
 

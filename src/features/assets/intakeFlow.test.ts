@@ -77,11 +77,10 @@ describe('warranty claim email', () => {
 });
 
 describe('resale check', () => {
-  it('offers the check for liquid categories only', () => {
-    for (const category of ['watches', 'cameras', 'tech', 'audio', 'bags', 'machinery'] as const) {
+  it('offers an estimated resale for every category, including ones that hold value poorly', () => {
+    for (const category of ['watches', 'cameras', 'tech', 'audio', 'bags', 'machinery', 'appliances', 'furniture'] as const) {
       assert.ok(isResaleCategory(category));
     }
-    assert.ok(!isResaleCategory('furniture'));
   });
 
   it('searches Chrono24 for watches and eBay sold listings for the rest, without repeating words', () => {

@@ -1,7 +1,7 @@
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { DISPLAY_FONT, SIGNAL_RED, Spacing, useTheme } from '@/core/theme';
+import { DISPLAY_FONT, Spacing, useTheme } from '@/core/theme';
 
 import {
   ACCOUNT_TYPES,
@@ -39,11 +39,10 @@ export function AccountTypeSelector({ value, onChange }: AccountTypeSelectorProp
             style={[
               styles.card,
               {
-                borderColor: isSelected ? colors.text : colors.border,
+                borderColor: isSelected ? colors.accent : colors.border,
                 backgroundColor: isSelected ? colors.backgroundSelected : 'transparent',
               },
             ]}>
-            {isSelected ? <View style={[styles.marker, { backgroundColor: SIGNAL_RED }]} /> : null}
             <SymbolView name={ACCOUNT_TYPE_SYMBOLS[type]} tintColor={colors.text} size={22} />
             <View style={styles.copy}>
               <Text style={[styles.title, { color: colors.text }]}>{ACCOUNT_TYPE_LABELS[type]}</Text>
@@ -66,7 +65,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     minHeight: 72,
   },
-  marker: { position: 'absolute', left: -1, top: -1, bottom: -1, width: 3 },
   copy: { flex: 1, gap: 2 },
   title: { fontFamily: DISPLAY_FONT, fontSize: 14, letterSpacing: 1.6, textTransform: 'uppercase' },
   body: { fontSize: 14, lineHeight: 20 },

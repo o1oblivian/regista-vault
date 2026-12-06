@@ -148,10 +148,10 @@ export function AllAssetsView({ assets, documents, error }: AllAssetsViewProps) 
 }
 
 const styles = StyleSheet.create({
-  header: { gap: Spacing.four - 4, paddingBottom: Spacing.two },
+  header: { gap: Spacing.three, paddingBottom: Spacing.two },
   title: { paddingHorizontal: Spacing.three },
   listContent: { paddingBottom: Spacing.six + Spacing.four },
-  cardWrapper: { paddingHorizontal: Spacing.three, paddingBottom: 14 },
+  cardWrapper: { paddingHorizontal: Spacing.three },
   badge: {
     alignSelf: 'flex-start',
     flexDirection: 'row',

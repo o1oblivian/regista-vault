@@ -12,7 +12,7 @@ export const TERMS_SECTIONS: readonly { title: string; body: string }[] = [
   },
   {
     title: 'Listings',
-    body: 'Edit and List open only when you choose them. List prepares a listing for eBay, Facebook Marketplace, Depop or Gumtree and checks that marketplace’s usual requirements before you can send it. Sending the listing opens the share sheet or that marketplace. Regista does not publish the listing, does not guarantee it will be accepted, and is not a party to any sale.',
+    body: 'Edit and List open only when you choose them. List prepares a listing for the marketplaces shown for your country, such as eBay, Facebook Marketplace, Gumtree, Craigslist, Mercari or Grays, and checks that marketplace’s usual requirements before you can send it. Sending the listing opens the share sheet or that marketplace. Regista does not publish the listing, does not guarantee it will be accepted, and is not a party to any sale.',
   },
   {
     title: 'No liability for the estimate',

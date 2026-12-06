@@ -1,8 +1,16 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import type { AssetCategory } from '@/types/asset';
+
 import { estimateResale } from './resale';
-import { defaultListing, listingGaps, listingMessage, type ListingDraft } from './listing';
+import { defaultListing, listingGaps, listingMessage, listingRegion, marketplacesFor, type ListingDraft, type MarketplaceId } from './listing';
+
+function site(region: 'AU' | 'US' | 'GB' | 'OTHER', id: MarketplaceId, category: AssetCategory = 'appliances') {
+  const found = marketplacesFor(region, category).find((entry) => entry.id === id);
+  if (!found) throw new Error(`${id} is not offered`);
+  return found;
+}
 
 const blender = {
   brand: 'Ninja',
@@ -44,9 +52,48 @@ describe('estimated resale', () => {
   });
 });
 
+describe('marketplace list', () => {
+  it('defaults to Australia and follows the currency', () => {
+    assert.equal(listingRegion(undefined), 'AU');
+    assert.equal(listingRegion(''), 'AU');
+    assert.equal(listingRegion('AUD'), 'AU');
+    assert.equal(listingRegion('USD'), 'US');
+    assert.equal(listingRegion('GBP'), 'GB');
+    assert.equal(listingRegion('EUR'), 'OTHER');
+  });
+
+  it('offers the Australian sites, and adds Grays only for commercial or industrial gear', () => {
+    assert.deepEqual(
+      marketplacesFor('AU', 'appliances').map((entry) => entry.name),
+      ['Facebook Marketplace', 'eBay Australia', 'Gumtree'],
+    );
+    assert.deepEqual(
+      marketplacesFor('AU', 'vehicles').map((entry) => entry.name),
+      ['Facebook Marketplace', 'eBay Australia', 'Gumtree', 'Grays'],
+    );
+    assert.equal(marketplacesFor('AU', 'footwear').some((entry) => entry.id === 'grays'), false);
+  });
+
+  it('offers the United States, the United Kingdom, and a short list everywhere else', () => {
+    assert.deepEqual(
+      marketplacesFor('US', 'tech').map((entry) => entry.name),
+      ['Facebook Marketplace', 'eBay', 'Craigslist', 'Mercari'],
+    );
+    assert.deepEqual(
+      marketplacesFor('GB', 'tech').map((entry) => entry.name),
+      ['eBay UK', 'Facebook Marketplace', 'Gumtree'],
+    );
+    assert.deepEqual(
+      marketplacesFor('OTHER', 'machinery').map((entry) => entry.name),
+      ['Facebook Marketplace', 'eBay'],
+    );
+    assert.equal(marketplacesFor('US', 'footwear').some((entry) => entry.name === 'Depop'), false);
+  });
+});
+
 describe('listing requirements', () => {
   it('blocks eBay until the photo, condition, brand, postcode and description are in place', () => {
-    const gaps = listingGaps('ebay', { ...blender, photoUrl: '', brand: '' }, ready({ condition: '', postcode: '', description: 'Short' }), 0);
+    const gaps = listingGaps(site('AU', 'ebay'), { ...blender, photoUrl: '', brand: '' }, ready({ condition: '', postcode: '', description: 'Short' }), 0);
     assert.ok(gaps.some((gap) => gap.includes('photo')));
     assert.ok(gaps.some((gap) => gap.includes('price')));
     assert.ok(gaps.some((gap) => gap.includes('condition')));
@@ -56,20 +103,27 @@ describe('listing requirements', () => {
   });
 
   it('lets a complete eBay listing through and still rejects a title that is too long', () => {
-    assert.deepEqual(listingGaps('ebay', blender, ready(), 420), []);
-    assert.ok(listingGaps('ebay', blender, ready({ title: 'N'.repeat(81) }), 420).some((gap) => gap.includes('80')));
+    assert.deepEqual(listingGaps(site('AU', 'ebay'), blender, ready(), 420), []);
+    assert.ok(listingGaps(site('AU', 'ebay'), blender, ready({ title: 'N'.repeat(81) }), 420).some((gap) => gap.includes('80')));
   });
 
   it('asks Facebook and Gumtree for a place, and caps a Gumtree title at 50 characters', () => {
-    assert.ok(listingGaps('facebook', blender, ready({ place: '' }), 420).some((gap) => gap.includes('suburb')));
-    assert.ok(listingGaps('gumtree', blender, ready({ title: 'N'.repeat(51) }), 420).some((gap) => gap.includes('50')));
+    assert.ok(listingGaps(site('AU', 'facebook'), blender, ready({ place: '' }), 420).some((gap) => gap.includes('suburb')));
+    assert.ok(listingGaps(site('AU', 'gumtree'), blender, ready({ title: 'N'.repeat(51) }), 420).some((gap) => gap.includes('50')));
   });
 
-  it('asks Depop for a size on footwear and rejects a description that contains an email', () => {
-    const shoe = { ...blender, category: 'footwear' as const };
-    assert.ok(listingGaps('depop', shoe, ready(), 420).some((gap) => gap.includes('size')));
-    assert.deepEqual(listingGaps('depop', shoe, ready({ description: 'Ninja runners, size 10, worn twice.' }), 420), []);
-    assert.ok(listingGaps('ebay', blender, ready({ description: 'Email me at seller@example.com for details.' }), 420).some((gap) => gap.includes('email')));
+  it('uses a ZIP code in the United States and a postcode in the United Kingdom', () => {
+    assert.ok(listingGaps(site('US', 'ebay'), blender, ready({ postcode: '2000' }), 420).some((gap) => gap.includes('ZIP')));
+    assert.deepEqual(listingGaps(site('US', 'ebay'), blender, ready({ postcode: '94107' }), 420), []);
+    assert.deepEqual(listingGaps(site('GB', 'ebay'), blender, ready({ postcode: 'SW1A 1AA' }), 420), []);
+  });
+
+  it('rejects a description that contains an email', () => {
+    assert.ok(
+      listingGaps(site('AU', 'ebay'), blender, ready({ description: 'Email me at seller@example.com for details.' }), 420).some(
+        (gap) => gap.includes('email'),
+      ),
+    );
   });
 
   it('builds a share message from the draft and a default title from the item', () => {

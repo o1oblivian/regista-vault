@@ -13,13 +13,14 @@ import {
   getListingDraft,
   listingGaps,
   listingMessage,
+  listingRegion,
   LISTING_CONDITIONS,
-  MARKETPLACES,
-  marketplaceById,
+  marketplacesFor,
+  regionLabel,
   saveListingDraft,
   type ListingCondition,
   type ListingDraft,
-  type MarketplaceId,
+  type Marketplace,
 } from '@/features/assets/resale/listing';
 import { MarketplaceBrandButton } from '@/features/assets/resale/MarketplaceBrandButton';
 import { addResaleEstimate, estimateResale, getResaleHistory, isResaleCategory, parseDollars, type ResaleEstimate } from '@/features/assets/resale/resale';
@@ -160,7 +161,7 @@ function ListSheet({
 }) {
   const db = useSQLiteContext();
   const colors = useTheme();
-  const [marketplace, setMarketplace] = useState<MarketplaceId | null>(null);
+  const [marketplace, setMarketplace] = useState<Marketplace | null>(null);
   const [draft, setDraft] = useState<ListingDraft | null>(null);
   const [priceInput, setPriceInput] = useState(price > 0 ? String(price) : '');
 
@@ -183,24 +184,27 @@ function ListSheet({
     return (
       <View style={styles.stack}>
         <Text style={[styles.caption, { color: colors.textSecondary }]}>
-          Choose where you want to list. Nothing opens until you pick one, and the listing is checked before you can send it.
+          {`Choose where you want to list in ${regionLabel(listingRegion(currency))}. Nothing opens until you pick one, and the listing is checked before you can send it.`}
         </Text>
-        {MARKETPLACES.map((entry) => (
-          <MarketplaceBrandButton
-            key={entry.id}
-            id={entry.id}
-            onPress={() => {
-              haptics.tap();
-              setMarketplace(entry.id);
-            }}
-          />
-        ))}
+        <View style={styles.places}>
+          {marketplacesFor(listingRegion(currency), asset.category).map((entry) => (
+            <MarketplaceBrandButton
+              key={entry.id}
+              id={entry.id}
+              name={entry.name}
+              onPress={() => {
+                haptics.tap();
+                setMarketplace(entry);
+              }}
+            />
+          ))}
+        </View>
       </View>
     );
   }
 
-  const chosen = marketplaceById(marketplace);
-  const gaps = draft ? listingGaps(marketplace, asset, draft, parseDollars(priceInput) ?? 0) : ['Loading the listing.'];
+  const chosen = marketplace;
+  const gaps = draft ? listingGaps(chosen, asset, draft, parseDollars(priceInput) ?? 0) : ['Loading the listing.'];
   const ready = gaps.length === 0 && draft !== null;
 
   const persist = async () => {
@@ -313,5 +317,6 @@ const styles = StyleSheet.create({
   input: { borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: Spacing.three, minHeight: 48, fontSize: 16 },
   multiline: { minHeight: 96, paddingVertical: Spacing.two, textAlignVertical: 'top' },
   stack: { gap: Spacing.two },
+  places: { gap: Spacing.three },
   gap: { fontSize: 14, lineHeight: 20 },
 });

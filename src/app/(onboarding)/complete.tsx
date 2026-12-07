@@ -7,7 +7,7 @@ import { PrimaryButton } from '@/components/primary-button';
 import { Spacing, Typography, useTheme } from '@/core/theme';
 import { useActiveSubscription } from '@/db/hooks';
 import { setBusinessTrade, setCrewSize } from '@/db/repositories/preferences';
-import { CREW_LABELS, TRADE_LABELS } from '@/features/account/businessProfile';
+import { CREW_LABELS, preferenceTradeFor, tradeLabel } from '@/features/account/businessProfile';
 import { useAuth } from '@/features/auth/AuthContext';
 import { StepScreen } from '@/features/onboarding/components/StepScreen';
 import { missingStepForPlan, readOnboardingAnswers } from '@/features/onboarding/onboardingParams';
@@ -43,7 +43,7 @@ export default function CompleteStep() {
     setIsSaving(true);
     try {
       if (commercial && answers.trade && answers.crew) {
-        await setBusinessTrade(db, answers.trade);
+        await setBusinessTrade(db, preferenceTradeFor(answers.trade));
         await setCrewSize(db, answers.crew);
       }
       await completeOnboarding(
@@ -63,7 +63,7 @@ export default function CompleteStep() {
     { label: 'Account', value: commercial ? 'Commercial' : 'Residential' },
     ...(commercial && answers.trade && answers.crew
       ? [
-          { label: 'Trade', value: TRADE_LABELS[answers.trade] },
+          { label: 'Trade', value: tradeLabel(answers.trade) },
           { label: 'Who will use it', value: CREW_LABELS[answers.crew] },
         ]
       : []),

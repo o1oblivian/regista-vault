@@ -12,9 +12,11 @@ describe('onboarding answers', () => {
     });
     assert.deepEqual(readOnboardingAnswers({ account: 'dual', trade: 'astronaut', crew: 'fleet' }), {
       account: null,
-      trade: null,
+      trade: 'astronaut',
       crew: null,
     });
+    assert.equal(readOnboardingAnswers({ trade: '  a  ' }).trade, null);
+    assert.equal(readOnboardingAnswers({ trade: '  Cafe  ' }).trade, 'Cafe');
     assert.equal(parseOnboardingAccount('personal'), 'personal');
     assert.equal(parseOnboardingAccount('residential'), null);
   });

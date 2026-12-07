@@ -1,14 +1,16 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { Keyboard, StyleSheet, Text, TextInput } from 'react-native';
 
 import { PrimaryButton } from '@/components/primary-button';
 import { Spacing, Typography, useTheme } from '@/core/theme';
 import {
   BUSINESS_TRADES,
+  COMMERCIAL_TRADE_MAX,
   CREW_LABELS,
   CREW_SIZES,
   TRADE_LABELS,
+  tradeForContinue,
   type BusinessTrade,
   type CrewSize,
 } from '@/features/account/businessProfile';
@@ -19,11 +21,23 @@ import { StepScreen } from '@/features/onboarding/components/StepScreen';
 export default function TradeStep() {
   const colors = useTheme();
   const [trade, setTrade] = useState<BusinessTrade | null>(null);
+  const [custom, setCustom] = useState('');
+  const [customFocused, setCustomFocused] = useState(false);
   const [crew, setCrew] = useState<CrewSize | null>(null);
+  const savedTrade = tradeForContinue(trade, custom);
+
+  const selectTrade = (next: BusinessTrade) => {
+    setTrade(next);
+    if (next !== 'other') {
+      setCustom('');
+      Keyboard.dismiss();
+    }
+  };
 
   const next = () => {
-    if (!trade || !crew) return;
-    router.push({ pathname: '/plan', params: { account: 'business', trade, crew } });
+    if (!savedTrade || !crew) return;
+    Keyboard.dismiss();
+    router.push({ pathname: '/plan', params: { account: 'business', trade: savedTrade, crew } });
   };
 
   return (
@@ -33,7 +47,7 @@ export default function TradeStep() {
       body="Pick the trade and who will use Regista. We use it to suggest Commercial Solo or Commercial Fleet."
       footer={
         <>
-          <PrimaryButton label="Continue" onPress={next} disabled={!trade || !crew} />
+          <PrimaryButton label="Continue" onPress={next} disabled={!savedTrade || !crew} />
           <PrimaryButton label="Back" variant="secondary" onPress={router.back} />
         </>
       }>
@@ -41,8 +55,31 @@ export default function TradeStep() {
       <ChoiceChips
         options={BUSINESS_TRADES.map((id) => ({ value: id, label: TRADE_LABELS[id] }))}
         selected={trade ?? undefined}
-        onSelect={setTrade}
+        onSelect={selectTrade}
       />
+      {trade === 'other' ? (
+        <TextInput
+          accessibilityLabel="Your trade or business type"
+          autoCapitalize="words"
+          autoCorrect
+          autoFocus
+          blurOnSubmit
+          maxLength={COMMERCIAL_TRADE_MAX}
+          onBlur={() => setCustomFocused(false)}
+          onChangeText={setCustom}
+          onFocus={() => setCustomFocused(true)}
+          onSubmitEditing={() => Keyboard.dismiss()}
+          placeholder="Enter your trade or business type (e.g. Landscaper, Cafe, Detailing)"
+          placeholderTextColor={colors.textMuted}
+          returnKeyType="done"
+          selectionColor={colors.accent}
+          style={[
+            styles.input,
+            { color: colors.text, borderBottomColor: customFocused ? colors.accent : colors.border },
+          ]}
+          value={custom}
+        />
+      ) : null}
 
       <Text style={[styles.question, { color: colors.text }]}>Who will use it?</Text>
       <ChoiceChips
@@ -56,4 +93,10 @@ export default function TradeStep() {
 
 const styles = StyleSheet.create({
   question: { ...Typography.micro, marginTop: Spacing.two },
+  input: {
+    minHeight: 50,
+    paddingHorizontal: 0,
+    fontSize: 16,
+    borderBottomWidth: 1,
+  },
 });

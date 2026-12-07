@@ -47,6 +47,45 @@ export function parseBusinessTrade(value: unknown): BusinessTrade | null {
   return BUSINESS_TRADES.find((trade) => trade === value) ?? null;
 }
 
+/** How long a typed trade may be. Known ids are shorter than this. */
+export const COMMERCIAL_TRADE_MAX = 80;
+
+function normaliseTradeText(value: string): string {
+  return value.trim().replace(/\s+/g, ' ');
+}
+
+/**
+ * The value stored in `commercial_trade`: a known trade id, or the owner's own words.
+ * Shorter than two characters, or longer than the field allows, is dropped.
+ */
+export function parseCommercialTrade(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const text = normaliseTradeText(value);
+  if (text.length < 2 || text.length > COMMERCIAL_TRADE_MAX) return null;
+  return parseBusinessTrade(text) ?? text;
+}
+
+/** The id the rest of the app stores. A typed trade is remembered as Other. */
+export function preferenceTradeFor(trade: string): BusinessTrade {
+  return parseBusinessTrade(trade) ?? 'other';
+}
+
+/** The words shown for a saved trade. A known id uses its label; a typed trade is shown as entered. */
+export function tradeLabel(trade: string): string {
+  const known = parseBusinessTrade(trade);
+  return known ? TRADE_LABELS[known] : trade;
+}
+
+/**
+ * What Continue may carry on from the trade step.
+ * A predefined chip is used as-is. Other needs at least two characters of text, and that text is what gets saved.
+ */
+export function tradeForContinue(chip: BusinessTrade | null, custom: string): string | null {
+  if (chip === null) return null;
+  if (chip === 'other') return parseCommercialTrade(custom);
+  return chip;
+}
+
 export function parseCrewSize(value: unknown): CrewSize | null {
   return CREW_SIZES.find((size) => size === value) ?? null;
 }

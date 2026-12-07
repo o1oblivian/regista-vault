@@ -27,7 +27,11 @@ export function StepScreen({ step, title, body, children, footer }: StepScreenPr
           <Text style={[styles.brand, { color: colors.textSecondary }]}>REGISTA</Text>
           <Text style={[styles.step, { color: colors.textSecondary }]}>{step}</Text>
         </View>
-        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}>
           <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">
             {title}
           </Text>

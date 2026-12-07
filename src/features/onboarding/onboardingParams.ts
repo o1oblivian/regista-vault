@@ -1,11 +1,12 @@
-import { parseBusinessTrade, parseCrewSize, type BusinessTrade, type CrewSize } from '@/features/account/businessProfile';
+import { parseCommercialTrade, parseCrewSize, type CrewSize } from '@/features/account/businessProfile';
 
 /** Residential is stored as `personal` and Commercial as `business`, the same ids the ledger uses. */
 export type OnboardingAccount = 'personal' | 'business';
 
 export interface OnboardingAnswers {
   account: OnboardingAccount | null;
-  trade: BusinessTrade | null;
+  /** A trade id, or the words typed for Other. */
+  trade: string | null;
   crew: CrewSize | null;
 }
 
@@ -21,7 +22,7 @@ export function parseOnboardingAccount(value: unknown): OnboardingAccount | null
 export function readOnboardingAnswers(raw: Record<string, RawParam>): OnboardingAnswers {
   return {
     account: parseOnboardingAccount(first(raw.account)),
-    trade: parseBusinessTrade(first(raw.trade)),
+    trade: parseCommercialTrade(first(raw.trade)),
     crew: parseCrewSize(first(raw.crew)),
   };
 }

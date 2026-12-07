@@ -1,4 +1,4 @@
-import { parseBusinessTrade, type BusinessTrade, type CrewSize } from '@/features/account/businessProfile';
+import { parseCommercialTrade, type CrewSize } from '@/features/account/businessProfile';
 import type { SubscriptionTierId } from '@/types/subscription';
 
 import type { OnboardingAccount } from './onboardingParams';
@@ -14,8 +14,8 @@ export type ProfilePlanTier = 'residential_solo' | 'residential_duo' | 'commerci
 
 export interface ProfileFields {
   accountType: ProfileAccountType | null;
-  /** A trade id such as `electrician`, `plumber`, `builder`, `shop` or `other`. Commercial accounts only. */
-  commercialTrade: BusinessTrade | null;
+  /** A trade id such as `electrician`, or the words the owner typed for Other. Commercial accounts only. */
+  commercialTrade: string | null;
   crewTier: ProfileCrewTier | null;
   /** The plan chosen during setup, or null when it was skipped. A record of the choice; the store holds the entitlement. */
   planTier: ProfilePlanTier | null;
@@ -47,14 +47,14 @@ export function planTierForId(tierId: SubscriptionTierId | null | undefined): Pr
  */
 export function buildProfileFields(input: {
   account: OnboardingAccount;
-  trade: BusinessTrade | null;
+  trade: string | null;
   crew: CrewSize | null;
   tierId: SubscriptionTierId | null;
 }): ProfileFields {
   const commercial = input.account === 'business';
   return {
     accountType: commercial ? 'commercial' : 'residential',
-    commercialTrade: commercial ? input.trade : null,
+    commercialTrade: commercial ? parseCommercialTrade(input.trade) : null,
     crewTier: commercial && input.crew ? (input.crew === 'individual' ? 'solo' : 'crew') : null,
     planTier: planTierForId(input.tierId),
   };
@@ -72,7 +72,7 @@ export function parseProfileFields(row: {
   const planTier = PLAN_TIERS.find((tier) => tier === row.plan_tier) ?? null;
   return {
     accountType,
-    commercialTrade: parseBusinessTrade(row.commercial_trade),
+    commercialTrade: parseCommercialTrade(row.commercial_trade),
     crewTier,
     planTier,
   };

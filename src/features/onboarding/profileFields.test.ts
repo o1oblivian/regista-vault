@@ -30,6 +30,14 @@ describe('profile fields', () => {
     );
   });
 
+  it('saves the words typed for Other, trimmed', () => {
+    assert.equal(
+      buildProfileFields({ account: 'business', trade: '  Landscaper  ', crew: 'individual', tierId: null }).commercialTrade,
+      'Landscaper'
+    );
+    assert.equal(buildProfileFields({ account: 'business', trade: 'a', crew: 'individual', tierId: null }).commercialTrade, null);
+  });
+
   it('leaves the plan empty when it was skipped', () => {
     assert.equal(buildProfileFields({ account: 'personal', trade: null, crew: null, tierId: null }).planTier, null);
   });
@@ -41,10 +49,11 @@ describe('profile fields', () => {
     );
     assert.deepEqual(parseProfileFields({ account_type: 'dual', commercial_trade: 'astronaut', crew_tier: 'fleet', plan_tier: 'gold' }), {
       accountType: null,
-      commercialTrade: null,
+      commercialTrade: 'astronaut',
       crewTier: null,
       planTier: null,
     });
+    assert.equal(parseProfileFields({ commercial_trade: ' x ' }).commercialTrade, null);
   });
 
   it('turns a crew tier back into the crew size the app uses', () => {

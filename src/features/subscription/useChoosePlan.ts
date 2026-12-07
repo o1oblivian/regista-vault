@@ -5,14 +5,15 @@ import { Alert } from 'react-native';
 import { getActiveSubscription } from '@/db/repositories/subscriptions';
 import { setAccountType, setBusinessTrade, setCrewSize } from '@/db/repositories/preferences';
 import { ledgerForTier } from '@/features/account/accountType';
-import type { BusinessTrade, CrewSize } from '@/features/account/businessProfile';
+import { preferenceTradeFor, type CrewSize } from '@/features/account/businessProfile';
 import { useAuth } from '@/features/auth/AuthContext';
 import { purchaseTier, purchasesAvailable, syncSubscription } from '@/services/purchases/purchasesService';
 import { subscribeToTier } from '@/services/subscriptionService';
 import type { SubscriptionTier, SubscriptionTierId } from '@/types/subscription';
 
 export interface BusinessAnswers {
-  trade: BusinessTrade | null;
+  /** A trade id, or the words typed for Other. A typed trade is stored on the preference as Other. */
+  trade: string | null;
   crew: CrewSize | null;
 }
 
@@ -60,7 +61,7 @@ export function useChoosePlan() {
     setBusyTier(tier.id);
     try {
       if (tier.group === 'industrial' && business?.trade && business.crew) {
-        await setBusinessTrade(db, business.trade);
+        await setBusinessTrade(db, preferenceTradeFor(business.trade));
         await setCrewSize(db, business.crew);
       }
       if (isStoreBilling) {

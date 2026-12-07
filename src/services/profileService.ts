@@ -2,6 +2,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { saveLocalProfile } from '@/db/repositories/profiles';
 import { getBusinessTrade, getCrewSize, setBusinessTrade, setCrewSize } from '@/db/repositories/preferences';
+import { preferenceTradeFor } from '@/features/account/businessProfile';
 import type { RemoteOnboarding } from '@/features/onboarding/onboardingGate';
 import {
   EMPTY_PROFILE_FIELDS,
@@ -92,7 +93,9 @@ export async function completeOnboarding(
  */
 export async function applyRemoteProfile(db: SQLiteDatabase, userId: string, fields: ProfileFields): Promise<void> {
   await saveLocalProfile(db, userId, fields, true);
-  if (fields.commercialTrade && (await getBusinessTrade(db)) === null) await setBusinessTrade(db, fields.commercialTrade);
+  if (fields.commercialTrade && (await getBusinessTrade(db)) === null) {
+    await setBusinessTrade(db, preferenceTradeFor(fields.commercialTrade));
+  }
   const crew = crewSizeForTier(fields.crewTier);
   if (crew && (await getCrewSize(db)) === null) await setCrewSize(db, crew);
 }

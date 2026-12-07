@@ -43,10 +43,16 @@ workflows:
       vars:
         PACKAGE_NAME: com.regista.vault
         BUNDLE_IDENTIFIER: com.regista.vault
+        GRADLE_OPTS: "-Dorg.gradle.daemon=false -Dorg.gradle.parallel=true -Dorg.gradle.caching=true -Xmx4g"
       node: v22.11.0
+    cache:
+      cache_paths:
+        - ~/.gradle/caches
+        - ~/.gradle/wrapper
+        - ~/.npm
     scripts:
       - name: Install dependencies
-        script: npm ci
+        script: npm ci --prefer-offline
       - name: Generate the Android project
         script: npx expo prebuild --platform android --no-install
       - name: Set the Android version
@@ -67,7 +73,7 @@ workflows:
           node scripts/codemagic-android-signing.mjs
           echo "sdk.dir=$ANDROID_SDK_ROOT" > android/local.properties
       - name: Build the Android App Bundle
-        script: cd android && ./gradlew bundleRelease
+        script: cd android && ./gradlew bundleRelease --build-cache --parallel
       - name: Reject a debug-signed bundle
         script: |
           set -e

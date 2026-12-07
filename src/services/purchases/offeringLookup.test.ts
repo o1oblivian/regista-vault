@@ -71,6 +71,55 @@ describe('packageForTier', () => {
   });
 });
 
+describe('packageForTier by package identifier', () => {
+  const unknownProduct = (identifier: string) => ({ identifier, product: { identifier: `other_${identifier}` } });
+  const offerings = {
+    current: {
+      identifier: 'default',
+      availablePackages: [
+        unknownProduct('$rc_monthly'),
+        unknownProduct('residential_duo'),
+        unknownProduct('industrial_solo'),
+        unknownProduct('industrial_fleet'),
+      ],
+    },
+    all: {},
+  };
+
+  it('resolves each plan from its RevenueCat package identifier', () => {
+    assert.equal(packageForTier(offerings, 'RESIDENTIAL_SINGLE')?.identifier, '$rc_monthly');
+    assert.equal(packageForTier(offerings, 'RESIDENTIAL_DUO')?.identifier, 'residential_duo');
+    assert.equal(packageForTier(offerings, 'INDUSTRIAL_SOLO')?.identifier, 'industrial_solo');
+    assert.equal(packageForTier(offerings, 'INDUSTRIAL_FLEET')?.identifier, 'industrial_fleet');
+  });
+
+  it('prefers a product match over a package identifier match', () => {
+    const mixed = {
+      current: {
+        identifier: 'default',
+        availablePackages: [
+          unknownProduct('industrial_solo'),
+          { identifier: 'anything', product: { identifier: 'regista_vault_industrial_solo:monthly' } },
+        ],
+      },
+      all: {},
+    };
+    assert.equal(packageForTier(mixed, 'INDUSTRIAL_SOLO')?.identifier, 'anything');
+  });
+
+  it('never buys a package that holds another plan\'s product', () => {
+    const wrong = {
+      current: {
+        identifier: 'default',
+        availablePackages: [{ identifier: '$rc_monthly', product: { identifier: 'regista_vault_industrial_fleet' } }],
+      },
+      all: {},
+    };
+    assert.equal(packageForTier(wrong, 'RESIDENTIAL_SINGLE'), undefined);
+    assert.equal(packageForTier(wrong, 'INDUSTRIAL_FLEET')?.identifier, '$rc_monthly');
+  });
+});
+
 describe('describeOfferings', () => {
   it('names the Solo package and lists the package identifiers that were returned', () => {
     const line = describeOfferings(

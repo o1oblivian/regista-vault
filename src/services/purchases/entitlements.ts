@@ -43,8 +43,10 @@ function activeEntitlements(
   source: ActiveMap | { entitlements: { active: ActiveMap } } | null | undefined,
 ): ActiveMap | null {
   if (!source) return null;
-  if ('entitlements' in source) return source.entitlements.active;
-  return source;
+  const nested = (source as { entitlements?: { active?: ActiveMap } }).entitlements;
+  // A `customerInfo` has `entitlements.active`; an entitlement literally keyed `entitlements` has a productIdentifier.
+  if (nested && typeof nested === 'object' && nested.active && typeof nested.active === 'object') return nested.active;
+  return source as ActiveMap;
 }
 
 /**

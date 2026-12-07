@@ -1,4 +1,4 @@
-import type { SubscriptionTierId } from '@/types/subscription';
+import { SUBSCRIPTION_TIER_IDS, type SubscriptionTierId } from '@/types/subscription';
 
 import { TIER_ENTITLEMENT, TIER_PRODUCT, matchesProduct } from './entitlements';
 
@@ -39,10 +39,19 @@ export function offeringForPurchase<T extends StorePackageRef>(
   return offerings.current ?? offerings.all[DEFAULT_OFFERING_ID] ?? null;
 }
 
+/** The RevenueCat package identifier each plan is expected under, when the package is not matched by product. */
+export const TIER_PACKAGE: Readonly<Record<SubscriptionTierId, string>> = {
+  RESIDENTIAL_SINGLE: '$rc_monthly',
+  RESIDENTIAL_DUO: 'residential_duo',
+  INDUSTRIAL_SOLO: 'industrial_solo',
+  INDUSTRIAL_FLEET: 'industrial_fleet',
+};
+
 /**
  * The package for this plan inside the current offering (or `default` when current is absent).
- * A package matches only when its store product id is the one in `TIER_PRODUCT`. Google's `product:base-plan`
- * form matches on the product id before the colon.
+ * A package matches when its store product id, before any Google `:base-plan` suffix, is the one in
+ * `TIER_PRODUCT`, or when its RevenueCat package identifier is the one in `TIER_PACKAGE`. A product match wins
+ * over an identifier match, so a package holding a different plan's product is never bought for this plan.
  */
 export function packageForTier<T extends StorePackageRef>(
   offerings: Parameters<typeof offeringForPurchase<T>>[0],
@@ -50,7 +59,12 @@ export function packageForTier<T extends StorePackageRef>(
 ): T | undefined {
   const offering = offeringForPurchase(offerings);
   if (!offering) return undefined;
-  return offering.availablePackages.find((candidate) => matchesProduct(candidate.product.identifier, tierId));
+  const packages = offering.availablePackages;
+  const byProduct = packages.find((candidate) => matchesProduct(candidate.product.identifier, tierId));
+  if (byProduct) return byProduct;
+  const otherTierOwns = (candidate: T) =>
+    SUBSCRIPTION_TIER_IDS.some((other) => other !== tierId && matchesProduct(candidate.product.identifier, other));
+  return packages.find((candidate) => candidate.identifier === TIER_PACKAGE[tierId] && !otherTierOwns(candidate));
 }
 
 /**
@@ -62,7 +76,7 @@ export function describeOfferings(
   tierId: SubscriptionTierId,
 ): string {
   const entitlement = TIER_ENTITLEMENT[tierId];
-  const wanted = `Looking for product ${TIER_PRODUCT[tierId]} (entitlement ${entitlement}).`;
+  const wanted = `Looking for product ${TIER_PRODUCT[tierId]} or package ${TIER_PACKAGE[tierId]} (entitlement ${entitlement}).`;
   if (!offerings) return `${wanted} RevenueCat returned no offerings.`;
 
   const currentId = offerings.current?.identifier ?? '(none)';

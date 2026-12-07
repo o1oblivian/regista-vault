@@ -3,9 +3,9 @@ import { Stack } from 'expo-router';
 export const unstable_settings = { initialRouteName: 'intro' };
 
 /**
- * The setup sequence, in order: intro, account type, (Commercial only) trade and crew, plans, finish.
- * No header and no swipe-back: the only ways forward and back are the buttons on each screen. The root guard keeps a
- * signed-in account in this group until `onboarding_completed` is true, so the tabs cannot be reached half-finished.
+ * The setup sequence, after the auth screen: intro, account type, (Commercial only) trade and crew, then plans.
+ * Finishing or skipping the plan opens the vault. No header and no swipe-back: the only ways forward and back are
+ * the buttons on each screen. The root guard stays in this group until `onboarding_completed` is true.
  */
 export default function OnboardingLayout() {
   return (

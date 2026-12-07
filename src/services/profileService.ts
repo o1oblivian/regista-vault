@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { saveLocalProfile } from '@/db/repositories/profiles';
+import { LOCAL_PROFILE_ID, saveLocalProfile } from '@/db/repositories/profiles';
 import { getBusinessTrade, getCrewSize, setBusinessTrade, setCrewSize } from '@/db/repositories/preferences';
 import { preferenceTradeFor } from '@/features/account/businessProfile';
 import type { RemoteOnboarding } from '@/features/onboarding/onboardingGate';
@@ -84,6 +84,7 @@ export async function completeOnboarding(
   fields: ProfileFields
 ): Promise<{ savedRemotely: boolean }> {
   await saveLocalProfile(db, userId, fields, true);
+  if (userId === LOCAL_PROFILE_ID) return { savedRemotely: false };
   return { savedRemotely: await markRemoteProfile(userId, fields) };
 }
 

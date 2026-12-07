@@ -10,12 +10,12 @@ import { useOnboardingGate } from './useOnboardingGate';
 /**
  * The root navigation guard. Renders nothing visible except a plain cover while it decides.
  *
- *  - Nobody signed in, and no "continue without an account": /welcome.
- *  - Signed in, `onboarding_completed` false: /intro, the first of the setup screens, from wherever the person lands
- *    (a new sign-up, a sign-in, or an app opened with a saved session). The setup screens have no back gesture and no
- *    way out into the tabs, and this runs again on every route change, so the tabs cannot be reached half-finished.
- *  - Signed in with setup finished (or carrying on without an account): the welcome and setup screens send the person
- *    on to /(tabs).
+ *  - Nobody signed in, and setup is not finished on this phone: /welcome, the auth screen.
+ *  - They signed in, or chose "Continue without an account", and setup is not finished: /intro, then account setup,
+ *    then plans. The setup screens have no back gesture, and this runs again on every route change, so the tabs
+ *    cannot be reached half-finished.
+ *  - Setup finished (the account, or a previous visit without an account): the welcome and setup screens send the
+ *    person on to /(tabs).
  *
  * While the profile is being read, and while a redirect is on its way, the cover hides the screens underneath so the
  * home dashboard never shows first.

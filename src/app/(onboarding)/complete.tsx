@@ -6,19 +6,16 @@ import { Alert, StyleSheet, Text, View } from 'react-native';
 import { PrimaryButton } from '@/components/primary-button';
 import { Spacing, Typography, useTheme } from '@/core/theme';
 import { useActiveSubscription } from '@/db/hooks';
-import { setBusinessTrade, setCrewSize } from '@/db/repositories/preferences';
-import { CREW_LABELS, preferenceTradeFor, tradeLabel } from '@/features/account/businessProfile';
+import { CREW_LABELS, tradeLabel } from '@/features/account/businessProfile';
 import { useAuth } from '@/features/auth/AuthContext';
 import { StepScreen } from '@/features/onboarding/components/StepScreen';
+import { finishSetup } from '@/features/onboarding/finishSetup';
 import { missingStepForPlan, readOnboardingAnswers } from '@/features/onboarding/onboardingParams';
-import { buildProfileFields } from '@/features/onboarding/profileFields';
-import { completeOnboarding } from '@/services/profileService';
 import { findTier, groupOfTier } from '@/services/subscriptionService';
 
 /**
- * Slice 5: the last step. It shows what was chosen, then "Open my vault" saves the answers and the plan to the profile
- * on the phone and on Supabase, sets `onboarding_completed`, and replaces the screen with the home tabs. Until that
- * button works nothing is marked complete, so a person who quits here comes back to setup.
+ * Kept for a direct link. The plan step is what normally finishes setup and opens the vault. This screen shows the
+ * same summary and saves the same way, including for someone who continued without an account.
  */
 export default function CompleteStep() {
   const db = useSQLiteContext();
@@ -33,24 +30,16 @@ export default function CompleteStep() {
   if (redirectTo) return <Redirect href={redirectTo} />;
 
   const commercial = answers.account === 'business';
-  const ownerId = status === 'signedIn' && user ? user.id : '';
+  const userId = status === 'signedIn' && user ? user.id : null;
   // Only a plan in the chosen group counts: an old Residential plan is not what a Commercial account just picked.
   const tierId = active && groupOfTier(active.tierId) === (commercial ? 'industrial' : 'residential') ? active.tierId : null;
   const planName = tierId ? findTier(tierId).name : null;
 
   const open = async () => {
-    if (isSaving || ownerId === '' || !answers.account) return;
+    if (isSaving || !answers.account) return;
     setIsSaving(true);
     try {
-      if (commercial && answers.trade && answers.crew) {
-        await setBusinessTrade(db, preferenceTradeFor(answers.trade));
-        await setCrewSize(db, answers.crew);
-      }
-      await completeOnboarding(
-        db,
-        ownerId,
-        buildProfileFields({ account: answers.account, trade: answers.trade, crew: answers.crew, tierId })
-      );
+      await finishSetup(db, userId, answers, tierId);
       router.replace('/(tabs)');
     } catch (error) {
       Alert.alert('Could not finish setup', error instanceof Error ? error.message : String(error));
@@ -81,7 +70,7 @@ export default function CompleteStep() {
       }
       footer={
         <>
-          <PrimaryButton label="Open my vault" onPress={() => void open()} loading={isSaving} disabled={ownerId === ''} />
+          <PrimaryButton label="Open my vault" onPress={() => void open()} loading={isSaving} />
           <PrimaryButton label="Back" variant="secondary" onPress={router.back} disabled={isSaving} />
         </>
       }>

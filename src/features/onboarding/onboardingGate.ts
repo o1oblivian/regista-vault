@@ -4,7 +4,7 @@ export type RemoteOnboarding = 'pending' | 'completed' | 'incomplete' | 'unknown
 /**
  *  - `checking`: still reading the saved session or the profile. Nothing is shown yet.
  *  - `welcome`: nobody is signed in and they have not chosen to carry on without an account.
- *  - `required`: signed in, but setup is not finished.
+ *  - `required`: setup is not finished. Auth, or "Continue without an account", has already happened.
  *  - `done`: the app can open.
  */
 export type OnboardingGate = 'checking' | 'welcome' | 'required' | 'done';
@@ -13,8 +13,13 @@ export interface GateInput {
   /** The saved session has been read. */
   authReady: boolean;
   signedIn: boolean;
-  /** Nobody is signed in and they chose "Continue without an account" (or accounts are not set up in this build). */
+  /** Nobody is signed in and they chose "Continue without an account" during this visit. */
   localOnly: boolean;
+  /**
+   * A previous visit without an account finished setup. Undefined while that row is still being read.
+   * Ignored once someone is signed in: the account's own profile decides.
+   */
+  guestCompleted: boolean | undefined;
   /** This phone's flag for the account: undefined while it loads, null when there is no row yet. */
   local: boolean | null | undefined;
   remote: RemoteOnboarding;
@@ -22,15 +27,20 @@ export interface GateInput {
 
 /**
  * Where the person stands.
- *  - Nobody signed in: the welcome screen, until they choose to carry on without an account.
- *  - Completed on this phone: done.
- *  - Otherwise the server decides when it answers. An answer of "completed" is done. Anything else (not completed,
- *    no row, or no answer) keeps the account on the setup screens, so a failed lookup never opens the home screen
- *    for an account that has not finished.
+ *  - Nobody signed in, and they have not finished setup on this phone: the auth screen.
+ *  - They chose "Continue without an account" and have not finished: the intro, then account setup, then plans.
+ *  - They finished that once: the vault, including the next time the app opens.
+ *  - Signed in and completed on this phone: done, without asking the server.
+ *  - Otherwise the server decides. An answer of "completed" is done. Anything else keeps the account in setup, so a
+ *    failed lookup never opens the home screen for an account that has not finished.
  */
-export function decideGate({ authReady, signedIn, localOnly, local, remote }: GateInput): OnboardingGate {
+export function decideGate({ authReady, signedIn, localOnly, guestCompleted, local, remote }: GateInput): OnboardingGate {
   if (!authReady) return 'checking';
-  if (!signedIn) return localOnly ? 'done' : 'welcome';
+  if (!signedIn) {
+    if (guestCompleted === undefined) return 'checking';
+    if (guestCompleted) return 'done';
+    return localOnly ? 'required' : 'welcome';
+  }
   if (local === undefined) return 'checking';
   if (local === true) return 'done';
   if (remote === 'pending') return 'checking';

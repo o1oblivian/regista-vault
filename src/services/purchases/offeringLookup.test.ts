@@ -58,12 +58,16 @@ describe('packageForTier', () => {
         identifier: 'default',
         availablePackages: [
           soloPackage,
-          { identifier: '$rc_monthly', product: { identifier: 'regista_residential_duo_monthly' } },
+          { identifier: 'duo', product: { identifier: 'regista_vault_residential_duo' } },
+          { identifier: 'solo-trade', product: { identifier: 'regista_vault_industrial_solo:monthly' } },
+          { identifier: 'fleet', product: { identifier: 'regista_vault_industrial_fleet' } },
         ],
       },
       all: {},
     };
-    assert.equal(packageForTier(offerings, 'RESIDENTIAL_DUO')?.product.identifier, 'regista_residential_duo_monthly');
+    assert.equal(packageForTier(offerings, 'RESIDENTIAL_DUO')?.product.identifier, 'regista_vault_residential_duo');
+    assert.equal(packageForTier(offerings, 'INDUSTRIAL_SOLO')?.identifier, 'solo-trade');
+    assert.equal(packageForTier(offerings, 'INDUSTRIAL_FLEET')?.identifier, 'fleet');
   });
 });
 
@@ -79,7 +83,6 @@ describe('describeOfferings', () => {
       },
       'RESIDENTIAL_SINGLE',
     );
-    assert.match(line, /\$rc_monthly/);
     assert.match(line, /regista_vault_monthly/);
     assert.match(line, /residential_solo/);
     assert.match(line, /\$rc_weekly=regista_residential_solo_weekly/);

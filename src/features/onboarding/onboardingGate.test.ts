@@ -3,7 +3,14 @@ import { describe, it } from 'node:test';
 
 import { decideGate, gateRedirect, type GateInput } from './onboardingGate';
 
-const base: GateInput = { authReady: true, signedIn: true, localOnly: false, local: null, remote: 'pending' };
+const base: GateInput = {
+  authReady: true,
+  signedIn: true,
+  localOnly: false,
+  guestCompleted: false,
+  local: null,
+  remote: 'pending',
+};
 const gate = (over: Partial<GateInput>) => decideGate({ ...base, ...over });
 
 describe('onboarding gate', () => {
@@ -12,9 +19,14 @@ describe('onboarding gate', () => {
     assert.equal(gate({ local: undefined }), 'checking');
   });
 
-  it('sends nobody-signed-in to the welcome screen until they carry on without an account', () => {
-    assert.equal(gate({ signedIn: false }), 'welcome');
-    assert.equal(gate({ signedIn: false, localOnly: true }), 'done');
+  it('sends nobody-signed-in to the auth screen, and into setup once they continue without an account', () => {
+    assert.equal(gate({ signedIn: false, guestCompleted: undefined }), 'checking');
+    assert.equal(gate({ signedIn: false, guestCompleted: false }), 'welcome');
+    assert.equal(gate({ signedIn: false, guestCompleted: false, localOnly: true }), 'required');
+  });
+
+  it('opens the vault on the next launch after setup was finished without an account', () => {
+    assert.equal(gate({ signedIn: false, guestCompleted: true, localOnly: false }), 'done');
   });
 
   it('lets a completed account through without asking the server', () => {

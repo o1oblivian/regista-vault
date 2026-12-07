@@ -39,8 +39,12 @@ describe('matchesProduct', () => {
   it('matches Apple ids and Google subscription:base-plan ids', () => {
     assert.equal(matchesProduct('regista_vault_monthly', 'RESIDENTIAL_SINGLE'), true);
     assert.equal(matchesProduct('regista_vault_monthly:monthly-solo', 'RESIDENTIAL_SINGLE'), true);
+    assert.equal(matchesProduct('regista_vault_residential_duo', 'RESIDENTIAL_DUO'), true);
+    assert.equal(matchesProduct('regista_vault_industrial_solo:monthly', 'INDUSTRIAL_SOLO'), true);
+    assert.equal(matchesProduct('regista_vault_industrial_fleet', 'INDUSTRIAL_FLEET'), true);
     assert.equal(matchesProduct('regista_residential_solo_weekly', 'RESIDENTIAL_SINGLE'), false);
-    assert.equal(matchesProduct('regista_residential_duo_monthly', 'RESIDENTIAL_SINGLE'), false);
+    assert.equal(matchesProduct('regista_residential_duo_monthly', 'RESIDENTIAL_DUO'), false);
+    assert.equal(matchesProduct('regista_industrial_solo_monthly', 'INDUSTRIAL_SOLO'), false);
   });
 });
 

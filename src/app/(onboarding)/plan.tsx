@@ -8,8 +8,10 @@ import { Spacing, Typography, useTheme } from '@/core/theme';
 import { useActiveSubscription } from '@/db/hooks';
 import { getActiveSubscription } from '@/db/repositories/subscriptions';
 import { planForCrew } from '@/features/account/businessProfile';
+import { useAuth } from '@/features/auth/AuthContext';
 import { StepScreen } from '@/features/onboarding/components/StepScreen';
-import { answersToParams, missingStepForPlan, readOnboardingAnswers } from '@/features/onboarding/onboardingParams';
+import { finishSetup } from '@/features/onboarding/finishSetup';
+import { missingStepForPlan, readOnboardingAnswers } from '@/features/onboarding/onboardingParams';
 import { PlanCard } from '@/features/subscription/components/PlanCard';
 import { useChoosePlan } from '@/features/subscription/useChoosePlan';
 import { restorePurchases, syncSubscription } from '@/services/purchases/purchasesService';
@@ -19,16 +21,19 @@ import type { SubscriptionTier } from '@/types/subscription';
 /**
  * Slice 4: only the plans for the account type chosen earlier (Residential Solo or Duo, Commercial Solo or Fleet).
  * A Commercial account has the plan that matches its crew highlighted. Choosing a plan, continuing with the one already
- * on the account, or skipping for now all lead to the last step, which saves everything.
+ * on the account, or skipping for now all save the answers, mark setup finished, and open the vault.
  */
 export default function PlanStep() {
   const db = useSQLiteContext();
   const colors = useTheme();
+  const { status, user } = useAuth();
+  const userId = status === 'signedIn' && user ? user.id : null;
   const params = useLocalSearchParams<{ account?: string; trade?: string; crew?: string }>();
   const answers = readOnboardingAnswers(params);
   const { data: active } = useActiveSubscription();
   const picker = useChoosePlan();
   const [isRestoring, setIsRestoring] = useState(false);
+  const [isFinishing, setIsFinishing] = useState(false);
 
   const redirectTo = missingStepForPlan(answers);
   if (redirectTo) return <Redirect href={redirectTo} />;
@@ -36,15 +41,27 @@ export default function PlanStep() {
   const commercial = answers.account === 'business';
   const group = commercial ? 'industrial' : 'residential';
   const activeInGroup = active !== null && active !== undefined && groupOfTier(active.tierId) === group;
-  const busy = picker.busyTier !== null || isRestoring;
+  const busy = picker.busyTier !== null || isRestoring || isFinishing;
 
-  /** On to the last step, which saves the answers and the plan. Nothing is saved yet, so Back changes nothing. */
-  const goToFinish = () => router.push({ pathname: '/complete', params: answersToParams(answers) });
+  /** Saves the answers, marks setup finished, and opens the vault. Nothing is saved before this, so Back changes nothing. */
+  const goToFinish = async () => {
+    if (isFinishing) return;
+    setIsFinishing(true);
+    try {
+      const activeNow = await getActiveSubscription(db, userId ?? '');
+      const tierId = activeNow && groupOfTier(activeNow.tierId) === group ? activeNow.tierId : null;
+      await finishSetup(db, userId, answers, tierId);
+      router.replace('/(tabs)');
+    } catch (error) {
+      Alert.alert('Could not finish setup', error instanceof Error ? error.message : String(error));
+      setIsFinishing(false);
+    }
+  };
 
   const choose = async (tier: SubscriptionTier) => {
     if (busy) return;
     const chosen = await picker.choose(tier, { trade: answers.trade, crew: answers.crew });
-    if (chosen) goToFinish();
+    if (chosen) await goToFinish();
   };
 
   const restore = async () => {
@@ -57,19 +74,19 @@ export default function PlanStep() {
         return;
       }
       await syncSubscription(db, picker.ownerId);
-      if (await getActiveSubscription(db, picker.ownerId)) goToFinish();
+      if (await getActiveSubscription(db, picker.ownerId)) await goToFinish();
       else Alert.alert('No plan found', 'There is no plan on your store account to restore. Choose a plan above.');
     } finally {
       setIsRestoring(false);
     }
   };
 
-  const total = commercial ? 4 : 3;
+  const total = commercial ? 3 : 2;
   const fitTier = commercial && answers.crew ? planForCrew(answers.crew) : null;
 
   return (
     <StepScreen
-      step={`Step ${total - 1} of ${total}`}
+      step={`Step ${total} of ${total}`}
       title={commercial ? 'Choose a Commercial plan' : 'Choose a Residential plan'}
       body={
         commercial
@@ -80,7 +97,7 @@ export default function PlanStep() {
         // Only what must always be in reach stays pinned, so the plan cards keep the room.
         <>
           {activeInGroup && active ? (
-            <PrimaryButton label={`Continue with ${active.name}`} onPress={goToFinish} disabled={busy} />
+            <PrimaryButton label={`Continue with ${active.name}`} onPress={() => void goToFinish()} disabled={busy} />
           ) : null}
           <PrimaryButton label="Back" variant="secondary" onPress={router.back} disabled={busy} />
         </>
@@ -113,7 +130,7 @@ export default function PlanStep() {
       {picker.isStoreBilling && !activeInGroup ? (
         <PrimaryButton label="Restore purchases" variant="secondary" onPress={() => void restore()} loading={isRestoring} disabled={busy && !isRestoring} />
       ) : null}
-      {!activeInGroup ? <PrimaryButton label="Skip for now" variant="secondary" onPress={goToFinish} disabled={busy} /> : null}
+      {!activeInGroup ? <PrimaryButton label="Skip for now" variant="secondary" onPress={() => void goToFinish()} disabled={busy} /> : null}
       {!activeInGroup ? (
         <Text style={[styles.note, { color: colors.textMuted }]}>
           You can look around without a plan. One is needed the first time you add an item.

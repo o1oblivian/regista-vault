@@ -9,12 +9,6 @@ export const MISSING_PACKAGE_MESSAGE =
 /** RevenueCat's current offering is also published under this id. */
 export const DEFAULT_OFFERING_ID = 'default';
 
-/** Residential Solo is the monthly package in that offering. */
-export const SOLO_PACKAGE_ID = '$rc_monthly';
-
-/** Google Play product id for Residential Solo, before the `:base-plan` suffix. */
-export const SOLO_PRODUCT_ID = 'regista_vault_monthly';
-
 /** The slice of a RevenueCat offering this lookup needs. */
 export type StorePackageRef = {
   identifier: string;
@@ -47,7 +41,8 @@ export function offeringForPurchase<T extends StorePackageRef>(
 
 /**
  * The package for this plan inside the current offering (or `default` when current is absent).
- * Residential Solo is `$rc_monthly`, whose Play product is `regista_vault_monthly`.
+ * A package matches only when its store product id is the one in `TIER_PRODUCT`. Google's `product:base-plan`
+ * form matches on the product id before the colon.
  */
 export function packageForTier<T extends StorePackageRef>(
   offerings: Parameters<typeof offeringForPurchase<T>>[0],
@@ -55,12 +50,6 @@ export function packageForTier<T extends StorePackageRef>(
 ): T | undefined {
   const offering = offeringForPurchase(offerings);
   if (!offering) return undefined;
-  if (tierId === 'RESIDENTIAL_SINGLE') {
-    return (
-      offering.availablePackages.find((candidate) => candidate.identifier === SOLO_PACKAGE_ID) ??
-      offering.availablePackages.find((candidate) => candidate.product.identifier.startsWith(SOLO_PRODUCT_ID))
-    );
-  }
   return offering.availablePackages.find((candidate) => matchesProduct(candidate.product.identifier, tierId));
 }
 
@@ -73,10 +62,7 @@ export function describeOfferings(
   tierId: SubscriptionTierId,
 ): string {
   const entitlement = TIER_ENTITLEMENT[tierId];
-  const wanted =
-    tierId === 'RESIDENTIAL_SINGLE'
-      ? `Looking for package ${SOLO_PACKAGE_ID} or product ${SOLO_PRODUCT_ID} (entitlement ${entitlement}).`
-      : `Looking for product ${TIER_PRODUCT[tierId]} (entitlement ${entitlement}).`;
+  const wanted = `Looking for product ${TIER_PRODUCT[tierId]} (entitlement ${entitlement}).`;
   if (!offerings) return `${wanted} RevenueCat returned no offerings.`;
 
   const currentId = offerings.current?.identifier ?? '(none)';

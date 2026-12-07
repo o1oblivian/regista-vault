@@ -15,8 +15,8 @@ type Stage = 'entry' | AuthMode;
  * The first page whenever nobody is signed in: create an account, sign in, or carry on without one.
  *
  * Signing in or creating an account needs no navigation here. The root guard sees the new session and sends the
- * person to setup, or to the home screen if they finished it before. "Continue without an account" lasts for this
- * session, and the guard then opens the home screen.
+ * person to the intro, or to the home screen if they finished setup before. "Continue without an account" does the
+ * same: the intro, then account setup, then plans. It does not open the vault until that is finished.
  */
 export default function WelcomeScreen() {
   const colors = useTheme();

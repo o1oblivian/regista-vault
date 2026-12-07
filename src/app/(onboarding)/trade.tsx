@@ -42,7 +42,7 @@ export default function TradeStep() {
 
   return (
     <StepScreen
-      step="Step 2 of 4"
+      step="Step 2 of 3"
       title="Tell us about the business"
       body="Pick the trade and who will use Regista. We use it to suggest Commercial Solo or Commercial Fleet."
       footer={

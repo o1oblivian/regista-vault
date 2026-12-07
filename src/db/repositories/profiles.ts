@@ -7,7 +7,11 @@ import { dbFirst, dbRun } from '../query';
 /**
  * The local copy of each account's profile. `onboarding_completed` is false until the account has finished setup
  * (account type, trade and crew, plan). The phone can hold several accounts, so every row is keyed by user id.
+ *
+ * Someone who continues without an account has no user id. Their finished setup is stored under `LOCAL_PROFILE_ID`,
+ * so the next launch opens the vault instead of the sign-in screen.
  */
+export const LOCAL_PROFILE_ID = 'local';
 
 export interface LocalProfile {
   completed: boolean;

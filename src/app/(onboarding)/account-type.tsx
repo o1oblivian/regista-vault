@@ -6,13 +6,21 @@ import { PrimaryButton } from '@/components/primary-button';
 import { LABEL_FONT, useTheme } from '@/core/theme';
 import type { AccountType } from '@/features/account/accountType';
 import { AccountTypeSelector } from '@/features/account/AccountTypeSelector';
+import { useAuth } from '@/features/auth/AuthContext';
+import { setLocalOnly } from '@/features/auth/localOnly';
 import { StepScreen } from '@/features/onboarding/components/StepScreen';
 import { signOut } from '@/services/authService';
 
 /** Slice 2: Residential or Commercial. Residential goes straight to the plans; Commercial asks about the trade first. */
 export default function AccountTypeStep() {
   const colors = useTheme();
+  const { status } = useAuth();
   const [account, setAccount] = useState<AccountType | null>(null);
+
+  const leave = () => {
+    if (status === 'signedIn') void signOut();
+    else setLocalOnly(false);
+  };
 
   const next = () => {
     if (account === 'business') router.push({ pathname: '/trade', params: { account: 'business' } });
@@ -27,7 +35,7 @@ export default function AccountTypeStep() {
       footer={
         <>
           <PrimaryButton label="Continue" onPress={next} disabled={account === null} />
-          <Pressable accessibilityRole="button" hitSlop={8} onPress={() => void signOut()}>
+          <Pressable accessibilityRole="button" hitSlop={8} onPress={leave}>
             <Text style={[styles.link, { color: colors.text }]}>Use a different account</Text>
           </Pressable>
         </>

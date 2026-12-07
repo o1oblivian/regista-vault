@@ -1,9 +1,8 @@
 import { useSQLiteContext, type SQLiteDatabase } from 'expo-sqlite';
 import { useCallback, useEffect, useState } from 'react';
 
-import { isSupabaseConfigured } from '@/config/env';
 import { useLiveQuery } from '@/db/useLiveQuery';
-import { ensureLocalProfile, getLocalProfile } from '@/db/repositories/profiles';
+import { LOCAL_PROFILE_ID, ensureLocalProfile, getLocalProfile, setLocalOnboarding } from '@/db/repositories/profiles';
 import { useAuth } from '@/features/auth/AuthContext';
 import { setLocalOnly, useLocalOnly } from '@/features/auth/localOnly';
 import { applyRemoteProfile, fetchRemoteProfile, markRemoteProfile } from '@/services/profileService';
@@ -27,13 +26,26 @@ export function useOnboardingGate(): { gate: OnboardingGate; userId: string | nu
   const db = useSQLiteContext();
   const { status, user } = useAuth();
   const userId = status === 'signedIn' && user ? user.id : null;
-  // Without accounts in this build there is nothing to sign in to, so the phone is simply used on its own.
-  const localOnly = useLocalOnly() || !isSupabaseConfigured;
+  const localOnly = useLocalOnly();
 
-  // Signing in ends an earlier "continue without an account", so signing out later brings the welcome screen back.
+  const guestQuery = useCallback(
+    (database: SQLiteDatabase) => getLocalProfile(database, LOCAL_PROFILE_ID),
+    []
+  );
+  const guest = useLiveQuery(guestQuery, ['profiles']);
+  const guestCompleted: boolean | undefined =
+    status === 'signedIn' ? false : guest.data === undefined && guest.isLoading ? undefined : Boolean(guest.data?.completed);
+
+  // Signing in ends an earlier "continue without an account". A finished guest setup is cleared too, so signing
+  // out later returns to the auth screen instead of the vault.
   useEffect(() => {
-    if (status === 'signedIn') setLocalOnly(false);
-  }, [status]);
+    if (status !== 'signedIn') return;
+    setLocalOnly(false);
+    void getLocalProfile(db, LOCAL_PROFILE_ID).then((row) => {
+      if (row?.completed) return setLocalOnboarding(db, LOCAL_PROFILE_ID, false);
+      return undefined;
+    });
+  }, [db, status]);
 
   // The answer carries the account it belongs to, so a value read for the previous account is never used for this one.
   const query = useCallback(
@@ -93,6 +105,7 @@ export function useOnboardingGate(): { gate: OnboardingGate; userId: string | nu
     authReady: status !== 'loading',
     signedIn: userId !== null,
     localOnly,
+    guestCompleted,
     local: localValue,
     remote,
   });

@@ -46,15 +46,14 @@ only for something sold outside the app, for example a website.
 
    | Plan | Product id | RevenueCat entitlement id |
    | --- | --- | --- |
-   | Residential Solo | `regista_residential_solo_monthly` | `residential_solo` |
-   | Residential Duo | `regista_residential_duo_monthly` | `residential_duo` |
-   | Commercial Solo | `regista_industrial_solo_monthly` | `industrial_solo` |
-   | Commercial Fleet | `regista_industrial_fleet_monthly` | `industrial_fleet` |
+   | Residential Solo | `regista_vault_monthly` | `residential_solo` |
+   | Residential Duo | `regista_vault_residential_duo` | `residential_duo` |
+   | Commercial Solo | `regista_vault_industrial_solo` | `industrial_solo` |
+   | Commercial Fleet | `regista_vault_industrial_fleet` | `industrial_fleet` |
 
-   The Commercial plans keep the older `industrial` ids on purpose. Store product ids cannot be renamed once
-   created, and the app and RevenueCat look plans up by these exact strings, so do not change them. Only the
-   names people see change: use **Commercial Solo** and **Commercial Fleet** for the subscription display names
-   in App Store Connect and Play Console (and in RevenueCat), so the store sheet matches the app.
+   These are the product ids already created in App Store Connect, Play Console, and RevenueCat. The app matches
+   a purchase on the product id, and on Google it ignores the `:base-plan` suffix. The names people see can be
+   Commercial Solo and Commercial Fleet. The entitlement ids stay `industrial_solo` and `industrial_fleet`.
 
 3. In RevenueCat import the products, create the four entitlements above, attach each product to its entitlement,
    and put all four products in one offering marked **current**.

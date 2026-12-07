@@ -1,9 +1,8 @@
 import { useSyncExternalStore } from 'react';
 
 /**
- * Whether this session chose "Continue without an account". It lasts until the app is closed or someone signs in, so
- * signing out later (or opening the app again) brings the welcome screen back. It is not saved, on purpose: the
- * welcome screen is always the first page when nobody is signed in.
+ * Whether this visit chose "Continue without an account". It is not saved. Closing the app before setup is finished
+ * brings the auth screen back. Finishing setup is saved separately, and that is what opens the vault next time.
  */
 let chosen = false;
 const listeners = new Set<() => void>();

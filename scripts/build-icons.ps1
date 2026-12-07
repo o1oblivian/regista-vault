@@ -8,16 +8,17 @@ function Save-Png([System.Drawing.Image]$image, [string]$path) {
   $image.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
 }
 
-# Opaque master icon, the artwork as supplied.
-$icon = New-Object System.Drawing.Bitmap 1024, 1024
-$g = [System.Drawing.Graphics]::FromImage($icon)
-$g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
-$g.Clear([System.Drawing.Color]::Black)
-$g.DrawImage($src, 0, 0, 1024, 1024)
-$g.Dispose()
-Save-Png $icon (Join-Path $root 'icon.png')
-Save-Png $icon 'C:\dev\second-app\assets\images\icon.png'
-Save-Png $icon (Join-Path $root 'splash.png')
+# Splash keeps the full artwork. The launcher icons do not: the shield is drawn
+# smaller and centred so it sits inside the tile, with black around it, instead of
+# filling the square the way it did on the home screen.
+$splash = New-Object System.Drawing.Bitmap 1024, 1024
+$gs = [System.Drawing.Graphics]::FromImage($splash)
+$gs.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+$gs.Clear([System.Drawing.Color]::Black)
+$gs.DrawImage($src, 0, 0, 1024, 1024)
+$gs.Dispose()
+Save-Png $splash (Join-Path $root 'splash.png')
+$splash.Dispose()
 
 # Find the shield so the adaptive icon keeps it inside the circle mask.
 $minX = $src.Width; $minY = $src.Height; $maxX = 0; $maxY = 0
@@ -35,12 +36,22 @@ for ($y = 0; $y -lt $src.Height; $y += 2) {
 $crop = New-Object System.Drawing.Rectangle $minX, $minY, ($maxX - $minX), ($maxY - $minY)
 "shield bounds $($crop.X),$($crop.Y) $($crop.Width)x$($crop.Height)"
 
-$target = 660
+$target = 420
 $scale = [Math]::Min($target / $crop.Width, $target / $crop.Height)
 $dw = [int]($crop.Width * $scale)
 $dh = [int]($crop.Height * $scale)
 $dx = [int]((1024 - $dw) / 2)
 $dy = [int]((1024 - $dh) / 2)
+
+$icon = New-Object System.Drawing.Bitmap 1024, 1024
+$g = [System.Drawing.Graphics]::FromImage($icon)
+$g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+$g.Clear([System.Drawing.Color]::Black)
+$iconDest = New-Object System.Drawing.Rectangle $dx, $dy, $dw, $dh
+$g.DrawImage($src, $iconDest, $crop, [System.Drawing.GraphicsUnit]::Pixel)
+$g.Dispose()
+Save-Png $icon (Join-Path $root 'icon.png')
+Save-Png $icon 'C:\dev\second-app\assets\images\icon.png'
 
 $fg = New-Object System.Drawing.Bitmap 1024, 1024, ([System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
 $gf = [System.Drawing.Graphics]::FromImage($fg)

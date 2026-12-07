@@ -7,8 +7,7 @@ describe('where it is kept', () => {
   it('offers household places to a personal account and workplace places to a business', () => {
     assert.deepEqual(placesFor('personal'), ['Home', 'Kitchen', 'Living room', 'Bedroom', 'Garage', 'Safe']);
     assert.deepEqual(placesFor('business'), ['Office', 'Workshop', 'Warehouse', 'Shop', 'Site', 'Vehicle']);
-    assert.ok(placesFor('dual').includes('Home'));
-    assert.ok(placesFor('dual').includes('Office'));
+    assert.deepEqual(placesFor('dual'), placesFor('personal'));
   });
 
   it('keeps a saved place that is not on the list', () => {

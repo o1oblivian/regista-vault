@@ -7,7 +7,7 @@ import { useRemindersEnabled } from '@/db/hooks';
 import { setRemindersEnabled } from '@/db/repositories/preferences';
 import { useReminderPlan } from '@/features/reminders/useReminderPlan';
 import { areRemindersSupported } from '@/features/reminders/notificationsModule';
-import { requestReminderPermission, sendTestReminder } from '@/features/reminders/scheduler';
+import { requestReminderPermission } from '@/features/reminders/scheduler';
 import { haptics } from '@/lib/haptics';
 
 /** Opt-in switch for warranty and service reminders. Turning it on asks the system for notification permission. */
@@ -38,40 +38,21 @@ export function ReminderToggle() {
     }
   };
 
-  // A switch that cannot work (Expo Go has no notifications) is hidden rather than shown disabled.
+  // No native scheduler in this build, so there is nothing to turn on.
   if (!isSupported) return null;
 
   const caption = isOn
     ? `${plan.length} ${plan.length === 1 ? 'reminder' : 'reminders'} scheduled on this device.`
     : 'A nudge 2 weeks and 3 days before a warranty ends, and before each service is due. Nothing leaves this device.';
 
-  const test = async () => {
-    try {
-      await sendTestReminder(5);
-      Alert.alert('Test reminder sent', 'It arrives in about 5 seconds. Leave the app open or lock the phone.');
-    } catch (error) {
-      Alert.alert('Could not send a test', error instanceof Error ? error.message : String(error));
-    }
-  };
-
   return (
-    <>
-      <SettingRow
-        icon={{ ios: 'bell', android: 'notifications' }}
-        title="Warranty and service reminders"
-        subtitle={caption}
-        switchValue={isSupported && (isOn ?? false)}
-        onSwitch={change}
-        switchDisabled={!isSupported || isOn === undefined || isBusy}
-      />
-      {isOn ? (
-        <SettingRow
-          icon={{ ios: 'bell.badge', android: 'notifications_active' }}
-          title="Send a test reminder"
-          subtitle="Check that reminders reach this phone."
-          onPress={() => void test()}
-        />
-      ) : null}
-    </>
+    <SettingRow
+      icon={{ ios: 'bell', android: 'notifications' }}
+      title="Warranty and service reminders"
+      subtitle={caption}
+      switchValue={isSupported && (isOn ?? false)}
+      onSwitch={change}
+      switchDisabled={!isSupported || isOn === undefined || isBusy}
+    />
   );
 }

@@ -41,6 +41,9 @@ export function rowToAsset(row: AssetRow): Asset {
     recordClass: row.filed_as ?? undefined,
     workUsePct: row.work_use_pct ?? 100,
     gstPaid: row.gst_cents === null || row.gst_cents === undefined ? undefined : fromCents(row.gst_cents),
+    ...(row.price_tax === 'included' || row.price_tax === 'extra' || row.price_tax === 'hidden'
+      ? { priceTax: row.price_tax }
+      : {}),
     serialNumber: orUndefined(row.serial_number),
     purchasePrice: convertAmount(paid, row.currency, home),
     currency: home,
@@ -49,6 +52,9 @@ export function rowToAsset(row: AssetRow): Asset {
     purchaseDate: row.purchase_date,
     warrantyEndDate: row.warranty_end_date,
     warrantyProvider: orUndefined(row.warranty_provider),
+    ...(row.extended_warranty === 1
+      ? { extendedWarranty: true as const, extendedWarrantyNote: orUndefined(row.extended_warranty_note ?? null) }
+      : {}),
     store: orUndefined(row.store),
     photoUrl: row.photo_uri,
     receiptUrl: orUndefined(row.receipt_uri),

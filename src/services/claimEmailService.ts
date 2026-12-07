@@ -1,8 +1,6 @@
 import { Share } from 'react-native';
 
-import { buildClaimEmail } from '@/features/assets/logic/claimEmail';
-import { buildWarrantyClaimMessage } from '@/features/assets/logic/claimMessage';
-import { todayIso } from '@/lib/dates';
+import { buildClaimEmail, receiptAttachmentUris } from '@/features/assets/logic/claimEmail';
 import { optionalModule } from '@/lib/optionalModule';
 import { getSupabase } from '@/services/supabase/client';
 import type { Asset, VaultDocument } from '@/types/asset';
@@ -27,40 +25,25 @@ async function ownerName(): Promise<string | undefined> {
   }
 }
 
-/** The receipt and warranty files on record for the item, each once. */
-export function claimAttachmentUris(asset: Asset, documents: readonly VaultDocument[]): string[] {
-  const uris = new Set<string>();
-  if (asset.receiptUrl) uris.add(asset.receiptUrl);
-  for (const document of documents) {
-    if (document.assetId === asset.id && (document.kind === 'receipt' || document.kind === 'warranty')) {
-      uris.add(document.fileUri);
-    }
-  }
-  return [...uris].filter((uri) => uri.startsWith('file:'));
-}
-
 /**
- * Opens the phone's mail composer with the claim written out and the receipt and warranty card attached.
+ * Opens the phone's mail app with the claim written out and the receipt attached, when one is on the item.
  * Each file is copied to the cache first, where the mail app is allowed to read it; one that cannot be copied
- * is left out rather than stopping the email. With no mail app set up it falls back to the share sheet and the
- * plain-text claim. Nothing is sent until the owner presses send.
+ * is left out rather than stopping the email. With no mail app set up it hands the same text to the share sheet.
+ * Nothing is sent until the owner presses send.
  */
 export async function draftWarrantyClaimEmail(
   asset: Asset,
   documents: readonly VaultDocument[]
 ): Promise<ClaimDraftResult> {
+  const email = buildClaimEmail(asset, await ownerName());
   const mail = getMail();
   if (!mail || !(await mail.isAvailableAsync())) {
-    await Share.share({
-      title: `Warranty claim: ${asset.name}`,
-      message: buildWarrantyClaimMessage(asset, documents, todayIso()),
-    });
+    await Share.share({ title: email.subject, message: email.body });
     return 'shared';
   }
 
-  const email = buildClaimEmail(asset, await ownerName(), todayIso());
   const attachments: string[] = [];
-  for (const [index, uri] of claimAttachmentUris(asset, documents).entries()) {
+  for (const [index, uri] of receiptAttachmentUris(asset, documents).entries()) {
     try {
       const extension = /\.([a-z0-9]{2,5})$/i.exec(uri)?.[1] ?? 'jpg';
       attachments.push(await stageForSharing(uri, `${asset.name}-claim-${index + 1}.${extension}`));

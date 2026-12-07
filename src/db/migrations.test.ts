@@ -37,6 +37,17 @@ describe('migrations on real SQLite', () => {
     for (const expected of ['assets', 'maintenance_records', 'documents', 'app_meta', 'subscriptions', 'dossiers', 'deleted_records']) {
       assert.ok(tables.includes(expected), `missing table ${expected}`);
     }
+
+    for (const category of ['fragrance', 'apparel', 'collectibles', 'wine']) {
+      raw
+        .prepare(
+          `INSERT INTO assets (id, name, brand, model_number, category, purchase_price_cents, purchase_date,
+            warranty_end_date, photo_uri, location, created_at, updated_at)
+           VALUES (?, 'Item', 'House', '1', ?, 10000, '2026-01-01', '2027-01-01', '', 'Home', ?, ?)`
+        )
+        .run(category, category, NOW, NOW);
+    }
+    assert.equal((raw.prepare("SELECT COUNT(*) AS n FROM assets WHERE category = 'fragrance'").get() as { n: number }).n, 1);
   });
 
   it('are idempotent: running again changes nothing', async () => {

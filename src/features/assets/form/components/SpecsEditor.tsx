@@ -1,8 +1,9 @@
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View, type TextStyle, type StyleProp } from 'react-native';
 
 import { Radius, useTheme } from '@/core/theme';
 
 import { newSpecRow, type SpecRow } from '../formValues';
+import { useLeadingSelection } from './useLeadingSelection';
 
 interface SpecsEditorProps {
   rows: SpecRow[];
@@ -29,16 +30,16 @@ export function SpecsEditor({ rows, onChange }: SpecsEditorProps) {
     <View style={styles.container}>
       {rows.map((row) => (
         <View key={row.id} style={styles.row}>
-          <TextInput
-            accessibilityLabel="Spec name"
+          <SpecInput
+            label="Spec name"
             value={row.key}
             onChangeText={(key) => updateRow(row.id, { key })}
             placeholder="Spec"
             placeholderTextColor={colors.textMuted}
             style={[inputStyle, styles.keyInput]}
           />
-          <TextInput
-            accessibilityLabel="Spec value"
+          <SpecInput
+            label="Spec value"
             value={row.value}
             onChangeText={(value) => updateRow(row.id, { value })}
             placeholder="Value"
@@ -61,7 +62,38 @@ export function SpecsEditor({ rows, onChange }: SpecsEditorProps) {
   );
 }
 
+function SpecInput({
+  label,
+  value,
+  onChangeText,
+  style,
+  ...rest
+}: {
+  label: string;
+  value: string;
+  onChangeText: (text: string) => void;
+  style: StyleProp<TextStyle>;
+  placeholder: string;
+  placeholderTextColor: string;
+}) {
+  const leading = useLeadingSelection(value);
+  return (
+    <TextInput
+      {...rest}
+      accessibilityLabel={label}
+      value={value}
+      onChangeText={onChangeText}
+      onFocus={leading.onFocus}
+      onBlur={leading.onBlur}
+      onSelectionChange={leading.onSelectionChange}
+      selection={leading.selection}
+      style={[style, styles.aligned]}
+    />
+  );
+}
+
 const styles = StyleSheet.create({
+  aligned: { textAlign: 'left' },
   container: { gap: 10 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   input: {

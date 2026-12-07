@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Regista — Invite</title>
+  <style>
+    :root { color-scheme: dark; --bg: #000; --text: #fff; --muted: #b8b8b8; --line: #2b2b2b; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--bg); color: var(--text); }
+    body { font-family: "Avenir Next", "Segoe UI", Helvetica, Arial, sans-serif; padding: 48px 24px 80px; }
+    main { max-width: 560px; margin: 0 auto; }
+    p.kicker { margin: 0 0 12px; font-size: 12px; letter-spacing: 0.22em; text-transform: uppercase; color: #808080; }
+    h1 { margin: 0 0 16px; font-weight: 500; font-size: 32px; letter-spacing: 0.12em; text-transform: uppercase; }
+    p { color: var(--muted); line-height: 1.5; }
+    .code { margin: 28px 0; font-size: 40px; letter-spacing: 0.4em; text-align: center; border: 1px solid var(--line); padding: 20px 8px 20px 20px; }
+    a.button, a.store { display: block; text-align: center; text-decoration: none; padding: 16px; margin: 12px 0; }
+    a.button { background: #fff; color: #000; font-weight: 650; }
+    a.store { color: #fff; border: 1px solid var(--line); }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="kicker" id="kicker">Regista</p>
+    <h1 id="title">Invite</h1>
+    <p id="lede">Open Regista and confirm this code. Installing the app does not join a crew or a household by itself.</p>
+    <p class="code" id="code">------</p>
+    <a class="button" id="open" href="regista://join">Open in Regista</a>
+    <a class="store" id="play" href="https://play.google.com/store/apps/details?id=com.regista.vault">Google Play</a>
+    <a class="store" id="apple" href="https://apps.apple.com/search?term=Regista">App Store</a>
+    <p>If Regista is not installed, use the store link, then enter the code in Settings.</p>
+  </main>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const code = (params.get('code') || '').replace(/\D/g, '').slice(0, 6);
+    const role = params.get('role') === 'technician' ? 'technician' : 'partner';
+    const ready = code.length === 6;
+    document.getElementById('kicker').textContent = role === 'technician' ? 'Crew invite' : 'Household invite';
+    document.getElementById('title').textContent = ready ? 'Confirm this code' : 'Invite link';
+    document.getElementById('code').textContent = ready ? code : '------';
+    const appUrl = ready ? 'regista://join?code=' + code + '&role=' + role : 'regista://join';
+    const play = 'https://play.google.com/store/apps/details?id=com.regista.vault';
+    const android = /Android/i.test(navigator.userAgent);
+    const open = document.getElementById('open');
+    open.href = android && ready
+      ? 'intent://join?code=' + code + '&role=' + role + '#Intent;scheme=regista;package=com.regista.vault;S.browser_fallback_url=' + encodeURIComponent(play) + ';end'
+      : appUrl;
+  </script>
+</body>
+</html>

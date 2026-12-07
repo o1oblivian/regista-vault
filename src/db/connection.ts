@@ -26,18 +26,25 @@ export function retryWhileBusy<T>(task: () => Promise<T>): Promise<T> {
  * already on: changing journal mode needs an exclusive lock, which a second live connection (a dev reload
  * leaves one behind) can block.
  */
+/** Web SQLite keeps every file in a six-slot pool. WAL needs extra files that pool cannot hold. */
+function usesRollbackJournal(): boolean {
+  return typeof document !== 'undefined';
+}
+
 export async function prepareConnection(db: SQLiteDatabase): Promise<void> {
   await withTimeout(() => db.execAsync(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS};`), 'db.busy-timeout');
 
-  await retryWhileBusy(async () => {
-    const mode = await withTimeout(
-      () => db.getFirstAsync<{ journal_mode: string }>('PRAGMA journal_mode'),
-      'db.read-journal-mode'
-    );
-    if (mode?.journal_mode?.toLowerCase() !== 'wal') {
-      await withTimeout(() => db.execAsync('PRAGMA journal_mode = WAL;'), 'db.enable-wal');
-    }
-  });
+  if (!usesRollbackJournal()) {
+    await retryWhileBusy(async () => {
+      const mode = await withTimeout(
+        () => db.getFirstAsync<{ journal_mode: string }>('PRAGMA journal_mode'),
+        'db.read-journal-mode'
+      );
+      if (mode?.journal_mode?.toLowerCase() !== 'wal') {
+        await withTimeout(() => db.execAsync('PRAGMA journal_mode = WAL;'), 'db.enable-wal');
+      }
+    });
+  }
 
   // Foreign keys are OFF by default in SQLite and the setting is per connection.
   await withTimeout(() => db.execAsync('PRAGMA foreign_keys = ON;'), 'db.foreign-keys');

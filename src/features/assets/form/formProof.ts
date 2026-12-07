@@ -13,7 +13,8 @@ export function computeFormProof(values: AssetFormValues): ProofScore {
     name: values.name,
     brand: values.brand,
     modelNumber: values.modelNumber,
-    category: values.category,
+    // The score does not read the category. An unchosen one still needs a valid id for the shape.
+    category: values.category === '' ? 'tech' : values.category,
     serialNumber: values.serialNumber.trim() || undefined,
     purchasePrice: 0,
     currency: 'AUD',

@@ -8,6 +8,7 @@ export interface AssetFormState {
   values: AssetFormValues;
   errors: FormErrors;
   setValue: <K extends keyof AssetFormValues>(key: K, value: AssetFormValues[K]) => void;
+  setErrors: (errors: FormErrors) => void;
   /** Validates and returns the repository input, or null after marking the invalid fields. */
   validate: () => NewAssetInput | null;
 }
@@ -28,5 +29,5 @@ export function useAssetForm(initialValues: AssetFormValues): AssetFormState {
     return result.ok ? result.input : null;
   };
 
-  return { values, errors, setValue, validate };
+  return { values, errors, setValue, setErrors, validate };
 }

@@ -1,6 +1,11 @@
 import { AddScreen } from '@/features/add/AddScreen';
+import { RequirePlan } from '@/features/subscription/RequirePlan';
 
-/** Route for the center "+" in the tab bar: the single place anything is added from. */
+/** Route for the center "+" in the tab bar: the single place anything is added from. Needs a plan. */
 export default function AddRoute() {
-  return <AddScreen />;
+  return (
+    <RequirePlan>
+      <AddScreen />
+    </RequirePlan>
+  );
 }

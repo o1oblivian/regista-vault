@@ -39,7 +39,7 @@ async function run(db: SQLiteDatabase, user: SyncUser): Promise<SyncResult> {
   try {
     const remote = supabaseWorkspaceRemote(client);
     const workspaceId = await ensureWorkspace(db, remote, user);
-    await syncWorkspacePlan(db, remote, workspaceId).catch(warn);
+    await syncWorkspacePlan(db, remote, workspaceId, user.id).catch(warn);
     const result = await syncWorkspace(db, workspaceId);
     // The account was removed from that workspace: forget it so the next run looks it up again.
     if (result.status === 'error' && /not a member/i.test(result.message)) await forgetWorkspace(db, user.id);

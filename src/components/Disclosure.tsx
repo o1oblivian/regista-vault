@@ -11,13 +11,15 @@ interface DisclosureProps {
   summary: string;
   /** Opens the section regardless of a tap, for example when a field inside has an error. */
   forceOpen?: boolean;
+  /** Starts open, for a step the person should see before they save. */
+  defaultOpen?: boolean;
   children: ReactNode;
 }
 
 /** A form section that starts closed: a title and a one-line summary, and a tap to reveal the fields. */
-export function Disclosure({ title, summary, forceOpen = false, children }: DisclosureProps) {
+export function Disclosure({ title, summary, forceOpen = false, defaultOpen = false, children }: DisclosureProps) {
   const colors = useTheme();
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(defaultOpen);
   const expanded = isOpen || forceOpen;
 
   return (

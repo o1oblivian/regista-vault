@@ -61,8 +61,9 @@ export async function insertAssetRow(
        id, name, brand, model_number, category, serial_number, purchase_price_cents, currency,
        purchase_date, warranty_end_date, warranty_provider, photo_uri, receipt_uri, location,
        status, specs_json, maintenance_interval_days, next_service_date, service_notes,
-       created_at, updated_at, store, item_type, filed_as, work_use_pct, gst_cents
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       created_at, updated_at, store, item_type, filed_as, work_use_pct, gst_cents,
+       extended_warranty, extended_warranty_note, price_tax
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       input.name.trim(),
@@ -94,6 +95,9 @@ export async function insertAssetRow(
       input.recordClass ?? null,
       input.workUsePct ?? 100,
       input.gstPaid === undefined ? null : toCents(input.gstPaid),
+      input.extendedWarranty ? 1 : 0,
+      input.extendedWarranty ? (input.extendedWarrantyNote?.trim() || null) : null,
+      input.priceTax ?? null,
     ]
   );
 }
@@ -180,7 +184,8 @@ export async function updateAsset(db: SQLiteDatabase, id: string, input: UpdateA
            purchase_price_cents = ?, currency = ?, purchase_date = ?, warranty_end_date = ?,
            warranty_provider = ?, photo_uri = ?, location = ?, specs_json = ?,
            maintenance_interval_days = ?, service_notes = ?, updated_at = ?, store = ?, item_type = ?,
-           filed_as = ?, work_use_pct = ?, gst_cents = ?
+           filed_as = ?, work_use_pct = ?, gst_cents = ?,
+           extended_warranty = ?, extended_warranty_note = ?, price_tax = ?
          WHERE id = ?`,
         [
           input.name.trim(),
@@ -204,6 +209,9 @@ export async function updateAsset(db: SQLiteDatabase, id: string, input: UpdateA
           input.recordClass ?? null,
           input.workUsePct ?? 100,
           input.gstPaid === undefined ? null : toCents(input.gstPaid),
+          input.extendedWarranty ? 1 : 0,
+          input.extendedWarranty ? (input.extendedWarrantyNote?.trim() || null) : null,
+          input.priceTax ?? null,
           id,
         ]
       );

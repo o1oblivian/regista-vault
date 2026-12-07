@@ -6,10 +6,11 @@ import { StyleSheet } from 'react-native';
 import { HeaderTextButton } from '@/components/HeaderTextButton';
 import { ThemedView } from '@/components/themed-view';
 import { createAsset } from '@/db/repositories/assets';
-import { AssetForm } from '@/features/assets/form/AssetForm';
+import { AssetWizard } from '@/features/assets/form/AssetWizard';
 import { emptyFormValues, type AssetFormValues } from '@/features/assets/form/formValues';
-import { applyDraft, type AddDraft } from '@/features/add/draft';
+import { applyDraft, categoryFromDraft, type AddDraft } from '@/features/add/draft';
 import { applyRegistryType } from '@/features/registry/applyType';
+import { RequirePlan } from '@/features/subscription/RequirePlan';
 import { findType } from '@/features/registry/registry';
 import type { NewAssetInput } from '@/types/asset';
 
@@ -26,15 +27,28 @@ function buildInitialValues({ serialNumber, receiptUri, warrantyCardUri, type, .
   const base = emptyFormValues();
   const registered = findType(type);
   const start = applyDraft(registered ? applyRegistryType(base, registered) : base, draft);
+  // A scan or a chosen type can name the category. Otherwise it stays unselected, rather than Tech.
+  const pinned = Boolean(registered || categoryFromDraft(draft.category));
   return {
     ...start,
+    category: pinned ? start.category : '',
+    location: pinned ? start.location : '',
     serialNumber: serialNumber ?? start.serialNumber,
     receiptUri: receiptUri ?? start.receiptUri,
     warrantyCardUri: warrantyCardUri ?? start.warrantyCardUri,
   };
 }
 
-export default function NewAssetScreen() {
+/** The item form needs a plan, however it was reached (the Add screen, a scan, or a type shortcut). */
+export default function NewAssetRoute() {
+  return (
+    <RequirePlan>
+      <NewAssetScreen />
+    </RequirePlan>
+  );
+}
+
+function NewAssetScreen() {
   const db = useSQLiteContext();
   const params = useLocalSearchParams<NewAssetParams>();
   const [initialValues] = useState(() => buildInitialValues(params));
@@ -54,7 +68,7 @@ export default function NewAssetScreen() {
           headerLeft: () => <HeaderTextButton label="Cancel" onPress={router.back} />,
         }}
       />
-      <AssetForm initialValues={initialValues} submitLabel="Save to Regista" showReceipt onSubmit={handleSubmit} />
+      <AssetWizard initialValues={initialValues} submitLabel="Save to Regista" onSubmit={handleSubmit} />
     </ThemedView>
   );
 }

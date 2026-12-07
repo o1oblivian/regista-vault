@@ -1,6 +1,7 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect } from 'react';
 
+import { claimUnownedPlan } from '@/db/repositories/subscriptions';
 import { useAuth } from '@/features/auth/AuthContext';
 import {
   configurePurchases,
@@ -22,14 +23,14 @@ export function PurchasesSync() {
   const userId = user?.id ?? null;
 
   useEffect(() => {
-    if (!configurePurchases()) return;
-    return onCustomerInfoChange((info) => void syncSubscription(db, info).catch(warn));
-  }, [db]);
+    if (!configurePurchases() || !userId) return;
+    return onCustomerInfoChange((info) => void syncSubscription(db, userId, info).catch(warn));
+  }, [db, userId]);
 
   useEffect(() => {
     if (status === 'loading') return;
-    void identifyPurchaser(userId)
-      .then(() => syncSubscription(db))
+    void claimUnownedPlan(db)
+      .then(() => (userId ? identifyPurchaser(userId).then(() => syncSubscription(db, userId)) : undefined))
       .catch(warn);
   }, [db, status, userId]);
 

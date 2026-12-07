@@ -31,7 +31,7 @@ export const WELCOME_STEPS: readonly WelcomeStep[] = [
   },
   {
     id: 'filing',
-    title: 'Work, home, or school',
-    body: 'File an item as work, personal, or school. When you need the list, export the collection, or a work pack, from the phone.',
+    title: 'Home, or the business',
+    body: 'A Residential plan files household gear. A Commercial plan files business gear, with the records pack. The two lists stay separate.',
   },
 ];

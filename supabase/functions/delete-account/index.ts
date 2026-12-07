@@ -9,12 +9,21 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-const BUCKET = 'gearos-backups';
+const BUCKETS = ['vault-backups', 'gearos-backups'];
+
+// A browser (the web preview) asks permission with an OPTIONS request before it sends the POST. Without these
+// headers that request fails and the real one is never sent. The call is still gated on the caller's own session.
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
 
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+  new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 
 Deno.serve(async (request) => {
+  if (request.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (request.method !== 'POST') return json({ error: 'Use POST.' }, 405);
 
   const authorization = request.headers.get('Authorization');
@@ -31,24 +40,32 @@ Deno.serve(async (request) => {
   const userId = data.user.id;
 
   // Remove everything under <user id>/, folder by folder.
-  const removeFolder = async (prefix: string): Promise<void> => {
-    const { data: entries, error: listError } = await admin.storage.from(BUCKET).list(prefix, { limit: 1000 });
+  const removeFolder = async (bucket: string, prefix: string): Promise<void> => {
+    const { data: entries, error: listError } = await admin.storage.from(bucket).list(prefix, { limit: 1000 });
     if (listError) throw listError;
 
     const files: string[] = [];
     for (const entry of entries ?? []) {
       // Folders come back without an id.
-      if (entry.id === null) await removeFolder(`${prefix}/${entry.name}`);
+      if (entry.id === null) await removeFolder(bucket, `${prefix}/${entry.name}`);
       else files.push(`${prefix}/${entry.name}`);
     }
     if (files.length > 0) {
-      const { error: removeError } = await admin.storage.from(BUCKET).remove(files);
+      const { error: removeError } = await admin.storage.from(bucket).remove(files);
       if (removeError) throw removeError;
     }
   };
 
   try {
-    await removeFolder(userId);
+    for (const bucket of BUCKETS) {
+      try {
+        await removeFolder(bucket, userId);
+      } catch (failure) {
+        const text = `${(failure as { message?: string } | null)?.message ?? failure}`;
+        if (/bucket not found/i.test(text)) continue;
+        throw failure;
+      }
+    }
     const { error: deleteError } = await admin.auth.admin.deleteUser(userId);
     if (deleteError) throw deleteError;
     return json({ deleted: true });

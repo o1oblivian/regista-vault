@@ -1,7 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { getAccountType } from '@/db/repositories/preferences';
 import { getActiveSubscription } from '@/db/repositories/subscriptions';
 import { dbFirst, dbRun, dbTransaction } from '@/db/query';
 import { findTier } from '@/services/subscriptionService';
@@ -71,10 +70,10 @@ export function planFromSubscription(tierId: SubscriptionTierId | null, fallback
   return { type: tier.group, planTier: maxSeats === 1 ? 'solo' : maxSeats === 2 ? 'duo' : 'fleet', maxSeats };
 }
 
-/** The plan this account is on right now: the active subscription, else a solo plan matching the account type. */
-export async function currentPlan(db: SQLiteDatabase): Promise<WorkspacePlan> {
-  const [subscription, accountType] = await Promise.all([getActiveSubscription(db), getAccountType(db)]);
-  return planFromSubscription(subscription?.tierId ?? null, accountType === 'business' ? 'industrial' : 'residential');
+/** The plan this account is on right now. No subscription is a residential solo plan, whatever was saved in Settings. */
+export async function currentPlan(db: SQLiteDatabase, ownerId: string): Promise<WorkspacePlan> {
+  const subscription = await getActiveSubscription(db, ownerId);
+  return planFromSubscription(subscription?.tierId ?? null, 'residential');
 }
 
 async function getMeta(db: SQLiteDatabase, key: string): Promise<string | null> {
@@ -132,6 +131,15 @@ export async function forgetWorkspace(db: SQLiteDatabase, userId: string): Promi
 }
 
 /**
+ * Points this account at a household it just joined, including when it already owns a different workspace.
+ * Later syncs stay on that household ledger.
+ */
+export async function adoptWorkspace(db: SQLiteDatabase, userId: string, workspaceId: string): Promise<void> {
+  await setMeta(db, accountKey(userId), workspaceId);
+  await assignWorkspace(db, workspaceId);
+}
+
+/**
  * The workspace to sync for this signed-in account, switched on and ready. Order: the one remembered on this
  * phone, then one the account already belongs to on the server (a second phone, or a reinstall), then a new one.
  */
@@ -146,7 +154,7 @@ export async function ensureWorkspace(
     workspaceId = (memberships.find((m) => m.role === 'owner') ?? memberships[0])?.workspaceId ?? null;
   }
   if (!workspaceId) {
-    const plan = await currentPlan(db);
+    const plan = await currentPlan(db, user.id);
     const who = user.name?.trim() || user.email?.split('@')[0] || 'My';
     workspaceId = await remote.createWorkspace({ name: `${who}'s collection`, ownerId: user.id, ...plan });
     await setMeta(db, planKey(workspaceId), planSignature(plan));
@@ -162,8 +170,13 @@ const planSignature = (plan: WorkspacePlan) => `${plan.type}:${plan.planTier}:${
  * Tells the server about a plan change (for example Solo to Duo, which opens a second seat). Does nothing when
  * the plan is the one already sent. Failures are returned, not thrown: a stale seat count must not stop syncing.
  */
-export async function syncWorkspacePlan(db: SQLiteDatabase, remote: WorkspaceRemote, workspaceId: string): Promise<void> {
-  const plan = await currentPlan(db);
+export async function syncWorkspacePlan(
+  db: SQLiteDatabase,
+  remote: WorkspaceRemote,
+  workspaceId: string,
+  ownerId: string
+): Promise<void> {
+  const plan = await currentPlan(db, ownerId);
   const signature = planSignature(plan);
   if ((await getMeta(db, planKey(workspaceId))) === signature) return;
   await remote.updatePlan(workspaceId, plan);

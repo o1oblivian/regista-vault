@@ -1,0 +1,59 @@
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { StyleSheet, Text } from 'react-native';
+
+import { PrimaryButton } from '@/components/primary-button';
+import { Spacing, Typography, useTheme } from '@/core/theme';
+import {
+  BUSINESS_TRADES,
+  CREW_LABELS,
+  CREW_SIZES,
+  TRADE_LABELS,
+  type BusinessTrade,
+  type CrewSize,
+} from '@/features/account/businessProfile';
+import { ChoiceChips } from '@/features/assets/form/components/ChoiceChips';
+import { StepScreen } from '@/features/onboarding/components/StepScreen';
+
+/** Slice 3, Commercial only: the trade, and whether it is one person or a bigger crew. */
+export default function TradeStep() {
+  const colors = useTheme();
+  const [trade, setTrade] = useState<BusinessTrade | null>(null);
+  const [crew, setCrew] = useState<CrewSize | null>(null);
+
+  const next = () => {
+    if (!trade || !crew) return;
+    router.push({ pathname: '/plan', params: { account: 'business', trade, crew } });
+  };
+
+  return (
+    <StepScreen
+      step="Step 2 of 4"
+      title="Tell us about the business"
+      body="Pick the trade and who will use Regista. We use it to suggest Commercial Solo or Commercial Fleet."
+      footer={
+        <>
+          <PrimaryButton label="Continue" onPress={next} disabled={!trade || !crew} />
+          <PrimaryButton label="Back" variant="secondary" onPress={router.back} />
+        </>
+      }>
+      <Text style={[styles.question, { color: colors.text }]}>What trade is this for?</Text>
+      <ChoiceChips
+        options={BUSINESS_TRADES.map((id) => ({ value: id, label: TRADE_LABELS[id] }))}
+        selected={trade ?? undefined}
+        onSelect={setTrade}
+      />
+
+      <Text style={[styles.question, { color: colors.text }]}>Who will use it?</Text>
+      <ChoiceChips
+        options={CREW_SIZES.map((id) => ({ value: id, label: CREW_LABELS[id] }))}
+        selected={crew ?? undefined}
+        onSelect={setCrew}
+      />
+    </StepScreen>
+  );
+}
+
+const styles = StyleSheet.create({
+  question: { ...Typography.micro, marginTop: Spacing.two },
+});

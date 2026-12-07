@@ -6,8 +6,7 @@ import { FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View } from
 import type { ViewMode } from '@/components/ListToolbar';
 import { ThemedText } from '@/components/themed-text';
 import { DISPLAY_FONT, Spacing, useTheme } from '@/core/theme';
-import { useAccountType, useMaintenanceItems } from '@/db/hooks';
-import { DEFAULT_ACCOUNT_TYPE } from '@/features/account/accountType';
+import { useLedger, useMaintenanceItems } from '@/db/hooks';
 import { todayIso } from '@/lib/dates';
 import type { Asset, MaintenanceItem, VaultDocument } from '@/types/asset';
 
@@ -48,7 +47,7 @@ export function AllAssetsView({ assets, documents, error }: AllAssetsViewProps) 
   const [viewMode, setViewMode] = useState<ViewMode>('list');
   const { width: windowWidth } = useWindowDimensions();
   const { data: maintenanceItems } = useMaintenanceItems();
-  const { data: accountType } = useAccountType();
+  const accountType = useLedger();
 
   const stats = computePortfolioStats(assets);
   const counts = countByCategory(assets);
@@ -141,7 +140,7 @@ export function AllAssetsView({ assets, documents, error }: AllAssetsViewProps) 
         onSelect={setCategory}
         counts={counts}
         total={assets.length}
-      accountType={accountType ?? DEFAULT_ACCOUNT_TYPE}
+        accountType={accountType}
       />
     </>
   );

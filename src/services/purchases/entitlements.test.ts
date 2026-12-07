@@ -3,7 +3,15 @@ import { describe, it } from 'node:test';
 
 import { SUBSCRIPTION_TIER_IDS } from '@/types/subscription';
 
-import { TIER_ENTITLEMENT, TIER_PRODUCT, activeTierFromEntitlements, isoDay, matchesProduct } from './entitlements';
+import {
+  TIER_ENTITLEMENT,
+  TIER_PRODUCT,
+  activeTierFromEntitlements,
+  entitlementForTier,
+  isoDay,
+  matchesProduct,
+  tierFromActiveEntitlements,
+} from './entitlements';
 
 describe('plan names in the stores', () => {
   it('gives every plan its own entitlement and product', () => {
@@ -29,9 +37,26 @@ describe('activeTierFromEntitlements', () => {
 
 describe('matchesProduct', () => {
   it('matches Apple ids and Google subscription:base-plan ids', () => {
-    assert.equal(matchesProduct('regista_residential_solo_monthly', 'RESIDENTIAL_SINGLE'), true);
-    assert.equal(matchesProduct('regista_residential_solo_monthly:monthly', 'RESIDENTIAL_SINGLE'), true);
+    assert.equal(matchesProduct('regista_vault_monthly', 'RESIDENTIAL_SINGLE'), true);
+    assert.equal(matchesProduct('regista_vault_monthly:monthly-solo', 'RESIDENTIAL_SINGLE'), true);
+    assert.equal(matchesProduct('regista_residential_solo_weekly', 'RESIDENTIAL_SINGLE'), false);
     assert.equal(matchesProduct('regista_residential_duo_monthly', 'RESIDENTIAL_SINGLE'), false);
+  });
+});
+
+describe('tierFromActiveEntitlements', () => {
+  it('uses residential_solo when that entitlement is active', () => {
+    assert.equal(tierFromActiveEntitlements({ residential_solo: { productIdentifier: 'other' } }), 'RESIDENTIAL_SINGLE');
+  });
+
+  it('accepts another entitlement attached to the Solo product', () => {
+    const active = { vault_access: { productIdentifier: 'regista_vault_monthly' } };
+    assert.equal(tierFromActiveEntitlements(active), 'RESIDENTIAL_SINGLE');
+    assert.equal(entitlementForTier(active, 'RESIDENTIAL_SINGLE')?.productIdentifier, 'regista_vault_monthly');
+  });
+
+  it('returns null when the store has no active entitlement', () => {
+    assert.equal(tierFromActiveEntitlements({}), null);
   });
 });
 

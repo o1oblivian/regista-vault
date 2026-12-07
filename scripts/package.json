@@ -1,0 +1,7 @@
+{
+  "name": "regista-foldable-screenshots",
+  "private": true,
+  "dependencies": {
+    "sharp": "^0.34.5"
+  }
+}

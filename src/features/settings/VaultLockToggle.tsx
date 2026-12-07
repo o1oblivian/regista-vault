@@ -47,7 +47,7 @@ export function VaultLockToggle() {
     <SettingRow
       icon={{ ios: 'lock', android: 'lock' }}
       title="Lock the Vault"
-      subtitle={'Ask for Face ID, fingerprint or your screen lock each time the Vault opens.'}
+      subtitle="Ask once after you open the app. The Vault stays open until you close it."
       switchValue={isRequired ?? true}
       onSwitch={change}
       switchDisabled={isRequired === undefined || isBusy}

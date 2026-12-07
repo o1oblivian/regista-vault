@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { cacheKey, isBarcode, mergeProducts, normaliseQuery, parseOpenFoodFacts, parseUpcItems, type Product } from './normalise.ts';
+import { cacheKey, isBarcode, mergeProducts, normaliseQuery, parseUpcItems, type Product } from './normalise.ts';
 
 const product = (id: string, title: string): Product => ({ id, title, brand: '', model: '', categoryPath: '' });
 
@@ -27,30 +27,6 @@ describe('parseUpcItems', () => {
   it('drops entries without a title or code, and tolerates junk', () => {
     assert.deepEqual(parseUpcItems({ items: [{ ean: '1' }, { title: 'No code' }, null, 7] }), []);
     assert.deepEqual(parseUpcItems(null), []);
-  });
-});
-
-describe('parseOpenFoodFacts', () => {
-  it('reads a found product and puts the first brand in front of the name', () => {
-    const [found] = parseOpenFoodFacts({
-      status: 1,
-      code: '9300000000000',
-      product: { product_name: 'Choc Malt', brands: 'Milo, Nestle', categories: 'Beverages', image_front_url: 'https://img.example.com/m.jpg' },
-    });
-    assert.equal(found?.title, 'Milo Choc Malt');
-    assert.equal(found?.brand, 'Milo');
-    assert.equal(found?.imageUrl, 'https://img.example.com/m.jpg');
-  });
-
-  it('does not repeat a brand the name already starts with', () => {
-    const [found] = parseOpenFoodFacts({ status: 1, code: '1', product: { product_name: 'Milo Choc Malt', brands: 'Milo' } });
-    assert.equal(found?.title, 'Milo Choc Malt');
-  });
-
-  it('returns nothing for an unknown barcode or an unreadable answer', () => {
-    assert.deepEqual(parseOpenFoodFacts({ status: 0, code: '1', product: {} }), []);
-    assert.deepEqual(parseOpenFoodFacts({ status: 1, code: '1', product: { product_name: '' } }), []);
-    assert.deepEqual(parseOpenFoodFacts(null), []);
   });
 });
 

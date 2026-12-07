@@ -48,30 +48,6 @@ export function parseUpcItems(body: unknown): Product[] {
   return products;
 }
 
-/** Open Food Facts answers a barcode with a single `product`, and only knows packaged food and drink. */
-export function parseOpenFoodFacts(body: unknown): Product[] {
-  const payload = body as { status?: unknown; code?: unknown; product?: Record<string, unknown> } | null;
-  const product = payload?.product;
-  if (!product || payload?.status === 0) return [];
-
-  const title = text(product.product_name);
-  const id = text(payload?.code) || text(product.code);
-  if (title === '' || id === '') return [];
-
-  // "Nestle, Milo" lists the brand first.
-  const brand = text(product.brands).split(',')[0]?.trim() ?? '';
-  return [
-    {
-      id,
-      title: brand !== '' && !title.toLowerCase().startsWith(brand.toLowerCase()) ? `${brand} ${title}` : title,
-      brand,
-      model: '',
-      categoryPath: text(product.categories),
-      imageUrl: secureImage(product.image_front_url) ?? secureImage(product.image_url),
-    },
-  ];
-}
-
 /** Joins the providers' answers in the order given, dropping repeats by barcode and then by title. */
 export function mergeProducts(lists: readonly (readonly Product[])[]): Product[] {
   const ids = new Set<string>();

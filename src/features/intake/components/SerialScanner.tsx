@@ -1,5 +1,5 @@
 import { CameraView, useCameraPermissions, type BarcodeScanningResult, type BarcodeType } from 'expo-camera';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { ActivityIndicator, Linking, StyleSheet, Text, View } from 'react-native';
 
 import { PrimaryButton } from '@/components/primary-button';
@@ -23,20 +23,26 @@ interface SerialScannerProps {
   onManual: () => void;
   /** What to tell the person to point at. */
   hint?: string;
+  /** True while product details are being fetched, so the camera shows a spinner. */
+  busy?: boolean;
   /** Limits the camera to barcodes or to QR codes. Omitted, it reads both. */
   mode?: ScanMode;
 }
 
 /** Live camera that reads a barcode or a QR code. */
-export function SerialScanner({ onScan, onManual, hint = 'Point at the barcode or QR code', mode }: SerialScannerProps) {
+export function SerialScanner({ onScan, onManual, hint = 'Point at the barcode or QR code', mode, busy = false }: SerialScannerProps) {
   const colors = useTheme();
   const [permission, requestPermission] = useCameraPermissions();
   const hasScanned = useRef(false);
+  const [locked, setLocked] = useState(false);
 
   const handleScan = ({ data }: BarcodeScanningResult) => {
     const serialNumber = data.trim();
+    // The camera repeats the same code across frames. The ref stops the second call
+    // before React re-renders; clearing the callback then stops the camera itself.
     if (hasScanned.current || serialNumber === '') return;
     hasScanned.current = true;
+    setLocked(true);
     onScan(serialNumber);
   };
 
@@ -65,10 +71,11 @@ export function SerialScanner({ onScan, onManual, hint = 'Point at the barcode o
         style={styles.fill}
         facing="back"
         barcodeScannerSettings={{ barcodeTypes: typesFor(mode) }}
-        onBarcodeScanned={handleScan}
+        onBarcodeScanned={locked ? undefined : handleScan}
       />
       <View style={styles.overlay} pointerEvents="box-none">
         <View style={[mode === 'qr' ? styles.qrFrame : styles.frame, { borderColor: colors.accent }]} />
+        {busy ? <ActivityIndicator color={colors.onMedia} /> : null}
         <Text style={[styles.hint, { color: colors.onMedia }]}>{hint}</Text>
         <PrimaryButton
           label="Enter manually"

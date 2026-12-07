@@ -4,6 +4,8 @@ import { getActiveCurrency, parseMoneyInput } from '@/lib/money';
 import { parseWorkUse } from '@/features/records/recordClass';
 import type { Asset, AssetCategory, NewAssetInput, RecordClass } from '@/types/asset';
 
+export type PriceTaxMode = 'included' | 'extra' | 'hidden';
+
 export interface SpecRow {
   id: string;
   key: string;
@@ -18,7 +20,8 @@ export interface AssetFormValues {
   name: string;
   brand: string;
   modelNumber: string;
-  category: AssetCategory;
+  /** Empty until the owner or a scan chooses one. A new item does not start on Tech. */
+  category: AssetCategory | '';
   /** Registry type id, or '' when the item was entered without one. */
   itemType: string;
   /** The owner's own filing label, or '' when they have not chosen one. */
@@ -31,9 +34,15 @@ export interface AssetFormValues {
   currency: string;
   /** The GST amount printed on the receipt, as typed. Optional, and never calculated. */
   gstPaid: string;
+  /** Whether that tax is inside the price, on top, or not shown. Empty until the owner says. */
+  priceTax: PriceTaxMode | '';
   purchaseDate: string;
   warrantyEndDate: string;
   warrantyProvider: string;
+  /** True when the owner has cover beyond the basic warranty. */
+  extendedWarranty: boolean;
+  /** Free text for that cover. Kept only while the toggle is on. */
+  extendedWarrantyNote: string;
   store: string;
   location: string;
   maintenanceIntervalDays: string;
@@ -67,9 +76,12 @@ export function emptyFormValues(): AssetFormValues {
     purchasePrice: '',
     currency: getActiveCurrency(),
     gstPaid: '',
+    priceTax: '',
     purchaseDate,
     warrantyEndDate: addMonthsIso(purchaseDate, DEFAULT_WARRANTY_MONTHS),
     warrantyProvider: '',
+    extendedWarranty: false,
+    extendedWarrantyNote: '',
     store: '',
     location: '',
     maintenanceIntervalDays: '',
@@ -96,9 +108,12 @@ export function valuesFromAsset(asset: Asset): AssetFormValues {
     purchasePrice: String(asset.originalPrice ?? asset.purchasePrice),
     currency: asset.originalCurrency ?? asset.currency,
     gstPaid: asset.gstPaid === undefined ? '' : String(asset.gstPaid),
+    priceTax: asset.priceTax ?? '',
     purchaseDate: asset.purchaseDate,
     warrantyEndDate: asset.warrantyEndDate,
     warrantyProvider: asset.warrantyProvider ?? '',
+    extendedWarranty: asset.extendedWarranty === true,
+    extendedWarrantyNote: asset.extendedWarrantyNote ?? '',
     store: asset.store ?? '',
     location: asset.location,
     maintenanceIntervalDays: asset.maintenanceIntervalDays ? String(asset.maintenanceIntervalDays) : '',
@@ -113,9 +128,10 @@ function blankToUndefined(text: string): string | undefined {
   return trimmed === '' ? undefined : trimmed;
 }
 
-function validate(values: AssetFormValues): FormErrors {
+export function formErrors(values: AssetFormValues): FormErrors {
   const errors: FormErrors = {};
   if (values.name.trim() === '') errors.name = 'Enter a name.';
+  if (values.category === '') errors.category = 'Choose a category.';
   if (values.location.trim() === '') errors.location = 'Choose where it is kept.';
   if (parseMoneyInput(values.purchasePrice) === null) errors.purchasePrice = 'Enter the price you paid.';
   if (values.gstPaid.trim() !== '' && parseMoneyInput(values.gstPaid) === null) errors.gstPaid = 'Enter the GST amount as printed on the receipt.';
@@ -145,8 +161,9 @@ export type FormResult = { ok: true; input: NewAssetInput } | { ok: false; error
 
 /** Validates the form and converts it to a repository input. */
 export function toAssetInput(values: AssetFormValues): FormResult {
-  const errors = validate(values);
+  const errors = formErrors(values);
   if (Object.keys(errors).length > 0) return { ok: false, errors };
+  if (values.category === '') return { ok: false, errors };
 
   const interval = values.maintenanceIntervalDays.trim();
   const intervalDays = interval === '' ? undefined : Number(interval);
@@ -161,16 +178,22 @@ export function toAssetInput(values: AssetFormValues): FormResult {
       brand: values.brand.trim(),
       modelNumber: values.modelNumber.trim(),
       category: values.category,
+      priceTax: values.priceTax === '' ? undefined : values.priceTax,
       itemType: blankToUndefined(values.itemType),
       recordClass: values.recordClass === '' ? undefined : values.recordClass,
       workUsePct: values.recordClass === 'work' ? (parseWorkUse(values.workUsePct) ?? 100) : 100,
       serialNumber: blankToUndefined(values.serialNumber),
       purchasePrice: parseMoneyInput(values.purchasePrice) ?? 0,
-      gstPaid: values.gstPaid.trim() === '' ? undefined : (parseMoneyInput(values.gstPaid) ?? undefined),
+      gstPaid:
+        values.priceTax === 'hidden' || values.gstPaid.trim() === ''
+          ? undefined
+          : (parseMoneyInput(values.gstPaid) ?? undefined),
       currency: values.currency,
       purchaseDate: values.purchaseDate,
       warrantyEndDate: values.warrantyEndDate,
       warrantyProvider: blankToUndefined(values.warrantyProvider),
+      extendedWarranty: values.extendedWarranty,
+      extendedWarrantyNote: values.extendedWarranty ? blankToUndefined(values.extendedWarrantyNote) : undefined,
       store: blankToUndefined(values.store),
       photoUrl: values.photoUri,
       receiptUrl: blankToUndefined(values.receiptUri),

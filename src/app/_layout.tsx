@@ -1,15 +1,18 @@
 import type { ErrorBoundaryProps } from 'expo-router';
 import { SQLiteProvider } from 'expo-sqlite';
 import { Suspense } from 'react';
+import { Platform } from 'react-native';
 
 import { RootStack } from '@/components/navigation/RootStack';
+import '@/core/webAlert';
 import { NavigationThemeProvider, ThemedStatusBar, ThemeProvider, useBrandFonts } from '@/core/theme';
 import { SplashGate } from '@/core/startup/SplashGate';
 import { StartupErrorScreen } from '@/core/startup/StartupErrorScreen';
 import { keepSplashVisible } from '@/core/startup/splash';
 import { DATABASE_NAME, migrateDbIfNeeded } from '@/db/schema';
 import { AuthProvider } from '@/features/auth/AuthContext';
-import { WelcomeOverlay } from '@/features/onboarding/WelcomeOverlay';
+import { InviteLinkListener } from '@/features/household/InviteLinkListener';
+import { OnboardingGuard } from '@/features/onboarding/OnboardingGuard';
 import { SyncRunner } from '@/features/sync/SyncRunner';
 import { PurchasesSync } from '@/features/subscription/PurchasesSync';
 import { ReminderSync } from '@/features/reminders/ReminderSync';
@@ -40,8 +43,9 @@ export default function RootLayout() {
       <NavigationThemeProvider>
         <AuthProvider>
           <Suspense fallback={null}>
+            {/* The web file pool cannot hold this schema. The phone keeps gear-os.db. */}
             <SQLiteProvider
-              databaseName={DATABASE_NAME}
+              databaseName={Platform.OS === 'web' ? ':memory:' : DATABASE_NAME}
               onInit={migrateDbIfNeeded}
               options={{ enableChangeListener: true }}
               useSuspense>
@@ -50,8 +54,10 @@ export default function RootLayout() {
               <PurchasesSync />
               <SyncRunner />
               <ThemedStatusBar />
+              <InviteLinkListener />
               <RootStack />
-              <WelcomeOverlay />
+              {/* After the stack, so the navigator exists before it redirects. */}
+              <OnboardingGuard />
             </SQLiteProvider>
           </Suspense>
         </AuthProvider>

@@ -12,11 +12,12 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing, useTheme } from '@/core/theme';
 import { useActiveSubscription, useLibraryCounts } from '@/db/hooks';
 import { getSchemaVersion } from '@/db/query';
-import { setWelcomeSeen } from '@/db/repositories/preferences';
 import { addDemoCollection, removeDemoCollection } from '@/db/demoSeed';
 import { addSampleCollection } from '@/db/seed';
+import { useAuth } from '@/features/auth/AuthContext';
 import { CustomiseGroup } from '@/features/settings/CustomiseGroup';
 import { ProfileHeader } from '@/features/settings/ProfileHeader';
+import { HouseholdSection } from '@/features/household/HouseholdSection';
 import { AccountSection, DeleteAccountSection, SyncBackupSection } from '@/features/settings/AccountSection';
 import { ReminderToggle } from '@/features/settings/ReminderToggle';
 import { VaultLockToggle } from '@/features/settings/VaultLockToggle';
@@ -36,6 +37,8 @@ export default function SettingsScreen() {
   const db = useSQLiteContext();
   const colors = useTheme();
   const { data: counts } = useLibraryCounts();
+  const { status, user } = useAuth();
+  const ownerId = status === 'signedIn' && user ? user.id : '';
   const { data: subscription } = useActiveSubscription();
   const [schemaVersion, setSchemaVersion] = useState<number | null>(null);
   const [isLoadingSamples, setIsLoadingSamples] = useState(false);
@@ -134,7 +137,7 @@ export default function SettingsScreen() {
       const file = picked.canceled ? undefined : picked.assets[0];
       if (!file) return;
 
-      const summary = await importCollectionFromFile(db, file.uri);
+      const summary = await importCollectionFromFile(db, file.uri, ownerId);
       const lines = [
         `${summary.imported} imported`,
         summary.duplicates > 0 ? `${summary.duplicates} already in your collection` : null,
@@ -172,6 +175,8 @@ export default function SettingsScreen() {
               onPress={() => router.push('/subscription')}
             />
           </AccountSection>
+
+          <HouseholdSection />
 
           <SettingGroup index={2} title="Security and reminders">
             <VaultLockToggle />
@@ -236,7 +241,6 @@ export default function SettingsScreen() {
           {__DEV__ && showDeveloper ? (
             <SettingGroup title="Developer">
               <SettingRow title="Database schema" value={schemaVersion !== null ? `v${schemaVersion}` : undefined} />
-              <SettingRow title="Show the welcome again" onPress={() => void setWelcomeSeen(db, false)} />
               <SettingRow title="Load sample collection" onPress={loadSamples} loading={isLoadingSamples} />
               <SettingRow title="Load demo documents (all categories)" onPress={loadDemo} loading={isLoadingDemo} />
               <SettingRow title="Remove demo data" onPress={clearDemo} />

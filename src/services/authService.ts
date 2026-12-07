@@ -156,12 +156,37 @@ export async function deleteAccount(): Promise<AuthResult> {
   if (!supabase) return NOT_CONFIGURED;
   try {
     const { error } = await supabase.functions.invoke('delete-account', { method: 'POST' });
-    if (error) return failure(error);
-    await supabase.auth.signOut();
+    if (error) return { ok: false, message: await deleteFailureMessage(error) };
+    // The account is gone, so there is no server session left to end; clear this device's copy only.
+    await supabase.auth.signOut({ scope: 'local' });
     return { ok: true };
   } catch (error) {
     return failure(error);
   }
+}
+
+/** Says why the delete failed, in words a person can act on, rather than the library's generic "non-2xx". */
+async function deleteFailureMessage(error: unknown): Promise<string> {
+  const name = (error as { name?: string } | null)?.name;
+  const response = (error as { context?: unknown } | null)?.context;
+
+  if (name === 'FunctionsHttpError' && response instanceof Response) {
+    if (response.status === 404) {
+      return 'The delete service is not set up on the server yet, so nothing was deleted. Your account is unchanged.';
+    }
+    if (response.status === 401) return 'Your sign-in has expired. Sign out, sign in again, then retry.';
+    try {
+      const body = (await response.clone().json()) as { error?: unknown };
+      if (typeof body.error === 'string' && body.error) return body.error;
+    } catch {
+      // Not JSON: fall through to the generic message.
+    }
+    return 'The server could not delete the account. Nothing was deleted. Try again in a moment.';
+  }
+  if (name === 'FunctionsFetchError' || name === 'FunctionsRelayError') {
+    return 'Could not reach the server, so nothing was deleted. Check your connection and try again.';
+  }
+  return friendlyAuthMessage(error instanceof Error ? error.message : String(error));
 }
 
 export type AccountUser = Pick<User, 'id' | 'email'> & { name?: string };

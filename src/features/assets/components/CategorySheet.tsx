@@ -19,7 +19,7 @@ interface CategorySheetProps {
   onSelect: (choice: CategoryChoice) => void;
   counts: Record<AssetCategory, number>;
   total: number;
-  /** Decides the deck: one for personal or business, both with a switch for dual. */
+  /** The plan's ledger. One deck. An item already filed on the other deck is not offered here. */
   accountType: AccountType;
 }
 

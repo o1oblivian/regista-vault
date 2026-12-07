@@ -53,35 +53,35 @@ export const SUBSCRIPTION_TIERS: readonly SubscriptionTier[] = [
   {
     id: 'INDUSTRIAL_SOLO',
     group: 'industrial',
-    name: 'Industrial Solo',
-    badge: 'Sole Contractor & Studio',
-    audience: 'Commercial seat, GST split and accountant export',
+    name: 'Commercial Solo',
+    badge: 'Sole trader & studio',
+    audience: 'Commercial categories, GST split and accountant export',
     priceAud: 9.99,
     maxScreens: 1,
     features: [
-      '1 commercial technician seat',
-      'Mobile toolroom serial registry & service logs',
-      'Australian Sole Trader GST split & accountant export pack',
-      'Instant asset write-off & capital depreciation schedule',
+      'Commercial categories, separate from the household list',
+      '1 commercial seat',
+      'Service logs and the accountant export pack',
+      'GST recorded as printed on the receipt',
     ],
-    callToAction: 'Select Industrial Solo',
+    callToAction: 'Select Commercial Solo',
     isHighlighted: false,
   },
   {
     id: 'INDUSTRIAL_FLEET',
     group: 'industrial',
-    name: 'Industrial Fleet',
-    badge: 'Crew & Fleet',
-    audience: 'Crew devices and fleet asset ledger',
+    name: 'Commercial Fleet',
+    badge: 'Crew & fleet',
+    audience: 'Crew devices and the commercial ledger',
     priceAud: 19.99,
     maxScreens: UNLIMITED_SCREENS,
     features: [
-      'Multi-device crew sync & fleet asset ledger',
-      'Shared toolroom checkout & asset assignment',
-      'Maintenance compliance logbooks & service audit trails',
-      'Centralized company tax & equipment records',
+      'Commercial categories, separate from the household list',
+      'Crew devices on one commercial ledger',
+      'Shared service logs and the accountant export pack',
+      'Company equipment records in one place',
     ],
-    callToAction: 'Upgrade to Fleet',
+    callToAction: 'Select Commercial Fleet',
     isHighlighted: false,
     action: 'add-technician',
   },
@@ -120,10 +120,11 @@ export function formatScreens(maxScreens: number): string {
  * Records `tierId` as the active plan, starting today and renewing in a month, and retires any
  * previous plan. This is local entitlement state only: no payment is taken.
  */
-export async function subscribeToTier(db: SQLiteDatabase, tierId: SubscriptionTierId): Promise<void> {
+export async function subscribeToTier(db: SQLiteDatabase, tierId: SubscriptionTierId, ownerId: string): Promise<void> {
   const tier = findTier(tierId);
   const startedAt = todayIso();
   await activateSubscription(db, {
+    ownerId,
     tierId: tier.id,
     name: tier.name,
     priceAud: tier.priceAud,
@@ -133,6 +134,6 @@ export async function subscribeToTier(db: SQLiteDatabase, tierId: SubscriptionTi
   });
 }
 
-export async function cancelActivePlan(db: SQLiteDatabase): Promise<void> {
-  await deactivateSubscriptions(db);
+export async function cancelActivePlan(db: SQLiteDatabase, ownerId: string): Promise<void> {
+  await deactivateSubscriptions(db, ownerId);
 }

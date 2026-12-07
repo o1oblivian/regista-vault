@@ -4,6 +4,8 @@ import Svg, { Circle, Path } from 'react-native-svg';
 
 import { LABEL_FONT, useTheme } from '@/core/theme';
 
+import { useLeadingSelection } from './useLeadingSelection';
+
 interface FormFieldProps extends Omit<TextInputProps, 'style' | 'value' | 'onChangeText'> {
   label: string;
   value: string;
@@ -26,6 +28,7 @@ export function FormField({
   const colors = useTheme();
   const [isFocused, setIsFocused] = useState(false);
   const [isHidden, setIsHidden] = useState(true);
+  const leading = useLeadingSelection(value, !multiline);
 
   const borderColor = error ? colors.danger : isFocused ? colors.accent : colors.border;
   const canReveal = Boolean(secureTextEntry) && !multiline;
@@ -41,17 +44,21 @@ export function FormField({
           onChangeText={onChangeText}
           onFocus={(event) => {
             setIsFocused(true);
+            leading.onFocus();
             onFocus?.(event);
           }}
           onBlur={(event) => {
             setIsFocused(false);
+            leading.onBlur();
             onBlur?.(event);
           }}
+          onSelectionChange={leading.onSelectionChange}
+          selection={leading.selection}
           multiline={multiline}
           secureTextEntry={canReveal ? isHidden : secureTextEntry}
           placeholderTextColor={colors.textMuted}
           selectionColor={colors.accent}
-          style={[styles.input, multiline && styles.multiline, { color: colors.text }]}
+          style={[styles.input, multiline && styles.multiline, { color: colors.text, textAlign: 'left' }]}
         />
         {canReveal ? (
           <Pressable

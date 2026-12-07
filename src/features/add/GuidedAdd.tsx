@@ -9,6 +9,8 @@ import { InfoRow } from '@/components/InfoRow';
 import { PrimaryButton } from '@/components/primary-button';
 import { ThemedView } from '@/components/themed-view';
 import { HEADING_FONT, LABEL_FONT, SERIF_FONT, Spacing, useTheme } from '@/core/theme';
+import { useLedger } from '@/db/hooks';
+import { categoryChoices } from '@/features/account/accountType';
 import { setRemindersEnabled } from '@/db/repositories/preferences';
 import { ChoiceChips } from '@/features/assets/form/components/ChoiceChips';
 import { DateField } from '@/features/assets/form/components/DateField';
@@ -19,8 +21,8 @@ import { requestReminderPermission } from '@/features/reminders/scheduler';
 import { addMonthsIso, formatShortDate, todayIso } from '@/lib/dates';
 import { haptics } from '@/lib/haptics';
 
-import { CATEGORY_LABELS, CATEGORY_SHORT_LABELS } from '@/features/assets/categories';
-import { ASSET_CATEGORIES, type AssetCategory } from '@/types/asset';
+import { CATEGORY_LABELS } from '@/features/assets/categories';
+import type { AssetCategory } from '@/types/asset';
 
 import type { AddDraft } from './draft';
 
@@ -69,8 +71,10 @@ export function GuidedAdd({ params }: GuidedAddProps) {
   const [receiptUri, setReceiptUri] = useState('');
   const [warrantyCardUri, setWarrantyCardUri] = useState('');
   const [isFinishing, setIsFinishing] = useState(false);
+  const ledger = useLedger();
+  const categoryOptions = categoryChoices(ledger, '');
   const [category, setCategory] = useState<AssetCategory>(
-    ASSET_CATEGORIES.find((id) => id === params.category) ?? 'tech'
+    categoryOptions.find((option) => option.value === params.category)?.value ?? categoryOptions[0].value
   );
   const [isChangingCategory, setIsChangingCategory] = useState(false);
 
@@ -197,7 +201,7 @@ export function GuidedAdd({ params }: GuidedAddProps) {
             </Pressable>
             {isChangingCategory ? (
               <ChoiceChips
-                options={ASSET_CATEGORIES.map((id) => ({ value: id, label: CATEGORY_SHORT_LABELS[id] }))}
+                options={categoryOptions}
                 selected={category}
                 onSelect={setCategory}
               />

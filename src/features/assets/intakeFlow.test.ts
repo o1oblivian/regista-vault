@@ -9,7 +9,7 @@ import { createTestDb } from '@/test/sqliteTestDb';
 import type { Asset } from '@/types/asset';
 
 import { lookupWithCache } from '../catalog/online/barcodeCache';
-import { buildClaimEmail, providerRecipients } from './logic/claimEmail';
+import { brandSupportEmail, buildClaimEmail, claimRecipients, receiptAttachmentUris } from './logic/claimEmail';
 import {
   addResaleEstimate,
   getResaleHistory,
@@ -53,26 +53,41 @@ async function freshDb() {
 
 describe('warranty claim email', () => {
   it('fills the subject and body from the item', () => {
-    const email = buildClaimEmail(asset(), 'Oblivian', '2026-06-01');
-    assert.equal(email.subject, 'Warranty Claim: Leica M11 - Serial #5130471');
-    assert.match(email.body, /- Product: Leica M11/);
-    assert.match(email.body, /- Retailer \/ Supplier: Leica Store Sydney/);
-    assert.match(email.body, /- Warranty Status: Valid until/);
-    assert.match(email.body, /\[Please describe the issue or malfunction here\]/);
+    const email = buildClaimEmail(asset(), 'Oblivian');
+    assert.equal(email.subject, 'Warranty Claim: Leica Leica M11 Rangefinder Camera - S/N: 5130471');
+    assert.match(email.body, /Hello Support Team,/);
+    assert.match(email.body, /purchased on 2 Nov 2025:/);
+    assert.match(email.body, /- Product: Leica Leica M11 Rangefinder Camera/);
+    assert.match(email.body, /- Model: M11/);
+    assert.match(email.body, /- Serial Number: 5130471/);
+    assert.match(email.body, /- Price Paid: .* AUD/);
+    assert.match(email.body, /\[Please describe the fault here\]/);
+    assert.match(email.body, /Attached is my proof of purchase \/ receipt\./);
     assert.ok(email.body.endsWith('Oblivian'));
   });
 
-  it('says so when the warranty has ended, and when details are missing', () => {
-    const email = buildClaimEmail(asset({ serialNumber: undefined, store: undefined }), undefined, '2030-01-01');
-    assert.match(email.body, /Warranty Status: Expired on/);
-    assert.match(email.subject, /Serial #not recorded/);
-    assert.ok(email.body.endsWith('[Your name]'));
+  it('leaves a blank for a missing serial and signs off with a placeholder', () => {
+    const email = buildClaimEmail(asset({ serialNumber: undefined }), undefined);
+    assert.match(email.subject, /S\/N: not recorded$/);
+    assert.match(email.body, /- Serial Number: not recorded/);
+    assert.ok(email.body.endsWith('[User Name]'));
   });
 
-  it('uses the provider as the recipient only when it is an email address', () => {
-    assert.deepEqual(providerRecipients('claims@leica.com'), ['claims@leica.com']);
-    assert.deepEqual(providerRecipients('Leica Camera AG (2 years)'), []);
-    assert.deepEqual(providerRecipients(undefined), []);
+  it('writes to the shop when an email was saved, and to the brand otherwise', () => {
+    assert.deepEqual(claimRecipients({ store: 'claims@jbhifi.com.au', brand: 'Ninja' }), ['claims@jbhifi.com.au']);
+    assert.deepEqual(claimRecipients({ store: 'Bought at JB Hi-Fi, claims@jbhifi.com.au', brand: 'Ninja' }), ['claims@jbhifi.com.au']);
+    assert.deepEqual(claimRecipients({ store: 'JB Hi-Fi', brand: "De'Longhi" }), ['support@delonghi.com']);
+    assert.equal(brandSupportEmail('Ninja'), 'support@ninja.com');
+    assert.deepEqual(claimRecipients({ store: 'JB Hi-Fi', brand: '' }), []);
+  });
+
+  it('attaches the receipt image or PDF and leaves the warranty card off', () => {
+    const uris = receiptAttachmentUris(asset({ receiptUrl: 'file:///receipt.jpg' }), [
+      { id: 'card', assetId: 'a1', kind: 'warranty', title: 'Card', fileUri: 'file:///card.jpg', createdAt: 1 },
+      { id: 'pdf', assetId: 'a1', kind: 'receipt', title: 'Invoice', fileUri: 'file:///invoice.pdf', createdAt: 1 },
+      { id: 'other', assetId: 'a2', kind: 'receipt', title: 'Other', fileUri: 'file:///other.pdf', createdAt: 1 },
+    ]);
+    assert.deepEqual(uris, ['file:///receipt.jpg', 'file:///invoice.pdf']);
   });
 });
 

@@ -119,6 +119,30 @@ const CATEGORY_DEFAULTS: Readonly<Record<AssetCategory, CategoryDefaults>> = {
     maintenanceSchedule: { intervalDays: 365, taskName: 'Deep clean, conditioning and frame check', estimatedCost: 90 },
     imageUrl: IMG.sofaTan,
   },
+  fragrance: {
+    warrantyMonths: 12,
+    estimatedPrice: 200,
+    maintenanceSchedule: { intervalDays: 365, taskName: 'Check the seal and store it away from light', estimatedCost: 0 },
+    imageUrl: NO_IMAGE,
+  },
+  apparel: {
+    warrantyMonths: 12,
+    estimatedPrice: 800,
+    maintenanceSchedule: { intervalDays: 365, taskName: 'Clean and check the seams', estimatedCost: 40 },
+    imageUrl: NO_IMAGE,
+  },
+  collectibles: {
+    warrantyMonths: 12,
+    estimatedPrice: 1000,
+    maintenanceSchedule: { intervalDays: 365, taskName: 'Check the frame and the climate', estimatedCost: 0 },
+    imageUrl: NO_IMAGE,
+  },
+  wine: {
+    warrantyMonths: 12,
+    estimatedPrice: 80,
+    maintenanceSchedule: { intervalDays: 365, taskName: 'Check the cork and the storage temperature', estimatedCost: 0 },
+    imageUrl: NO_IMAGE,
+  },
   it: {
     warrantyMonths: 36,
     estimatedPrice: 2500,
@@ -210,6 +234,21 @@ const CATEGORY_DEFAULTS: Readonly<Record<AssetCategory, CategoryDefaults>> = {
  * broad ones: "Nintendo Switch" is gaming before "switch" can make it network gear.
  */
 const CATEGORY_KEYWORDS: Readonly<Record<PersonalCategory, readonly string[]>> = {
+  // Before bags and tech, so a perfume is never filed as a bag or a gadget.
+  fragrance: [
+    'eau de parfum',
+    'eau de toilette',
+    'eau de cologne',
+    'e d p',
+    'e d t',
+    'parfum',
+    'perfume',
+    'fragrance',
+    'cologne',
+    'extrait',
+    'edp',
+    'edt',
+  ],
   footwear: ['sneaker', 'sneakers', 'shoe', 'shoes', 'boot', 'boots', 'loafer', 'loafers', 'trainer', 'trainers', 'sandal', 'sandals', 'heel', 'heels', 'jordan', 'jordans'],
   bags: ['bag', 'handbag', 'tote', 'purse', 'clutch', 'backpack', 'satchel', 'wallet', 'briefcase', 'luggage', 'suitcase'],
   watches: ['watch', 'chronograph', 'chronometer', 'timepiece', 'diver', 'gmt', 'wristwatch'],
@@ -241,6 +280,9 @@ const CATEGORY_KEYWORDS: Readonly<Record<PersonalCategory, readonly string[]>> =
     'sofa', 'couch', 'lounge', 'armchair', 'recliner', 'ottoman', 'sectional', 'sideboard', 'bookshelf',
     'wardrobe', 'dresser', 'desk', 'table', 'chair', 'stool', 'bed', 'mattress', 'bedframe', 'cabinet',
   ],
+  apparel: [],
+  collectibles: [],
+  wine: [],
 };
 
 const CATEGORY_NAMES: Readonly<Record<AssetCategory, string>> = {
@@ -260,6 +302,10 @@ const CATEGORY_NAMES: Readonly<Record<AssetCategory, string>> = {
   instruments: 'musical instruments',
   eyewear: 'eyewear',
   furniture: 'furniture and workspace',
+  fragrance: 'fragrance',
+  apparel: 'luxury apparel',
+  collectibles: 'art and collectibles',
+  wine: 'wine and spirits',
   it: 'IT and enterprise computing',
   plant: 'machinery and workshop plant',
   trades: 'trades and field equipment',
@@ -301,9 +347,13 @@ function median(values: readonly number[]): number {
   return sorted.length % 2 === 0 ? (sorted[middle - 1] + sorted[middle]) / 2 : sorted[middle];
 }
 
-function detectCategory(words: readonly string[]): { category: PersonalCategory; keyword: string } | undefined {
+function detectCategory(text: string): { category: PersonalCategory; keyword: string } | undefined {
+  const words = text.split(' ').filter(Boolean);
+  const padded = ` ${text} `;
   for (const category of Object.keys(CATEGORY_KEYWORDS) as PersonalCategory[]) {
-    const keyword = words.find((word) => CATEGORY_KEYWORDS[category].some((cue) => word === cue || word === `${cue}s`));
+    const keyword = CATEGORY_KEYWORDS[category].find((cue) =>
+      cue.includes(' ') ? padded.includes(` ${cue} `) : words.some((word) => word === cue || word === `${cue}s`)
+    );
     if (keyword) return { category, keyword };
   }
   return undefined;
@@ -311,7 +361,7 @@ function detectCategory(words: readonly string[]): { category: PersonalCategory;
 
 /** The category a piece of text points to, or undefined when it has no cue. Brand and fallback are not consulted. */
 export function detectCategoryFromText(text: string): AssetCategory | undefined {
-  return detectCategory(normalizeText(text).split(' ').filter(Boolean))?.category;
+  return detectCategory(normalizeText(text))?.category;
 }
 
 function titleCase(text: string): string {
@@ -335,10 +385,9 @@ function roundPrice(value: number): number {
 export function inferSpec(query: string, categoryOverride?: AssetCategory): InferredSpec {
   const trimmed = query.trim().replace(/\s+/g, ' ');
   const normalized = normalizeText(trimmed);
-  const words = normalized.split(' ').filter(Boolean);
 
   const brandMatch = BRANDS.find((entry) => ` ${normalized} `.includes(` ${entry.normalized} `));
-  const keywordMatch = detectCategory(words);
+  const keywordMatch = detectCategory(normalized);
 
   let category: AssetCategory;
   let reason: string;

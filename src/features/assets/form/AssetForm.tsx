@@ -1,23 +1,26 @@
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSQLiteContext } from 'expo-sqlite';
+import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '@/components/primary-button';
 import { Disclosure } from '@/components/Disclosure';
 import { Spacing, useTheme } from '@/core/theme';
 import { addMonthsIso } from '@/lib/dates';
-import { useAccountType } from '@/db/hooks';
-import { DEFAULT_ACCOUNT_TYPE, decksFor, type AccountType } from '@/features/account/accountType';
-import { serialFromScan } from '@/features/catalog/online/scannedCode';
+import { useLedger } from '@/db/hooks';
+import { categoryAllowed, categoryChoices, recordChoices } from '@/features/account/accountType';
+import { lookupWithCache } from '@/features/catalog/online/barcodeCache';
+import { fetchPageText } from '@/features/catalog/online/fetchPage';
+import { lookupProduct } from '@/features/catalog/online/products';
+import { FETCHING_PRODUCT_DETAILS, applyResolvedScan, resolveScan } from '@/features/catalog/online/scanResolution';
 import { SerialScanModal } from '@/features/intake/components/SerialScanModal';
-import { RECORD_CLASSES, type AssetCategory, type NewAssetInput } from '@/types/asset';
+import type { NewAssetInput } from '@/types/asset';
 
-import { RECORD_CLASS_LABELS } from '../../records/recordClass';
 import { SEGMENT_LABELS, findGroup, findType } from '../../registry/registry';
-import { CATEGORY_SHORT_LABELS, categoriesInDeck, deckOf, type CategoryDeck } from '../categories';
 import { ChoiceChips } from './components/ChoiceChips';
 import { DateField } from './components/DateField';
 import { FormField } from './components/FormField';
+import { PriceTaxFields } from './components/PriceTaxFields';
 import { LocationField } from './components/LocationField';
 import { FormProofMeter } from './components/FormProofMeter';
 import { PhotoField } from './components/PhotoField';
@@ -25,19 +28,11 @@ import { ReceiptField } from './components/ReceiptField';
 import { SpecsEditor } from './components/SpecsEditor';
 import { computeFormProof } from './formProof';
 import { filingSummary, identitySummary, proofSummary, serviceSummary, specsSummary, warrantySummary } from './formSummaries';
-import type { AssetFormValues } from './formValues';
+import type { AssetFormValues, PriceTaxMode } from './formValues';
 import { useAssetForm } from './useAssetForm';
 
-/** The chips for the decks the account uses, plus the deck of the item's own category so editing never hides it. */
-function categoryOptions(accountType: AccountType, current: AssetCategory) {
-  const decks = new Set<CategoryDeck>(decksFor(accountType));
-  decks.add(deckOf(current));
-  return [...decks].flatMap((deck) => categoriesInDeck(deck)).map((entry) => ({ value: entry.id, label: CATEGORY_SHORT_LABELS[entry.id] }));
-}
-const RECORD_OPTIONS = [
-  { value: '' as const, label: 'Not set' },
-  ...RECORD_CLASSES.map((value) => ({ value, label: RECORD_CLASS_LABELS[value] })),
-];
+const WRONG_CATEGORY = 'That category belongs to the other plan. A Residential plan files household gear. A Commercial plan files business gear.';
+
 const WARRANTY_OPTIONS = [12, 24, 36, 60].map((months) => ({
   value: months,
   label: months % 12 === 0 ? `${months / 12} yr` : `${months} mo`,
@@ -54,10 +49,13 @@ interface AssetFormProps {
 /** Shared create and edit form for an asset passport. */
 export function AssetForm({ initialValues, submitLabel, showReceipt, onSubmit }: AssetFormProps) {
   const colors = useTheme();
-  const { data: accountType } = useAccountType();
+  const db = useSQLiteContext();
+  const account = useLedger();
+  const commercial = account === 'business';
   const { values, errors, setValue, validate } = useAssetForm(initialValues);
   const [isSaving, setIsSaving] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
+  const [isFetching, setIsFetching] = useState(false);
   const hasErrors = Object.values(errors).some(Boolean);
   const insets = useSafeAreaInsets();
   const proof = computeFormProof(values);
@@ -71,6 +69,10 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, onSubmit }:
 
   const save = async () => {
     const input = validate();
+    if (input && !categoryAllowed(account, input.category, initialValues.category)) {
+      Alert.alert('Category stays on this plan', WRONG_CATEGORY);
+      return;
+    }
     if (!input) return;
     setIsSaving(true);
     try {
@@ -93,18 +95,22 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, onSubmit }:
         <View style={styles.hero}>
           <PhotoField compact uri={values.photoUri} onChange={(uri) => setValue('photoUri', uri)} error={errors.photoUri} />
           <View style={styles.heroName}>
-            <FormField label="Name" value={values.name} onChangeText={(t) => setValue('name', t)} error={errors.name} placeholder='LG C3 65" OLED TV' />
+            <FormField label="Name" value={values.name} onChangeText={(t) => setValue('name', t)} error={errors.name} />
           </View>
         </View>
         {registeredType ? (
           <Text style={[styles.typeLine, { color: colors.textSecondary }]}>{registeredType}</Text>
         ) : (
-          <ChoiceChips options={categoryOptions(accountType ?? DEFAULT_ACCOUNT_TYPE, values.category)} selected={values.category} onSelect={(c) => setValue('category', c)} />
+          <ChoiceChips
+            options={categoryChoices(account, initialValues.category)}
+            selected={values.category === '' ? undefined : values.category}
+            onSelect={(c) => setValue('category', c)}
+          />
         )}
-        <FormField label={`Price paid (${values.currency})`} value={values.purchasePrice} onChangeText={(t) => setValue('purchasePrice', t)} error={errors.purchasePrice} keyboardType="decimal-pad" placeholder="1799" />
+        <FormField label={`Price paid (${values.currency})`} value={values.purchasePrice} onChangeText={(t) => setValue('purchasePrice', t)} error={errors.purchasePrice} keyboardType="decimal-pad" />
         <DateField label="Purchase date" value={values.purchaseDate} onChange={(d) => setValue('purchaseDate', d)} error={errors.purchaseDate} />
         <LocationField
-          accountType={accountType ?? DEFAULT_ACCOUNT_TYPE}
+          accountType={account}
           currency={values.currency}
           value={values.location}
           onChange={(place) => setValue('location', place)}
@@ -113,7 +119,7 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, onSubmit }:
 
         <View style={styles.more}>
           {showReceipt ? (
-            <Disclosure title="Receipt & warranty card" summary={proofSummary(values)}>
+            <Disclosure title="Receipt & warranty card" summary={proofSummary(values)} defaultOpen>
               <ReceiptField uri={values.receiptUri} onChange={(uri) => setValue('receiptUri', uri)} />
               <ReceiptField
                 uri={values.warrantyCardUri}
@@ -127,8 +133,8 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, onSubmit }:
           ) : null}
 
           <Disclosure title="Brand, model & serial" summary={identitySummary(values)}>
-            <FormField label="Brand" value={values.brand} onChangeText={(t) => setValue('brand', t)} placeholder="LG" />
-            <FormField label="Model number" value={values.modelNumber} onChangeText={(t) => setValue('modelNumber', t)} autoCapitalize="characters" placeholder="OLED65C3PUA" />
+            <FormField label="Brand" value={values.brand} onChangeText={(t) => setValue('brand', t)} />
+            <FormField label="Model number" value={values.modelNumber} onChangeText={(t) => setValue('modelNumber', t)} autoCapitalize="characters" />
             <FormField label="Serial number" value={values.serialNumber} onChangeText={(t) => setValue('serialNumber', t)} autoCapitalize="characters" autoCorrect={false} />
             <PrimaryButton label="Scan barcode or QR" variant="secondary" onPress={() => setIsScanning(true)} />
           </Disclosure>
@@ -137,6 +143,30 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, onSubmit }:
             <FormField label="Provider (optional)" value={values.warrantyProvider} onChangeText={(t) => setValue('warrantyProvider', t)} placeholder="Manufacturer, retailer or insurer" />
             <ChoiceChips options={WARRANTY_OPTIONS} selected={warrantyMonths} onSelect={(m) => setValue('warrantyEndDate', addMonthsIso(values.purchaseDate, m))} />
             <DateField label="Warranty ends" value={values.warrantyEndDate} onChange={(d) => setValue('warrantyEndDate', d)} error={errors.warrantyEndDate} />
+            <View style={styles.extended}>
+              <View style={styles.extendedText}>
+                <Text style={[styles.extendedTitle, { color: colors.text }]}>Extended warranty</Text>
+                <Text style={[styles.hint, { color: colors.textSecondary }]}>Turn this on only if you bought extra cover. Regista does not look one up.</Text>
+              </View>
+              <Switch
+                accessibilityLabel="Extended warranty"
+                value={values.extendedWarranty}
+                onValueChange={(on) => {
+                  setValue('extendedWarranty', on);
+                  if (!on) setValue('extendedWarrantyNote', '');
+                }}
+                trackColor={{ true: colors.accent }}
+              />
+            </View>
+            {values.extendedWarranty ? (
+              <FormField
+                label="Extended warranty details"
+                value={values.extendedWarrantyNote}
+                onChangeText={(t) => setValue('extendedWarrantyNote', t)}
+                placeholder="Provider and end date, as printed"
+                multiline
+              />
+            ) : null}
           </Disclosure>
 
           <Disclosure
@@ -149,13 +179,24 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, onSubmit }:
           </Disclosure>
 
           <Disclosure
-            title="Store, GST & filing"
+            title={commercial ? 'Store, GST & filing' : 'Store & filing'}
             summary={filingSummary(values)}
             forceOpen={errors.gstPaid !== undefined || errors.workUsePct !== undefined}>
-            <FormField label="Purchased from (optional)" value={values.store} onChangeText={(t) => setValue('store', t)} autoCapitalize="words" placeholder="JB Hi-Fi, Harvey Norman, Amazon" />
-            <FormField label="GST shown on receipt (optional)" value={values.gstPaid} onChangeText={(t) => setValue('gstPaid', t)} error={errors.gstPaid} keyboardType="decimal-pad" placeholder="163.55" />
-            <ChoiceChips options={RECORD_OPTIONS} selected={values.recordClass} onSelect={(c) => setValue('recordClass', c)} />
-            {values.recordClass === 'work' ? (
+            <FormField label="Purchased from (optional)" value={values.store} onChangeText={(t) => setValue('store', t)} autoCapitalize="words" />
+            <PriceTaxFields
+              currency={values.currency}
+              gstPaid={values.gstPaid}
+              onGst={(text) => setValue('gstPaid', text)}
+              gstError={errors.gstPaid}
+              priceTax={values.priceTax}
+              showTax={commercial}
+              onTaxMode={(mode: PriceTaxMode) => {
+                setValue('priceTax', mode);
+                if (mode === 'hidden') setValue('gstPaid', '');
+              }}
+            />
+            <ChoiceChips options={recordChoices(account, initialValues.recordClass)} selected={values.recordClass} onSelect={(c) => setValue('recordClass', c)} />
+            {commercial && values.recordClass === 'work' ? (
               <FormField label="Work use (%)" value={values.workUsePct} onChangeText={(t) => setValue('workUsePct', t)} error={errors.workUsePct} keyboardType="number-pad" placeholder="100" />
             ) : null}
             <Text style={[styles.hint, { color: colors.textSecondary }]}>
@@ -182,11 +223,41 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, onSubmit }:
       </View>
       <SerialScanModal
         visible={isScanning}
-        onClose={() => setIsScanning(false)}
-        onScan={(raw) => {
-          const serial = serialFromScan(raw);
-          if (serial) setValue('serialNumber', serial);
+        busy={isFetching}
+        hint={isFetching ? FETCHING_PRODUCT_DETAILS : 'Point at the barcode or QR code'}
+        onClose={() => {
+          setIsFetching(false);
           setIsScanning(false);
+        }}
+        onScan={(raw) => {
+          const text = raw.trim();
+          if (text === '') return;
+          setIsFetching(true);
+          void resolveScan(text, {
+            lookupBarcode: async (code) => {
+              try {
+                return (await lookupWithCache(db, code, lookupProduct))?.product ?? null;
+              } catch {
+                return null;
+              }
+            },
+            fetchPage: fetchPageText,
+          }).then((resolved) => {
+            setIsFetching(false);
+            const next = applyResolvedScan(values, resolved);
+            setValue('name', next.name);
+            setValue('brand', next.brand);
+            setValue('modelNumber', next.modelNumber);
+            setValue('serialNumber', next.serialNumber);
+            if (categoryAllowed(account, next.category, initialValues.category)) setValue('category', next.category);
+            setValue('purchaseDate', next.purchaseDate);
+            setValue('warrantyEndDate', next.warrantyEndDate);
+            setValue('photoUri', next.photoUri);
+            setValue('serviceNotes', next.serviceNotes);
+            setValue('location', next.location);
+            setValue('specs', next.specs);
+            setIsScanning(false);
+          });
         }}
       />
     </KeyboardAvoidingView>
@@ -196,6 +267,9 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, onSubmit }:
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   hint: { fontSize: 12, lineHeight: 17 },
+  extended: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  extendedText: { flex: 1, gap: Spacing.one },
+  extendedTitle: { fontSize: 16 },
   hero: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three },
   heroName: { flex: 1 },
   more: { marginTop: Spacing.two },

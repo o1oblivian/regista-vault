@@ -1,6 +1,7 @@
 import { formatShortDate, isValidIsoDate } from '@/lib/dates';
 
 import { RECORD_CLASS_LABELS } from '../../records/recordClass';
+import { taxName } from './locationPlaces';
 import type { AssetFormValues } from './formValues';
 
 const NOTHING_YET = 'Optional';
@@ -20,7 +21,8 @@ export function identitySummary(values: AssetFormValues): string {
 }
 
 export function warrantySummary(values: AssetFormValues): string {
-  return isValidIsoDate(values.warrantyEndDate) ? `Ends ${formatShortDate(values.warrantyEndDate)}` : 'Pick an end date';
+  const end = isValidIsoDate(values.warrantyEndDate) ? `Ends ${formatShortDate(values.warrantyEndDate)}` : 'Pick an end date';
+  return values.extendedWarranty ? `${end} · Extended` : end;
 }
 
 export function serviceSummary(values: AssetFormValues): string {
@@ -29,9 +31,13 @@ export function serviceSummary(values: AssetFormValues): string {
 }
 
 export function filingSummary(values: AssetFormValues): string {
+  const tax = taxName(values.currency);
   return joined([
     values.store.trim(),
-    values.gstPaid.trim() !== '' && `GST ${values.gstPaid.trim()}`,
+    values.priceTax === 'included' && `${tax} included`,
+    values.priceTax === 'extra' && `${tax} on top`,
+    values.priceTax === 'hidden' && `${tax} not shown`,
+    values.gstPaid.trim() !== '' && `${tax} ${values.gstPaid.trim()}`,
     values.recordClass !== '' && RECORD_CLASS_LABELS[values.recordClass],
   ]);
 }

@@ -1,5 +1,6 @@
-import { daysBetweenIso, formatShortDate } from '@/lib/dates';
-import type { Asset } from '@/types/asset';
+import { formatShortDate } from '@/lib/dates';
+import { formatMoney } from '@/lib/money';
+import type { Asset, VaultDocument } from '@/types/asset';
 
 export interface ClaimEmail {
   recipients: string[];
@@ -7,45 +8,82 @@ export interface ClaimEmail {
   body: string;
 }
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/;
 
-/** The warranty provider as a recipient, only when what was recorded really is an email address. */
-export function providerRecipients(provider: string | undefined): string[] {
-  const trimmed = provider?.trim() ?? '';
-  return EMAIL.test(trimmed) ? [trimmed] : [];
+/** An address the owner typed for the shop, when the Store field actually contains one. */
+function storeEmail(store: string | undefined): string | undefined {
+  const found = store?.match(EMAIL)?.[0];
+  return found && !found.startsWith('.') ? found : undefined;
+}
+
+/** `support@ninja.com` from a brand, so the mail app has somewhere to start when no shop address was saved. */
+export function brandSupportEmail(brand: string): string | undefined {
+  const label = brand
+    .trim()
+    .toLowerCase()
+    .replace(/['’]/g, '')
+    .split(/[^a-z0-9]+/)
+    .find((part) => part.length > 1);
+  return label ? `support@${label}.com` : undefined;
+}
+
+/** The shop address when one was recorded, otherwise the brand's support address. */
+export function claimRecipients(asset: Pick<Asset, 'store' | 'brand'>): string[] {
+  const recorded = storeEmail(asset.store);
+  if (recorded) return [recorded];
+  const brand = brandSupportEmail(asset.brand);
+  return brand ? [brand] : [];
+}
+
+function paid(asset: Asset): { amount: number; currency: string } {
+  if (asset.originalPrice !== undefined && asset.originalCurrency) {
+    return { amount: asset.originalPrice, currency: asset.originalCurrency };
+  }
+  return { amount: asset.purchasePrice, currency: asset.currency };
 }
 
 /**
- * The warranty claim email, ready for the mail composer. It states only what the owner recorded, leaves the
- * fault description for them to write, and never asserts that the claim is valid.
+ * The warranty claim email, ready for the mail composer. It states only what the owner recorded and leaves
+ * the fault for them to write. Nothing is sent until they press send.
  */
-export function buildClaimEmail(asset: Asset, ownerName: string | undefined, today: string): ClaimEmail {
+export function buildClaimEmail(asset: Asset, ownerName: string | undefined): ClaimEmail {
+  const brand = asset.brand.trim();
+  const name = asset.name.trim();
+  const model = asset.modelNumber.trim() || 'not recorded';
   const serial = asset.serialNumber?.trim() || 'not recorded';
-  const stillCovered = daysBetweenIso(today, asset.warrantyEndDate) >= 0;
-  const status = `${stillCovered ? 'Valid until' : 'Expired on'} ${formatShortDate(asset.warrantyEndDate)}`;
+  const price = paid(asset);
 
   const body = [
-    'Dear Customer Support,',
+    'Hello Support Team,',
     '',
-    'I am submitting a formal warranty service claim for the following item:',
-    `- Product: ${asset.brand} ${asset.modelNumber}`.trimEnd(),
+    `I am submitting a warranty claim for the following item purchased on ${formatShortDate(asset.purchaseDate)}:`,
+    `- Product: ${brand} ${name}`.trimEnd(),
+    `- Model: ${model}`,
     `- Serial Number: ${serial}`,
-    `- Date of Purchase: ${formatShortDate(asset.purchaseDate)}`,
-    `- Retailer / Supplier: ${asset.store?.trim() || 'not recorded'}`,
-    `- Warranty Status: ${status}`,
+    `- Price Paid: ${formatMoney(price.amount, price.currency, true)} ${price.currency}`,
     '',
-    'Issue Description:',
-    '[Please describe the issue or malfunction here]',
+    'Fault Description:',
+    '[Please describe the fault here]',
     '',
-    'I have attached the original tax invoice/receipt and physical warranty card to this email as proof of purchase and warranty entitlement.',
+    'Attached is my proof of purchase / receipt.',
     '',
     'Kind regards,',
-    ownerName?.trim() || '[Your name]',
+    ownerName?.trim() || '[User Name]',
   ].join('\n');
 
   return {
-    recipients: providerRecipients(asset.warrantyProvider),
-    subject: `Warranty Claim: ${asset.brand} ${asset.modelNumber} - Serial #${serial}`,
+    recipients: claimRecipients(asset),
+    subject: `Warranty Claim: ${brand} ${name} - S/N: ${serial}`.replace(/ +/g, ' ').trim(),
     body,
   };
+}
+
+/** The receipt on the item, and any receipt filed against it, each once. Warranty cards stay out. */
+export function receiptAttachmentUris(asset: Asset, documents: readonly VaultDocument[]): string[] {
+  const uris = new Set<string>();
+  if (asset.receiptUrl) uris.add(asset.receiptUrl);
+  for (const document of documents) {
+    if (document.assetId === asset.id && document.kind === 'receipt') uris.add(document.fileUri);
+  }
+  return [...uris].filter((uri) => uri.startsWith('file:'));
 }

@@ -29,11 +29,9 @@ export function taxName(currency: string): string {
   return TAX_NAMES[currency] ?? 'tax';
 }
 
-/** The places offered for this account. A dual account sees the household list and the workplace list. */
+/** The places offered for this ledger. A household ledger never offers workplace places, and the reverse. */
 export function placesFor(accountType: AccountType): readonly string[] {
-  if (accountType === 'business') return OFFICE_PLACES;
-  if (accountType === 'dual') return [...HOME_PLACES, ...OFFICE_PLACES];
-  return HOME_PLACES;
+  return accountType === 'business' ? OFFICE_PLACES : HOME_PLACES;
 }
 
 /**
@@ -63,12 +61,6 @@ export function locationInfo(accountType: AccountType, currency: string): { titl
     return {
       title: 'Where it is kept',
       message: `These are workplace places. A purchase kept at the office may be claimed as ${tax} by a business that is registered to do so. Home is the household choice, on a personal account, and is generally not claimed. ${caution}`,
-    };
-  }
-  if (accountType === 'dual') {
-    return {
-      title: 'Where it is kept',
-      message: `Home and the rooms around it are household places, and are generally not claimed as ${tax}. Office and the other workplace places are where a business keeps its gear, and a registered business may be able to claim ${tax}. ${caution}`,
     };
   }
   return {

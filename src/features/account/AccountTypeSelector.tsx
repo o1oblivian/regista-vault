@@ -17,17 +17,19 @@ export const ACCOUNT_TYPE_SYMBOLS: Record<AccountType, SymbolViewProps['name']> 
 };
 
 interface AccountTypeSelectorProps {
-  value: AccountType;
+  /** Null until a card has been chosen. */
+  value: AccountType | null;
   onChange: (value: AccountType) => void;
 }
 
-/** Three cards: Personal, Business or Both. The same control is used at sign-up and in Settings. */
+/** Residential or Commercial. Both is not offered: the plan decides which list opens. */
 export function AccountTypeSelector({ value, onChange }: AccountTypeSelectorProps) {
   const colors = useTheme();
+  const choices = ACCOUNT_TYPES.filter((type) => type !== 'dual');
 
   return (
     <View accessibilityRole="radiogroup" style={styles.stack}>
-      {ACCOUNT_TYPES.map((type) => {
+      {choices.map((type) => {
         const isSelected = type === value;
         return (
           <Pressable

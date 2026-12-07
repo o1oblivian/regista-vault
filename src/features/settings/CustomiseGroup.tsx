@@ -1,69 +1,50 @@
-import { useSQLiteContext } from 'expo-sqlite';
+import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, StyleSheet, Text } from 'react-native';
 
-import { IconToggle } from '@/components/IconToggle';
 import { SettingGroup, SettingRow } from '@/components/SettingRow';
-import { ACCENTS, useAccent, useTheme, useThemePreference, type ThemePreference } from '@/core/theme';
-import { useAccountType, useCurrency } from '@/db/hooks';
-import { setAccountType } from '@/db/repositories/preferences';
-import {
-  ACCOUNT_TYPES,
-  ACCOUNT_TYPE_DESCRIPTIONS,
-  ACCOUNT_TYPE_LABELS,
-  DEFAULT_ACCOUNT_TYPE,
-  type AccountType,
-} from '@/features/account/accountType';
-import { ACCOUNT_TYPE_SYMBOLS } from '@/features/account/AccountTypeSelector';
-import { haptics } from '@/lib/haptics';
+import { ACCENTS, useAccent, useThemePreference, type ThemePreference } from '@/core/theme';
+import { useBusinessProfile, useCurrency, useLedger } from '@/db/hooks';
+import { CREW_LABELS, TRADE_LABELS } from '@/features/account/businessProfile';
 import { CURRENCY_OPTIONS, DEFAULT_CURRENCY } from '@/lib/money';
 
 import { AccentSelector } from './AccentSelector';
 import { CurrencySelector } from './CurrencySelector';
 import { ThemeModeSelector } from './ThemeModeSelector';
 
-type Panel = 'mode' | 'currency' | 'theme' | 'accent';
+type Panel = 'currency' | 'theme' | 'accent';
 
 const THEME_LABELS: Record<ThemePreference, string> = { system: 'System', light: 'Light', dark: 'Dark' };
 
 /** How Regista is used and how it looks. Each row opens in place, one at a time. */
 export function CustomiseGroup() {
-  const db = useSQLiteContext();
-  const colors = useTheme();
-  const { data } = useAccountType();
+  const ledger = useLedger();
+  const commercial = ledger === 'business';
+  const profile = useBusinessProfile();
+  const commercialDetail =
+    profile.trade && profile.crew
+      ? `${TRADE_LABELS[profile.trade]} · ${CREW_LABELS[profile.crew]}. Business categories and the records pack.`
+      : 'Choose the trade and who uses it on the Commercial plans.';
   const { data: currencyCode } = useCurrency();
   const currency = CURRENCY_OPTIONS.find((option) => option.code === (currencyCode ?? DEFAULT_CURRENCY));
   const { preference } = useThemePreference();
   const { accent } = useAccent();
   const [open, setOpen] = useState<Panel | null>(null);
-  const mode = data ?? DEFAULT_ACCOUNT_TYPE;
 
   const toggle = (panel: Panel) => setOpen((current) => (current === panel ? null : panel));
-
-  const changeMode = (next: AccountType) => {
-    haptics.tap();
-    setAccountType(db, next).catch((error: unknown) => {
-      Alert.alert('Could not save', error instanceof Error ? error.message : String(error));
-    });
-  };
 
   return (
     <SettingGroup index={4} title="Customise">
       <SettingRow
         icon={{ ios: 'briefcase', android: 'work' }}
         title="What you keep here"
-        value={ACCOUNT_TYPE_LABELS[mode]}
-        expanded={open === 'mode'}
-        onPress={() => toggle('mode')}>
-        <IconToggle
-          options={ACCOUNT_TYPES.map((type) => ({ id: type, label: ACCOUNT_TYPE_LABELS[type], symbol: ACCOUNT_TYPE_SYMBOLS[type] }))}
-          value={mode}
-          onChange={changeMode}
-        />
-        <Text style={[styles.note, { color: colors.textSecondary }]}>
-          {ACCOUNT_TYPE_DESCRIPTIONS[mode]} Nothing already saved is deleted.
-        </Text>
-      </SettingRow>
+        value={commercial ? 'Commercial' : 'Residential'}
+        subtitle={
+          commercial
+            ? commercialDetail
+            : 'Household categories. Business categories are on a Commercial plan.'
+        }
+        onPress={() => router.push('/subscription')}
+      />
       <SettingRow
         icon={{ ios: 'dollarsign.circle', android: 'payments' }}
         title="Country and currency"
@@ -92,6 +73,3 @@ export function CustomiseGroup() {
   );
 }
 
-const styles = StyleSheet.create({
-  note: { fontSize: 13, lineHeight: 18 },
-});

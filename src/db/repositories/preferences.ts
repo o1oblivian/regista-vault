@@ -1,6 +1,12 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { DEFAULT_ACCOUNT_TYPE, parseAccountType, type AccountType } from '@/features/account/accountType';
+import {
+  parseBusinessTrade,
+  parseCrewSize,
+  type BusinessTrade,
+  type CrewSize,
+} from '@/features/account/businessProfile';
 
 import { dbFirst, dbRun } from '../query';
 
@@ -12,6 +18,8 @@ export const PREFERENCE_KEYS = {
   remindersEnabled: 'reminders_enabled',
   welcomeSeen: 'welcome_slides_v2',
   accountType: 'account_type',
+  businessTrade: 'business_trade',
+  crewSize: 'crew_size',
   autoSync: 'auto_sync',
 } as const;
 
@@ -74,6 +82,36 @@ export async function setAccountType(db: SQLiteDatabase, accountType: AccountTyp
   await dbRun(db, 'INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)', [
     PREFIX + PREFERENCE_KEYS.accountType,
     accountType,
+  ]);
+}
+
+/** The trade a commercial plan was chosen for, or null until they answer. */
+export async function getBusinessTrade(db: SQLiteDatabase): Promise<BusinessTrade | null> {
+  const row = await dbFirst<{ value: string }>(db, 'SELECT value FROM app_meta WHERE key = ?', [
+    PREFIX + PREFERENCE_KEYS.businessTrade,
+  ]);
+  return row ? parseBusinessTrade(row.value) : null;
+}
+
+export async function setBusinessTrade(db: SQLiteDatabase, trade: BusinessTrade): Promise<void> {
+  await dbRun(db, 'INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)', [
+    PREFIX + PREFERENCE_KEYS.businessTrade,
+    trade,
+  ]);
+}
+
+/** Whether the business is one person or a bigger crew, or null until they answer. */
+export async function getCrewSize(db: SQLiteDatabase): Promise<CrewSize | null> {
+  const row = await dbFirst<{ value: string }>(db, 'SELECT value FROM app_meta WHERE key = ?', [
+    PREFIX + PREFERENCE_KEYS.crewSize,
+  ]);
+  return row ? parseCrewSize(row.value) : null;
+}
+
+export async function setCrewSize(db: SQLiteDatabase, crew: CrewSize): Promise<void> {
+  await dbRun(db, 'INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)', [
+    PREFIX + PREFERENCE_KEYS.crewSize,
+    crew,
   ]);
 }
 

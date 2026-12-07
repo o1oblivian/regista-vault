@@ -24,6 +24,10 @@ export const ENV = {
   privacyUrl: clean(process.env.EXPO_PUBLIC_PRIVACY_URL),
   termsUrl: clean(process.env.EXPO_PUBLIC_TERMS_URL),
   supportEmail: clean(process.env.EXPO_PUBLIC_SUPPORT_EMAIL),
+  /** Numeric App Store id. When it is set, household invites link to that listing. */
+  appStoreId: clean(process.env.EXPO_PUBLIC_APP_STORE_ID),
+  /** https origin that serves public/invite.html. Crew invites use https://regista.app when this is empty. */
+  inviteOrigin: clean(process.env.EXPO_PUBLIC_INVITE_ORIGIN),
 } as const;
 
 export const isSupabaseConfigured = ENV.supabaseUrl !== undefined && ENV.supabaseKey !== undefined;

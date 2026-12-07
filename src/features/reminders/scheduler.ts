@@ -9,6 +9,9 @@ const CHANNEL_ID = 'reminders';
 
 type Notifications = NonNullable<ReturnType<typeof getNotifications>>;
 
+/** True once this install has a reminder channel. Expo Go's channel call crashes, and then the fallback channel is used. */
+let channelReady = false;
+
 /** Show reminders as a banner even while the app is open. Call once at startup. No-op when unsupported. */
 export function configureNotificationHandler(): void {
   const Notifications = getNotifications();
@@ -28,15 +31,28 @@ export function configureNotificationHandler(): void {
 }
 
 async function ensureAndroidChannel(Notifications: Notifications): Promise<void> {
-  if (Platform.OS !== 'android') return;
-  await withTimeout(
-    () =>
-      Notifications.setNotificationChannelAsync(CHANNEL_ID, {
-        name: 'Warranty and service reminders',
-        importance: Notifications.AndroidImportance.DEFAULT,
-      }),
-    'notifications.channel'
-  );
+  if (Platform.OS !== 'android' || channelReady) return;
+  try {
+    await withTimeout(
+      () =>
+        Notifications.setNotificationChannelAsync(CHANNEL_ID, {
+          name: 'Warranty and service reminders',
+          importance: Notifications.AndroidImportance.DEFAULT,
+        }),
+      'notifications.channel'
+    );
+    channelReady = true;
+  } catch (error) {
+    // Expo Go rejects this call with a NullPointerException. Scheduling still works on its fallback channel.
+    console.warn('Could not create the reminder channel', error);
+  }
+}
+
+function reminderTrigger(
+  Notifications: Notifications,
+  trigger: { type: string; date?: Date; seconds?: number }
+): { type: string; date?: Date; seconds?: number; channelId?: string } {
+  return channelReady ? { ...trigger, channelId: CHANNEL_ID } : trigger;
 }
 
 function isGranted(Notifications: Notifications, settings: Awaited<ReturnType<Notifications['getPermissionsAsync']>>) {
@@ -81,29 +97,13 @@ export async function replaceScheduledReminders(plan: readonly PlannedReminder[]
         Notifications.scheduleNotificationAsync({
           identifier: reminder.id,
           content: { title: reminder.title, body: reminder.body, data: { assetId: reminder.assetId } },
-          trigger: {
+          trigger: reminderTrigger(Notifications, {
             type: Notifications.SchedulableTriggerInputTypes.DATE,
             date: reminder.fireAt,
-            channelId: CHANNEL_ID,
-          },
+          }),
         }),
       `notifications.schedule:${reminder.id}`
     );
   }
 }
 
-/** Schedules one notification a few seconds from now, so the owner can see reminders reach this phone. */
-export async function sendTestReminder(seconds = 5): Promise<void> {
-  const Notifications = getNotifications();
-  if (!Notifications) throw new Error('This build of the app cannot show notifications.');
-
-  await ensureAndroidChannel(Notifications);
-  await withTimeout(
-    () =>
-      Notifications.scheduleNotificationAsync({
-        content: { title: 'Regista reminders are working', body: 'This is how a warranty or service reminder will look.' },
-        trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds, channelId: CHANNEL_ID },
-      }),
-    'notifications.test'
-  );
-}

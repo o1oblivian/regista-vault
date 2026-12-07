@@ -1,5 +1,5 @@
 /**
- * The sixteen places a personal item can be filed, in the order the category menu lists them. Earlier taxonomies
+ * The places a personal item can be filed, in the order the category menu lists them. Earlier taxonomies
  * (electronics, tools, audiovisual, luxury, office, fleet) were folded into these by migrations v11 and v12, and
  * `normalizeCategory` maps them for older backups and imports.
  */
@@ -20,6 +20,10 @@ export const PERSONAL_CATEGORY_IDS = [
   'instruments',
   'eyewear',
   'furniture',
+  'fragrance',
+  'apparel',
+  'collectibles',
+  'wine',
 ] as const;
 export type PersonalCategory = (typeof PERSONAL_CATEGORY_IDS)[number];
 
@@ -70,6 +74,11 @@ export interface Asset {
   workUsePct?: number;
   /** The GST amount printed on the receipt, exactly as the owner entered it. Never calculated or checked. */
   gstPaid?: number;
+  /**
+   * How the price relates to the tax on the receipt, as the owner said.
+   * Absent until they choose. Regista does not work the amount out.
+   */
+  priceTax?: 'included' | 'extra' | 'hidden';
   serialNumber?: string;
   /**
    * The price shown to the owner: what was paid, converted to their home currency at the current rate.
@@ -84,6 +93,10 @@ export interface Asset {
   purchaseDate: string; // ISO YYYY-MM-DD
   warrantyEndDate: string; // ISO YYYY-MM-DD
   warrantyProvider?: string;
+  /** The owner says this item has cover beyond the basic warranty. Absent until they turn it on. */
+  extendedWarranty?: boolean;
+  /** What they typed about that cover: the provider and the date, as printed. */
+  extendedWarrantyNote?: string;
   /** The shop or seller it was bought from, for example "JB Hi-Fi". */
   store?: string;
   /** High-res asset image, a `file://` URI inside the app's document directory. */

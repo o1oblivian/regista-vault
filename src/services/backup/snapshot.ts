@@ -5,8 +5,9 @@ import { normalizeCategory } from '@/features/assets/legacyCategory';
 
 /**
  * The cloud backup format: every item, service record and document row as plain JSON, with media files
- * referred to by a portable name. This file has no file-system or network code so it can be tested against a
- * real database. Uploading and downloading lives in `backupService.ts`.
+ * referred to by a portable name. Category, warranty dates and custom specs travel on the item row.
+ * This file has no file-system or network code so it can be tested against a real database.
+ * Uploading and downloading lives in `backupService.ts`.
  */
 export const SNAPSHOT_FORMAT = 1;
 
@@ -54,6 +55,35 @@ export class SnapshotError extends Error {}
 
 const MEDIA_PATH = /\/gearos\/(photos|receipts|documents)\/([^/?#]+)$/;
 const PORTABLE = /^media:\/\/(photos|receipts|documents)\/([^/?#]+)$/;
+const IMAGE_EXTENSION = /^(jpe?g|png|heic|heif|webp|gif|bmp)$/i;
+
+/**
+ * Receipt and warranty photos are stored in the cloud as JPEG. PDFs and other papers keep their name.
+ * Item photos never reach this function: `photo_uri` is cleared before a backup is written.
+ */
+export function cloudMediaName(file: string): string {
+  const dot = file.lastIndexOf('.');
+  if (dot <= 0) return file;
+  const ext = file.slice(dot + 1);
+  if (!IMAGE_EXTENSION.test(ext)) return file;
+  return `${file.slice(0, dot)}.jpg`;
+}
+
+/** Points each backed-up file at the name that was actually uploaded. */
+export function withCloudMediaNames(snapshot: Snapshot, names: ReadonlyMap<string, string>): Snapshot {
+  const tables = {} as Snapshot['tables'];
+  for (const table of SNAPSHOT_TABLES) {
+    tables[table] = snapshot.tables[table].map((row) => {
+      const copy: Row = { ...row };
+      for (const column of MEDIA_COLUMNS[table]) {
+        const value = copy[column];
+        if (typeof value === 'string' && names.has(value)) copy[column] = names.get(value);
+      }
+      return copy;
+    });
+  }
+  return { ...snapshot, tables };
+}
 
 /** `file:///…/gearos/photos/m_1.jpg` becomes `media://photos/m_1.jpg`. Anything else (web URLs) is unchanged. */
 export function toPortableUri(uri: string): string {

@@ -45,14 +45,14 @@ export function AccountSection({ children }: { children?: ReactNode }) {
   );
 }
 
-/** Keeping the collection safe and in step across devices. Only shown when signed in. */
+/** Keeping the collection safe and in step across devices. Backup stays visible when signed out so the reason is on screen. */
 export function SyncBackupSection() {
   const { status, user } = useAuth();
-  if (status !== 'signedIn' || !user) return null;
+  const signedIn = status === 'signedIn' && user;
   return (
     <SettingGroup index={3} title="Sync and backup">
-      <SyncControls user={user} />
-      <BackupControls userId={user.id} />
+      {signedIn ? <SyncControls user={user} /> : null}
+      <BackupControls userId={signedIn ? user.id : null} />
     </SettingGroup>
   );
 }

@@ -6,17 +6,15 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { PrimaryButton } from '@/components/primary-button';
 import { Spacing, Typography, useTheme } from '@/core/theme';
-import { useActiveSubscription } from '@/db/hooks';
-import {
-  manageSubscription,
-  purchaseTier,
-  purchasesAvailable,
-  restorePurchases,
-  syncSubscription,
-} from '@/services/purchases/purchasesService';
-import { cancelActivePlan, groupOfTier, subscribeToTier, tiersForGroup } from '@/services/subscriptionService';
+import { useActiveSubscription, useBusinessProfile } from '@/db/hooks';
+import { manageSubscription, restorePurchases, syncSubscription } from '@/services/purchases/purchasesService';
+import { setAccountType } from '@/db/repositories/preferences';
+import { planForCrew, type BusinessTrade, type CrewSize } from '@/features/account/businessProfile';
+import { cancelActivePlan, groupOfTier, tiersForGroup } from '@/services/subscriptionService';
 import type { PlanGroup, SubscriptionTier, SubscriptionTierId } from '@/types/subscription';
 
+import { useChoosePlan } from '../useChoosePlan';
+import { CommercialFit } from './CommercialFit';
 import { InviteModal, type InviteKind } from './InviteModal';
 import { PlanCard } from './PlanCard';
 import { PlanSegmentedControl } from './PlanSegmentedControl';
@@ -27,79 +25,70 @@ const GROUP_HEADLINE: Readonly<Record<PlanGroup, { title: string; blurb: string 
     blurb: 'Warranty countdowns, service alerts and proof of purchase for the home.',
   },
   industrial: {
-    title: 'Run the workshop on record',
-    blurb: 'Commercial logbooks, depreciation and audit-ready documentation for the trade.',
+    title: 'Keep the business on record',
+    blurb: 'Commercial categories, service logs and the accountant pack. A Residential plan cannot file into this list.',
   },
 };
 
+interface SubscriptionModalProps {
+  /** Runs once a plan is active. Defaults to closing the screen; the add gate passes its own so adding carries on. */
+  onChosen?: () => void;
+  /** Which list shows first when the account has no plan yet. */
+  defaultGroup?: PlanGroup;
+}
+
 /**
- * The plan chooser (the Plans screen). Residential and Industrial sit on a sliding segmented control;
+ * The plan chooser (the Plans screen). Residential and Commercial sit on a sliding segmented control;
  * choosing a plan writes it to the local `subscriptions` table and Settings picks the change up live.
  */
-export function SubscriptionModal() {
+export function SubscriptionModal({ onChosen, defaultGroup }: SubscriptionModalProps = {}) {
   const db = useSQLiteContext();
   const colors = useTheme();
   const { data: active } = useActiveSubscription();
+  const picker = useChoosePlan();
+  const { ownerId, isStoreBilling, canTestLocally } = picker;
   const [invite, setInvite] = useState<InviteKind | null>(null);
   const [pickedGroup, setPickedGroup] = useState<PlanGroup | null>(null);
-  const [busyTier, setBusyTier] = useState<SubscriptionTierId | 'cancel' | 'restore' | null>(null);
+  const [otherBusy, setOtherBusy] = useState<'cancel' | 'restore' | null>(null);
+  const busyTier: SubscriptionTierId | 'cancel' | 'restore' | null = picker.busyTier ?? otherBusy;
+  const storedProfile = useBusinessProfile();
+  const [tradePick, setTradePick] = useState<BusinessTrade | null>(null);
+  const [crewPick, setCrewPick] = useState<CrewSize | null>(null);
+  const trade = tradePick ?? storedProfile.trade;
+  const crew = crewPick ?? storedProfile.crew;
 
-  const group = pickedGroup ?? (active ? groupOfTier(active.tierId) : 'residential');
+  const group = pickedGroup ?? (active ? groupOfTier(active.tierId) : (defaultGroup ?? 'residential'));
   const headline = GROUP_HEADLINE[group];
-
-  const isStoreBilling = purchasesAvailable();
-  // Expo Go and builds without store keys can only record a plan locally, and only while developing.
-  const canTestLocally = !isStoreBilling && __DEV__;
 
   const choose = async (tier: SubscriptionTier) => {
     if (busyTier) return;
-    if (!isStoreBilling && !canTestLocally) {
-      Alert.alert('Plans are not available yet', 'Purchases are not switched on in this build. Nothing was charged.');
-      return;
-    }
-    setBusyTier(tier.id);
-    try {
-      if (isStoreBilling) {
-        const result = await purchaseTier(tier.id);
-        if (!result.ok) {
-          if (!result.cancelled) Alert.alert('Could not complete the purchase', result.message);
-          setBusyTier(null);
-          return;
-        }
-        await syncSubscription(db);
-      } else {
-        await subscribeToTier(db, tier.id);
-      }
-      router.back();
-    } catch (error) {
-      Alert.alert('Could not change plan', error instanceof Error ? error.message : String(error));
-      setBusyTier(null);
-    }
+    if (await picker.choose(tier, { trade, crew })) (onChosen ?? router.back)();
   };
 
   const restore = async () => {
-    setBusyTier('restore');
-    const result = await restorePurchases();
+    setOtherBusy('restore');
     try {
+      const result = await restorePurchases();
       if (result.ok) {
-        await syncSubscription(db);
+        if (ownerId !== '') await syncSubscription(db, ownerId);
         Alert.alert('Purchases restored', 'Any plan on your store account is now active here.');
       } else if (!result.cancelled) {
         Alert.alert('Could not restore purchases', result.message);
       }
     } finally {
-      setBusyTier(null);
+      setOtherBusy(null);
     }
   };
 
   const confirmCancel = async () => {
-    setBusyTier('cancel');
+    setOtherBusy('cancel');
     try {
-      await cancelActivePlan(db);
+      await cancelActivePlan(db, ownerId);
+      await setAccountType(db, 'personal');
       router.back();
     } catch (error) {
       Alert.alert('Could not cancel', error instanceof Error ? error.message : String(error));
-      setBusyTier(null);
+      setOtherBusy(null);
     }
   };
 
@@ -124,6 +113,10 @@ export function SubscriptionModal() {
         <Text style={[styles.title, { color: colors.text }]}>{headline.title}</Text>
         <Text style={[styles.blurb, { color: colors.textSecondary }]}>{headline.blurb}</Text>
 
+        {group === 'industrial' ? (
+          <CommercialFit trade={trade} crew={crew} onTrade={setTradePick} onCrew={setCrewPick} />
+        ) : null}
+
         {tiersForGroup(group).map((tier) => (
           <PlanCard
             key={tier.id}
@@ -131,6 +124,7 @@ export function SubscriptionModal() {
             isCurrent={active?.tierId === tier.id}
             isBusy={busyTier === tier.id}
             isDisabled={busyTier !== null && busyTier !== tier.id}
+            fits={group === 'industrial' && crew !== null && tier.id === planForCrew(crew)}
             onChoose={choose}
             onAction={(picked) => setInvite(picked.action === 'add-technician' ? 'technician' : 'partner')}
           />

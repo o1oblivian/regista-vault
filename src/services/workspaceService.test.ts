@@ -4,11 +4,12 @@ import { describe, it } from 'node:test';
 import { runMigrations } from '@/db/connection';
 import { MIGRATIONS } from '@/db/migrations';
 import { setAccountType } from '@/db/repositories/preferences';
-import { activateSubscription } from '@/db/repositories/subscriptions';
+import { activateSubscription, claimUnownedPlan, getActiveSubscription } from '@/db/repositories/subscriptions';
 import { createTestDb } from '@/test/sqliteTestDb';
 
 import {
   activeWorkspaceId,
+  adoptWorkspace,
   assignWorkspace,
   currentPlan,
   deactivateWorkspace,
@@ -158,6 +159,22 @@ describe('finding or creating the workspace', () => {
     assert.deepEqual(again.calls, []);
   });
 
+  it('switches a phone that already has its own workspace onto the household it joined', async () => {
+    const t = await setup();
+    t.asset('a1');
+    await ensureWorkspace(t.db, fakeRemote(), user);
+    assert.equal(t.workspaceOf('assets', 'a1'), 'ws-new');
+
+    await adoptWorkspace(t.db, user.id, 'household-ws');
+    t.asset('a2');
+    assert.equal(await activeWorkspaceId(t.db), 'household-ws');
+    assert.equal(t.workspaceOf('assets', 'a2'), 'household-ws');
+
+    const remote = fakeRemote([{ workspaceId: 'ws-new', role: 'owner' }]);
+    assert.equal(await ensureWorkspace(t.db, remote, user), 'household-ws');
+    assert.deepEqual(remote.calls, []);
+  });
+
   it('reuses the workspace the account already owns, such as on a new phone', async () => {
     const t = await setup();
     const remote = fakeRemote([
@@ -168,15 +185,30 @@ describe('finding or creating the workspace', () => {
     assert.ok(!remote.calls.includes('create'));
   });
 
-  it('creates the workspace to match the account type and plan', async () => {
+  it('creates a residential workspace unless the plan is commercial', async () => {
     const business = await setup();
     await setAccountType(business.db, 'business');
     const b = fakeRemote();
     await ensureWorkspace(business.db, b, user);
-    assert.equal((b.created[0] as WorkspacePlan).type, 'industrial');
+    assert.equal((b.created[0] as WorkspacePlan).type, 'residential');
+
+    const commercial = await setup();
+    await activateSubscription(commercial.db, {
+      ownerId: user.id,
+      tierId: 'INDUSTRIAL_SOLO',
+      name: 'Commercial Solo',
+      priceAud: 9.99,
+      maxScreens: 1,
+      startedAt: '2026-11-01',
+      renewsAt: '2026-12-01',
+    });
+    const c = fakeRemote();
+    await ensureWorkspace(commercial.db, c, user);
+    assert.equal((c.created[0] as WorkspacePlan).type, 'industrial');
 
     const duo = await setup();
     await activateSubscription(duo.db, {
+      ownerId: user.id,
       tierId: 'RESIDENTIAL_DUO',
       name: 'Residential Duo',
       priceAud: 6.99,
@@ -205,10 +237,11 @@ describe('finding or creating the workspace', () => {
     const remote = fakeRemote();
     await ensureWorkspace(t.db, remote, { id: 'u1' }); // created as solo
     remote.calls.length = 0;
-    await syncWorkspacePlan(t.db, remote, 'ws-new');
+    await syncWorkspacePlan(t.db, remote, 'ws-new', 'u1');
     assert.deepEqual(remote.calls, [], 'unchanged plan sends nothing');
 
     await activateSubscription(t.db, {
+      ownerId: 'u1',
       tierId: 'RESIDENTIAL_DUO',
       name: 'Residential Duo',
       priceAud: 6.99,
@@ -216,9 +249,30 @@ describe('finding or creating the workspace', () => {
       startedAt: '2026-11-02',
       renewsAt: '2026-12-02',
     });
-    assert.equal((await currentPlan(t.db)).planTier, 'duo');
-    await syncWorkspacePlan(t.db, remote, 'ws-new');
-    await syncWorkspacePlan(t.db, remote, 'ws-new');
+    assert.equal((await currentPlan(t.db, 'u1')).planTier, 'duo');
+    await syncWorkspacePlan(t.db, remote, 'ws-new', 'u1');
+    await syncWorkspacePlan(t.db, remote, 'ws-new', 'u1');
     assert.deepEqual(remote.calls, ['update:ws-new:duo:2']);
+  });
+
+  it('keeps an earlier account plan off a later account', async () => {
+    const t = await setup();
+    t.raw.prepare(`INSERT INTO app_meta (key, value) VALUES ('sync.workspace.original', 'ws-old')`).run();
+    t.raw.prepare(`INSERT INTO app_meta (key, value) VALUES ('sync.workspace.someoneelse', 'ws-other')`).run();
+    t.raw
+      .prepare(
+        `INSERT INTO subscriptions (
+           id, tier_id, name, price_aud, billing_interval, max_screens, is_active, started_at, renews_at, owner_id
+         ) VALUES ('sub-old', 'RESIDENTIAL_DUO', 'Residential Duo', 6.99, 'monthly', 2, 1, '2026-11-20', '2026-12-20', NULL)`
+      )
+      .run();
+    await claimUnownedPlan(t.db);
+
+    const later = fakeRemote();
+    await ensureWorkspace(t.db, later, { id: 'later', email: 'patelyaar_4u@yahoo.co.in' });
+    assert.equal((later.created[0] as WorkspacePlan).planTier, 'solo');
+    assert.equal((later.created[0] as WorkspacePlan).maxSeats, 1);
+    assert.equal((await getActiveSubscription(t.db, 'later'))?.tierId, undefined);
+    assert.equal((await getActiveSubscription(t.db, 'original'))?.tierId, 'RESIDENTIAL_DUO');
   });
 });

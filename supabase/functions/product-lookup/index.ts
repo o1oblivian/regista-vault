@@ -6,9 +6,8 @@
 //  - Provider keys stay here. Nothing in the app bundle can be used to run up a bill.
 //  - Providers can be swapped or added without shipping a new app.
 //
-// Providers today: UPCitemdb (names and barcodes; set UPCITEMDB_USER_KEY for the paid plan's higher limits) and
-// Open Food Facts (barcodes of packaged food). Add another by writing a function that returns Product[] and
-// putting it in the lists below.
+// Providers today: UPCitemdb (names and barcodes; set UPCITEMDB_USER_KEY for the paid plan's higher limits).
+// Add another by writing a function that returns Product[] and putting it in the lists below.
 //
 // Deploy:  supabase functions deploy product-lookup
 // Optional: supabase secrets set UPCITEMDB_USER_KEY=...
@@ -21,7 +20,6 @@ import {
   isBarcode,
   mergeProducts,
   normaliseQuery,
-  parseOpenFoodFacts,
   parseUpcItems,
   type Product,
 } from './normalise.ts';
@@ -69,11 +67,6 @@ const searchUpc = async (query: string): Promise<Product[]> =>
 const lookupUpc = async (barcode: string): Promise<Product[]> =>
   parseUpcItems(await getJson(`${upcBase()}/lookup?upc=${encodeURIComponent(barcode)}`, upcHeaders()));
 
-const lookupOpenFoodFacts = async (barcode: string): Promise<Product[]> =>
-  parseOpenFoodFacts(
-    await getJson(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(barcode)}.json`)
-  );
-
 /**
  * Runs every provider and keeps what answered. Only when nothing answered at all is that an error, and a
  * rate limit is reported as one so the app can say so.
@@ -115,7 +108,7 @@ Deno.serve(async (request) => {
 
   try {
     const products = await ask(
-      barcode !== null ? [lookupUpc(barcode), lookupOpenFoodFacts(barcode)] : [searchUpc(query)]
+      barcode !== null ? [lookupUpc(barcode)] : [searchUpc(query)]
     );
     const expiresAt = new Date(Date.now() + (products.length > 0 ? HIT_DAYS * 24 : MISS_HOURS) * 3_600_000);
     await admin

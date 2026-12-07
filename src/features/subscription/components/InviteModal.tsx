@@ -1,13 +1,20 @@
 import * as Crypto from 'expo-crypto';
-import { useMemo } from 'react';
+import { router } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useEffect, useState } from 'react';
 import { Alert, Modal, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '@/components/primary-button';
 import { RedRule } from '@/components/RedRule';
+import { ENV } from '@/config/env';
 import { DISPLAY_FONT, Spacing, Typography, useTheme } from '@/core/theme';
+import { useAuth } from '@/features/auth/AuthContext';
+import { inviteShareMessage, redemptionIsInactive, seatsOpen, type InviteRole } from '@/features/household/inviteMessage';
+import { publishInvite, type StoredInvite } from '@/services/householdInviteService';
+import { runSync } from '@/services/syncService';
 
-export type InviteKind = 'partner' | 'technician';
+export type InviteKind = InviteRole;
 
 /** A fresh 6-digit code, 100000 to 999999, from the device's random source. */
 export function newInviteCode(): string {
@@ -16,38 +23,91 @@ export function newInviteCode(): string {
   return String(100_000 + (value % 900_000));
 }
 
-export function inviteLink(code: string): string {
-  return `regista://join?code=${code}&role=technician`;
-}
-
 const COPY: Record<InviteKind, { title: string; lede: string; button: string }> = {
   partner: {
     title: 'Invite partner',
-    lede: 'Give your partner this 6-digit code. They enter it in Regista to link their device to your household ledger.',
+    lede: 'Share this code and the app link. Your partner signs in on their phone and enters the code to join your household ledger.',
     button: 'Share invite code',
   },
   technician: {
     title: 'Add technician',
-    lede: 'Send this invite link to a technician. It joins their device to your crew and fleet asset ledger.',
+    lede: 'Share this code and the app link. A technician signs in and enters the code to join your crew ledger.',
     button: 'Share invite link',
   },
 };
 
-/** The invite sheet: shows a fresh code (partner) or link (technician) and hands it to the system share sheet. */
+/** The invite sheet: stores a code for this household, then hands the code and the app links to the share sheet. */
 export function InviteModal({ kind, onClose }: { kind: InviteKind | null; onClose: () => void }) {
   const colors = useTheme();
   const insets = useSafeAreaInsets();
-  const code = useMemo(() => (kind ? newInviteCode() : ''), [kind]);
+  const db = useSQLiteContext();
+  const { status, user } = useAuth();
+  const [stored, setStored] = useState<StoredInvite | null>(null);
+  const [localCode, setLocalCode] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
   const copy = kind ? COPY[kind] : COPY.partner;
-  const shown = kind === 'technician' ? inviteLink(code) : code;
+  const signedIn = status === 'signedIn' && user !== null;
+  const openSeats = stored ? seatsOpen(stored.maxLinked, stored.seatsUsed) : 0;
+
+  useEffect(() => {
+    if (!kind) {
+      setStored(null);
+      setLocalCode('');
+      setNote('');
+      return;
+    }
+    if (!signedIn || !user) {
+      setStored(null);
+      setLocalCode(newInviteCode());
+      setNote('Sign in to store this code. Until invite redemption is switched on, another account cannot join.');
+      return;
+    }
+    let active = true;
+    setBusy(true);
+    setLocalCode('');
+    setNote('Saving this code to your household…');
+    void runSync(db, user)
+      .catch(() => undefined)
+      .then(() => publishInvite(kind, newInviteCode))
+      .then((invite) => {
+        if (!active) return;
+        setStored(invite);
+        const left = seatsOpen(invite.maxLinked, invite.seatsUsed);
+        setNote(
+          left > 0
+            ? `${invite.seatsUsed} of ${invite.maxLinked} accounts linked. ${left === 1 ? 'One more account' : `${left} more accounts`} can still join with this code.`
+            : `${invite.seatsUsed} of ${invite.maxLinked} accounts linked.`
+        );
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setStored(null);
+        const message = error instanceof Error ? error.message : String(error);
+        if (redemptionIsInactive(message)) {
+          setLocalCode(newInviteCode());
+          setNote('This code is held on this device. Invite redemption is not switched on for the server yet, so another account cannot join.');
+          return;
+        }
+        setLocalCode('');
+        setNote(message);
+      })
+      .finally(() => {
+        if (active) setBusy(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [db, kind, signedIn, user]);
+
+  const shown = stored?.code || localCode;
+  const canShare = Boolean(kind && shown) && (stored ? openSeats > 0 : localCode !== '');
 
   const share = async () => {
+    if (!kind || !shown || !canShare) return;
     try {
       await Share.share({
-        message:
-          kind === 'technician'
-            ? `Join my crew on Regista: ${inviteLink(code)} (code ${code})`
-            : `Join my Regista household with this code: ${code}`,
+        message: inviteShareMessage(shown, kind, { origin: ENV.inviteOrigin, appleId: ENV.appStoreId }),
       });
     } catch (error) {
       Alert.alert('Could not share the invite', error instanceof Error ? error.message : String(error));
@@ -64,15 +124,23 @@ export function InviteModal({ kind, onClose }: { kind: InviteKind | null; onClos
           </Text>
           <RedRule />
           <Text style={[styles.lede, { color: colors.textSecondary }]}>{copy.lede}</Text>
-          <Text
-            selectable
-            style={[kind === 'technician' ? styles.link : styles.code, Typography.tabular, { color: colors.text, borderColor: colors.border }]}>
-            {shown}
-          </Text>
-          <Text style={[styles.note, { color: colors.textMuted }]}>
-            Invites cannot be redeemed yet. Until they can, the code is only held on this device.
-          </Text>
-          <PrimaryButton label={copy.button} onPress={() => void share()} />
+          {shown ? (
+            <Text selectable style={[styles.code, Typography.tabular, { color: colors.text, borderColor: colors.border }]}>
+              {shown}
+            </Text>
+          ) : null}
+          {note ? <Text style={[styles.note, { color: colors.textMuted }]}>{note}</Text> : null}
+          {signedIn ? (
+            <PrimaryButton label={copy.button} onPress={() => void share()} disabled={!canShare} loading={busy} />
+          ) : (
+            <PrimaryButton
+              label="Sign in"
+              onPress={() => {
+                onClose();
+                router.push('/account');
+              }}
+            />
+          )}
           <PrimaryButton label="Done" variant="secondary" onPress={onClose} />
         </View>
       </View>
@@ -86,6 +154,5 @@ const styles = StyleSheet.create({
   heading: { fontFamily: DISPLAY_FONT, fontSize: 16, letterSpacing: 2, textTransform: 'uppercase' },
   lede: { fontSize: 14, lineHeight: 20 },
   code: { fontSize: 44, letterSpacing: 10, textAlign: 'center', paddingVertical: Spacing.three, borderWidth: StyleSheet.hairlineWidth },
-  link: { fontSize: 15, textAlign: 'center', padding: Spacing.three, borderWidth: StyleSheet.hairlineWidth },
   note: { fontSize: 12, lineHeight: 17 },
 });

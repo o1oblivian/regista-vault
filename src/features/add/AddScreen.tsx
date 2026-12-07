@@ -1,19 +1,22 @@
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { SymbolView } from 'expo-symbols';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ThemedView } from '@/components/themed-view';
 import { LABEL_FONT, SERIF_FONT, Spacing, useTheme } from '@/core/theme';
+import { useLedger } from '@/db/hooks';
+import { categoryAllowed } from '@/features/account/accountType';
 import { modelDisplayName } from '@/data/modelCatalog';
 import { AssetSearchBar } from '@/features/assets/components/AssetSearchBar';
 import { searchCatalog } from '@/features/catalog/logic/fuzzySearch';
 import { lookupWithCache } from '@/features/catalog/online/barcodeCache';
 import { findKnownWarranty } from '@/features/catalog/online/knownWarranties';
-import { readScan } from '@/features/catalog/online/scannedCode';
+import { fetchPageText } from '@/features/catalog/online/fetchPage';
+import { FETCHING_PRODUCT_DETAILS, resolveScan, scanFormParams } from '@/features/catalog/online/scanResolution';
 import { lookupProduct } from '@/features/catalog/online/products';
-import { describeOnlineFailure, OnlineSearchError, type OnlineProduct } from '@/features/catalog/online/upcItemDb';
+import { describeOnlineFailure, type OnlineProduct } from '@/features/catalog/online/upcItemDb';
 import { SerialScanModal } from '@/features/intake/components/SerialScanModal';
 import type { ScanMode } from '@/features/intake/components/SerialScanner';
 import { describeType, searchTypes } from '@/features/registry/registry';
@@ -21,7 +24,6 @@ import { haptics } from '@/lib/haptics';
 
 import { captureReceipt } from './captureReceipt';
 import { ActionRow } from './components/ActionRow';
-import { ProductFoundModal } from './components/ProductFoundModal';
 import { ResultRow } from './components/ResultRow';
 import { draftFromProduct, draftFromSpec, draftFromTypedName } from './draft';
 import { MIN_SEARCH_LENGTH, useProductSearch } from './useProductSearch';
@@ -57,81 +59,66 @@ type Row = { id: string; title: string; subtitle?: string; imageUrl?: string; op
  * the Vault. Choosing a product opens the one item form with the details already in it.
  */
 export function AddScreen() {
+  const ledger = useLedger();
   const colors = useTheme();
   const db = useSQLiteContext();
-  const [found, setFound] = useState<{ product: OnlineProduct; fromCache: boolean } | null>(null);
   const [query, setQuery] = useState('');
   const [isScanning, setIsScanning] = useState(false);
+  const scanGeneration = useRef(0);
   const [scanMenu, setScanMenu] = useState(false);
   const [scanMode, setScanMode] = useState<ScanMode>('barcode');
   const [isLookingUp, setIsLookingUp] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  /** A serial read from a QR code, kept until the item is opened so it is not lost while a product is chosen. */
-  const [carriedSerial, setCarriedSerial] = useState('');
   const search = useProductSearch(query);
   const needle = query.trim();
 
   const lookUp = (scanned: string) => {
-    setIsScanning(false);
-    const reading = readScan(scanned);
-    if (reading.kind === 'item') {
-      haptics.success();
-      setCarriedSerial(reading.serial ?? '');
-      if (reading.search) {
-        setQuery(reading.search);
-        setNotice(reading.serial ? `Serial ${reading.serial} is kept and saved with the item you pick.` : null);
-        return;
-      }
-      router.push({ pathname: '/asset/new', params: { serialNumber: reading.serial ?? '' } });
-      return;
-    }
-    if (reading.kind !== 'barcode') {
-      haptics.error();
-      setNotice(
-        reading.kind === 'empty'
-          ? 'Nothing was read. Hold the barcode or QR code inside the frame.'
-          : 'That QR code is a link, not a product. Search by name, or scan the barcode.'
-      );
-      return;
-    }
-    const barcode = reading.code;
-    setCarriedSerial('');
+    const text = scanned.trim();
+    // An empty frame is not a result. Leave the camera up until a real code arrives.
+    if (text === '') return;
+    const generation = scanGeneration.current + 1;
+    scanGeneration.current = generation;
     setIsLookingUp(true);
     setNotice(null);
-    // This device first (a product scanned before works offline), then the lookup service.
-    lookupWithCache(db, barcode, lookupProduct).then(
-      (result) => {
-        setIsLookingUp(false);
-        if (result) {
-          haptics.success();
-          setFound(result);
-          return;
+    void resolveScan(text, {
+      lookupBarcode: async (code) => {
+        try {
+          return (await lookupWithCache(db, code, lookupProduct))?.product ?? null;
+        } catch {
+          return null;
         }
-        haptics.error();
-        setNotice(`Nothing is listed for barcode ${barcode}. Search by name below, or add it yourself.`);
       },
-      (error: unknown) => {
-        setIsLookingUp(false);
-        haptics.error();
-        setNotice(error instanceof OnlineSearchError ? describeOnlineFailure(error.reason) : 'The barcode lookup failed.');
-      }
-    );
+      fetchPage: fetchPageText,
+    }).then((resolved) => {
+      if (scanGeneration.current !== generation) return;
+      setIsLookingUp(false);
+      setIsScanning(false);
+      haptics.success();
+      router.push({ pathname: '/asset/new', params: scanFormParams(resolved) });
+    });
+  };
+
+  const closeScanner = () => {
+    scanGeneration.current += 1;
+    setIsLookingUp(false);
+    setIsScanning(false);
   };
 
   const typeRows: Row[] = searchTypes(needle)
+    .filter((type) => categoryAllowed(ledger, type.category, ''))
     .slice(0, MAX_TYPES)
     .map((type) => ({
       id: `type-${type.id}`,
       title: type.label,
       subtitle: describeType(type),
-      open: () => router.replace({ pathname: '/asset/new', params: { type: type.id, ...(carriedSerial ? { serialNumber: carriedSerial } : {}) } }),
+      open: () => router.replace({ pathname: '/asset/new', params: { type: type.id } }),
     }));
 
   const byName: Row = {
     id: 'by-name',
     title: `Add “${needle}”`,
     subtitle: 'Not listed? Regista works out the category and warranty, then asks for the receipt',
-    open: () => openGuidedByName(needle, carriedSerial),
+    open: () => openGuidedByName(needle),
   };
   let rows: Row[] = [];
   let status: string | null = null;
@@ -141,7 +128,7 @@ export function AddScreen() {
       title: product.title,
       subtitle: [product.brand, product.model].filter(Boolean).join(' · '),
       imageUrl: product.imageUrl,
-      open: () => openGuided(product, carriedSerial),
+      open: () => openGuided(product),
     }));
     if (rows.length === 0) {
       status = `No product matched “${needle}”. Add it by name and Regista will work out the category and warranty.`;
@@ -162,7 +149,7 @@ export function AddScreen() {
         open: () =>
           router.push({
             pathname: '/add-product',
-            params: { ...draftFromSpec(model), ...(carriedSerial ? { serialNumber: carriedSerial } : {}) },
+            params: { ...draftFromSpec(model) },
           }),
       }));
     rows = [byName, ...models, ...typeRows];
@@ -256,7 +243,7 @@ export function AddScreen() {
               onPress={() =>
                 router.replace({
                   pathname: '/asset/new',
-                  params: { ...(needle === '' ? {} : { name: needle }), ...(carriedSerial ? { serialNumber: carriedSerial } : {}) },
+                  params: needle === '' ? {} : { name: needle },
                 })
               }
             />
@@ -270,21 +257,13 @@ export function AddScreen() {
         }
       />
 
-      <ProductFoundModal
-        product={found?.product ?? null}
-        fromCache={found?.fromCache ?? false}
-        onClose={() => setFound(null)}
-          onAdd={(product) => {
-          setFound(null);
-          openGuided(product, carriedSerial);
-        }}
-      />
       <SerialScanModal
         visible={isScanning}
         onScan={lookUp}
-        onClose={() => setIsScanning(false)}
+        onClose={closeScanner}
         mode={scanMode}
-        hint={scanMode === 'qr' ? 'Point at the QR code' : 'Point at the barcode'}
+        busy={isLookingUp}
+        hint={isLookingUp ? FETCHING_PRODUCT_DETAILS : scanMode === 'qr' ? 'Point at the QR code' : 'Point at the barcode'}
       />
     </ThemedView>
   );

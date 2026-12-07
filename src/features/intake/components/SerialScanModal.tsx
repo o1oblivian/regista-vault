@@ -12,12 +12,14 @@ interface SerialScanModalProps {
   onScan: (serialNumber: string) => void;
   onClose: () => void;
   hint?: string;
+  /** True while the lookup after a scan is still running. */
+  busy?: boolean;
   /** Limits the camera to barcodes or to QR codes. Omitted, it reads both. */
   mode?: ScanMode;
 }
 
 /** Full-screen serial scanner that returns the barcode to the form without leaving it. */
-export function SerialScanModal({ visible, onScan, onClose, hint, mode }: SerialScanModalProps) {
+export function SerialScanModal({ visible, onScan, onClose, hint, busy = false, mode }: SerialScanModalProps) {
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
       <ThemedView style={styles.fill}>
@@ -26,7 +28,7 @@ export function SerialScanModal({ visible, onScan, onClose, hint, mode }: Serial
             <HeaderTextButton label="Cancel" onPress={onClose} />
           </View>
           {/* Mounted only while visible so the camera is released as soon as the modal closes. */}
-          {visible ? <SerialScanner onScan={onScan} onManual={onClose} hint={hint} mode={mode} /> : null}
+          {visible ? <SerialScanner onScan={onScan} onManual={onClose} hint={hint} busy={busy} mode={mode} /> : null}
         </SafeAreaView>
       </ThemedView>
     </Modal>

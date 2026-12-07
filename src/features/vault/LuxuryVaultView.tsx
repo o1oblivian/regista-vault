@@ -25,7 +25,7 @@ function openAsset(asset: Asset) {
 
 /**
  * Luxury & Vault: high-value collectibles, horology and luxury goods, behind Face ID or the device passcode
- * every time the view is opened. It is about provenance: is the serial recorded, is there a receipt, is there
+ * once each time the app is opened. It is about provenance: is the serial recorded, is there a receipt, is there
  * a certificate. Each piece can produce an insurance dossier. The lock is always on here, whatever the Vault
  * tab's own setting says; only a device with no screen lock at all is left open.
  */

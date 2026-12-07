@@ -13,7 +13,7 @@ import type { PlanGroup } from '@/types/subscription';
 
 const OPTIONS: readonly { id: PlanGroup; label: string }[] = [
   { id: 'residential', label: 'Residential' },
-  { id: 'industrial', label: 'Industrial' },
+  { id: 'industrial', label: 'Commercial' },
 ];
 
 const TRACK_PADDING = Spacing.one;
@@ -24,7 +24,7 @@ interface PlanSegmentedControlProps {
   onSelect: (group: PlanGroup) => void;
 }
 
-/** Residential | Industrial switch: a high-contrast pill that slides between the two labels. */
+/** Residential | Commercial switch: a high-contrast pill that slides between the two labels. */
 export function PlanSegmentedControl({ selected, onSelect }: PlanSegmentedControlProps) {
   const colors = useTheme();
   const selectedIndex = OPTIONS.findIndex((option) => option.id === selected);

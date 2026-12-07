@@ -8,11 +8,13 @@ import { createTestDb } from '@/test/sqliteTestDb';
 import {
   SnapshotError,
   applySnapshot,
+  cloudMediaName,
   parsePortableUri,
   parseSnapshot,
   portableMediaRefs,
   readSnapshot,
   toPortableUri,
+  withCloudMediaNames,
 } from './snapshot';
 
 const NOW = 1_800_000_000_000;
@@ -35,6 +37,22 @@ function insertAsset(raw: ReturnType<typeof createTestDb>['raw'], id: string, na
 
 const identity = (uri: string) => uri;
 
+describe('cloud media names', () => {
+  it('turns receipt and warranty photos into jpeg and leaves papers and item photos alone', async () => {
+    assert.equal(cloudMediaName('m_1.HEIC'), 'm_1.jpg');
+    assert.equal(cloudMediaName('m_2.png'), 'm_2.jpg');
+    assert.equal(cloudMediaName('warranty.pdf'), 'warranty.pdf');
+
+    const { db, raw } = await freshDb();
+    insertAsset(raw, 'a1', 'Sofa', 'file:///x/gearos/photos/m_item.jpg', NOW);
+    raw.prepare(`UPDATE assets SET receipt_uri = ? WHERE id = 'a1'`).run('file:///x/gearos/receipts/m_receipt.heic');
+    const snapshot = await readSnapshot(db, NOW);
+    const cloud = withCloudMediaNames(snapshot, new Map([['media://receipts/m_receipt.heic', 'media://receipts/m_receipt.jpg']]));
+    assert.equal(cloud.tables.assets[0]?.receipt_uri, 'media://receipts/m_receipt.jpg');
+    assert.equal(cloud.tables.assets[0]?.photo_uri, '');
+  });
+});
+
 describe('portable media names', () => {
   it('turns stored file paths into portable names and back', () => {
     const local = 'file:///data/user/0/app/files/gearos/photos/m_abc.jpg';
@@ -50,6 +68,18 @@ describe('portable media names', () => {
 });
 
 describe('snapshot', () => {
+  it('keeps category, warranty and custom fields with the item', async () => {
+    const { db, raw } = await freshDb();
+    insertAsset(raw, 'a1', 'Bleu', '', NOW);
+    raw
+      .prepare(`UPDATE assets SET category = 'fragrance', warranty_end_date = '2029-06-01', specs_json = ? WHERE id = 'a1'`)
+      .run('{"size":"100ml"}');
+    const row = (await readSnapshot(db, NOW)).tables.assets[0];
+    assert.equal(row?.category, 'fragrance');
+    assert.equal(row?.warranty_end_date, '2029-06-01');
+    assert.equal(row?.specs_json, '{"size":"100ml"}');
+  });
+
   it('reads rows without item photos, so only papers are uploaded', async () => {
     const { db, raw } = await freshDb();
     insertAsset(raw, 'a1', 'Sofa', 'file:///x/gearos/photos/m_1.jpg', NOW);

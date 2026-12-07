@@ -15,6 +15,12 @@ import { MIGRATION_V14 } from './v14';
 import { MIGRATION_V15 } from './v15';
 import { MIGRATION_V16 } from './v16';
 import { MIGRATION_V17 } from './v17';
+import { MIGRATION_V18 } from './v18';
+import { MIGRATION_V19 } from './v19';
+import { MIGRATION_V20 } from './v20';
+import { MIGRATION_V21 } from './v21';
+import { MIGRATION_V22 } from './v22';
+import { MIGRATION_V23 } from './v23';
 
 /**
  * Ordered migrations. Index 0 upgrades user_version 0 -> 1, and so on.
@@ -38,6 +44,12 @@ export const MIGRATIONS: readonly string[] = [
   MIGRATION_V15,
   MIGRATION_V16,
   MIGRATION_V17,
+  MIGRATION_V18,
+  MIGRATION_V19,
+  MIGRATION_V20,
+  MIGRATION_V21,
+  MIGRATION_V22,
+  MIGRATION_V23,
 ];
 
 export const DATABASE_VERSION = MIGRATIONS.length;

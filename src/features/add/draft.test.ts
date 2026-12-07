@@ -58,6 +58,23 @@ describe('applyDraft', () => {
   it('keeps a name the person typed when the draft only offers a name', () => {
     assert.equal(applyDraft(emptyFormValues(), { name: 'Standing desk' }).name, 'Standing desk');
   });
+
+  it('fills the purchase date, warranty, notes and source from a scanned code', () => {
+    const values = applyDraft(emptyFormValues(), {
+      name: 'TS 55',
+      brand: 'Festool',
+      modelNumber: 'TS 55',
+      purchaseDate: '2025-10-30',
+      warrantyMonths: '24',
+      notes: 'Plunge saw',
+      sourceUrl: 'https://example.com/manual',
+    });
+    assert.equal(values.purchaseDate, '2025-10-30');
+    assert.equal(values.warrantyEndDate, '2027-10-30');
+    assert.equal(values.serviceNotes, 'Plunge saw');
+    assert.equal(values.specs[0]?.key, 'Source');
+    assert.equal(values.specs[0]?.value, 'https://example.com/manual');
+  });
 });
 
 describe('draftFromTypedName', () => {

@@ -12,12 +12,16 @@ export interface AssetRow {
   filed_as?: RecordClass | null;
   work_use_pct?: number;
   gst_cents?: number | null;
+  /** `included`, `extra`, `hidden`, or null when the owner has not said. */
+  price_tax?: string | null;
   serial_number: string | null;
   purchase_price_cents: number;
   currency: string;
   purchase_date: string;
   warranty_end_date: string;
   warranty_provider: string | null;
+  extended_warranty?: number | null;
+  extended_warranty_note?: string | null;
   photo_uri: string;
   receipt_uri: string | null;
   location: string;

@@ -16,12 +16,18 @@ export function RootStack() {
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="(tabs)" />
+      {/* Nobody signed in: sign in, create an account, or carry on without one. */}
+      <Stack.Screen name="(auth)" options={{ gestureEnabled: false, animation: 'fade' }} />
+      {/* Setup for a new or unfinished account. No swipe-back: the root guard decides when it ends. */}
+      <Stack.Screen name="(onboarding)" options={{ gestureEnabled: false, animation: 'fade' }} />
       <Stack.Screen name="add" options={{ ...MODAL_WITH_HEADER, title: 'Add' }} />
       <Stack.Screen name="value" options={{ ...MODAL_WITH_HEADER, title: 'Cost basis' }} />
       <Stack.Screen name="bin" options={{ ...MODAL_WITH_HEADER, title: 'Bin' }} />
       <Stack.Screen name="account" options={{ ...MODAL_WITH_HEADER, title: 'Account' }} />
       <Stack.Screen name="new-password" options={{ ...MODAL_WITH_HEADER, title: 'New password' }} />
       <Stack.Screen name="subscription" options={{ ...MODAL_WITH_HEADER, title: 'Plans' }} />
+      <Stack.Screen name="invite" options={{ headerShown: false }} />
+      <Stack.Screen name="join" options={{ ...MODAL_WITH_HEADER, title: 'Join' }} />
       <Stack.Screen name="add-product" options={{ ...MODAL_WITH_HEADER, title: 'Add a product' }} />
       <Stack.Screen name="asset/new" options={{ ...MODAL_WITH_HEADER, title: 'Add item' }} />
       <Stack.Screen
@@ -41,6 +47,16 @@ export function RootStack() {
       <Stack.Screen name="document/new" options={{ ...MODAL_WITH_HEADER, title: 'Add document' }} />
       <Stack.Screen name="verify" options={{ ...MODAL_WITH_HEADER, title: 'Verify dossier' }} />
       <Stack.Screen name="terms" options={{ ...MODAL_WITH_HEADER, title: 'Terms of use' }} />
+      <Stack.Screen
+        name="scan-test"
+        options={{
+          headerShown: true,
+          title: 'Scan test',
+          headerTitleAlign: 'center',
+          headerBackButtonDisplayMode: 'minimal',
+          headerTitleStyle: { fontSize: 16 },
+        }}
+      />
       <Stack.Screen name="document/[id]" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
     </Stack>
   );

@@ -27,6 +27,10 @@ export const CATEGORY_LABELS: Record<AssetCategory, string> = {
   instruments: 'Musical Instruments',
   eyewear: 'Eyewear & Optical',
   furniture: 'Furniture & Workspace',
+  fragrance: 'Fragrance & Beauty',
+  apparel: 'Luxury apparel',
+  collectibles: 'Art & collectibles',
+  wine: 'Wine & spirits',
 
   it: 'IT & Enterprise Computing',
   plant: 'Machinery & Workshop Plant',
@@ -62,6 +66,10 @@ export const CATEGORY_SHORT_LABELS: Record<AssetCategory, string> = {
   instruments: 'Instruments',
   eyewear: 'Eyewear',
   furniture: 'Furniture',
+  fragrance: 'Fragrance',
+  apparel: 'Luxury apparel',
+  collectibles: 'Art & collectibles',
+  wine: 'Wine & spirits',
 
   it: 'IT',
   plant: 'Plant',
@@ -97,6 +105,10 @@ export const CATEGORY_EXAMPLES: Record<AssetCategory, string> = {
   instruments: 'Guitars, keyboards, drums, amplifiers',
   eyewear: 'Prescription glasses and sunglasses',
   furniture: 'Sofas, desks, ergonomic chairs, fit-outs',
+  fragrance: 'Perfume, eau de parfum, cologne',
+  apparel: 'Designer clothing and luxury fashion',
+  collectibles: 'Art, prints and other collectibles',
+  wine: 'Wine, champagne and spirits',
 
   it: 'Laptops, servers, switches, firewalls, UPS',
   plant: 'Generators, compressors, CNC, welders, pumps',
@@ -132,6 +144,10 @@ export const CATEGORY_ICONS: Record<AssetCategory, SymbolViewProps['name']> = {
   instruments: { ios: 'music.note', android: 'music_note' },
   eyewear: { ios: 'eyeglasses', android: 'eyeglasses' },
   furniture: { ios: 'chair.lounge', android: 'chair' },
+  fragrance: { ios: 'drop.fill', android: 'water_drop' },
+  apparel: { ios: 'tshirt', android: 'checkroom' },
+  collectibles: { ios: 'paintpalette', android: 'palette' },
+  wine: { ios: 'wineglass', android: 'wine_bar' },
 
   it: { ios: 'server.rack', android: 'dns' },
   plant: { ios: 'gearshape.2', android: 'settings' },

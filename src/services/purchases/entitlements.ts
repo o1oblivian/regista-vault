@@ -12,7 +12,8 @@ export const TIER_ENTITLEMENT: Readonly<Record<SubscriptionTierId, string>> = {
 };
 
 export const TIER_PRODUCT: Readonly<Record<SubscriptionTierId, string>> = {
-  RESIDENTIAL_SINGLE: 'regista_residential_solo_monthly',
+  // Play product `regista_vault_monthly:monthly-solo`, sold as the `$rc_monthly` package.
+  RESIDENTIAL_SINGLE: 'regista_vault_monthly',
   RESIDENTIAL_DUO: 'regista_residential_duo_monthly',
   INDUSTRIAL_SOLO: 'regista_industrial_solo_monthly',
   INDUSTRIAL_FLEET: 'regista_industrial_fleet_monthly',
@@ -24,6 +25,27 @@ const RANKED: readonly SubscriptionTierId[] = [...SUBSCRIPTION_TIER_IDS].reverse
 /** The plan an account holds, given the entitlement names that are currently active, or null for none. */
 export function activeTierFromEntitlements(activeEntitlements: readonly string[]): SubscriptionTierId | null {
   return RANKED.find((tier) => activeEntitlements.includes(TIER_ENTITLEMENT[tier])) ?? null;
+}
+
+/**
+ * The store record for `tierId`. Residential Solo accepts `residential_solo`, or any active entitlement
+ * whose product is `regista_vault_monthly`.
+ */
+export function entitlementForTier<T extends { productIdentifier: string }>(
+  active: Readonly<Record<string, T>>,
+  tierId: SubscriptionTierId,
+): T | undefined {
+  const named = active[TIER_ENTITLEMENT[tierId]];
+  if (named) return named;
+  if (tierId !== 'RESIDENTIAL_SINGLE') return undefined;
+  return Object.values(active).find((info) => info.productIdentifier.startsWith(TIER_PRODUCT.RESIDENTIAL_SINGLE));
+}
+
+/** The plan the store currently grants. A purchase is real only when one of these entitlements is active. */
+export function tierFromActiveEntitlements(
+  active: Readonly<Record<string, { productIdentifier: string }>>,
+): SubscriptionTierId | null {
+  return activeTierFromEntitlements(Object.keys(active)) ?? (entitlementForTier(active, 'RESIDENTIAL_SINGLE') ? 'RESIDENTIAL_SINGLE' : null);
 }
 
 /** Google lists subscriptions as `product:base-plan`; Apple uses the bare product id. */

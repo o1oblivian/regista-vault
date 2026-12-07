@@ -1,6 +1,8 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { useCallback } from 'react';
 
+import { useAuth } from '@/features/auth/AuthContext';
+
 import { getAsset, listAssets } from './repositories/assets';
 import { listAssetPhotos } from './repositories/assetPhotos';
 import { listBinnedAssets } from './repositories/bin';
@@ -12,9 +14,18 @@ import { getActiveCurrency } from '@/lib/money';
 
 import { getCurrency } from './repositories/currency';
 import { getRatesDate } from './repositories/exchangeRates';
-import { getAccountType, getAutoSync, getRemindersEnabled, getVaultLockRequired, getWelcomeSeen } from './repositories/preferences';
+import {
+  getAccountType,
+  getAutoSync,
+  getBusinessTrade,
+  getCrewSize,
+  getRemindersEnabled,
+  getVaultLockRequired,
+  getWelcomeSeen,
+} from './repositories/preferences';
 import { getLibraryCounts } from './repositories/stats';
 import { getActiveSubscription } from './repositories/subscriptions';
+import { ledgerForTier, type AccountType } from '@/features/account/accountType';
 import { useLiveQuery } from './useLiveQuery';
 
 /**
@@ -119,8 +130,25 @@ export function useAccountType() {
   return useLiveQuery(getAccountType, ['app_meta']);
 }
 
+/** The trade and crew size saved with a Commercial plan. Each is null until they answer. */
+export function useBusinessProfile() {
+  const trade = useLiveQuery(getBusinessTrade, ['app_meta']);
+  const crew = useLiveQuery(getCrewSize, ['app_meta']);
+  return { trade: trade.data ?? null, crew: crew.data ?? null };
+}
+
+/** The plan the signed-in account chose. Another account's plan, and a signed-out phone, return nothing. */
 export function useActiveSubscription() {
-  return useLiveQuery(getActiveSubscription, ['subscriptions']);
+  const { status, user } = useAuth();
+  const ownerId = status === 'signedIn' && user ? user.id : '';
+  const query = useCallback((db: SQLiteDatabase) => getActiveSubscription(db, ownerId), [ownerId]);
+  return useLiveQuery(query, ['subscriptions']);
+}
+
+/** The ledger the active plan allows. No plan, and every Residential plan, is the household list. */
+export function useLedger(): AccountType {
+  const { data } = useActiveSubscription();
+  return ledgerForTier(data?.tierId);
 }
 
 /** The dossier this device issued under `id`, or null when there is none. */

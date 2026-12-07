@@ -8,6 +8,7 @@ import { ThemedView } from '@/components/themed-view';
 import { LABEL_FONT, Spacing, Typography, useTheme } from '@/core/theme';
 import { useActiveCurrency, useAssets } from '@/db/hooks';
 import { AssetCard } from '@/features/assets/components/AssetCard';
+import { CategoryBasis } from '@/features/assets/components/CategoryBasis';
 import { CostBasisTotal } from '@/features/assets/components/CostBasisTotal';
 import type { Asset } from '@/types/asset';
 
@@ -95,6 +96,7 @@ export default function ValueScreen() {
             <Text style={[styles.count, { color: colors.textSecondary }]}>
               {sorted.length} {sorted.length === 1 ? 'holding' : 'holdings'}
             </Text>
+            <CategoryBasis assets={sorted} currency={currency} />
             <View style={styles.columns}>
               <Text style={[styles.column, { color: colors.textMuted }]}>Holding</Text>
               <Text style={[styles.column, { color: colors.textMuted }]}>Cost</Text>

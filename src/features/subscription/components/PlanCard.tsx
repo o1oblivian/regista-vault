@@ -14,12 +14,14 @@ interface PlanCardProps {
   onChoose: (tier: SubscriptionTier) => void;
   /** Called for the plan's extra button (Invite Partner, Add Technician). */
   onAction?: (tier: SubscriptionTier) => void;
+  /** The commercial plan that matches the crew size they just chose. */
+  fits?: boolean;
 }
 
 /** One plan: micro-badge, name, price, feature checklist and a single call to action. */
-export function PlanCard({ tier, isCurrent, isBusy, isDisabled, onChoose, onAction }: PlanCardProps) {
+export function PlanCard({ tier, isCurrent, isBusy, isDisabled, onChoose, onAction, fits = false }: PlanCardProps) {
   const colors = useTheme();
-  const accentBorder = tier.isHighlighted || isCurrent;
+  const accentBorder = tier.isHighlighted || isCurrent || fits;
 
   return (
     <View
@@ -39,6 +41,7 @@ export function PlanCard({ tier, isCurrent, isBusy, isDisabled, onChoose, onActi
           numberOfLines={1}>
           {tier.badge.toUpperCase()}
         </Text>
+        {fits ? <Text style={[Typography.micro, { color: colors.accent }]}>FITS YOU</Text> : null}
         {isCurrent ? (
           <Text style={[Typography.micro, { color: colors.accent }]}>CURRENT</Text>
         ) : null}

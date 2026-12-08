@@ -1,40 +1,59 @@
 import { Image, type ImageStyle } from 'expo-image';
-import { SymbolView } from 'expo-symbols';
-import { StyleSheet, View, type StyleProp } from 'react-native';
+import { SymbolView, type SymbolViewProps } from 'expo-symbols';
+import { memo, useState } from 'react';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { useTheme } from '@/core/theme';
 
 interface AssetPhotoProps {
-  /** `file://` URI of a stored photo. A blank value renders the empty placeholder. */
+  /** `file://` URI of a stored photo. A blank value keeps the placeholder. */
   uri: string | undefined;
-  style: StyleProp<ImageStyle>;
+  style: StyleProp<ViewStyle | ImageStyle>;
   accessibilityLabel?: string;
+  /** Shown while the photo is missing, loading, or cannot be read. Falls back to a generic photo mark. */
+  icon?: SymbolViewProps['name'];
+  iconSize?: number;
+  /** `contain` shows the whole crop. Lists keep the default cover fill. */
+  contentFit?: 'cover' | 'contain';
 }
 
-/** Cached, cropped-to-fill photo with a quiet icon placeholder when nothing is stored. */
-export function AssetPhoto({ uri, style, accessibilityLabel }: AssetPhotoProps) {
-  const colors = useTheme();
+const PHOTO_ICON: SymbolViewProps['name'] = { ios: 'photo', android: 'image' };
 
-  if (!uri) {
-    return (
-      <View style={[style as StyleProp<never>, styles.empty, { backgroundColor: colors.backgroundSelected }]}>
-        <SymbolView name={{ ios: 'photo', android: 'image' }} tintColor={colors.textMuted} size={22} />
-      </View>
-    );
-  }
+/**
+ * A cropped photo with a stable placeholder underneath. The icon is there before the file loads and stays
+ * if the file is missing or broken, so a recycled row never flashes an empty or torn image. Cached files
+ * appear at once; only a first load fades in.
+ */
+function AssetPhotoComponent({ uri, style, accessibilityLabel, icon = PHOTO_ICON, iconSize = 18, contentFit = 'cover' }: AssetPhotoProps) {
+  const colors = useTheme();
+  const source = uri?.trim() ?? '';
+  const [brokenUri, setBrokenUri] = useState<string | null>(null);
+  const showImage = source !== '' && brokenUri !== source;
 
   return (
-    <Image
-      source={{ uri }}
-      style={[style, { backgroundColor: colors.backgroundSelected }]}
-      contentFit="cover"
-      transition={150}
-      recyclingKey={uri}
-      accessibilityLabel={accessibilityLabel}
-    />
+    <View style={[style as StyleProp<ViewStyle>, styles.frame, { backgroundColor: colors.backgroundElement }]}>
+      <View pointerEvents="none" style={styles.placeholder}>
+        <SymbolView name={icon} tintColor={colors.textMuted} size={iconSize} />
+      </View>
+      {showImage ? (
+        <Image
+          source={{ uri: source, cacheKey: source }}
+          style={StyleSheet.absoluteFill}
+          contentFit={contentFit}
+          cachePolicy="memory-disk"
+          recyclingKey={source}
+          transition={{ duration: 120, skipOnCacheHit: 'all' }}
+          onError={() => setBrokenUri(source)}
+          accessibilityLabel={accessibilityLabel}
+        />
+      ) : null}
+    </View>
   );
 }
 
+export const AssetPhoto = memo(AssetPhotoComponent);
+
 const styles = StyleSheet.create({
-  empty: { alignItems: 'center', justifyContent: 'center' },
+  frame: { overflow: 'hidden' },
+  placeholder: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
 });

@@ -2,6 +2,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import type { BinnedDocument } from '@/types/asset';
 
+import { documentVisible } from '../accountScope';
 import { rowToBinnedDocument } from '../mappers';
 import { dbAll, dbFirst, dbRun, dbTransaction } from '../query';
 import type { DocumentRow } from '../rows';
@@ -58,7 +59,7 @@ export async function restoreDocument(db: SQLiteDatabase, id: string): Promise<v
 export async function listBinnedDocuments(db: SQLiteDatabase): Promise<BinnedDocument[]> {
   const rows = await dbAll<DocumentRow>(
     db,
-    `${DOCUMENT_SELECT} WHERE d.deleted_at IS NOT NULL ORDER BY d.deleted_at DESC`
+    `${DOCUMENT_SELECT} WHERE d.deleted_at IS NOT NULL AND ${documentVisible()} ORDER BY d.deleted_at DESC`
   );
   return rows.map(rowToBinnedDocument);
 }
@@ -67,10 +68,17 @@ export async function listBinnedDocuments(db: SQLiteDatabase): Promise<BinnedDoc
 export async function listBinnedDocumentIds(db: SQLiteDatabase, deletedBefore?: number): Promise<string[]> {
   const rows =
     deletedBefore === undefined
-      ? await dbAll<{ id: string }>(db, 'SELECT id FROM documents WHERE deleted_at IS NOT NULL')
-      : await dbAll<{ id: string }>(db, 'SELECT id FROM documents WHERE deleted_at IS NOT NULL AND deleted_at < ?', [
-          deletedBefore,
-        ]);
+      ? await dbAll<{ id: string }>(
+          db,
+          `SELECT d.id FROM documents d LEFT JOIN assets a ON a.id = d.asset_id
+           WHERE d.deleted_at IS NOT NULL AND ${documentVisible()}`
+        )
+      : await dbAll<{ id: string }>(
+          db,
+          `SELECT d.id FROM documents d LEFT JOIN assets a ON a.id = d.asset_id
+           WHERE d.deleted_at IS NOT NULL AND d.deleted_at < ? AND ${documentVisible()}`,
+          [deletedBefore]
+        );
   return rows.map((row) => row.id);
 }
 

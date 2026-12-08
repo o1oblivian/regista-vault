@@ -8,6 +8,7 @@ import {
   type CrewSize,
 } from '@/features/account/businessProfile';
 
+import { ACTIVE_USER_KEY, NULL_OWNER_KEY } from '../accountScope';
 import { dbFirst, dbRun } from '../query';
 
 /** User preferences live in the `app_meta` key/value table, under a `pref.` prefix. */
@@ -70,49 +71,67 @@ export function setWelcomeSeen(db: SQLiteDatabase, seen = true): Promise<void> {
   return setBooleanPreference(db, PREFERENCE_KEYS.welcomeSeen, seen);
 }
 
+/** Account type, trade and crew belong to one account. The phone's lock, reminders and sync choice stay shared. */
+const SCOPED_PREFERENCES = new Set<string>([
+  PREFERENCE_KEYS.accountType,
+  PREFERENCE_KEYS.businessTrade,
+  PREFERENCE_KEYS.crewSize,
+]);
+
+async function metaValue(db: SQLiteDatabase, key: string): Promise<string | null> {
+  const row = await dbFirst<{ value: string }>(db, 'SELECT value FROM app_meta WHERE key = ?', [key]);
+  return row?.value ?? null;
+}
+
+/**
+ * Reads a preference. Signed out, or for a preference that is not per account, it is the phone-wide value.
+ * Signed in, it is that account's value. The account that first claimed this phone's unowned rows still sees the
+ * value saved before accounts were separated, until it saves its own.
+ */
+async function readAccountPreference(db: SQLiteDatabase, key: string): Promise<string | null> {
+  if (!SCOPED_PREFERENCES.has(key)) return metaValue(db, PREFIX + key);
+  const user = await metaValue(db, ACTIVE_USER_KEY);
+  if (!user) return metaValue(db, PREFIX + key);
+  const own = await metaValue(db, `${PREFIX}${key}.${user}`);
+  if (own !== null) return own;
+  const holder = await metaValue(db, NULL_OWNER_KEY);
+  return holder === user ? metaValue(db, PREFIX + key) : null;
+}
+
+async function writeAccountPreference(db: SQLiteDatabase, key: string, value: string): Promise<void> {
+  const user = SCOPED_PREFERENCES.has(key) ? await metaValue(db, ACTIVE_USER_KEY) : null;
+  const storageKey = user ? `${PREFIX}${key}.${user}` : `${PREFIX}${key}`;
+  await dbRun(db, 'INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)', [storageKey, value]);
+}
+
 /** What the owner uses Regista for: personal, business or both. Personal until they say otherwise. */
 export async function getAccountType(db: SQLiteDatabase): Promise<AccountType> {
-  const row = await dbFirst<{ value: string }>(db, 'SELECT value FROM app_meta WHERE key = ?', [
-    PREFIX + PREFERENCE_KEYS.accountType,
-  ]);
-  return row ? parseAccountType(row.value) : DEFAULT_ACCOUNT_TYPE;
+  const value = await readAccountPreference(db, PREFERENCE_KEYS.accountType);
+  return value ? parseAccountType(value) : DEFAULT_ACCOUNT_TYPE;
 }
 
 export async function setAccountType(db: SQLiteDatabase, accountType: AccountType): Promise<void> {
-  await dbRun(db, 'INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)', [
-    PREFIX + PREFERENCE_KEYS.accountType,
-    accountType,
-  ]);
+  await writeAccountPreference(db, PREFERENCE_KEYS.accountType, accountType);
 }
 
 /** The trade a commercial plan was chosen for, or null until they answer. */
 export async function getBusinessTrade(db: SQLiteDatabase): Promise<BusinessTrade | null> {
-  const row = await dbFirst<{ value: string }>(db, 'SELECT value FROM app_meta WHERE key = ?', [
-    PREFIX + PREFERENCE_KEYS.businessTrade,
-  ]);
-  return row ? parseBusinessTrade(row.value) : null;
+  const value = await readAccountPreference(db, PREFERENCE_KEYS.businessTrade);
+  return value ? parseBusinessTrade(value) : null;
 }
 
 export async function setBusinessTrade(db: SQLiteDatabase, trade: BusinessTrade): Promise<void> {
-  await dbRun(db, 'INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)', [
-    PREFIX + PREFERENCE_KEYS.businessTrade,
-    trade,
-  ]);
+  await writeAccountPreference(db, PREFERENCE_KEYS.businessTrade, trade);
 }
 
 /** Whether the business is one person or a bigger crew, or null until they answer. */
 export async function getCrewSize(db: SQLiteDatabase): Promise<CrewSize | null> {
-  const row = await dbFirst<{ value: string }>(db, 'SELECT value FROM app_meta WHERE key = ?', [
-    PREFIX + PREFERENCE_KEYS.crewSize,
-  ]);
-  return row ? parseCrewSize(row.value) : null;
+  const value = await readAccountPreference(db, PREFERENCE_KEYS.crewSize);
+  return value ? parseCrewSize(value) : null;
 }
 
 export async function setCrewSize(db: SQLiteDatabase, crew: CrewSize): Promise<void> {
-  await dbRun(db, 'INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)', [
-    PREFIX + PREFERENCE_KEYS.crewSize,
-    crew,
-  ]);
+  await writeAccountPreference(db, PREFERENCE_KEYS.crewSize, crew);
 }
 
 export function setVaultLockRequired(db: SQLiteDatabase, required: boolean): Promise<void> {

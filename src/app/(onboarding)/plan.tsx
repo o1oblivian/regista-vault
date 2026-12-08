@@ -1,7 +1,7 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Alert, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { PrimaryButton } from '@/components/primary-button';
 import { Spacing, Typography, useTheme } from '@/core/theme';
@@ -14,6 +14,9 @@ import { finishSetup } from '@/features/onboarding/finishSetup';
 import { missingStepForPlan, readOnboardingAnswers } from '@/features/onboarding/onboardingParams';
 import { PlanCard } from '@/features/subscription/components/PlanCard';
 import { useChoosePlan } from '@/features/subscription/useChoosePlan';
+import { STARTER_ITEM_LIMIT } from '@/features/subscription/planGate';
+import { useStorePrices } from '@/features/subscription/useStorePrices';
+import { billingNote } from '@/services/purchases/storePricing';
 import { restorePurchases, syncSubscription } from '@/services/purchases/purchasesService';
 import { groupOfTier, tiersForGroup } from '@/services/subscriptionService';
 import type { SubscriptionTier } from '@/types/subscription';
@@ -32,6 +35,7 @@ export default function PlanStep() {
   const answers = readOnboardingAnswers(params);
   const { data: active } = useActiveSubscription();
   const picker = useChoosePlan();
+  const pricing = useStorePrices();
   const [isRestoring, setIsRestoring] = useState(false);
   const [isFinishing, setIsFinishing] = useState(false);
 
@@ -73,9 +77,11 @@ export default function PlanStep() {
         if (!result.cancelled) Alert.alert('Could not restore purchases', result.message);
         return;
       }
-      await syncSubscription(db, picker.ownerId);
+      await syncSubscription(db, picker.ownerId, result.customerInfo);
       if (await getActiveSubscription(db, picker.ownerId)) await goToFinish();
       else Alert.alert('No plan found', 'There is no plan on your store account to restore. Choose a plan above.');
+    } catch (error) {
+      Alert.alert('Could not restore purchases', error instanceof Error ? error.message : String(error));
     } finally {
       setIsRestoring(false);
     }
@@ -112,12 +118,13 @@ export default function PlanStep() {
             isDisabled={busy && picker.busyTier !== tier.id}
             fits={fitTier === tier.id}
             onChoose={(picked) => void choose(picked)}
+            {...pricing.forTier(tier.id)}
           />
         ))}
       </View>
       <Text style={[styles.note, Typography.tabular, { color: colors.textMuted }]}>
         {picker.isStoreBilling
-          ? 'Billed monthly through your App Store or Google Play account. It renews until you cancel in your store settings.'
+          ? billingNote(pricing.prices, Platform.OS === 'ios' ? 'App Store' : 'Google Play')
           : picker.canTestLocally
             ? 'Test build: choosing a plan records it on this device only and nothing is charged.'
             : ''}
@@ -133,7 +140,7 @@ export default function PlanStep() {
       {!activeInGroup ? <PrimaryButton label="Skip for now" variant="secondary" onPress={() => void goToFinish()} disabled={busy} /> : null}
       {!activeInGroup ? (
         <Text style={[styles.note, { color: colors.textMuted }]}>
-          You can look around without a plan. One is needed the first time you add an item.
+          {`No plan needed to start: add your first ${STARTER_ITEM_LIMIT} items free. A plan removes that limit.`}
         </Text>
       ) : null}
     </StepScreen>

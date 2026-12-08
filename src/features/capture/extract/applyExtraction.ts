@@ -1,0 +1,91 @@
+import type { AssetFormValues } from '@/features/assets/form/formValues';
+import { addMonthsIso, isValidIsoDate } from '@/lib/dates';
+
+import type { ExtractedFields } from './parseDocumentText';
+
+export interface AppliedExtraction {
+  /** The form fields to change. Only fields that were still blank (or still the default date) are in here. */
+  patch: Partial<AssetFormValues>;
+  /** What the same fields held before, so one tap can put them back. */
+  undo: Partial<AssetFormValues>;
+  /** Plain names of what was filled in, for the notice: "store", "price", "purchase date". */
+  filled: string[];
+}
+
+export interface ApplyOptions {
+  today: string;
+  /** GST is only recorded on a commercial ledger. */
+  includeGst?: boolean;
+}
+
+const WARRANTY_MONTHS = [12, 24, 36, 60];
+
+const isBlank = (text: string): boolean => text.trim() === '';
+
+function formatPrice(price: number): string {
+  return Number.isInteger(price) ? String(price) : price.toFixed(2);
+}
+
+/**
+ * The warranty end date follows the purchase date: if it was the usual whole number of months after the old date,
+ * it moves with the new one. A date the owner set by hand is left alone unless it would now fall before the purchase.
+ */
+function warrantyEndFor(values: AssetFormValues, newDate: string): string | undefined {
+  if (!isValidIsoDate(values.warrantyEndDate)) return undefined;
+  for (const months of WARRANTY_MONTHS) {
+    if (addMonthsIso(values.purchaseDate, months) === values.warrantyEndDate) return addMonthsIso(newDate, months);
+  }
+  return values.warrantyEndDate < newDate ? addMonthsIso(newDate, 12) : undefined;
+}
+
+/**
+ * Works out which blank fields a read can fill. Nothing the owner has typed is ever replaced: the purchase date is
+ * treated as blank only while it still holds today's date, which is what a new item starts with.
+ */
+export function applyExtraction(values: AssetFormValues, found: ExtractedFields, options: ApplyOptions): AppliedExtraction {
+  const patch: Partial<AssetFormValues> = {};
+  const undo: Partial<AssetFormValues> = {};
+  const filled: string[] = [];
+
+  const set = <K extends keyof AssetFormValues>(key: K, value: AssetFormValues[K], label: string) => {
+    patch[key] = value;
+    undo[key] = values[key];
+    if (!filled.includes(label)) filled.push(label);
+  };
+
+  if (found.merchant && isBlank(values.store)) set('store', found.merchant, 'store');
+  if (found.price !== undefined && found.price > 0 && isBlank(values.purchasePrice)) {
+    set('purchasePrice', formatPrice(found.price), 'price');
+  }
+  if (options.includeGst && found.gst !== undefined && isBlank(values.gstPaid)) {
+    set('gstPaid', formatPrice(found.gst), 'GST');
+  }
+  if (found.purchaseDate && values.purchaseDate === options.today && found.purchaseDate !== values.purchaseDate) {
+    set('purchaseDate', found.purchaseDate, 'purchase date');
+    const warrantyEnd = warrantyEndFor(values, found.purchaseDate);
+    if (warrantyEnd) set('warrantyEndDate', warrantyEnd, 'purchase date');
+  }
+  if (found.brand && isBlank(values.brand)) set('brand', found.brand, 'brand');
+  if (found.modelNumber && isBlank(values.modelNumber)) set('modelNumber', found.modelNumber, 'model');
+  if (found.serialNumber && isBlank(values.serialNumber)) set('serialNumber', found.serialNumber, 'serial number');
+
+  return { patch, undo, filled };
+}
+
+/** Plain names of everything a read found, for places that carry the values on rather than fill a form. */
+export function fieldLabels(found: ExtractedFields): string[] {
+  const labels: string[] = [];
+  if (found.merchant) labels.push('store');
+  if (found.price !== undefined && found.price > 0) labels.push('price');
+  if (found.purchaseDate) labels.push('purchase date');
+  if (found.brand) labels.push('brand');
+  if (found.modelNumber) labels.push('model');
+  if (found.serialNumber) labels.push('serial number');
+  return labels;
+}
+
+/** "store, price and purchase date" */
+export function listLabels(labels: readonly string[]): string {
+  if (labels.length <= 1) return labels[0] ?? '';
+  return `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`;
+}

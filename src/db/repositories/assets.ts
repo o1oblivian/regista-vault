@@ -6,6 +6,7 @@ import { deleteMedia, downloadPhotoOrKeepUrl, persistMedia } from '@/lib/media-s
 import { toCents } from '@/lib/money';
 import type { Asset, NewAssetInput, RecordClass } from '@/types/asset';
 
+import { assetVisible } from '../accountScope';
 import { rowToAsset } from '../mappers';
 import { dbAll, dbFirst, dbRun, dbTransaction } from '../query';
 import type { AssetRow, DocumentRow } from '../rows';
@@ -19,14 +20,18 @@ export type UpdateAssetInput = Omit<NewAssetInput, 'receiptUrl' | 'warrantyCardU
 export async function listAssets(db: SQLiteDatabase): Promise<Asset[]> {
   const rows = await dbAll<AssetRow>(
     db,
-    'SELECT * FROM assets WHERE deleted_at IS NULL ORDER BY created_at DESC'
+    `SELECT * FROM assets WHERE deleted_at IS NULL AND ${assetVisible()} ORDER BY created_at DESC`
   );
   return rows.map(rowToAsset);
 }
 
 /** A live item. Anything in the bin reads as missing here: open it from the bin only by restoring it. */
 export async function getAsset(db: SQLiteDatabase, id: string): Promise<Asset | null> {
-  const row = await dbFirst<AssetRow>(db, 'SELECT * FROM assets WHERE id = ? AND deleted_at IS NULL', [id]);
+  const row = await dbFirst<AssetRow>(
+    db,
+    `SELECT * FROM assets WHERE id = ? AND deleted_at IS NULL AND ${assetVisible()}`,
+    [id]
+  );
   return row ? rowToAsset(row) : null;
 }
 
@@ -62,8 +67,8 @@ export async function insertAssetRow(
        purchase_date, warranty_end_date, warranty_provider, photo_uri, receipt_uri, location,
        status, specs_json, maintenance_interval_days, next_service_date, service_notes,
        created_at, updated_at, store, item_type, filed_as, work_use_pct, gst_cents,
-       extended_warranty, extended_warranty_note, price_tax
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       extended_warranty, extended_warranty_note, price_tax, replacement_value_cents, acv_cents
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       input.name.trim(),
@@ -98,6 +103,8 @@ export async function insertAssetRow(
       input.extendedWarranty ? 1 : 0,
       input.extendedWarranty ? (input.extendedWarrantyNote?.trim() || null) : null,
       input.priceTax ?? null,
+      input.replacementValue === undefined ? null : toCents(input.replacementValue),
+      input.actualCashValue === undefined ? null : toCents(input.actualCashValue),
     ]
   );
 }
@@ -185,7 +192,8 @@ export async function updateAsset(db: SQLiteDatabase, id: string, input: UpdateA
            warranty_provider = ?, photo_uri = ?, location = ?, specs_json = ?,
            maintenance_interval_days = ?, service_notes = ?, updated_at = ?, store = ?, item_type = ?,
            filed_as = ?, work_use_pct = ?, gst_cents = ?,
-           extended_warranty = ?, extended_warranty_note = ?, price_tax = ?
+           extended_warranty = ?, extended_warranty_note = ?, price_tax = ?,
+           replacement_value_cents = ?, acv_cents = ?
          WHERE id = ?`,
         [
           input.name.trim(),
@@ -212,6 +220,8 @@ export async function updateAsset(db: SQLiteDatabase, id: string, input: UpdateA
           input.extendedWarranty ? 1 : 0,
           input.extendedWarranty ? (input.extendedWarrantyNote?.trim() || null) : null,
           input.priceTax ?? null,
+          input.replacementValue === undefined ? null : toCents(input.replacementValue),
+          input.actualCashValue === undefined ? null : toCents(input.actualCashValue),
           id,
         ]
       );

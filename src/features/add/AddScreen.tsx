@@ -1,5 +1,4 @@
 import { router } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
 import { SymbolView } from 'expo-symbols';
 import { useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -11,18 +10,14 @@ import { categoryAllowed } from '@/features/account/accountType';
 import { modelDisplayName } from '@/data/modelCatalog';
 import { AssetSearchBar } from '@/features/assets/components/AssetSearchBar';
 import { searchCatalog } from '@/features/catalog/logic/fuzzySearch';
-import { lookupWithCache } from '@/features/catalog/online/barcodeCache';
 import { findKnownWarranty } from '@/features/catalog/online/knownWarranties';
-import { fetchPageText } from '@/features/catalog/online/fetchPage';
-import { FETCHING_PRODUCT_DETAILS, resolveScan, scanFormParams } from '@/features/catalog/online/scanResolution';
-import { lookupProduct } from '@/features/catalog/online/products';
+import { LOCAL_SCAN_DEPS, paramsForNewItem, resolveScan } from '@/features/catalog/online/scanResolution';
 import { describeOnlineFailure, type OnlineProduct } from '@/features/catalog/online/upcItemDb';
 import { SerialScanModal } from '@/features/intake/components/SerialScanModal';
 import type { ScanMode } from '@/features/intake/components/SerialScanner';
 import { describeType, searchTypes } from '@/features/registry/registry';
 import { haptics } from '@/lib/haptics';
 
-import { captureReceipt } from './captureReceipt';
 import { ActionRow } from './components/ActionRow';
 import { ResultRow } from './components/ResultRow';
 import { draftFromProduct, draftFromSpec, draftFromTypedName } from './draft';
@@ -55,19 +50,18 @@ type Row = { id: string; title: string; subtitle?: string; imageUrl?: string; op
 
 /**
  * The one place everything is added from. Type a name or model and real products appear as you type; scan
- * a barcode or a QR code to look one up; or skip all that and enter it yourself. A receipt or document goes straight to
- * the Vault. Choosing a product opens the one item form with the details already in it.
+ * a barcode or a QR code to look one up; or skip all that and enter it yourself. A receipt or document opens
+ * Add document, where it is scanned or chosen and then saved to the Vault. Choosing a product opens the one
+ * item form with the details already in it.
  */
 export function AddScreen() {
   const ledger = useLedger();
   const colors = useTheme();
-  const db = useSQLiteContext();
   const [query, setQuery] = useState('');
   const [isScanning, setIsScanning] = useState(false);
   const scanGeneration = useRef(0);
   const [scanMenu, setScanMenu] = useState(false);
   const [scanMode, setScanMode] = useState<ScanMode>('barcode');
-  const [isLookingUp, setIsLookingUp] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const search = useProductSearch(query);
   const needle = query.trim();
@@ -78,29 +72,18 @@ export function AddScreen() {
     if (text === '') return;
     const generation = scanGeneration.current + 1;
     scanGeneration.current = generation;
-    setIsLookingUp(true);
     setNotice(null);
-    void resolveScan(text, {
-      lookupBarcode: async (code) => {
-        try {
-          return (await lookupWithCache(db, code, lookupProduct))?.product ?? null;
-        } catch {
-          return null;
-        }
-      },
-      fetchPage: fetchPageText,
-    }).then((resolved) => {
+    setIsScanning(false);
+    // Open with what the code itself says. The form looks the rest up without holding the camera open.
+    void resolveScan(text, LOCAL_SCAN_DEPS).then((resolved) => {
       if (scanGeneration.current !== generation) return;
-      setIsLookingUp(false);
-      setIsScanning(false);
       haptics.success();
-      router.push({ pathname: '/asset/new', params: scanFormParams(resolved) });
+      router.push({ pathname: '/asset/new', params: paramsForNewItem(resolved, text) });
     });
   };
 
   const closeScanner = () => {
     scanGeneration.current += 1;
-    setIsLookingUp(false);
     setIsScanning(false);
   };
 
@@ -111,7 +94,8 @@ export function AddScreen() {
       id: `type-${type.id}`,
       title: type.label,
       subtitle: describeType(type),
-      open: () => router.replace({ pathname: '/asset/new', params: { type: type.id } }),
+      // push, not replace: Cancel and the back button return here instead of dropping to Home.
+      open: () => router.push({ pathname: '/asset/new', params: { type: type.id } }),
     }));
 
   const byName: Row = {
@@ -162,7 +146,7 @@ export function AddScreen() {
     setIsScanning(true);
   };
 
-  const isBusy = search.status === 'loading' || isLookingUp;
+  const isBusy = search.status === 'loading';
   const hint =
     needle.length < MIN_SEARCH_LENGTH ? 'Type a product name or model, or scan a barcode or QR code.' : null;
 
@@ -241,7 +225,7 @@ export function AddScreen() {
               title={needle === '' ? 'Enter the details yourself' : `Add “${needle}” yourself`}
               hint="Name, category, serial and purchase details"
               onPress={() =>
-                router.replace({
+                router.push({
                   pathname: '/asset/new',
                   params: needle === '' ? {} : { name: needle },
                 })
@@ -250,8 +234,8 @@ export function AddScreen() {
             <ActionRow
               icon={{ ios: 'doc.text.viewfinder', android: 'document_scanner' }}
               title="Add a receipt or document"
-              hint="Photograph or pick one; it goes straight to the Vault"
-              onPress={() => void captureReceipt()}
+              hint="Scan, photos or files, then save it to the Vault"
+              onPress={() => router.push({ pathname: '/document/new', params: { from: 'add', kind: 'receipt' } })}
             />
           </View>
         }
@@ -261,9 +245,12 @@ export function AddScreen() {
         visible={isScanning}
         onScan={lookUp}
         onClose={closeScanner}
+        onManual={(name) => {
+          closeScanner();
+          router.push({ pathname: '/asset/new', params: name ? { name } : {} });
+        }}
         mode={scanMode}
-        busy={isLookingUp}
-        hint={isLookingUp ? FETCHING_PRODUCT_DETAILS : scanMode === 'qr' ? 'Point at the QR code' : 'Point at the barcode'}
+        hint={scanMode === 'qr' ? 'Point at the QR code' : 'Point at the barcode'}
       />
     </ThemedView>
   );

@@ -4,6 +4,8 @@ import { DOCUMENT_KIND_LABELS } from '@/features/vault/documentKinds';
 import { formatShortDate } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
 import { qrCodeSvg } from '@/lib/qr';
+import type { RightsNote } from '@/features/claims/consumerRights';
+import type { ClaimValues } from '@/features/claims/valuation';
 import type { Asset, MaintenanceRecord } from '@/types/asset';
 
 import { groupHash } from './format';
@@ -50,11 +52,55 @@ function matrixRow(label: string, attachment: Attachment | undefined, extra?: st
   </tr>`;
 }
 
+function sourceChip(source: ClaimValues['replacementSource'] | ClaimValues['acvSource']): string {
+  if (source === 'owner') return '<span class="chip ok">OWNER-STATED</span>';
+  return `<span class="chip warn">${source === 'estimate' ? 'ESTIMATE' : 'PURCHASE PRICE USED'}</span>`;
+}
+
+/** The value block: purchase, replacement and actual cash value, each marked with where the figure came from. */
+function valueSection(values: ClaimValues): string {
+  const row = (label: string, amount: number, chip: string, note = '') =>
+    `<tr><td class="strong">${esc(label)}${note ? `<div class="sub">${esc(note)}</div>` : ''}</td><td class="num">${esc(money(amount, values.currency))}</td><td>${chip}</td></tr>`;
+  return `<table>
+      <thead><tr><th style="width:44%">Figure</th><th class="num" style="width:26%">Amount</th><th>Source</th></tr></thead>
+      <tbody>
+        ${row('Purchase price', values.purchase, '<span class="chip plain">AS RECORDED</span>')}
+        ${row(
+          'Replacement cost',
+          values.replacement,
+          sourceChip(values.replacementSource),
+          values.replacementSource === 'purchase-price' ? 'No replacement cost was entered, so the purchase price is shown.' : ''
+        )}
+        ${row('Actual cash value (today)', values.acv, sourceChip(values.acvSource), values.acvNote)}
+      </tbody>
+    </table>`;
+}
+
+function photoGallery(photos: readonly string[]): string {
+  if (photos.length === 0) return '';
+  return `<div class="gallery">${photos.map((source) => `<div class="thumb"><img src="${esc(source)}" /></div>`).join('')}</div>`;
+}
+
+function rightsSection(rights: RightsNote | null, number: string): string {
+  if (!rights) return '';
+  return `<section>
+    <h2><span>${number}</span>${esc(rights.heading)}</h2>
+    ${rights.body.map((paragraph) => `<p class="rights">${esc(paragraph)}</p>`).join('')}
+    <p class="rights muted">${esc(rights.source)}</p>
+  </section>`;
+}
+
 export interface DossierContent {
   asset: Asset;
   maintenance: readonly MaintenanceRecord[];
   attachments: readonly Attachment[];
   plateImage: string | null;
+  /** More photos of the item (after the cover), as data URIs, shown as thumbnails under the plate. */
+  extraPhotos: readonly string[];
+  /** Purchase, replacement and actual cash value, each with where it came from. */
+  values: ClaimValues;
+  /** Consumer-rights reference note for the owner's country, or null. */
+  rights: RightsNote | null;
   generatedAt: Date;
   dossierId: string;
   verificationHash: string;
@@ -63,7 +109,8 @@ export interface DossierContent {
 
 /** The printable dossier: self-contained HTML (ink on white, inline QR) that expo-print renders to a PDF. */
 export function buildHtml(content: DossierContent): string {
-  const { asset, maintenance, attachments, plateImage, generatedAt, dossierId, verificationHash, verifyUrl } = content;
+  const { asset, maintenance, attachments, plateImage, extraPhotos, values, rights, generatedAt, dossierId, verificationHash, verifyUrl } =
+    content;
   const qrSvg = qrCodeSvg(verifyUrl, C.ink);
   const ledger = [...maintenance].sort((a, b) => ledgerSortKey(a).localeCompare(ledgerSortKey(b)));
   const totalSpend = ledger.reduce((sum, record) => sum + (record.completedDate ? (record.cost ?? 0) : 0), 0);
@@ -141,6 +188,10 @@ export function buildHtml(content: DossierContent): string {
   .photo img { width: 100%; height: 100%; object-fit: cover; }
   .engraving { width: 190px; border: 1px solid ${C.ink}; border-radius: 8px; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; }
   .engraving .serial { font-family: 'Courier New', Courier, monospace; font-size: 15px; letter-spacing: 2px; font-weight: 700; word-break: break-all; }
+  .gallery { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .thumb { width: 31.5%; height: 110px; border: 1px solid ${C.rule}; border-radius: 6px; overflow: hidden; background: ${C.panel}; }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .rights { margin: 0 0 6px; color: ${C.inkSoft}; font-size: 9.5px; line-height: 1.55; }
   .attest { margin-top: 26px; padding-top: 12px; border-top: 3px solid ${C.ink}; page-break-inside: avoid; }
   .attest p { margin: 0 0 8px; color: ${C.inkSoft}; font-size: 9px; line-height: 1.55; }
   .seal { display: flex; gap: 14px; align-items: flex-start; }
@@ -181,7 +232,12 @@ export function buildHtml(content: DossierContent): string {
   </section>
 
   <section>
-    <h2><span>02</span>Provenance &amp; verification matrix</h2>
+    <h2><span>02</span>Value for claims</h2>
+    ${valueSection(values)}
+  </section>
+
+  <section>
+    <h2><span>03</span>Provenance &amp; verification matrix</h2>
     <table>
       <thead><tr><th style="width:24%">Record</th><th style="width:28%">Vault attachment</th><th style="width:20%">SHA-256 fingerprint</th><th>Status</th></tr></thead>
       <tbody>
@@ -193,7 +249,7 @@ export function buildHtml(content: DossierContent): string {
   </section>
 
   <section>
-    <h2><span>03</span>Service &amp; maintenance ledger</h2>
+    <h2><span>04</span>Service, calibration &amp; maintenance ledger</h2>
     <table>
       <thead><tr><th style="width:15%">Date</th><th>Task</th><th style="width:15%">Due</th><th style="width:15%">Status</th><th class="num" style="width:18%">Cost</th></tr></thead>
       <tbody>${ledgerRows}</tbody>
@@ -202,7 +258,7 @@ export function buildHtml(content: DossierContent): string {
   </section>
 
   <section>
-    <h2><span>04</span>Visual plate</h2>
+    <h2><span>05</span>Visual plate</h2>
     <div class="plate">
       <div class="photo">${plateImage ? `<img src="${esc(plateImage)}" />` : ''}</div>
       <div class="engraving">
@@ -216,7 +272,10 @@ export function buildHtml(content: DossierContent): string {
         </div>
       </div>
     </div>
+    ${photoGallery(extraPhotos)}
   </section>
+
+  ${rightsSection(rights, '06')}
 
   <div class="attest">
     <h2 style="border-bottom:none;padding-bottom:0"><span>&#9670;</span>Attestation</h2>

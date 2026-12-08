@@ -3,8 +3,9 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LABEL_FONT, useTheme } from '@/core/theme';
 import type { AccountType } from '@/features/account/accountType';
 
+import { FormField } from './FormField';
 import { ChoiceChips } from './ChoiceChips';
-import { locationInfo, locationOptions, selectedPlace } from '../locationPlaces';
+import { locationInfo, placeLabel, placesFor } from '../locationPlaces';
 
 /**
  * Where the item is kept, chosen from a short list. A personal account sees household places.
@@ -25,8 +26,8 @@ export function LocationField({
   error?: string;
 }) {
   const colors = useTheme();
-  const options = locationOptions(accountType, value);
-  const selected = selectedPlace(accountType, value);
+  const options = placesFor(accountType).map((place) => ({ value: place, label: placeLabel(place) }));
+  const selected = options.find((option) => option.value.toLowerCase() === value.trim().toLowerCase())?.value;
 
   const showInfo = () => {
     const info = locationInfo(accountType, currency);
@@ -47,13 +48,20 @@ export function LocationField({
         </Pressable>
       </View>
       <ChoiceChips options={options} selected={selected} onSelect={onChange} />
+      <FormField
+        label="Somewhere else"
+        value={selected ? '' : value}
+        onChangeText={onChange}
+        placeholder="Attic, van 2, site shed"
+        autoCapitalize="words"
+      />
       {error ? <Text style={[styles.error, { color: colors.tones.danger.foreground }]}>{error}</Text> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  block: { gap: 4 },
+  block: { gap: 12 },
   labelRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   label: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.6, textTransform: 'uppercase' },
   info: { width: 16, height: 16, borderRadius: 8, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },

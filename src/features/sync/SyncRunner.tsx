@@ -12,6 +12,7 @@ import {
   nextSyncDelay,
   setSyncState,
 } from '@/services/syncStatus';
+import { activateAccount } from '@/db/accountScope';
 import { deactivateWorkspace } from '@/services/workspaceService';
 
 const warn = (error: unknown) => console.warn('Could not switch sync off', error);
@@ -38,17 +39,28 @@ export function SyncRunner() {
 
   useEffect(() => {
     if (status === 'loading') return;
-    if (status !== 'signedIn' || !userId) {
-      void deactivateWorkspace(db).catch(warn);
-      setSyncState({ phase: 'disabled', lastSyncedAt: null, message: null });
-      return;
+    let active = true;
+    const signedInId = status === 'signedIn' ? userId : null;
+
+    // Scope lists to this account even when auto sync is off, and before a sync can assign rows.
+    const ready = (async () => {
+      await activateAccount(db, signedInId);
+      if (!active) return;
+      if (!signedInId) {
+        await deactivateWorkspace(db);
+        setSyncState({ phase: 'disabled', lastSyncedAt: null, message: null });
+      }
+    })().catch(warn);
+
+    if (!signedInId || autoSync !== true) {
+      return () => {
+        active = false;
+      };
     }
     // Auto sync off: nothing runs by itself. "Sync now" in Settings still works. `undefined` means the saved
     // choice has not been read yet, so wait for it rather than starting and stopping.
-    if (autoSync !== true) return;
 
-    const syncUser = { id: userId, email, name };
-    let active = true;
+    const syncUser = { id: signedInId, email, name };
     let timer: ReturnType<typeof setTimeout> | undefined;
     let debounce: ReturnType<typeof setTimeout> | undefined;
     let lastStart = 0;
@@ -61,10 +73,12 @@ export function SyncRunner() {
 
     /** Starts a sync unless one ran moments ago (`force` skips that check); then plans the next one. */
     function attempt(force: boolean) {
-      if (!active) return;
-      if (!force && Date.now() - lastStart < SYNC_MIN_GAP_MS) return;
-      lastStart = Date.now();
-      void runSync(db, syncUser).finally(schedule);
+      void ready.then(() => {
+        if (!active) return;
+        if (!force && Date.now() - lastStart < SYNC_MIN_GAP_MS) return;
+        lastStart = Date.now();
+        void runSync(db, syncUser).finally(schedule);
+      });
     }
 
     attempt(true);

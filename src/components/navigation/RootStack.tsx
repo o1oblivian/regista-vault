@@ -22,6 +22,9 @@ export function RootStack() {
       <Stack.Screen name="(onboarding)" options={{ gestureEnabled: false, animation: 'fade' }} />
       <Stack.Screen name="add" options={{ ...MODAL_WITH_HEADER, title: 'Add' }} />
       <Stack.Screen name="value" options={{ ...MODAL_WITH_HEADER, title: 'Cost basis' }} />
+      <Stack.Screen name="find" options={{ ...MODAL_WITH_HEADER, title: 'Find an item' }} />
+      <Stack.Screen name="coverage" options={{ ...MODAL_WITH_HEADER, title: 'Coverage' }} />
+      <Stack.Screen name="recalls" options={{ ...MODAL_WITH_HEADER, title: 'Recall watch' }} />
       <Stack.Screen name="bin" options={{ ...MODAL_WITH_HEADER, title: 'Bin' }} />
       <Stack.Screen name="account" options={{ ...MODAL_WITH_HEADER, title: 'Account' }} />
       <Stack.Screen name="new-password" options={{ ...MODAL_WITH_HEADER, title: 'New password' }} />

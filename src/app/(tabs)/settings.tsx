@@ -169,7 +169,9 @@ export default function SettingsScreen() {
               title={subscription ? (purchasesAvailable() ? subscription.name : `${subscription.name} (test)`) : 'Choose a plan'}
               subtitle={
                 subscription
-                  ? `${formatTierPrice(findTier(subscription.tierId).priceAud)} · renews ${formatShortDate(subscription.renewsAt)}`
+                  ? purchasesAvailable()
+                    ? `Active · renews ${formatShortDate(subscription.renewsAt)}`
+                    : `Active · ${formatTierPrice(findTier(subscription.tierId).priceAud)} · renews ${formatShortDate(subscription.renewsAt)}`
                   : 'See what each plan includes.'
               }
               onPress={() => router.push('/subscription')}

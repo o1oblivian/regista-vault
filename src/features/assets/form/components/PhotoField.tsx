@@ -1,8 +1,28 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image } from 'expo-image';
+import { forwardRef, useImperativeHandle, useState } from 'react';
+import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 
 import { AssetPhoto } from '@/components/AssetPhoto';
-import { Radius, useTheme } from '@/core/theme';
-import { acquireImage } from '@/features/media/acquireImage';
+import { PrimaryButton } from '@/components/primary-button';
+import { ScanSweep } from '@/components/ScanSweep';
+import { useCaptureSweep } from '@/components/useCaptureSweep';
+import { ViewfinderCorners } from '@/components/ViewfinderCorners';
+import { LABEL_FONT, Radius, SIGNAL_RED, Spacing, useTheme } from '@/core/theme';
+import { captureWithFeedback, chooseCaptureSource } from '@/features/media/acquireImage';
+import type { CapturedImage, CaptureSource } from '@/features/media/capture';
+import { previewFrame } from '@/features/media/cropFrame';
+import { PhotoCropper } from '@/features/media/PhotoCropper';
+
+const CAMERA_CROP = { allowsEditing: true, aspect: [4, 3] as [number, number], quality: 0.85 };
+/** The app icon, quiet enough to sit on the empty frame and still read as the Regista mark. */
+const REGISTA_MARK = require('../../../../../assets/icon.png') as number;
+const MARK_OPACITY = 0.3;
+
+export interface PhotoFieldHandle {
+  /** Keeps a photo that is only previewed so far. Returns true when one was waiting. */
+  commitPending: () => boolean;
+}
 
 interface PhotoFieldProps {
   uri: string;
@@ -10,46 +30,208 @@ interface PhotoFieldProps {
   error?: string;
   /** A small square beside the name instead of the full-width hero. */
   compact?: boolean;
+  /** Short status lines drawn on the photo: a suggestion, or something the reader found. */
+  badges?: readonly string[];
 }
 
-/** Hero photo of the item: tap to take a picture or choose one, with a 4:3 crop. */
-export function PhotoField({ uri, onChange, error, compact = false }: PhotoFieldProps) {
+/** Hero photo of the item: frame it, preview it, then keep it or take another. */
+export const PhotoField = forwardRef<PhotoFieldHandle, PhotoFieldProps>(function PhotoField(
+  { uri, onChange, error, compact = false, badges = [] },
+  ref
+) {
   const colors = useTheme();
+  const sweep = useCaptureSweep(uri);
+  const [pending, setPending] = useState<string | null>(null);
+  const [libraryPhoto, setLibraryPhoto] = useState<CapturedImage | null>(null);
+  const [ratio, setRatio] = useState(4 / 3);
+  const [slotWidth, setSlotWidth] = useState(0);
+  const shown = pending ?? uri;
+  const fittedSize = previewFrame(slotWidth, ratio);
+  const fitted = fittedSize
+    ? { width: fittedSize.width, height: fittedSize.height, alignSelf: 'center' as const }
+    : { width: '100%' as const, aspectRatio: ratio, alignSelf: 'center' as const };
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      commitPending: () => {
+        if (!pending) return false;
+        onChange(pending);
+        setPending(null);
+        return true;
+      },
+    }),
+    [onChange, pending]
+  );
+
+  const applyUri = (next: string) => {
+    if (compact) onChange(next);
+    else setPending(next);
+  };
+
+  const openLibrary = async () => {
+    const image = await captureWithFeedback('library', { quality: 0.9 });
+    if (image) setLibraryPhoto(image);
+  };
+
+  const capture = async (source: CaptureSource) => {
+    if (source === 'library') {
+      await openLibrary();
+      return;
+    }
+    const image = await captureWithFeedback(source, CAMERA_CROP);
+    if (image) {
+      setRatio(4 / 3);
+      applyUri(image.uri);
+    }
+  };
 
   const choosePhoto = async () => {
-    const image = await acquireImage('Item photo', { allowsEditing: true, aspect: [4, 3], quality: 0.85 });
-    if (image) onChange(image.uri);
+    const source = await chooseCaptureSource('Item photo');
+    if (source === 'library') {
+      await openLibrary();
+      return;
+    }
+    if (source === 'camera') {
+      const image = await captureWithFeedback(source, CAMERA_CROP);
+      if (image) {
+        setRatio(4 / 3);
+        onChange(image.uri);
+      }
+    }
+  };
+
+  const useLibraryCrop = (image: CapturedImage) => {
+    setLibraryPhoto(null);
+    if (image.width && image.height) setRatio(image.width / image.height);
+    applyUri(image.uri);
   };
 
   return (
     <View style={styles.container}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={uri ? 'Change item photo' : 'Add item photo'}
-        onPress={choosePhoto}
-        style={[styles.frame, compact && styles.compactFrame, { borderColor: error ? colors.danger : colors.borderSubtle }]}>
-        <AssetPhoto uri={uri || undefined} style={styles.photo} />
-        <View style={[styles.pill, compact && styles.compactPill, { backgroundColor: colors.backgroundSheet, borderColor: colors.border }]}>
-          <Text style={[styles.pillLabel, { color: colors.text }]}>{uri ? 'Change' : 'Photo'}</Text>
+      <View
+        style={compact ? undefined : styles.slot}
+        onLayout={
+          compact
+            ? undefined
+            : (event: LayoutChangeEvent) => {
+                const next = Math.round(event.nativeEvent.layout.width);
+                if (next > 0 && next !== slotWidth) setSlotWidth(next);
+              }
+        }>
+      <View
+        style={[
+          styles.frame,
+          compact ? styles.compactFrame : fitted,
+          { borderColor: error ? colors.danger : colors.borderSubtle },
+        ]}>
+        {compact ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={uri ? 'Change item photo' : 'Add item photo'}
+            onPress={() => void choosePhoto()}
+            style={StyleSheet.absoluteFill}>
+            {uri ? <AssetPhoto uri={uri} style={styles.photo} /> : <RegistaMark compact />}
+          </Pressable>
+        ) : shown ? (
+          <AssetPhoto uri={shown} style={styles.photo} contentFit="contain" />
+        ) : (
+          <RegistaMark />
+        )}
+        <ScanSweep active={Boolean(pending) || sweep} passes={1} trigger={shown} />
+        {shown ? <ViewfinderCorners color={SIGNAL_RED} inset={compact ? 4 : 10} /> : null}
+        {shown && !pending && badges.length > 0 ? <PhotoBadges badges={badges} /> : null}
+        {compact ? (
+          <View pointerEvents="none" style={[styles.pill, styles.compactPill, { backgroundColor: colors.backgroundSheet, borderColor: colors.border }]}>
+            <Text style={[styles.pillLabel, { color: colors.text }]}>{uri ? 'Change' : 'Photo'}</Text>
+          </View>
+        ) : null}
+      </View>
+      </View>
+      {compact ? null : pending ? (
+        <View style={styles.actions}>
+          <View style={styles.actionRow}>
+            <PrimaryButton label="Retake" variant="secondary" onPress={() => void capture('camera')} style={styles.action} />
+            <PrimaryButton label="Change" variant="secondary" onPress={() => void capture('library')} style={styles.action} />
+          </View>
+          <PrimaryButton
+            label="Use photo"
+            onPress={() => {
+              onChange(pending);
+              setPending(null);
+            }}
+          />
         </View>
-      </Pressable>
+      ) : shown ? (
+        <View style={styles.actionRow}>
+          <PrimaryButton label="Retake" variant="secondary" onPress={() => void capture('camera')} style={styles.action} />
+          <PrimaryButton label="Change" variant="secondary" onPress={() => void capture('library')} style={styles.action} />
+        </View>
+      ) : (
+        <View style={styles.actionRow}>
+          <PrimaryButton label="Take photo" onPress={() => void capture('camera')} style={styles.action} />
+          <PrimaryButton label="Library" variant="secondary" onPress={() => void capture('library')} style={styles.action} />
+        </View>
+      )}
       {error ? <Text style={[styles.error, { color: colors.tones.danger.foreground }]}>{error}</Text> : null}
+      {libraryPhoto ? (
+        <PhotoCropper image={libraryPhoto} onCancel={() => setLibraryPhoto(null)} onConfirm={useLibraryCrop} />
+      ) : null}
+    </View>
+  );
+});
+
+/** Empty-frame watermark. A chosen photo replaces the whole mark. */
+function RegistaMark({ compact = false }: { compact?: boolean }) {
+  const colors = useTheme();
+  return (
+    <View
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={[styles.photo, styles.markWrap, { backgroundColor: colors.backgroundElement }]}>
+      <Image source={REGISTA_MARK} contentFit="contain" style={compact ? styles.markCompact : styles.mark} />
+    </View>
+  );
+}
+
+function PhotoBadges({ badges }: { badges: readonly string[] }) {
+  const reduceMotion = useReducedMotion();
+  return (
+    <View style={styles.badges} pointerEvents="none">
+      {badges.map((label) => {
+        const chip = (
+          <View style={styles.badge}>
+            <Text numberOfLines={1} style={styles.badgeText}>
+              {label}
+            </Text>
+          </View>
+        );
+        if (reduceMotion) return <View key={label}>{chip}</View>;
+        return (
+          <Animated.View key={label} entering={FadeIn.duration(240)}>
+            {chip}
+          </Animated.View>
+        );
+      })}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { gap: 6 },
+  container: { gap: Spacing.two },
+  slot: { width: '100%', alignItems: 'center' },
   frame: {
-    width: '100%',
-    aspectRatio: 4 / 3,
     borderRadius: Radius.panel,
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
   },
   compactFrame: { width: 104, aspectRatio: 1 },
-  compactPill: { bottom: 6, paddingHorizontal: 10, paddingVertical: 4 },
   photo: { ...StyleSheet.absoluteFill },
+  markWrap: { alignItems: 'center', justifyContent: 'center' },
+  mark: { width: '72%', aspectRatio: 1, opacity: MARK_OPACITY },
+  markCompact: { width: '78%', aspectRatio: 1, opacity: MARK_OPACITY },
+  compactPill: { bottom: 6, paddingHorizontal: 10, paddingVertical: 4 },
   pill: {
     position: 'absolute',
     bottom: 12,
@@ -60,5 +242,19 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   pillLabel: { fontSize: 13, fontWeight: '600' },
+  badges: { position: 'absolute', top: Spacing.two, left: Spacing.two, right: Spacing.five, gap: Spacing.one },
+  badge: {
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+    backgroundColor: 'rgba(0,0,0,0.72)',
+    borderLeftWidth: 2,
+    borderLeftColor: SIGNAL_RED,
+    paddingHorizontal: Spacing.two,
+    paddingVertical: Spacing.one,
+  },
+  badgeText: { color: '#FFFFFF', fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 0.4 },
+  actions: { gap: Spacing.two },
+  actionRow: { flexDirection: 'row', gap: Spacing.two },
+  action: { flex: 1, paddingHorizontal: Spacing.two },
   error: { fontSize: 12 },
 });

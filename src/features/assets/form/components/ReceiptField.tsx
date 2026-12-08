@@ -2,6 +2,8 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { AssetPhoto } from '@/components/AssetPhoto';
 import { PrimaryButton } from '@/components/primary-button';
+import { ScanSweep } from '@/components/ScanSweep';
+import { useCaptureSweep } from '@/components/useCaptureSweep';
 import { Radius, useTheme } from '@/core/theme';
 import { acquireImage } from '@/features/media/acquireImage';
 
@@ -25,6 +27,7 @@ export function ReceiptField({
   captureLabel = 'Scan receipt',
 }: ReceiptFieldProps) {
   const colors = useTheme();
+  const sweep = useCaptureSweep(uri);
 
   const capture = async () => {
     const image = await acquireImage(subject, { quality: 0.9 });
@@ -33,11 +36,10 @@ export function ReceiptField({
 
   return (
     <View style={styles.row}>
-      <AssetPhoto
-        uri={uri || undefined}
-        style={[styles.thumb, { borderColor: colors.borderSubtle }]}
-        accessibilityLabel={`${subject} preview`}
-      />
+      <View style={[styles.thumb, { borderColor: colors.borderSubtle }]}>
+        <AssetPhoto uri={uri || undefined} style={StyleSheet.absoluteFill} accessibilityLabel={`${subject} preview`} />
+        <ScanSweep active={sweep} passes={1} trigger={uri} />
+      </View>
       <View style={styles.actions}>
         <Text style={[styles.hint, { color: colors.textSecondary }]}>{uri ? filledHint : emptyHint}</Text>
         <View style={styles.buttons}>
@@ -63,6 +65,7 @@ const styles = StyleSheet.create({
     height: 96,
     borderRadius: Radius.chip,
     borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
   },
   actions: { flex: 1, gap: 10 },
   hint: { fontSize: 13, lineHeight: 18 },

@@ -1,6 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { activateSubscription, deactivateSubscriptions } from '@/db/repositories/subscriptions';
+import { activateSubscription, deactivateSubscriptions, getActiveSubscription } from '@/db/repositories/subscriptions';
+import { publishPlan } from '@/features/subscription/planRefresh';
 import { addMonthsIso, todayIso } from '@/lib/dates';
 import { formatUsd } from '@/lib/money';
 import {
@@ -26,8 +27,8 @@ export const SUBSCRIPTION_TIERS: readonly SubscriptionTier[] = [
     features: [
       'Single-device offline biometric vault',
       'Warranty countdown alerts & purchase proof',
-      'Policy sub-limit tracker for high-ticket valuables',
-      'Tamper-evident insurance claim PDF dossier',
+      'Coverage status and product recall watch',
+      'Tamper-evident claim PDF dossier with replacement values',
     ],
     callToAction: 'Select Solo Plan',
     isHighlighted: false,
@@ -132,8 +133,10 @@ export async function subscribeToTier(db: SQLiteDatabase, tierId: SubscriptionTi
     startedAt,
     renewsAt: addMonthsIso(startedAt, 1),
   });
+  publishPlan(ownerId, await getActiveSubscription(db, ownerId));
 }
 
 export async function cancelActivePlan(db: SQLiteDatabase, ownerId: string): Promise<void> {
   await deactivateSubscriptions(db, ownerId);
+  publishPlan(ownerId, null);
 }

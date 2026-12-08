@@ -11,6 +11,7 @@ import { useAuth } from '@/features/auth/AuthContext';
 import { StepScreen } from '@/features/onboarding/components/StepScreen';
 import { finishSetup } from '@/features/onboarding/finishSetup';
 import { missingStepForPlan, readOnboardingAnswers } from '@/features/onboarding/onboardingParams';
+import { STARTER_ITEM_LIMIT } from '@/features/subscription/planGate';
 import { findTier, groupOfTier } from '@/services/subscriptionService';
 
 /**
@@ -66,7 +67,7 @@ export default function CompleteStep() {
       body={
         planName
           ? 'Your vault is ready. You can change any of this later in Settings.'
-          : 'Your vault is ready to look around. A plan is needed the first time you add an item, and you can choose one then or in Settings.'
+          : `Your vault is ready. Your first ${STARTER_ITEM_LIMIT} items are free; choose a plan any time in Settings to remove the limit.`
       }
       footer={
         <>

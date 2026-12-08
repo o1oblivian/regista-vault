@@ -10,6 +10,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing, useTheme } from '@/core/theme';
 import { useAssets } from '@/db/hooks';
 import { createDocument } from '@/db/repositories/documents';
+import { leaveAddFlow } from '@/features/add/addFlowNav';
 import { ChoiceChips } from '@/features/assets/form/components/ChoiceChips';
 import { FormField } from '@/features/assets/form/components/FormField';
 import { captureWithFeedback } from '@/features/media/acquireImage';
@@ -37,6 +38,8 @@ type NewDocumentParams = {
   mimeType?: string;
   sizeBytes?: string;
   kind?: string;
+  /** `add` when opened from the Add screen, which saving closes along with this form. */
+  from?: string;
 };
 
 function fileFromParams({ fileUri, mimeType, sizeBytes }: NewDocumentParams): SelectedFile | null {
@@ -93,7 +96,8 @@ export default function NewDocumentScreen() {
         mimeType: file.mimeType,
         sizeBytes: file.sizeBytes,
       });
-      router.back();
+      if (params.from === 'add') leaveAddFlow(router);
+      else router.back();
     } catch (error) {
       Alert.alert('Could not save document', error instanceof Error ? error.message : String(error));
       setIsSaving(false);

@@ -1,6 +1,7 @@
+import { findBrand, findModel, findSerial } from '@/features/capture/extract/parseDocumentText';
 import { isValidIsoDate } from '@/lib/dates';
 
-import { productCodeFromScan } from './scannedCode';
+import { isLabelCode, productCodeFromScan } from './scannedCode';
 import { looksLikeLocator, tidy } from './textClean';
 
 /** Fields a QR code can carry about an item. Anything missing was not in the code. */
@@ -13,6 +14,8 @@ export interface QrAssetPayload {
   purchaseDate?: string;
   warrantyMonths?: number;
   notes?: string;
+  /** What a label or code printed as the price. A lookup estimate is not written here. */
+  price?: string;
   sourceUrl?: string;
   /** Labelled pairs the code actually carried, such as `Weight: 4 kg`. */
   specs?: { key: string; value: string }[];
@@ -51,6 +54,11 @@ const FIELD_LABELS: Record<string, keyof QrAssetPayload> = {
   notes: 'notes',
   note: 'notes',
   description: 'notes',
+  price: 'price',
+  rrp: 'price',
+  msrp: 'price',
+  cost: 'price',
+  paid: 'price',
   sourceurl: 'sourceUrl',
   url: 'sourceUrl',
   link: 'sourceUrl',
@@ -66,6 +74,8 @@ const TRACKING_PARAM = /^(utm_|fbclid$|gclid$|mc_)/i;
 const IGNORED_PARAM = /^(lang|locale|language|country|region|hl|ref|cid|campaign|token|session|redirect|return|next|id)$/i;
 const MAX_SPECS = 12;
 const MAX_STEPS = 8;
+/** A rating plate: `220-240V~ 50-60Hz 90W`. Not a price. */
+const POWER_LINE = /\d{2,4}\s*[-–]?\s*\d{0,4}\s*v\b|\b\d{2,4}\s*w\b|\bhz\b/i;
 
 function labelKey(label: string): string {
   return label.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -101,6 +111,17 @@ function purchaseDateFromText(value: string): string | undefined {
   if (!parts) return undefined;
   const iso = `${parts[3]}-${parts[2].padStart(2, '0')}-${parts[1].padStart(2, '0')}`;
   return isValidIsoDate(iso) ? iso : undefined;
+}
+
+/** A printed amount such as `$1,299.00` or `199`. Anything that is not a price is left unset. */
+function moneyAmount(value: string): string | undefined {
+  const match = tidy(value)
+    .replace(/,/g, '')
+    .match(/^(?:aud|usd|eur|gbp|\$|€|£)?\s*(\d+(?:\.\d{1,2})?)\s*(?:aud|usd|eur|gbp)?$/i);
+  if (!match) return undefined;
+  const amount = Number(match[1]);
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 1_000_000) return undefined;
+  return Number.isInteger(amount) ? String(amount) : amount.toFixed(2);
 }
 
 function httpUrl(value: string): string | undefined {
@@ -151,6 +172,12 @@ function assign(payload: QrAssetPayload, field: keyof QrAssetPayload, raw: strin
     const url = httpUrl(promoteUrl(value));
     if (!url) return false;
     payload.sourceUrl = url;
+    return true;
+  }
+  if (field === 'price') {
+    const amount = moneyAmount(value);
+    if (!amount) return false;
+    payload.price = amount;
     return true;
   }
   if (field === 'specs' || field === 'setupSteps') return false;
@@ -258,6 +285,32 @@ function fromJson(text: string): QrAssetPayload | null {
   }
 }
 
+/** Model, serial and brand written as `Model:`, `Model`, `S/N` or `SN:`. An existing value is kept. */
+function absorbLabels(payload: QrAssetPayload, text: string): boolean {
+  let found = false;
+  const model = findModel(text);
+  const serial = findSerial(text);
+  const brand = findBrand(text);
+  if (model && assign(payload, 'model', model)) found = true;
+  if (serial && assign(payload, 'serialNumber', serial)) found = true;
+  if (brand && assign(payload, 'brand', brand)) found = true;
+  return found;
+}
+
+/** Voltage, frequency and wattage lines become one Power spec. They are not the price. */
+function absorbPower(payload: QrAssetPayload, text: string): boolean {
+  let found = false;
+  for (const line of text.split(/\r?\n/)) {
+    const trimmed = tidy(line);
+    if (trimmed === '' || !POWER_LINE.test(trimmed)) continue;
+    if (/^(model|serial|s\/n|sn|brand|price)\b/i.test(trimmed)) continue;
+    const before = payload.specs?.length ?? 0;
+    addSpec(payload, 'Power', trimmed.replace(/~/g, ' '));
+    if ((payload.specs?.length ?? 0) > before) found = true;
+  }
+  return found;
+}
+
 function fromLines(text: string): QrAssetPayload | null {
   const payload: QrAssetPayload = {};
   let found = false;
@@ -265,7 +318,17 @@ function fromLines(text: string): QrAssetPayload | null {
     const trimmed = line.trim();
     if (/^https?:\/\//i.test(trimmed) || /^[a-z0-9.-]+\.[a-z]{2,}([/?#]|$)/i.test(trimmed)) {
       const url = httpUrl(promoteUrl(trimmed));
-      if (url && !payload.sourceUrl) payload.sourceUrl = url;
+      if (url) {
+        if (!payload.sourceUrl) payload.sourceUrl = url;
+        try {
+          const parsed = new URL(url);
+          for (const [key, value] of parsed.searchParams) {
+            if (applyParam(payload, key, value)) found = true;
+          }
+        } catch {
+          // The line is still kept as the source when it is a real address.
+        }
+      }
       found = true;
       continue;
     }
@@ -273,13 +336,23 @@ function fromLines(text: string): QrAssetPayload | null {
     if (!match) continue;
     if (applyParam(payload, match[1], match[2])) found = true;
   }
+  if (absorbLabels(payload, text)) found = true;
+  if (absorbPower(payload, text)) found = true;
+  return found ? payload : null;
+}
+
+/** A label photographed as plain lines, with or without colons. */
+function fromLooseLabel(text: string): QrAssetPayload | null {
+  const payload: QrAssetPayload = {};
+  const found = absorbLabels(payload, text) || absorbPower(payload, text);
   return found ? payload : null;
 }
 
 function fromUrl(text: string): QrAssetPayload | null {
+  const head = text.split(/\r?\n/, 1)[0] ?? '';
   let url: URL;
   try {
-    url = new URL(text);
+    url = new URL(head);
   } catch {
     return null;
   }
@@ -310,7 +383,18 @@ export function parseQrAssetPayload(rawData: string): QrAssetPayload {
   const text = tidyRaw(rawData);
   // A bare product barcode stays empty so the lookup can run. It is not an item name.
   if (text === '' || productCodeFromScan(text) === text) return {};
-  return fromJson(text) ?? fromUrl(promoteUrl(text)) ?? fromQuery(text) ?? fromLines(text) ?? fallback(text);
+  // A label can be a registration link plus more lines. The link must not swallow the lines under it.
+  const linesFirst = /\r?\n/.test(text) ? fromLines(text) : null;
+  return fromJson(text) ?? linesFirst ?? fromUrl(promoteUrl(text)) ?? fromQuery(text) ?? fromLines(text) ?? fromLooseLabel(text) ?? fallback(text);
+}
+
+/**
+ * True when photographed label text carries a model, a serial, or a rating (power) line.
+ * A plain caption is not enough to leave the camera.
+ */
+export function ocrLabelIsUseful(text: string): boolean {
+  const payload = parseQrAssetPayload(text);
+  return Boolean(payload.model || payload.serialNumber || payload.specs?.length);
 }
 
 function fallback(text: string): QrAssetPayload {
@@ -320,6 +404,8 @@ function fallback(text: string): QrAssetPayload {
   }
   const cleaned = tidy(text);
   if (cleaned === '') return {};
+  // A carton or plate code is the model, not the item's name.
+  if (isLabelCode(cleaned)) return { model: cleaned };
   return cleaned.length <= 80 ? { name: cleaned } : { notes: cleaned };
 }
 
@@ -348,6 +434,7 @@ export function qrFormParams(payload: QrAssetPayload): Record<string, string> {
   if (payload.purchaseDate) params.purchaseDate = payload.purchaseDate;
   if (payload.warrantyMonths) params.warrantyMonths = String(payload.warrantyMonths);
   if (payload.notes) params.notes = payload.notes;
+  if (payload.price) params.price = payload.price;
   if (payload.sourceUrl) params.sourceUrl = payload.sourceUrl;
   return params;
 }

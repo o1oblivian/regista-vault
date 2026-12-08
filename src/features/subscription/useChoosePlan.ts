@@ -70,7 +70,8 @@ export function useChoosePlan() {
           if (!result.cancelled) Alert.alert('Could not complete the purchase', result.message);
           return false;
         }
-        await syncSubscription(db, ownerId);
+        // Commit the customer info from the purchase callback. Do not wait for a second store read.
+        await syncSubscription(db, ownerId, result.customerInfo);
       } else {
         await subscribeToTier(db, tier.id, ownerId);
         await setAccountType(db, ledgerForTier(tier.id));

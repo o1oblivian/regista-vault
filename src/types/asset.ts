@@ -90,6 +90,13 @@ export interface Asset {
   /** What was actually paid, in `originalCurrency`. This is what is stored, and what an edit shows. */
   originalPrice?: number;
   originalCurrency?: string;
+  /**
+   * What the owner says it would cost to replace the item today, in `originalCurrency` (not converted). Absent until
+   * entered; a claim export then shows a marked estimate instead of treating the purchase price as replacement cost.
+   */
+  replacementValue?: number;
+  /** What the owner says the item is worth today (actual cash value), in `originalCurrency`. Absent until entered. */
+  actualCashValue?: number;
   purchaseDate: string; // ISO YYYY-MM-DD
   warrantyEndDate: string; // ISO YYYY-MM-DD
   warrantyProvider?: string;

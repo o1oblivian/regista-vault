@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { NoirPanel } from '@/components/NoirPanel';
@@ -13,7 +14,7 @@ import { CostBasisTotal } from './CostBasisTotal';
  * Cost basis at a glance, on the black panel: the total of recorded purchase prices, the basis line, and
  * the step chart. The whole panel opens the holdings list. The figure counts up once as the view appears.
  */
-export function PortfolioStatsHeader({ stats }: { stats: PortfolioStats }) {
+export const PortfolioStatsHeader = memo(function PortfolioStatsHeader({ stats }: { stats: PortfolioStats }) {
   const router = useRouter();
 
   return (
@@ -28,7 +29,7 @@ export function PortfolioStatsHeader({ stats }: { stats: PortfolioStats }) {
       </NoirPanel>
     </Pressable>
   );
-}
+});
 
 function Headline({ value }: { value: number }) {
   const colors = useTheme();

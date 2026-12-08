@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { ActivityIndicator, SectionList, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, SectionList, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ScreenHeader } from '@/components/ScreenHeader';
@@ -49,6 +49,21 @@ export default function MaintenanceScreen() {
           { label: 'Completed', value: String(summary.completed) },
         ]}
       />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Coverage and recall watch"
+        onPress={() => router.push('/coverage')}
+        style={[styles.coverageLink, { backgroundColor: colors.backgroundElement }]}>
+        <View style={styles.coverageText}>
+          <ThemedText style={styles.coverageTitle}>Coverage & recall watch</ThemedText>
+          <ThemedText themeColor="textSecondary" style={styles.coverageSub}>
+            Warranty windows, service status and product recalls
+          </ThemedText>
+        </View>
+        <ThemedText themeColor="textMuted" style={styles.coverageChevron}>
+          ›
+        </ThemedText>
+      </Pressable>
     </View>
   );
 
@@ -106,5 +121,16 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.four,
     paddingBottom: Spacing.two + 2,
   },
+  coverageLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: Spacing.three,
+    borderRadius: 10,
+    padding: Spacing.three,
+  },
+  coverageText: { flex: 1, gap: 2 },
+  coverageTitle: { fontSize: 16, fontWeight: '600' },
+  coverageSub: { fontSize: 13, lineHeight: 18 },
+  coverageChevron: { fontSize: 24 },
   rowWrapper: { paddingHorizontal: Spacing.three, paddingBottom: Spacing.two + 2 },
 });

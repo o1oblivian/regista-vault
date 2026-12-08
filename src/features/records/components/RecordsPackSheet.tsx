@@ -1,4 +1,5 @@
 import { useActiveCurrency } from '@/db/hooks';
+import { useSQLiteContext } from 'expo-sqlite';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import {
@@ -25,7 +26,6 @@ import {
   previewRecordsPackPdf,
   shareAccountantSchedule,
   shareRecordsPackCsv,
-  shareRecordsPackPdf,
 } from '@/services/recordsPackService';
 import type { Asset, VaultDocument } from '@/types/asset';
 
@@ -40,7 +40,7 @@ interface RecordsPackSheetProps {
   documents: readonly VaultDocument[];
 }
 
-type Busy = 'preview' | 'pdf' | 'csv' | 'schedule' | null;
+type Busy = 'preview' | 'csv' | 'schedule' | null;
 
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
@@ -53,6 +53,7 @@ function plural(count: number, one: string, many: string): string {
 export function RecordsPackSheet({ visible, onClose, assets, documents }: RecordsPackSheetProps) {
   const colors = useTheme();
   const currency = useActiveCurrency();
+  const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const [preparedFor, setPreparedFor] = useState('');
   const [busy, setBusy] = useState<Busy>(null);
@@ -67,12 +68,11 @@ export function RecordsPackSheet({ visible, onClose, assets, documents }: Record
     setBusy(kind);
     try {
       if (kind === 'schedule') {
-        await shareAccountantSchedule(assets, documents);
+        await shareAccountantSchedule(assets, documents, db);
         return;
       }
       const pack = await collectRecordsPack(assets, documents);
       if (kind === 'preview') await previewRecordsPackPdf(pack, preparedFor);
-      else if (kind === 'pdf') await shareRecordsPackPdf(pack, preparedFor);
       else await shareRecordsPackCsv(pack);
     } catch (error) {
       Alert.alert('Could not create the pack', error instanceof Error ? error.message : String(error));
@@ -159,18 +159,6 @@ export function RecordsPackSheet({ visible, onClose, assets, documents }: Record
               loading={busy === 'csv'}
               disabled={busy !== null || assets.length === 0}
             />
-            <Pressable
-              accessibilityRole="button"
-              hitSlop={8}
-              disabled={busy !== null || assets.length === 0}
-              onPress={() => {
-                void run('pdf');
-              }}
-              style={styles.fileLink}>
-              <Text style={[styles.fileLinkLabel, { color: colors.textSecondary }]}>
-                {busy === 'pdf' ? 'Preparing the file…' : 'Share the PDF file instead'}
-              </Text>
-            </Pressable>
           </View>
 
           <Text style={[styles.notice, { color: colors.textMuted }]}>{EXPORT_NOTICE}</Text>
@@ -189,7 +177,5 @@ const styles = StyleSheet.create({
   lede: { fontFamily: SERIF_FONT, fontSize: 20, lineHeight: 28 },
   note: { fontSize: 13, lineHeight: 19 },
   buttons: { gap: Spacing.two },
-  fileLink: { alignSelf: 'center', paddingVertical: Spacing.two },
-  fileLinkLabel: { fontSize: 13, textDecorationLine: 'underline' },
   notice: { fontSize: 11, lineHeight: 16 },
 });

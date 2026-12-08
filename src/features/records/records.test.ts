@@ -88,6 +88,7 @@ describe('record class helpers', () => {
 describe('record class in the form', () => {
   const filled = () => ({
     ...emptyFormValues(),
+    category: 'tech' as const,
     photoUri: 'file:///p.jpg',
     name: 'Laptop',
     brand: 'Apple',
@@ -162,10 +163,10 @@ describe('PDF pack', () => {
     const html = buildPackHtml({ items, generatedAt });
     const pages = html.split('<div class="page">').length - 1;
     const footers = html.split(PACK_DISCLAIMER).length - 1;
-    // 30 rows: 10 on the first page, then 14 and 6 -> 3 schedule pages, plus 30 receipt pages.
-    assert.equal(pages, 33);
+    // 30 rows: 10 on the first page, then 14 and 6 -> 3 schedule pages, 1 value summary page, 30 receipt pages.
+    assert.equal(pages, 34);
     assert.equal(footers, pages);
-    assert.match(html, /Page 33 of 33/);
+    assert.match(html, /Page 34 of 34/);
   });
 
   it('carries the exact disclaimer wording', () => {
@@ -188,7 +189,9 @@ describe('PDF pack', () => {
       generatedAt,
       preparedFor: 'Pat <Accountant>',
     });
-    assert.equal(html.split('<div class="page">').length - 1, 2);
+    // One schedule page, the value summary, then the single embeddable receipt.
+    assert.equal(html.split('<div class="page">').length - 1, 3);
+    assert.match(html, /Value summary/);
     assert.match(html, /Work use 70%/);
     assert.match(html, /Collectible \/ Luxury/);
     assert.match(html, /Not on file/);
@@ -199,7 +202,7 @@ describe('PDF pack', () => {
 
   it('never presents a deduction or claim amount', () => {
     const html = buildPackHtml({ items: [item({ recordClass: 'work', workUsePct: 70 })], generatedAt });
-    assert.doesNotMatch(html.replace(PACK_DISCLAIMER, ''), /claimable|deductible|GST|depreciation/i);
+    assert.doesNotMatch(html.replaceAll(PACK_DISCLAIMER, ''), /claimable|deductible|GST|depreciation/i);
   });
 
   it('chunks rows with a shorter first page', () => {
@@ -222,6 +225,8 @@ describe('CSV pack', () => {
     assert.equal(rows[1]?.[6], '70');
     assert.equal(rows[2]?.[6], '');
     assert.equal(rows[1]?.[11], '1');
+    assert.equal(rows[0]?.[14], 'Replacement cost');
+    assert.match(rows[1]?.[15] ?? '', /^(Owner-stated|Purchase price used|Estimate)$/);
     assert.equal(rows[rows.length - 1]?.[0], PACK_DISCLAIMER);
   });
 });

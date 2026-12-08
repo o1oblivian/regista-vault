@@ -73,7 +73,20 @@ workflows:
           node scripts/codemagic-android-signing.mjs
           echo "sdk.dir=$ANDROID_SDK_ROOT" > android/local.properties
       - name: Build the Android App Bundle
-        script: cd android && ./gradlew bundleRelease --build-cache --parallel
+        script: |
+          set -euo pipefail
+          # Play installs ARM builds. x86 and x86_64 are emulator ABIs, and compiling them is most of this step.
+          node <<'EOF'
+          const fs = require('fs');
+          const path = 'android/gradle.properties';
+          const line = 'reactNativeArchitectures=armeabi-v7a,arm64-v8a';
+          const text = fs.readFileSync(path, 'utf8');
+          const next = /^reactNativeArchitectures=.*$/m.test(text)
+            ? text.replace(/^reactNativeArchitectures=.*$/m, line)
+            : `${text.replace(/\s*$/, '')}\n${line}\n`;
+          fs.writeFileSync(path, next);
+          EOF
+          cd android && ./gradlew bundleRelease --build-cache --parallel
       - name: Reject a debug-signed bundle
         script: |
           set -e

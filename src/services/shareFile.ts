@@ -1,4 +1,6 @@
 import { File, Paths } from 'expo-file-system';
+import * as LegacyFS from 'expo-file-system/legacy';
+import * as Print from 'expo-print';
 
 import { optionalModule } from '@/lib/optionalModule';
 import { withTimeout } from '@/lib/with-timeout';
@@ -13,13 +15,23 @@ const getSharing = optionalModule(
   () => require('expo-sharing') as typeof import('expo-sharing')
 );
 
-/** Sharing is not possible on this device or build. Callers fall back to something else, or tell the owner. */
+/** Sharing is not possible on this device or build. Callers fall back to the print preview. */
 export class ShareUnavailableError extends Error {
   constructor() {
-    super('Sharing is not available on this device.');
+    super('Sharing is not available in this build. In Expo Go, the print preview opens instead.');
     this.name = 'ShareUnavailableError';
   }
 }
+
+/** The PDF was rendered, but neither the modern nor the legacy file API could see it to hand to the share sheet. */
+export class ShareFileMissingError extends Error {
+  constructor() {
+    super('The file to share could not be found. Create it again and retry.');
+    this.name = 'ShareFileMissingError';
+  }
+}
+
+const PRINT_DISMISSED = /cancel|dismiss|did not (start|complete)|not (start|complete)/i;
 
 function cleanFileName(name: string): string {
   const cleaned = name.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '');
@@ -37,23 +49,48 @@ export function toFileUri(uri: string): string {
  * directory the app shares, such as the cache. The copy is checked to exist and not be empty before it is
  * returned; if the copy cannot be made the error is thrown, because sharing the original would fail the same way.
  */
-export async function stageForSharing(uri: string, fileName: string): Promise<string> {
-  const source = new File(toFileUri(uri));
-  if (!source.exists) throw new Error('The file to share could not be found. Create it again and retry.');
-
-  const target = new File(Paths.cache, `share-${cleanFileName(fileName)}`);
-  if (target.exists) target.delete();
+async function legacyCopy(from: string, to: string): Promise<boolean> {
   try {
-    await source.copy(target);
-  } catch (copyError) {
-    console.warn('Copy for sharing failed; writing the bytes instead', copyError);
-    target.create({ overwrite: true });
-    await target.write(await withTimeout(() => source.bytes(), 'share.readSource'));
+    await LegacyFS.copyAsync({ from, to });
+    const info = await LegacyFS.getInfoAsync(to);
+    return info.exists && 'size' in info && (info.size ?? 0) > 0;
+  } catch (error) {
+    console.warn('Legacy copy for sharing failed', error);
+    return false;
+  }
+}
+
+/**
+ * Copies a file into the app cache under a plain, unique name and returns the new `file://` URI.
+ * `printToFileAsync` often returns a path the modern File API cannot see (especially in Expo Go). When that
+ * happens the legacy file API copies it. The copy is checked to exist and not be empty before it is returned.
+ */
+export async function stageForSharing(uri: string, fileName: string): Promise<string> {
+  const name = `share-${Date.now()}-${cleanFileName(fileName)}`;
+  const fileUri = toFileUri(uri);
+  const target = new File(Paths.cache, name);
+
+  const source = new File(fileUri);
+  if (source.exists) {
+    try {
+      if (target.exists) target.delete();
+      await source.copy(target);
+      const staged = new File(toFileUri(target.uri));
+      if (staged.exists && staged.size) return toFileUri(target.uri);
+    } catch (error) {
+      console.warn('Copy for sharing failed; trying the legacy file API', error);
+    }
   }
 
-  const staged = new File(toFileUri(target.uri));
-  if (!staged.exists || !staged.size) throw new Error('The file to share could not be prepared.');
-  return toFileUri(target.uri);
+  const cacheDir = LegacyFS.cacheDirectory;
+  if (cacheDir) {
+    const dest = `${cacheDir}${name}`;
+    if ((await legacyCopy(fileUri, dest)) || (fileUri !== uri && (await legacyCopy(uri, dest)))) {
+      return toFileUri(dest);
+    }
+  }
+
+  throw new ShareFileMissingError();
 }
 export interface ShareFileOptions {
   uri: string;
@@ -76,4 +113,22 @@ export async function shareFile({ uri, fileName, mimeType, uti, dialogTitle }: S
   }
   const shareableUri = await stageForSharing(uri, fileName);
   await sharing.shareAsync(shareableUri, { mimeType, UTI: uti, dialogTitle });
+}
+
+/**
+ * Opens the share sheet for a PDF. When this build cannot share (Expo Go, or a print file the share sheet
+ * cannot see), the print preview opens on the same file instead of failing with "file could not be found".
+ */
+export async function sharePdf(options: ShareFileOptions): Promise<void> {
+  try {
+    await shareFile(options);
+  } catch (error) {
+    if (!(error instanceof ShareUnavailableError) && !(error instanceof ShareFileMissingError)) throw error;
+    try {
+      await Print.printAsync({ uri: options.uri });
+    } catch (printError) {
+      if (printError instanceof Error && PRINT_DISMISSED.test(printError.message)) return;
+      throw error;
+    }
+  }
 }

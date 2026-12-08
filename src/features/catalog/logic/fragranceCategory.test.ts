@@ -29,5 +29,8 @@ describe('fragrance category', () => {
     }
     assert.equal(detectCategoryFromText('Hermes Birkin handbag'), 'bags');
     assert.equal(detectCategoryFromText('Apple MacBook laptop'), 'tech');
+    assert.equal(detectCategoryFromText('Ninja BlastBoss'), 'appliances');
+    assert.equal(detectCategoryFromText('Kitchen kettle'), 'appliances');
+    assert.equal(detectCategoryFromText('Countertop microwave'), 'appliances');
   });
 });

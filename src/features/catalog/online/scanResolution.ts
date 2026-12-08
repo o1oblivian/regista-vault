@@ -12,6 +12,36 @@ import { productCodeFromScan } from './scannedCode';
 import { looksLikeLocator, tidy } from './textClean';
 import type { OnlineProduct } from './upcItemDb';
 
+function normCode(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, '');
+}
+
+/**
+ * The listed product that actually matches a scanned model or name.
+ * The first search hit is ignored when it does not contain that code.
+ */
+export function matchListedProduct(needle: string, products: readonly OnlineProduct[]): OnlineProduct | null {
+  const want = normCode(needle);
+  if (want.length < 4) return null;
+  let best: { product: OnlineProduct; score: number } | null = null;
+  for (const product of products) {
+    const model = normCode(product.model);
+    const title = normCode(product.title);
+    let score = 0;
+    if (model.length >= 4 && (model === want || want.startsWith(model) || model.startsWith(want))) score = 5;
+    else if (title.includes(want)) score = 4;
+    else if (model.length >= 4 && want.includes(model)) score = 3;
+    if (score > 0 && (!best || score > best.score)) best = { product, score };
+  }
+  return best?.product ?? null;
+}
+
+function sameText(current: string, incoming: string | undefined): boolean {
+  const left = current.trim().toLowerCase();
+  const right = incoming?.trim().toLowerCase() ?? '';
+  return left !== '' && left === right;
+}
+
 /** Shown on the scanner while stage 2 asks the open catalog and the page. */
 export const FETCHING_PRODUCT_DETAILS = 'Fetching product details...';
 
@@ -27,6 +57,8 @@ export interface ResolvedScan {
   warrantyMonths?: number;
   /** Real setup steps when the code or page listed them, otherwise a note the code carried. */
   notes?: string;
+  /** A price printed on the code or label. A category estimate is not a price. */
+  price?: string;
   photo?: string;
   specs: { key: string; value: string }[];
 }
@@ -38,6 +70,8 @@ export interface ScanDeps {
   fetchPage?: (url: string) => Promise<string | null>;
   /** Open Icecat on this device's connection. Errors resolve to null. */
   lookupCatalog?: (query: CatalogQuery) => Promise<CatalogSheet | null>;
+  /** Name or model search when the code is not a barcode. Errors resolve to an empty list. */
+  searchProducts?: (query: string) => Promise<OnlineProduct[]>;
 }
 
 function clean(value: string | undefined): string | undefined {
@@ -53,7 +87,7 @@ function cleanPhoto(value: string | undefined): string | undefined {
 
 /** Makers whose registration codes name the brand and the kind of gear, without inventing a photo or a spec. */
 const SITE_HINTS: { host: RegExp; brand: string; category: AssetCategory }[] = [
-  { host: /(^|\.)(ninjakitchen|sharkninja|registeryourninja)\./i, brand: 'Ninja', category: 'appliances' },
+  { host: /(^|\.)(ninjakitchen|sharkninja|registeryourninja|registryourninja)\./i, brand: 'Ninja', category: 'appliances' },
 ];
 
 function siteHint(url: string | undefined): { brand: string; category: AssetCategory } | undefined {
@@ -121,18 +155,27 @@ export async function resolveScan(raw: string, deps: ScanDeps): Promise<Resolved
   const earlyName = clean(payload.name);
   const earlyBrand = clean(payload.brand) ?? site?.brand ?? (earlyName && /^ninja\b/i.test(earlyName) ? 'Ninja' : undefined);
   const earlyQuery: CatalogQuery = { gtin: code ?? undefined, brand: earlyBrand, model: earlyModel };
+  const searchQuery = [earlyBrand, earlyModel].filter(Boolean).join(' ').trim();
+  const searchNeedle = earlyModel || (earlyName && earlyName !== earlyModel ? earlyName : '');
+  const runSearch =
+    !code && searchNeedle.length >= 4 && deps.searchProducts
+      ? deps.searchProducts(searchQuery || searchNeedle).catch(() => [] as OnlineProduct[])
+      : Promise.resolve([] as OnlineProduct[]);
 
-  const [product, pageBody, earlySheet] = await Promise.all([
+  const [product, pageBody, earlySheet, searched] = await Promise.all([
     code ? deps.lookupBarcode(code).catch(() => null) : Promise.resolve(null),
     url ? fetchPage(url).catch(() => null) : Promise.resolve(null),
     canAskCatalog(earlyQuery) ? lookupCatalog(earlyQuery).catch(() => null) : Promise.resolve(null),
+    runSearch,
   ]);
+  const listed = product ?? matchListedProduct(searchNeedle, searched);
   const page = pageBody ? parsePageFacts(pageBody) : null;
   // A registration link that only carries parameters is not a product page. Its preview image and copy stay out.
-  const registration = isRegistrationUrl(url);
+  // A maker's registration host is not a product page, even when the word "register" is missing from it.
+  const registration = isRegistrationUrl(url) || Boolean(site);
   const usePage = Boolean(page && (!registration || page.fromProduct));
-  const learnedBrand = clean(product?.brand) ?? (usePage ? clean(page?.brand) : undefined);
-  const learnedModel = clean(product?.model) ?? (usePage ? clean(page?.model) : undefined);
+  const learnedBrand = clean(listed?.brand) ?? (usePage ? clean(page?.brand) : undefined);
+  const learnedModel = clean(listed?.model) ?? (usePage ? clean(page?.model) : undefined);
   const followUp: CatalogQuery = {
     gtin: code ?? undefined,
     brand: earlyBrand ?? learnedBrand,
@@ -144,17 +187,23 @@ export async function resolveScan(raw: string, deps: ScanDeps): Promise<Resolved
 
   const modelNumber = earlyModel ?? clean(sheet?.model) ?? learnedModel;
   const brand = clean(payload.brand) ?? clean(sheet?.brand) ?? learnedBrand ?? earlyBrand;
-  const named = earlyName ?? clean(sheet?.name) ?? clean(product?.title) ?? (usePage ? clean(page?.name) : undefined);
+  // A bare model code is not a product title. The catalog name wins, then "Brand MODEL", then the code itself
+  // so the name step is not left blank.
+  const explicitName = earlyName && earlyName.toLowerCase() !== earlyModel?.toLowerCase() ? earlyName : undefined;
+  const named =
+    explicitName ?? clean(sheet?.name) ?? clean(listed?.title) ?? (usePage ? clean(page?.name) : undefined);
   const hintedBrand = brand ?? (named && /^ninja\b/i.test(named) ? 'Ninja' : undefined);
-  const name = named ?? (hintedBrand && modelNumber ? `${hintedBrand} ${modelNumber}` : undefined);
+  const name = named ?? (hintedBrand && modelNumber ? `${hintedBrand} ${modelNumber}` : modelNumber);
   const serialNumber = clean(payload.serialNumber) ?? (usePage ? clean(page?.serialNumber) : undefined);
   const photo =
     cleanPhoto(sheet?.imageUrl) ??
-    cleanPhoto(product?.imageUrl) ??
+    cleanPhoto(listed?.imageUrl) ??
     (usePage ? cleanPhoto(page?.imageUrl) : undefined) ??
     (!registration ? cleanPhoto(page?.previewImage) : undefined);
   const category =
-    detectCategoryFromText([name, hintedBrand, modelNumber, sheet?.categoryName].filter(Boolean).join(' ')) ??
+    detectCategoryFromText(
+      [name, hintedBrand, modelNumber, sheet?.categoryName, listed?.title, listed?.categoryPath].filter(Boolean).join(' ')
+    ) ??
     site?.category ??
     (/ninja/i.test(hintedBrand ?? '') ? 'appliances' : undefined);
   const known = findKnownWarranty({ title: name ?? '', brand: hintedBrand ?? '', model: modelNumber ?? '' });
@@ -181,9 +230,28 @@ export async function resolveScan(raw: string, deps: ScanDeps): Promise<Resolved
     purchaseDate: payload.purchaseDate,
     warrantyMonths: payload.warrantyMonths ?? known?.months,
     notes: steps ?? clean(payload.notes),
+    price: payload.price,
     photo,
     specs,
   };
+}
+
+/** No network. Used so the form can open with what the code itself said, then fill in the rest. */
+export const LOCAL_SCAN_DEPS: ScanDeps = {
+  lookupBarcode: async () => null,
+  fetchPage: async () => null,
+  lookupCatalog: async () => null,
+  searchProducts: async () => [],
+};
+
+const MAX_SCAN_SOURCE = 2000;
+
+/** Route params for a new item, including the raw scan so a lookup can finish after the form is open. */
+export function paramsForNewItem(scan: ResolvedScan, source: string): Record<string, string> {
+  const params = scanFormParams(scan);
+  const raw = source.trim();
+  if (raw) params.scanSource = raw.slice(0, MAX_SCAN_SOURCE);
+  return params;
 }
 
 /** Route params for `/asset/new`. Blank fields are left out so the form keeps its own empty defaults. */
@@ -197,6 +265,7 @@ export function scanFormParams(scan: ResolvedScan): Record<string, string> {
   if (scan.purchaseDate) params.purchaseDate = scan.purchaseDate;
   if (scan.warrantyMonths) params.warrantyMonths = String(scan.warrantyMonths);
   if (scan.notes) params.notes = scan.notes;
+  if (scan.price) params.price = scan.price;
   if (scan.photo) params.photo = scan.photo;
   if (scan.specs.length > 0) params.specsJson = JSON.stringify(scan.specs);
   return params;
@@ -211,9 +280,19 @@ function draftFromScan(scan: ResolvedScan): AddDraft {
     purchaseDate: scan.purchaseDate,
     warrantyMonths: scan.warrantyMonths ? String(scan.warrantyMonths) : undefined,
     notes: scan.notes,
+    price: scan.price,
     photo: scan.photo,
     specsJson: scan.specs.length > 0 ? JSON.stringify(scan.specs) : undefined,
   };
+}
+
+/** A photo the person took stays. A previous lookup image is replaced, or cleared when this scan has none. */
+function photoDraft(current: string, incoming: string | undefined): string | undefined {
+  const cur = current.trim();
+  if (/^(file|content|ph|assets-library):/i.test(cur)) return undefined;
+  if (incoming) return incoming;
+  if (/^https?:\/\//i.test(cur)) return '';
+  return undefined;
 }
 
 /**
@@ -221,14 +300,19 @@ function draftFromScan(scan: ResolvedScan): AddDraft {
  * typed stays as they left it. Specs are added beside existing ones, never replaced with guesses.
  */
 export function applyResolvedScan(base: AssetFormValues, scan: ResolvedScan): AssetFormValues {
+  const composed = [scan.brand, scan.modelNumber].filter(Boolean).join(' ');
+  // The model code is only a stand-in. A real product name may replace it; a name the person typed stays.
+  const nameIsSeed =
+    !base.name.trim() || sameText(base.name, scan.modelNumber) || sameText(base.name, composed);
   const next = applyDraft(base, {
     ...draftFromScan(scan),
-    name: base.name.trim() ? undefined : scan.name,
+    name: nameIsSeed ? scan.name : undefined,
     brand: base.brand.trim() ? undefined : scan.brand,
     modelNumber: base.modelNumber.trim() ? undefined : scan.modelNumber,
     category: base.category === '' ? scan.category : undefined,
     notes: base.serviceNotes.trim() ? undefined : scan.notes,
-    photo: base.photoUri.trim() ? undefined : scan.photo,
+    price: base.purchasePrice.trim() ? undefined : scan.price,
+    photo: photoDraft(base.photoUri, scan.photo),
   });
   return {
     ...next,

@@ -3,13 +3,14 @@ import { useReducedMotion } from 'react-native-reanimated';
 
 /**
  * Eases a number from where it last was to `target` over `durationMs` (ease-out cubic).
+ * `initial` is the first frame. Pass the value already on screen so a remount does not drop back to zero.
  * Under Reduce Motion the target is returned immediately. Keep the caller a tiny leaf component:
  * this re-renders once per frame while it runs.
  */
-export function useCountUp(target: number, durationMs = 800): number {
+export function useCountUp(target: number, durationMs = 800, initial = 0): number {
   const reduceMotion = useReducedMotion();
-  const [value, setValue] = useState(0);
-  const lastValue = useRef(0);
+  const lastValue = useRef(initial);
+  const [value, setValue] = useState(reduceMotion || initial === target ? target : initial);
 
   useEffect(() => {
     if (reduceMotion) {
@@ -18,6 +19,7 @@ export function useCountUp(target: number, durationMs = 800): number {
     }
 
     const from = lastValue.current;
+    if (from === target) return;
     const startedAt = Date.now();
     let frame = 0;
 

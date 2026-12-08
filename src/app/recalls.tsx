@@ -1,0 +1,111 @@
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { ActivityIndicator, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import { ThemedView } from '@/components/themed-view';
+import { ToneBadge } from '@/components/ToneBadge';
+import { Spacing, Typography, useTheme } from '@/core/theme';
+import { useAssets } from '@/db/hooks';
+import { SOURCE_NAMES, describeChecked, type RecallMatch } from '@/features/recalls/recalls';
+import { useRecallWatch } from '@/features/recalls/useRecallWatch';
+import { formatShortDate } from '@/lib/dates';
+
+const NO_ASSETS: never[] = [];
+
+function MatchCard({ match, onDismiss }: { match: RecallMatch; onDismiss: (match: RecallMatch) => void }) {
+  const colors = useTheme();
+  const { asset, recall } = match;
+  return (
+    <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>
+      <View style={styles.cardHead}>
+        <ToneBadge label={match.confidence === 'likely' ? 'Likely match' : 'Possible match'} tone={match.confidence === 'likely' ? 'danger' : 'warning'} />
+        <Text style={[styles.source, { color: colors.textMuted }]}>
+          {SOURCE_NAMES[recall.source]}
+          {recall.date ? ` · ${formatShortDate(recall.date)}` : ''}
+        </Text>
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Open ${asset.name}`}
+        onPress={() => router.push({ pathname: '/asset/[id]', params: { id: asset.id } })}>
+        <Text style={[styles.itemName, { color: colors.text }]}>{asset.name}</Text>
+      </Pressable>
+      <Text style={[styles.title, { color: colors.text }]}>{recall.title}</Text>
+      {recall.hazard ? <Text style={[styles.line, { color: colors.textSecondary }]}>Hazard: {recall.hazard}</Text> : null}
+      {recall.remedy ? <Text style={[styles.line, { color: colors.textSecondary }]}>Remedy: {recall.remedy}</Text> : null}
+      <Text style={[styles.why, { color: colors.textMuted }]}>{match.reason}. Compare the notice with your item before acting.</Text>
+      <View style={styles.actions}>
+        {recall.url ? (
+          <Pressable accessibilityRole="link" accessibilityLabel="Read the official notice" hitSlop={8} onPress={() => void Linking.openURL(recall.url)}>
+            <Text style={[styles.action, { color: colors.accent }]}>READ NOTICE</Text>
+          </Pressable>
+        ) : null}
+        <Pressable accessibilityRole="button" accessibilityLabel={`Not my item: hide this notice for ${asset.name}`} hitSlop={8} onPress={() => onDismiss(match)}>
+          <Text style={[styles.action, { color: colors.textSecondary }]}>NOT MY ITEM</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Items that public recall notices (US CPSC, Australian ACCC) may concern. Matching happens on this device from
+ * a saved list, so the screen opens instantly and still works offline; the list refreshes quietly in the background.
+ */
+export default function RecallsScreen() {
+  const colors = useTheme();
+  const { data, isLoading } = useAssets();
+  const watch = useRecallWatch(data ?? NO_ASSETS, true);
+  const [now] = useState(() => Date.now());
+
+  if (isLoading || !watch.ready) return <ActivityIndicator style={styles.screen} color={colors.accent} />;
+
+  return (
+    <ThemedView style={styles.screen}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        refreshControl={<RefreshControl refreshing={watch.checking} onRefresh={() => void watch.refresh()} tintColor={colors.accent} />}>
+        <Text style={[styles.headline, { color: colors.text }]}>
+          {watch.matches.length === 0 ? 'No matching recalls' : `${watch.matches.length} possible ${watch.matches.length === 1 ? 'recall' : 'recalls'}`}
+        </Text>
+        <Text style={[styles.status, { color: colors.textSecondary }]}>
+          {watch.checking ? 'Checking the recall lists…' : describeChecked(watch.checkedAt, now)}
+          {' · pull down to check again'}
+        </Text>
+        {watch.notice ? <Text style={[styles.notice, { color: colors.textSecondary, borderColor: colors.border }]}>{watch.notice}</Text> : null}
+
+        {watch.matches.map((match) => (
+          <MatchCard key={`${match.asset.id}:${match.recall.id}`} match={match} onDismiss={(m) => void watch.dismiss(m)} />
+        ))}
+
+        {watch.matches.length === 0 && !watch.checking ? (
+          <Text style={[styles.empty, { color: colors.textSecondary }]}>
+            Regista compares the brand and model of each item with the latest US CPSC and Australian ACCC notices. Items with a brand and model number match best.
+          </Text>
+        ) : null}
+        <Text style={[styles.fine, { color: colors.textMuted }]}>
+          Matching is automatic and can miss things or flag the wrong item. It is not a safety guarantee. Only the public notice lists are downloaded; nothing about your items is sent anywhere.
+        </Text>
+      </ScrollView>
+    </ThemedView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  content: { padding: Spacing.three, gap: Spacing.three, paddingBottom: Spacing.six },
+  headline: { ...Typography.heading, fontSize: 24 },
+  status: { fontSize: 13, lineHeight: 18 },
+  notice: { fontSize: 13, lineHeight: 18, borderWidth: StyleSheet.hairlineWidth, borderRadius: 8, padding: Spacing.two + 2 },
+  card: { borderRadius: 10, padding: Spacing.three, gap: Spacing.two },
+  cardHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  source: { fontSize: 12 },
+  itemName: { fontSize: 17, fontWeight: '600' },
+  title: { fontSize: 15, lineHeight: 21 },
+  line: { fontSize: 13, lineHeight: 18 },
+  why: { fontSize: 12, lineHeight: 17 },
+  actions: { flexDirection: 'row', gap: Spacing.four, paddingTop: Spacing.one },
+  action: { fontSize: 12, fontWeight: '700', letterSpacing: 1.4 },
+  empty: { fontSize: 14, lineHeight: 20 },
+  fine: { fontSize: 12, lineHeight: 17 },
+});

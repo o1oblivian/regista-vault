@@ -1,0 +1,168 @@
+import { SUBSCRIPTION_TIER_IDS, type SubscriptionTier, type SubscriptionTierId } from '@/types/subscription';
+
+import { packageForTier, type StorePackageRef } from './offeringLookup';
+
+/** The parts of a RevenueCat package that carry what the store will actually charge. */
+export interface PricedPackage extends StorePackageRef {
+  packageType?: string;
+  product: {
+    identifier: string;
+    /** Localised by the store, for example "A$7.49". This is what the buyer is charged and must be shown as is. */
+    priceString: string;
+    price: number;
+    currencyCode: string;
+    /** ISO 8601 duration such as "P1M", or null for a non-subscription product. */
+    subscriptionPeriod?: string | null;
+  };
+}
+
+export type BillingUnit = 'week' | 'month' | 'year';
+
+export interface BillingPeriod {
+  unit: BillingUnit;
+  count: number;
+}
+
+/** What the store charges for one plan, ready to show. */
+export interface StorePrice {
+  tierId: SubscriptionTierId;
+  priceString: string;
+  amount: number;
+  currency: string;
+  period: BillingPeriod | null;
+}
+
+export type StorePrices = Partial<Record<SubscriptionTierId, StorePrice>>;
+
+/** Reads "P1M", "P3M", "P1Y", "P1W" (and "P7D"). Anything else is unknown, never guessed. */
+export function parsePeriod(iso: string | null | undefined): BillingPeriod | null {
+  const match = /^P(\d+)([DWMY])$/i.exec(iso ?? '');
+  if (!match) return null;
+  const count = Number(match[1]);
+  const code = (match[2] ?? '').toUpperCase();
+  if (count < 1) return null;
+  if (code === 'Y') return { unit: 'year', count };
+  if (code === 'M') return { unit: 'month', count };
+  if (code === 'W') return { unit: 'week', count };
+  return count % 7 === 0 ? { unit: 'week', count: count / 7 } : null;
+}
+
+const PACKAGE_TYPE_PERIOD: Readonly<Record<string, BillingPeriod>> = {
+  MONTHLY: { unit: 'month', count: 1 },
+  TWO_MONTH: { unit: 'month', count: 2 },
+  THREE_MONTH: { unit: 'month', count: 3 },
+  SIX_MONTH: { unit: 'month', count: 6 },
+  ANNUAL: { unit: 'year', count: 1 },
+  WEEKLY: { unit: 'week', count: 1 },
+};
+
+const SHORT: Record<BillingUnit, string> = { week: 'wk', month: 'mo', year: 'yr' };
+const LONG: Record<BillingUnit, string> = { week: 'week', month: 'month', year: 'year' };
+
+/** "mo", "yr", "3 mo". Empty when the interval is unknown, so no interval is claimed. */
+export function periodShort(period: BillingPeriod | null): string {
+  if (!period) return '';
+  return period.count === 1 ? SHORT[period.unit] : `${period.count} ${SHORT[period.unit]}`;
+}
+
+/** "monthly", "every 3 months", "yearly"; null when unknown. */
+export function periodWords(period: BillingPeriod | null): string | null {
+  if (!period) return null;
+  if (period.count === 1) return period.unit === 'year' ? 'yearly' : period.unit === 'month' ? 'monthly' : 'weekly';
+  return `every ${period.count} ${LONG[period.unit]}s`;
+}
+
+/** The store's price for every plan the offering can supply. A plan with no package, or no usable price, is left out. */
+export function storePricesFrom(offerings: Parameters<typeof packageForTier<PricedPackage>>[0]): StorePrices {
+  const prices: StorePrices = {};
+  for (const tierId of SUBSCRIPTION_TIER_IDS) {
+    const pack = packageForTier<PricedPackage>(offerings, tierId);
+    if (!pack || typeof pack.product.priceString !== 'string' || pack.product.priceString === '') continue;
+    prices[tierId] = {
+      tierId,
+      priceString: pack.product.priceString,
+      amount: pack.product.price,
+      currency: pack.product.currencyCode,
+      period: parsePeriod(pack.product.subscriptionPeriod) ?? (pack.packageType ? (PACKAGE_TYPE_PERIOD[pack.packageType] ?? null) : null),
+    };
+  }
+  return prices;
+}
+
+export interface PriceDisplay {
+  /** The big figure: the store's own string when known, else the built-in fallback. */
+  amount: string;
+  /** What follows the figure: "/ mo", "USD / mo", or just the currency when the interval is unknown. */
+  interval: string;
+  source: 'store' | 'fallback';
+  /** One sentence for screen readers. */
+  spoken: string;
+}
+
+/**
+ * What a plan card shows. With a store price it is that price exactly as the store formats it, with the interval the
+ * store reports; the built-in dollar figure is only a fallback when the store has not answered, and then it is
+ * labelled as such.
+ */
+export function priceDisplay(
+  tier: Pick<SubscriptionTier, 'name' | 'priceAud'>,
+  store: StorePrice | undefined,
+  formatFallback: (amount: number) => string
+): PriceDisplay {
+  if (store) {
+    const short = periodShort(store.period);
+    const words = periodWords(store.period);
+    return {
+      amount: store.priceString,
+      interval: short === '' ? store.currency : `/ ${short}`,
+      source: 'store',
+      spoken: `${tier.name}, ${store.priceString}${words ? `, billed ${words}` : ''}`,
+    };
+  }
+  return {
+    amount: formatFallback(tier.priceAud),
+    interval: 'USD / mo',
+    source: 'fallback',
+    spoken: `${tier.name}, about ${formatFallback(tier.priceAud)} US dollars per month, final price shown by the store`,
+  };
+}
+
+export type PricingDrift =
+  | { kind: 'missing'; tierId: SubscriptionTierId }
+  | { kind: 'interval'; tierId: SubscriptionTierId; store: string }
+  | { kind: 'amount'; tierId: SubscriptionTierId; builtIn: number; store: number; currency: string };
+
+/**
+ * Compares the built-in plan table with what the store returned, so a price changed in the store (or a plan set up
+ * with the wrong period) is noticed rather than silently contradicting the app. Amounts are only compared when the
+ * store's currency is the one the built-in figures are written in (USD); other currencies cannot drift in a way we can
+ * check, and the store string is shown for them anyway.
+ */
+export function auditPricing(tiers: readonly SubscriptionTier[], prices: StorePrices): PricingDrift[] {
+  const drift: PricingDrift[] = [];
+  for (const tier of tiers) {
+    const store = prices[tier.id];
+    if (!store) {
+      drift.push({ kind: 'missing', tierId: tier.id });
+      continue;
+    }
+    if (store.period && !(store.period.unit === 'month' && store.period.count === 1)) {
+      drift.push({ kind: 'interval', tierId: tier.id, store: periodWords(store.period) ?? 'unknown' });
+    }
+    if (store.currency === 'USD' && Math.abs(store.amount - tier.priceAud) > 0.005) {
+      drift.push({ kind: 'amount', tierId: tier.id, builtIn: tier.priceAud, store: store.amount, currency: store.currency });
+    }
+  }
+  return drift;
+}
+
+/**
+ * The billing sentence under the cards. It names the interval the store actually reports; when the plans disagree or
+ * none is known it says the store shows the exact terms, instead of promising "monthly".
+ */
+export function billingNote(prices: StorePrices, storeName: string): string {
+  const words = new Set(Object.values(prices).map((price) => periodWords(price.period)));
+  const only = words.size === 1 ? [...words][0] : null;
+  const how = only ? `Billed ${only}` : 'Billing terms are shown by the store before you confirm';
+  return `${how} through your ${storeName} account. It renews until you cancel in your store settings.`;
+}

@@ -1,6 +1,8 @@
 import { File, Paths } from 'expo-file-system';
 import * as Print from 'expo-print';
+import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { lastServiceDates } from '@/db/repositories/maintenance';
 import { buildAccountantScheduleCsv, type ScheduleItem } from '@/features/records/pack/accountantSchedule';
 import { buildPackCsv } from '@/features/records/pack/packCsv';
 import { buildPackHtml } from '@/features/records/pack/packHtml';
@@ -19,7 +21,7 @@ import type { Asset, VaultDocument } from '@/types/asset';
 
 import { imageMimeType } from './dossier/format';
 import { fingerprintFile } from './dossier/hashing';
-import { ShareUnavailableError, shareFile } from './shareFile';
+import { shareFile } from './shareFile';
 
 /** A4 in CSS pixels at 72 PPI, the unit `expo-print` uses. */
 const PAGE_WIDTH = 595;
@@ -90,26 +92,6 @@ export async function previewRecordsPackPdf(pack: RecordsPack, preparedFor?: str
   }
 }
 
-/**
- * Shares the PDF file itself through the share sheet. If sharing is not available the preview sheet opens
- * instead, which can still save or send the file.
- */
-export async function shareRecordsPackPdf(pack: RecordsPack, preparedFor?: string): Promise<void> {
-  const uri = await renderPackPdf(pack, preparedFor);
-  try {
-    await shareFile({
-      uri,
-      fileName: `regista-records-pack-${todayIso()}.pdf`,
-      mimeType: 'application/pdf',
-      uti: 'com.adobe.pdf',
-      dialogTitle: 'Regista records pack',
-    });
-  } catch (error) {
-    if (!(error instanceof ShareUnavailableError)) throw error;
-    await Print.printAsync({ uri });
-  }
-}
-
 /** Writes the CSV pack to the cache directory and opens the share sheet. */
 export async function shareRecordsPackCsv(pack: RecordsPack): Promise<void> {
   const name = `regista-records-pack-${todayIso()}.csv`;
@@ -132,14 +114,22 @@ function fileNameOf(uri: string): string {
  * Builds the editable accountant schedule (CSV) for the chosen items and opens the system share sheet, so it can
  * go straight to Excel, Sheets, Numbers or an email. Each receipt is listed by file name and SHA-256.
  */
-export async function shareAccountantSchedule(assets: readonly Asset[], documents: readonly VaultDocument[]): Promise<void> {
+export async function shareAccountantSchedule(
+  assets: readonly Asset[],
+  documents: readonly VaultDocument[],
+  db?: SQLiteDatabase
+): Promise<void> {
+  // The service dates are a convenience column. If they cannot be read the schedule still exports without them.
+  const lastService = db
+    ? await lastServiceDates(db, assets.map((asset) => asset.id)).catch(() => new Map<string, string>())
+    : new Map<string, string>();
   const items: ScheduleItem[] = [];
   for (const asset of assets) {
     const receipts = [];
     for (const ref of receiptRefsFor(asset, documents)) {
       receipts.push({ fileName: fileNameOf(ref.fileUri), sha256: await fingerprintFile(ref.fileUri) });
     }
-    items.push({ asset, receipts });
+    items.push({ asset, receipts, lastServiceDate: lastService.get(asset.id) });
   }
   const name = `regista-accountant-schedule-${todayIso()}.csv`;
   const file = new File(Paths.cache, name);

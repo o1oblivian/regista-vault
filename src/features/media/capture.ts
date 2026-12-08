@@ -2,6 +2,8 @@ import * as ImagePicker from 'expo-image-picker';
 
 import { optionalModule } from '@/lib/optionalModule';
 
+import { isWholeImage, type CropPixels } from './cropFrame';
+
 const getImageManipulator = optionalModule(
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   () => require('expo-image-manipulator') as typeof import('expo-image-manipulator')
@@ -15,6 +17,8 @@ export interface CapturedImage {
   mimeType?: string;
   fileName?: string;
   sizeBytes?: number;
+  width?: number;
+  height?: number;
 }
 
 export type CaptureResult =
@@ -24,7 +28,10 @@ export type CaptureResult =
   | { status: 'error'; message: string };
 
 export interface CaptureOptions {
-  /** Offers a crop step. Photos of the item use 4:3; receipts stay uncropped. */
+  /**
+   * The system crop sheet. Item photos from the library skip this and use the in-app cropper;
+   * the system sheet locks tall photos into a short strip.
+   */
   allowsEditing?: boolean;
   aspect?: [number, number];
   quality?: number;
@@ -40,6 +47,8 @@ async function downscale(asset: ImagePicker.ImagePickerAsset, quality: number): 
     mimeType: asset.mimeType,
     fileName: asset.fileName ?? undefined,
     sizeBytes: asset.fileSize,
+    width: asset.width,
+    height: asset.height,
   };
   if (Math.max(asset.width, asset.height) <= MAX_IMAGE_EDGE) return original;
 
@@ -52,7 +61,7 @@ async function downscale(asset: ImagePicker.ImagePickerAsset, quality: number): 
     context.resize(asset.width >= asset.height ? { width: MAX_IMAGE_EDGE } : { height: MAX_IMAGE_EDGE });
     const rendered = await context.renderAsync();
     const saved = await rendered.saveAsync({ format: ImageManipulator.SaveFormat.JPEG, compress: quality });
-    return { uri: saved.uri, mimeType: 'image/jpeg', fileName: original.fileName };
+    return { uri: saved.uri, mimeType: 'image/jpeg', fileName: original.fileName, width: saved.width, height: saved.height };
   } catch (error) {
     console.log('Could not downscale the picture, keeping the original', error);
     return original;
@@ -93,4 +102,31 @@ export async function captureImage(
   } catch (error) {
     return { status: 'error', message: error instanceof Error ? error.message : String(error) };
   }
+}
+
+/**
+ * Cuts `crop` out of an image that is already at most `MAX_IMAGE_EDGE` on its long side.
+ * A crop of the whole frame returns the file unchanged so it is not compressed twice.
+ */
+export async function cropCapturedImage(
+  source: CapturedImage,
+  crop: CropPixels,
+  quality = 0.9,
+): Promise<CapturedImage> {
+  const width = source.width ?? 0;
+  const height = source.height ?? 0;
+  if (width < 2 || height < 2 || isWholeImage(crop, { width, height })) return source;
+
+  const ImageManipulator = getImageManipulator();
+  if (!ImageManipulator) return source;
+
+  const context = ImageManipulator.ImageManipulator.manipulate(source.uri);
+  context.crop(crop);
+  const longest = Math.max(crop.width, crop.height);
+  if (longest > MAX_IMAGE_EDGE) {
+    context.resize(crop.width >= crop.height ? { width: MAX_IMAGE_EDGE } : { height: MAX_IMAGE_EDGE });
+  }
+  const rendered = await context.renderAsync();
+  const saved = await rendered.saveAsync({ format: ImageManipulator.SaveFormat.JPEG, compress: quality });
+  return { uri: saved.uri, mimeType: 'image/jpeg', fileName: source.fileName, width: saved.width, height: saved.height };
 }

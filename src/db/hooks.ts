@@ -1,5 +1,5 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { useCallback } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 
 import { useAuth } from '@/features/auth/AuthContext';
 
@@ -26,6 +26,7 @@ import {
 import { getLibraryCounts } from './repositories/stats';
 import { getActiveSubscription } from './repositories/subscriptions';
 import { ledgerForTier, type AccountType } from '@/features/account/accountType';
+import { getPublishedPlan, subscribePublishedPlan } from '@/features/subscription/planRefresh';
 import { useLiveQuery } from './useLiveQuery';
 
 /**
@@ -51,7 +52,7 @@ export function useBinnedAssets() {
 
 /** Documents in the bin, most recently deleted first. */
 export function useBinnedDocuments() {
-  return useLiveQuery(listBinnedDocuments, ['documents', 'assets']);
+  return useLiveQuery(listBinnedDocuments, ['documents', 'assets', 'app_meta']);
 }
 
 export function useAsset(id: string) {
@@ -60,7 +61,7 @@ export function useAsset(id: string) {
 }
 
 export function useMaintenanceItems() {
-  return useLiveQuery(listMaintenance, ['maintenance_records', 'assets']);
+  return useLiveQuery(listMaintenance, ['maintenance_records', 'assets', 'app_meta']);
 }
 
 export function useMaintenanceItem(id: string) {
@@ -74,7 +75,7 @@ export function useAssetMaintenance(assetId: string) {
 }
 
 export function useDocuments() {
-  return useLiveQuery(listDocuments, ['documents', 'assets']);
+  return useLiveQuery(listDocuments, ['documents', 'assets', 'app_meta']);
 }
 
 export function useDocument(id: string) {
@@ -83,7 +84,7 @@ export function useDocument(id: string) {
 }
 
 export function useLibraryCounts() {
-  return useLiveQuery(getLibraryCounts, ['assets', 'documents', 'maintenance_records']);
+  return useLiveQuery(getLibraryCounts, ['assets', 'documents', 'maintenance_records', 'app_meta']);
 }
 
 /** Whether the Vault requires biometrics. Defaults to true until the user turns it off. */
@@ -137,12 +138,21 @@ export function useBusinessProfile() {
   return { trade: trade.data ?? null, crew: crew.data ?? null };
 }
 
-/** The plan the signed-in account chose. Another account's plan, and a signed-out phone, return nothing. */
+/**
+ * The plan the signed-in account chose. Another account's plan, and a signed-out phone, return nothing.
+ * A purchase publishes the new plan in the same turn it is saved, so this updates without waiting for the
+ * database listener or an app restart. The listener still refreshes a plan that changes in the background.
+ */
 export function useActiveSubscription() {
   const { status, user } = useAuth();
   const ownerId = status === 'signedIn' && user ? user.id : '';
+  const published = useSyncExternalStore(subscribePublishedPlan, getPublishedPlan, getPublishedPlan);
   const query = useCallback((db: SQLiteDatabase) => getActiveSubscription(db, ownerId), [ownerId]);
-  return useLiveQuery(query, ['subscriptions']);
+  const live = useLiveQuery(query, ['subscriptions']);
+  if (ownerId !== '' && published?.ownerId === ownerId) {
+    return { data: published.plan, error: live.error, isLoading: false };
+  }
+  return live;
 }
 
 /** The ledger the active plan allows. No plan, and every Residential plan, is the household list. */

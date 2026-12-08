@@ -63,9 +63,12 @@ export function categoryAllowed(accountType: AccountType, category: AssetCategor
   return deckOf(category) === decksFor(accountType)[0];
 }
 
-/** Filing labels. Work, GST and the records pack belong to a Commercial plan. */
+/**
+ * Filing labels. A Commercial plan files into Work. A Residential plan can still flag an item as Work, which is
+ * what puts it on the Work tab; GST and the accountant pack stay on the Commercial plan.
+ */
 export function recordChoices(accountType: AccountType, current: string): { value: '' | RecordClass; label: string }[] {
-  const ids: readonly RecordClass[] = accountType === 'business' ? ['work'] : ['personal', 'school', 'collectible'];
+  const ids: readonly RecordClass[] = accountType === 'business' ? ['work'] : ['personal', 'work', 'school', 'collectible'];
   const options: { value: '' | RecordClass; label: string }[] = [
     { value: '', label: 'Not set' },
     ...ids.map((value) => ({ value, label: RECORD_CLASS_LABELS[value] })),

@@ -40,11 +40,10 @@ describe('applyDraft', () => {
     assert.notEqual(values.maintenanceIntervalDays, '');
   });
 
-  it('changes nothing for an empty draft except a default location', () => {
+  it('leaves an empty draft on the starting values, including an unchosen category', () => {
     const base = emptyFormValues();
-    const values = applyDraft(base, {});
-    assert.deepEqual({ ...values, location: '' }, base);
-    assert.equal(values.location, 'Home');
+    assert.equal(base.category, '');
+    assert.deepEqual(applyDraft(base, {}), base);
   });
 
   it('ignores a category or number it does not recognise', () => {

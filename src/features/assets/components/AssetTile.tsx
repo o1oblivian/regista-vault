@@ -6,7 +6,7 @@ import { HEADING_FONT, Typography, useTheme } from '@/core/theme';
 import { formatMoney, getActiveCurrency } from '@/lib/money';
 import type { Asset } from '@/types/asset';
 
-import { STATUS_CAPSULE_LABELS } from '../categories';
+import { CATEGORY_ICONS, STATUS_CAPSULE_LABELS } from '../categories';
 
 interface AssetTileProps {
   asset: Asset;
@@ -25,8 +25,8 @@ function AssetTileComponent({ asset, width, onPress }: AssetTileProps) {
       accessibilityLabel={`${asset.name}, ${formatMoney(asset.purchasePrice, currency)}`}
       onPress={() => onPress(asset)}
       style={({ pressed }) => [{ width, opacity: pressed ? 0.85 : 1 }]}>
-      <View style={[styles.photo, { width, height: width, backgroundColor: colors.backgroundElement }]}>
-        <AssetPhoto uri={asset.photoUrl} style={StyleSheet.absoluteFill} />
+      <View style={[styles.photo, { width, height: Math.round(width * 0.82) }]}>
+        <AssetPhoto uri={asset.photoUrl} icon={CATEGORY_ICONS[asset.category]} iconSize={22} style={StyleSheet.absoluteFill} />
       </View>
       <View style={styles.details}>
         <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>
@@ -47,8 +47,8 @@ export const AssetTile = memo(AssetTileComponent);
 
 const styles = StyleSheet.create({
   photo: { overflow: 'hidden' },
-  details: { gap: 3, paddingTop: 10, paddingBottom: 4 },
-  title: { fontFamily: HEADING_FONT, fontSize: 13, lineHeight: 18 },
-  price: { fontFamily: HEADING_FONT, ...Typography.tabular, fontSize: 14, letterSpacing: 0.3 },
-  proof: { fontSize: 12, lineHeight: 16 },
+  details: { gap: 2, paddingTop: 8, paddingBottom: 2 },
+  title: { fontFamily: HEADING_FONT, fontSize: 13, lineHeight: 17 },
+  price: { fontFamily: HEADING_FONT, ...Typography.tabular, fontSize: 13, letterSpacing: 0.2 },
+  proof: { fontSize: 11, lineHeight: 15 },
 });

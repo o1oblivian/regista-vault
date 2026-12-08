@@ -1,11 +1,12 @@
 import { DOSSIER_COLORS as C } from '@/core/theme/palettes';
 import { kindLabel } from '@/features/registry/registry';
-import { formatShortDate } from '@/lib/dates';
+import { formatShortDate, toIsoDate } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
 
 import { PACK_DISCLAIMER } from '../disclaimers';
 import { RECORD_CLASS_LABELS, recordClassLabel, workUseOf } from '../recordClass';
 import { summarisePack, type PackItem, type PackReceipt } from './packItems';
+import { valueSummaryHtml } from './packValueSummary';
 
 /** Schedule rows that fit under the cover block on the first page, and on every later schedule page. */
 export const ROWS_FIRST_PAGE = 10;
@@ -98,7 +99,18 @@ export function buildPackHtml({ items, generatedAt, preparedFor }: PackHtmlConte
   const summary = summarisePack(items);
   const schedulePages = chunkRows(items);
   const receipts = receiptPages(items);
-  const totalPages = schedulePages.length + receipts.length;
+  // The schedule pages, then one value summary page, then a page per receipt.
+  const totalPages = schedulePages.length + 1 + receipts.length;
+  const summaryPageNumber = schedulePages.length + 1;
+  const summaryHtml = `<div class="page">
+    <div class="masthead"><div class="brand"><i></i>REGISTA &middot; RECORDS PACK</div><div class="sub">Value summary</div></div>
+    ${valueSummaryHtml(
+      items.map(({ asset }) => asset),
+      toIsoDate(generatedAt),
+      items[0]?.asset.currency ?? 'AUD'
+    )}
+    ${footer(summaryPageNumber, totalPages)}
+  </div>`;
   const generatedLabel = generatedAt.toLocaleString('en-AU', {
     day: 'numeric',
     month: 'long',
@@ -147,7 +159,7 @@ export function buildPackHtml({ items, generatedAt, preparedFor }: PackHtmlConte
       <div class="sub">${esc(receipt.title)} &middot; filed ${esc(formatShortDate(receipt.filedOn))}${item.serialNumber ? ` &middot; Serial ${esc(item.serialNumber)}` : ''}</div>
     </div>
     <div class="receipt"><img src="${esc(receipt.dataUri)}" /></div>
-    ${footer(schedulePages.length + index + 1, totalPages)}
+    ${footer(summaryPageNumber + index + 1, totalPages)}
   </div>`
     )
     .join('');
@@ -187,9 +199,14 @@ export function buildPackHtml({ items, generatedAt, preparedFor }: PackHtmlConte
   .receipt-head { margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid ${C.rule}; }
   .receipt { height: 600px; display: flex; align-items: center; justify-content: center; border: 1px solid ${C.rule}; background: ${C.panel}; }
   .receipt img { max-width: 100%; max-height: 598px; object-fit: contain; }
+  h3 { font-size: 8.5px; letter-spacing: 2px; text-transform: uppercase; margin: 14px 0 4px; font-weight: 700; }
+  table.value td { height: 22px; padding: 3px 6px 3px 0; }
+  table.value tr.total td { font-weight: 700; border-top: 1px solid ${C.ink}; }
+  .rights { margin-top: 14px; padding-top: 8px; border-top: 1px solid ${C.rule}; }
+  .rights p { margin: 0 0 4px; color: ${C.inkSoft}; font-size: 8px; line-height: 1.5; }
   .footer { position: absolute; left: 40px; right: 40px; bottom: 22px; border-top: 1px solid ${C.ink}; padding-top: 6px; }
   .disclaimer { font-size: 7px; line-height: 1.4; color: ${C.inkSoft}; }
   .pageno { margin-top: 4px; font-size: 7.5px; color: ${C.inkMuted}; text-align: right; }
 </style></head>
-<body>${scheduleHtml}${receiptHtml}</body></html>`;
+<body>${scheduleHtml}${summaryHtml}${receiptHtml}</body></html>`;
 }

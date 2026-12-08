@@ -49,24 +49,31 @@ export function InviteModal({ kind, onClose }: { kind: InviteKind | null; onClos
   const copy = kind ? COPY[kind] : COPY.partner;
   const signedIn = status === 'signedIn' && user !== null;
   const openSeats = stored ? seatsOpen(stored.maxLinked, stored.seatsUsed) : 0;
+  const sessionKey = `${kind ?? ''}:${signedIn && user ? user.id : 'signed-out'}`;
+  const [appliedKey, setAppliedKey] = useState(sessionKey);
 
-  useEffect(() => {
+  // Opening, closing, or switching who is signed in resets the sheet before any network work.
+  if (sessionKey !== appliedKey) {
+    setAppliedKey(sessionKey);
+    setStored(null);
     if (!kind) {
-      setStored(null);
       setLocalCode('');
       setNote('');
-      return;
-    }
-    if (!signedIn || !user) {
-      setStored(null);
+      setBusy(false);
+    } else if (!signedIn || !user) {
       setLocalCode(newInviteCode());
       setNote('Sign in to store this code. Until invite redemption is switched on, another account cannot join.');
-      return;
+      setBusy(false);
+    } else {
+      setLocalCode('');
+      setNote('Saving this code to your household…');
+      setBusy(true);
     }
+  }
+
+  useEffect(() => {
+    if (!kind || !signedIn || !user) return;
     let active = true;
-    setBusy(true);
-    setLocalCode('');
-    setNote('Saving this code to your household…');
     void runSync(db, user)
       .catch(() => undefined)
       .then(() => publishInvite(kind, newInviteCode))

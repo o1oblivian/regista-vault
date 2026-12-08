@@ -10,6 +10,7 @@ import {
   SCHEDULE_HEADER,
   buildAccountantScheduleCsv,
   ddmmyyyy,
+  financialYear,
   scheduleFigures,
 } from './accountantSchedule';
 
@@ -39,6 +40,13 @@ test('figures: GST is one eleventh, credit and basis follow the work-use share',
   assert.equal(figures.classification, ELIGIBLE_LABEL);
 });
 
+test('figures: a GST amount entered on the item is used instead of one eleventh', () => {
+  const figures = scheduleFigures({ purchasePrice: 1100, workUsePct: 100, gstPaid: 40 });
+  assert.equal(figures.gstCents, 4000);
+  assert.equal(figures.gstCreditCents, 4000);
+  assert.equal(figures.basisCents, 106000);
+});
+
 test('figures: work use defaults to 100 and a large purchase is a capital asset', () => {
   const figures = scheduleFigures({ purchasePrice: 62500 });
   assert.equal(figures.usePct, 100);
@@ -48,6 +56,30 @@ test('figures: work use defaults to 100 and a large purchase is a capital asset'
 
 test('dates are written DD/MM/YYYY', () => {
   assert.equal(ddmmyyyy('2026-03-04'), '04/03/2026');
+});
+
+test('financial year runs 1 July to 30 June', () => {
+  assert.equal(financialYear('2026-06-30'), '2025-26');
+  assert.equal(financialYear('2026-07-01'), '2026-27');
+  assert.equal(financialYear('2099-12-31'), '2099-00');
+  assert.equal(financialYear('not a date'), 'not a date');
+});
+
+test('trade columns: net cost, service dates, and blanks left for the accountant', () => {
+  const csv = buildAccountantScheduleCsv([
+    {
+      asset: asset({ purchasePrice: 1100, nextServiceDate: '2027-03-01', purchaseDate: '2026-08-02' }),
+      receipts: [],
+      lastServiceDate: '2026-09-15',
+    },
+  ]);
+  const row = parseCsv(csv)[1] ?? [];
+  assert.equal(row[12], '2026-27');
+  assert.equal(row[13], '1000.00');
+  assert.equal(row[14], '15/09/2026');
+  assert.equal(row[15], '01/03/2027');
+  assert.equal(row[16], '');
+  assert.equal(row[17], '');
 });
 
 test('the CSV has the exact columns, a row per item and the summary block', () => {
@@ -60,7 +92,8 @@ test('the CSV has the exact columns, a row per item and the summary block', () =
   ]);
   const rows = parseCsv(csv);
   assert.deepEqual(rows[0], [...SCHEDULE_HEADER]);
-  assert.equal(rows[0]?.length, 12);
+  assert.equal(rows[0]?.length, 18);
+  assert.equal(rows[0]?.length, SCHEDULE_HEADER.length);
   assert.equal(rows[1]?.[0], '02/01/2026');
   assert.equal(rows[1]?.[11], 'No receipt on file');
   assert.equal(rows[2]?.[5], '1100.00');

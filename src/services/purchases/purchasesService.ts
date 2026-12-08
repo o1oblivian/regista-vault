@@ -7,11 +7,16 @@ import { deactivateSubscriptions, activateSubscription, getActiveSubscription } 
 import { ledgerForTier } from '@/features/account/accountType';
 import { addMonthsIso, todayIso } from '@/lib/dates';
 import { optionalModule } from '@/lib/optionalModule';
-import { findTier } from '@/services/subscriptionService';
+import { withTimeout } from '@/lib/with-timeout';
+import { SUBSCRIPTION_TIERS, findTier } from '@/services/subscriptionService';
 import type { SubscriptionTierId } from '@/types/subscription';
+
+import { publishPlan } from '@/features/subscription/planRefresh';
 
 import { entitlementForTier, isoDay, tierFromActiveEntitlements } from './entitlements';
 import { MISSING_PACKAGE_MESSAGE, describeOfferings, packageForTier } from './offeringLookup';
+import { customerInfoFromPurchase, isPurchaseCancelled } from './purchaseResult';
+import { auditPricing, storePricesFrom, type StorePrices } from './storePricing';
 
 type PurchasesModule = typeof import('react-native-purchases');
 type CustomerInfo = Awaited<ReturnType<PurchasesModule['default']['getCustomerInfo']>>;
@@ -23,7 +28,9 @@ const getModule = optionalModule(
   () => require('react-native-purchases') as PurchasesModule
 );
 
-export type PurchaseResult = { ok: true } | { ok: false; message: string; cancelled?: boolean };
+export type PurchaseResult =
+  | { ok: true; customerInfo: CustomerInfo }
+  | { ok: false; message: string; cancelled?: boolean };
 
 function apiKey(): string | undefined {
   return Platform.OS === 'ios' ? ENV.revenueCatIosKey : Platform.OS === 'android' ? ENV.revenueCatAndroidKey : undefined;
@@ -73,7 +80,7 @@ export async function identifyPurchaser(userId: string | null): Promise<void> {
 }
 
 function fail(error: unknown): PurchaseResult {
-  const cancelled = (error as { userCancelled?: boolean } | null)?.userCancelled === true;
+  const cancelled = isPurchaseCancelled(error);
   return {
     ok: false,
     cancelled,
@@ -81,30 +88,57 @@ function fail(error: unknown): PurchaseResult {
   };
 }
 
-/** Buys `tierId` from the store. The local record is updated afterwards by `syncSubscription`. */
+/**
+ * Buys `tierId` with `purchasePackage`. The returned customer info is the purchase callback itself
+ * (`purchasePackage` and `purchaseStoreProduct` share that shape) and is what `syncSubscription` commits.
+ * A missing package is a failed lookup: nothing is bought and no local plan is written.
+ */
 export async function purchaseTier(tierId: SubscriptionTierId): Promise<PurchaseResult> {
   if (!configurePurchases()) return { ok: false, message: 'Purchases are not available in this build.' };
   const purchases = getModule()?.default;
+  if (!purchases) return { ok: false, message: 'Purchases are not available in this build.' };
   try {
-    const offerings = await purchases?.getOfferings();
+    const offerings = await purchases.getOfferings();
     const pack = packageForTier(offerings, tierId);
-    // A missing package is a failed lookup. Do not buy a different package and do not write a local plan.
     if (!pack) {
       if (__DEV__) console.warn(describeOfferings(offerings, tierId));
       return { ok: false, message: MISSING_PACKAGE_MESSAGE };
     }
-    await purchases?.purchasePackage(pack);
-    return { ok: true };
+    const purchased = await purchases.purchasePackage(pack);
+    return { ok: true, customerInfo: customerInfoFromPurchase(purchased) };
   } catch (error) {
     return fail(error);
   }
 }
 
+/**
+ * What the store charges for each plan, read from RevenueCat's offering. Null when purchases are not available or
+ * the store could not be reached, so callers fall back to the built-in figures. In a dev build, a plan whose store
+ * price or period disagrees with the built-in table is logged.
+ */
+export async function fetchStorePrices(): Promise<StorePrices | null> {
+  if (!configurePurchases()) return null;
+  try {
+    const offerings = await withTimeout(() => getModule()!.default.getOfferings(), 'getOfferings', 10_000);
+    const prices = storePricesFrom(offerings as Parameters<typeof storePricesFrom>[0]);
+    if (__DEV__) {
+      const drift = auditPricing(SUBSCRIPTION_TIERS, prices);
+      if (drift.length > 0) console.warn('Plan prices differ from the store:', JSON.stringify(drift));
+    }
+    return prices;
+  } catch (error) {
+    console.warn('Could not read store prices', error);
+    return null;
+  }
+}
+
 export async function restorePurchases(): Promise<PurchaseResult> {
   if (!configurePurchases()) return { ok: false, message: 'Purchases are not available in this build.' };
+  const purchases = getModule()?.default;
+  if (!purchases) return { ok: false, message: 'Purchases are not available in this build.' };
   try {
-    await getModule()?.default.restorePurchases();
-    return { ok: true };
+    const customerInfo = await purchases.restorePurchases();
+    return { ok: true, customerInfo };
   } catch (error) {
     return fail(error);
   }
@@ -120,9 +154,9 @@ export async function manageSubscription(): Promise<void> {
  * up, and one that lapsed or was refunded goes away.
  */
 export async function syncSubscription(db: SQLiteDatabase, ownerId: string, info?: CustomerInfo): Promise<void> {
-  if (ownerId === '' || !configurePurchases()) return;
-  const purchases = getModule()?.default;
-  const customer = info ?? (await purchases?.getCustomerInfo());
+  if (ownerId === '') return;
+  // A purchase or restore already has the customer info. Only ask the store again when it was not handed in.
+  const customer = info ?? (configurePurchases() ? await getModule()?.default.getCustomerInfo() : undefined);
   if (!customer) return;
 
   const active = customer.entitlements.active;
@@ -132,29 +166,33 @@ export async function syncSubscription(db: SQLiteDatabase, ownerId: string, info
   if (!tierId) {
     if (current) await deactivateSubscriptions(db, ownerId);
     await setAccountType(db, 'personal');
-    return;
+  } else {
+    const entitlement = entitlementForTier(active, tierId);
+    const today = todayIso();
+    const startedAt = isoDay(entitlement?.latestPurchaseDate, today);
+    const renewsAt = isoDay(entitlement?.expirationDate, addMonthsIso(today, 1));
+    await setAccountType(db, ledgerForTier(tierId));
+    if (!(current?.tierId === tierId && current.renewsAt === renewsAt)) {
+      const tier = findTier(tierId);
+      await activateSubscription(db, {
+        ownerId,
+        tierId,
+        name: tier.name,
+        priceAud: tier.priceAud,
+        maxScreens: tier.maxScreens,
+        startedAt,
+        renewsAt,
+      });
+    }
   }
 
-  const entitlement = entitlementForTier(active, tierId);
-  const today = todayIso();
-  const startedAt = isoDay(entitlement?.latestPurchaseDate, today);
-  const renewsAt = isoDay(entitlement?.expirationDate, addMonthsIso(today, 1));
-  await setAccountType(db, ledgerForTier(tierId));
-  if (current?.tierId === tierId && current.renewsAt === renewsAt) return;
-
-  const tier = findTier(tierId);
-  await activateSubscription(db, {
-    ownerId,
-    tierId,
-    name: tier.name,
-    priceAud: tier.priceAud,
-    maxScreens: tier.maxScreens,
-    startedAt,
-    renewsAt,
-  });
+  publishPlan(ownerId, await getActiveSubscription(db, ownerId));
 }
 
-/** Subscribes `listener` to plan changes made outside the app (renewals, refunds). Returns the unsubscribe. */
+/**
+ * Subscribes `listener` to plan changes the purchase call itself does not finish: a transaction that completes
+ * after the sheet closes, a renewal, or a refund. The listener receives the new customer info. Returns the unsubscribe.
+ */
 export function onCustomerInfoChange(listener: (info: CustomerInfo) => void): () => void {
   if (!configurePurchases()) return () => undefined;
   const purchases = getModule()?.default;

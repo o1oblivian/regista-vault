@@ -1,10 +1,43 @@
 import type { AccountType } from '@/features/account/accountType';
 
 /** Household places. A personal account chooses from these. */
-export const HOME_PLACES = ['Home', 'Kitchen', 'Living room', 'Bedroom', 'Garage', 'Safe'] as const;
+export const HOME_PLACES = [
+  'Home',
+  'Kitchen',
+  'Living room',
+  'Bedroom',
+  'Home office',
+  'Garage',
+  'Workshop',
+  'Outdoor',
+  'Vehicle',
+  'Storage',
+  'Safe',
+] as const;
 
-/** Workplace places. A business account chooses from these. */
-export const OFFICE_PLACES = ['Office', 'Workshop', 'Warehouse', 'Shop', 'Site', 'Vehicle'] as const;
+/** Workplace places. A business account chooses from these, including the same practical zones as a household. */
+export const OFFICE_PLACES = [
+  'Office',
+  'Home office',
+  'Workshop',
+  'Warehouse',
+  'Shop',
+  'Site',
+  'Vehicle',
+  'Outdoor',
+  'Storage',
+] as const;
+
+/** Longer chip labels. The stored value stays the short place, so older records still match. */
+const PLACE_LABELS: Readonly<Record<string, string>> = {
+  Workshop: 'Workshop / shed',
+  Vehicle: 'Vehicle / van',
+  Storage: 'Storage / attic / laundry',
+};
+
+export function placeLabel(place: string): string {
+  return PLACE_LABELS[place] ?? place;
+}
 
 /**
  * The name of the tax on a purchase where this currency is used. It is a label only.
@@ -43,7 +76,7 @@ export function locationOptions(accountType: AccountType, current: string): { va
   const trimmed = current.trim();
   const known = places.some((place) => place.toLowerCase() === trimmed.toLowerCase());
   const list = trimmed !== '' && !known ? [trimmed, ...places] : [...places];
-  return list.map((place) => ({ value: place, label: place }));
+  return list.map((place) => ({ value: place, label: placeLabel(place) }));
 }
 
 /** The saved place matched to a chip, ignoring capitals. */

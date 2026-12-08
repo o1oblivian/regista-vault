@@ -6,6 +6,7 @@ import { LABEL_FONT, useTheme } from '@/core/theme';
 import { setItemFiling } from '@/db/repositories/assets';
 import { RECORD_CLASS_LABELS, workUseOf } from '@/features/records/recordClass';
 import { haptics } from '@/lib/haptics';
+import { formatMoney } from '@/lib/money';
 import { RECORD_CLASSES, type Asset } from '@/types/asset';
 
 import { Section } from './Section';
@@ -25,6 +26,8 @@ export function DetailsSection({ asset }: { asset: Asset }) {
     ['Bought from', asset.store ?? ''],
     ['Filed as', asset.recordClass ? RECORD_CLASS_LABELS[asset.recordClass] : 'Not filed'],
     ['Work use', asset.recordClass === 'work' ? `${workUseOf(asset)}%` : ''],
+    ['Replacement cost', asset.replacementValue != null ? formatMoney(asset.replacementValue, asset.currency) : ''],
+    ['Worth today (ACV)', asset.actualCashValue != null ? formatMoney(asset.actualCashValue, asset.currency) : ''],
     ...Object.entries(asset.specs),
   ];
   const filled = rows.filter(([, value]) => value.trim() !== '');

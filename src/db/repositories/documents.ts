@@ -4,6 +4,7 @@ import { deleteMedia, persistMedia } from '@/lib/media-storage';
 import { createId } from '@/lib/ids';
 import type { NewDocumentInput, VaultDocument } from '@/types/asset';
 
+import { documentVisible } from '../accountScope';
 import { rowToDocument } from '../mappers';
 import { dbAll, dbFirst, dbRun, dbTransaction } from '../query';
 import type { DocumentRow } from '../rows';
@@ -23,13 +24,17 @@ const DOCUMENT_VISIBLE = '(d.deleted_at IS NULL AND (d.asset_id IS NULL OR a.del
 export async function listDocuments(db: SQLiteDatabase): Promise<VaultDocument[]> {
   const rows = await dbAll<DocumentRow>(
     db,
-    `${DOCUMENT_SELECT} WHERE ${DOCUMENT_VISIBLE} ORDER BY d.created_at DESC`
+    `${DOCUMENT_SELECT} WHERE ${DOCUMENT_VISIBLE} AND ${documentVisible()} ORDER BY d.created_at DESC`
   );
   return rows.map(rowToDocument);
 }
 
 export async function getDocument(db: SQLiteDatabase, id: string): Promise<VaultDocument | null> {
-  const row = await dbFirst<DocumentRow>(db, `${DOCUMENT_SELECT} WHERE d.id = ? AND ${DOCUMENT_VISIBLE}`, [id]);
+  const row = await dbFirst<DocumentRow>(
+    db,
+    `${DOCUMENT_SELECT} WHERE d.id = ? AND ${DOCUMENT_VISIBLE} AND ${documentVisible()}`,
+    [id]
+  );
   return row ? rowToDocument(row) : null;
 }
 

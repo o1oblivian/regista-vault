@@ -17,6 +17,8 @@ export interface AssetRow {
   serial_number: string | null;
   purchase_price_cents: number;
   currency: string;
+  replacement_value_cents?: number | null;
+  acv_cents?: number | null;
   purchase_date: string;
   warranty_end_date: string;
   warranty_provider: string | null;

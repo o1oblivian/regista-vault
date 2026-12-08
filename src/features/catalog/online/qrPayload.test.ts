@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { parseQrAssetPayload, qrFormParams, qrHasIdentity } from './qrPayload';
+import { ocrLabelIsUseful, parseQrAssetPayload, qrFormParams, qrHasIdentity } from './qrPayload';
 
 describe('parseQrAssetPayload', () => {
   it('reads a JSON object, including common aliases', () => {
@@ -89,6 +89,22 @@ describe('parseQrAssetPayload', () => {
     assert.equal(query.model, 'DB351');
     assert.equal(query.serialNumber, 'R13');
     assert.equal(query.name, undefined);
+  });
+
+  it('reads a model code, a short registration URL, a price and a rating plate', () => {
+    assert.deepEqual(parseQrAssetPayload('DB351SDANZ'), { model: 'DB351SDANZ' });
+    const url = parseQrAssetPayload('https://www.registryourninja.com/?m=DB351SDANZ&s=R13X3099F3A4');
+    assert.equal(url.model, 'DB351SDANZ');
+    assert.equal(url.serialNumber, 'R13X3099F3A4');
+    assert.equal(url.name, undefined);
+
+    const plate = parseQrAssetPayload('Model DB351SDANZ\nSN: R13X3099F3A4\n220-240V~ 50-60Hz 90W\nPrice: $199');
+    assert.equal(plate.model, 'DB351SDANZ');
+    assert.equal(plate.serialNumber, 'R13X3099F3A4');
+    assert.equal(plate.price, '199');
+    assert.equal(plate.specs?.[0]?.key, 'Power');
+    assert.equal(ocrLabelIsUseful('Model DB351SDANZ\nSN: R13X3099F3A4'), true);
+    assert.equal(ocrLabelIsUseful('the kitchen looks bright'), false);
   });
 
   it('maps the payload onto the manual form params', () => {

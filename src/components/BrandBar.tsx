@@ -1,8 +1,13 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { DISPLAY_FONT, useTheme } from '@/core/theme';
+import { DISPLAY_FONT, Spacing, useTheme } from '@/core/theme';
 
-/** The wordmark strip at the top of Home: the name set wide and centred over a hairline, like a boutique header. */
+/**
+ * The wordmark strip at the top of Home: the name set wide and centred over a hairline, like a boutique header.
+ * A quiet search mark at the right opens Find, for looking an item up by serial, QR label or name.
+ */
 export function BrandBar() {
   const colors = useTheme();
 
@@ -11,6 +16,14 @@ export function BrandBar() {
       <Text accessibilityRole="header" style={[styles.mark, { color: colors.text }]}>
         REGISTA
       </Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Find an item by serial, QR code or name"
+        hitSlop={12}
+        onPress={() => router.push('/find')}
+        style={styles.find}>
+        <SymbolView name={{ ios: 'magnifyingglass', android: 'search' }} tintColor={colors.text} size={20} />
+      </Pressable>
     </View>
   );
 }
@@ -23,4 +36,5 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   mark: { fontFamily: DISPLAY_FONT, fontSize: 17, letterSpacing: 7, paddingLeft: 7 },
+  find: { position: 'absolute', right: Spacing.three, top: 0, bottom: 0, justifyContent: 'center' },
 });

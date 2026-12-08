@@ -23,15 +23,18 @@ export default function JoinHouseholdScreen() {
   const { status, user } = useAuth();
   const params = useLocalSearchParams<{ code?: string; role?: string }>();
   const role: InviteRole = first(params.role) === 'technician' ? 'technician' : 'partner';
-  const [code, setCode] = useState(() => inviteCode(first(params.code)));
+  const routeCode = inviteCode(first(params.code));
+  const [code, setCode] = useState(routeCode);
+  const [appliedRouteCode, setAppliedRouteCode] = useState(routeCode);
   const [redemption, setRedemption] = useState<InviteRedemption | 'checking'>('checking');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
 
-  useEffect(() => {
-    const next = inviteCode(first(params.code));
-    if (next) setCode(next);
-  }, [params.code]);
+  // A new invite link should fill the field. Typing stays put when the route code has not changed.
+  if (routeCode && routeCode !== appliedRouteCode) {
+    setAppliedRouteCode(routeCode);
+    setCode(routeCode);
+  }
 
   useEffect(() => {
     let active = true;

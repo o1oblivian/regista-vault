@@ -2,6 +2,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import type { BinnedAsset } from '@/types/asset';
 
+import { assetVisible } from '../accountScope';
 import { rowToBinnedAsset } from '../mappers';
 import { dbAll, dbRun } from '../query';
 import type { AssetRow } from '../rows';
@@ -34,7 +35,7 @@ export async function restoreFromBin(db: SQLiteDatabase, id: string): Promise<vo
 export async function listBinnedAssets(db: SQLiteDatabase): Promise<BinnedAsset[]> {
   const rows = await dbAll<AssetRow>(
     db,
-    'SELECT * FROM assets WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC'
+    `SELECT * FROM assets WHERE deleted_at IS NOT NULL AND ${assetVisible()} ORDER BY deleted_at DESC`
   );
   return rows.map(rowToBinnedAsset);
 }
@@ -43,9 +44,11 @@ export async function listBinnedAssets(db: SQLiteDatabase): Promise<BinnedAsset[
 export async function listBinnedIds(db: SQLiteDatabase, deletedBefore?: number): Promise<string[]> {
   const rows =
     deletedBefore === undefined
-      ? await dbAll<{ id: string }>(db, 'SELECT id FROM assets WHERE deleted_at IS NOT NULL')
-      : await dbAll<{ id: string }>(db, 'SELECT id FROM assets WHERE deleted_at IS NOT NULL AND deleted_at < ?', [
-          deletedBefore,
-        ]);
+      ? await dbAll<{ id: string }>(db, `SELECT id FROM assets WHERE deleted_at IS NOT NULL AND ${assetVisible()}`)
+      : await dbAll<{ id: string }>(
+          db,
+          `SELECT id FROM assets WHERE deleted_at IS NOT NULL AND deleted_at < ? AND ${assetVisible()}`,
+          [deletedBefore]
+        );
   return rows.map((row) => row.id);
 }

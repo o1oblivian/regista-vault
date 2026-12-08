@@ -60,14 +60,15 @@ export function WorkRecordsView({ assets, documents }: { assets: readonly Asset[
         ]}
       />
       <Text style={[styles.caption, { color: colors.textMuted }]}>
-        Totals of the figures you entered. Tick the items to include, then preview the pack before you export it.
+        Totals of the figures you entered. Tap a row to include it, then preview the pack before you export it.
       </Text>
     </View>
   );
 
   return (
-    <>
+    <View style={styles.screen}>
       <FlatList
+        style={styles.list}
         data={items}
         extraData={selectedIds}
         keyExtractor={(asset) => asset.id}
@@ -94,14 +95,16 @@ export function WorkRecordsView({ assets, documents }: { assets: readonly Asset[
         />
       ) : null}
       <RecordsPackSheet visible={packOpen} onClose={() => setPackOpen(false)} assets={picked} documents={documents} />
-    </>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  list: { flex: 1 },
   header: { gap: Spacing.three, paddingHorizontal: Spacing.three, paddingTop: Spacing.three, paddingBottom: Spacing.three },
   titleBlock: { gap: Spacing.two },
   title: { fontFamily: DISPLAY_FONT, fontSize: 18, letterSpacing: 2, textTransform: 'uppercase' },
   caption: { fontSize: 12, lineHeight: 17 },
-  content: { paddingBottom: 220 },
+  content: { paddingBottom: Spacing.three },
 });

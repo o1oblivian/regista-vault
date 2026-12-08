@@ -15,6 +15,7 @@ import {
   scheduleRecurringService,
   updatePurchaseDetails,
 } from '@/db/repositories/intake';
+import { leaveAddFlow } from '@/features/add/addFlowNav';
 import { DateField } from '@/features/assets/form/components/DateField';
 import { parseDollars } from '@/features/assets/resale/resale';
 import { attachImageToAsset } from '@/features/vault/attachProof';
@@ -187,7 +188,8 @@ export default function AssetSetupScreen() {
     }
   };
 
-  const finish = () => router.back();
+  // The item form is pushed over the Add screen, so a plain back would land on the Add search. Close the whole flow.
+  const finish = () => leaveAddFlow(router);
 
   return (
     <ThemedView style={styles.screen}>
@@ -231,7 +233,7 @@ export default function AssetSetupScreen() {
           </StepCard>
 
           <PrimaryButton label="Done" onPress={finish} />
-          <Pressable accessibilityRole="button" hitSlop={8} onPress={() => router.replace({ pathname: '/asset/[id]', params: { id } })} style={styles.view}>
+          <Pressable accessibilityRole="button" hitSlop={8} onPress={() => leaveAddFlow(router, { pathname: '/asset/[id]', params: { id } })} style={styles.view}>
             <Text style={[styles.viewLabel, { color: colors.textSecondary }]}>View the item</Text>
           </Pressable>
         </ScrollView>

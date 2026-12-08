@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { PrimaryButton } from '@/components/primary-button';
 import { Radius, Spacing, Typography, useTheme } from '@/core/theme';
+import { priceDisplay, type StorePrice } from '@/services/purchases/storePricing';
 import { formatScreens, formatTierAmount } from '@/services/subscriptionService';
 import type { SubscriptionTier } from '@/types/subscription';
 
@@ -16,17 +17,31 @@ interface PlanCardProps {
   onAction?: (tier: SubscriptionTier) => void;
   /** The commercial plan that matches the crew size they just chose. */
   fits?: boolean;
+  /** What the store charges for this plan. Absent until it loads (or when purchases are unavailable). */
+  storePrice?: StorePrice;
+  /**
+   * Set only when the store is the source of truth. `loading` shows a placeholder rather than a built-in figure that
+   * might be wrong; `unavailable` means the store has no product for this plan, so it cannot be chosen.
+   */
+  priceState?: 'loading' | 'unavailable';
 }
 
 /** One plan: micro-badge, name, price, feature checklist and a single call to action. */
-export function PlanCard({ tier, isCurrent, isBusy, isDisabled, onChoose, onAction, fits = false }: PlanCardProps) {
+export function PlanCard({ tier, isCurrent, isBusy, isDisabled, onChoose, onAction, fits = false, storePrice, priceState }: PlanCardProps) {
   const colors = useTheme();
   const accentBorder = tier.isHighlighted || isCurrent || fits;
+  const known = priceDisplay(tier, storePrice, formatTierAmount);
+  const price =
+    priceState === 'loading'
+      ? { amount: '…', interval: 'getting the store price', spoken: `${tier.name}, getting the store price` }
+      : priceState === 'unavailable'
+        ? { amount: '–', interval: 'not in the store yet', spoken: `${tier.name}, not available in the store yet` }
+        : known;
 
   return (
     <View
       accessible
-      accessibilityLabel={`${tier.name}, ${formatTierAmount(tier.priceAud)} US dollars per month, ${tier.audience}`}
+      accessibilityLabel={`${price.spoken}, ${tier.audience}`}
       style={[
         styles.card,
         {
@@ -43,17 +58,17 @@ export function PlanCard({ tier, isCurrent, isBusy, isDisabled, onChoose, onActi
         </Text>
         {fits ? <Text style={[Typography.micro, { color: colors.accent }]}>FITS YOU</Text> : null}
         {isCurrent ? (
-          <Text style={[Typography.micro, { color: colors.accent }]}>CURRENT</Text>
+          <Text style={[Typography.micro, { color: colors.accent }]}>ACTIVE</Text>
         ) : null}
       </View>
 
       <Text style={[styles.name, { color: colors.text }]}>{tier.name}</Text>
 
       <View style={styles.priceRow}>
-        <Text style={[styles.amount, Typography.tabular, { color: colors.text }]}>
-          {formatTierAmount(tier.priceAud)}
+        <Text style={[styles.amount, Typography.tabular, { color: colors.text }]} adjustsFontSizeToFit numberOfLines={1}>
+          {price.amount}
         </Text>
-        <Text style={[styles.interval, { color: colors.textSecondary }]}>USD / mo</Text>
+        <Text style={[styles.interval, { color: colors.textSecondary }]}>{price.interval}</Text>
       </View>
       <Text style={[styles.screens, { color: colors.textMuted }]}>{formatScreens(tier.maxScreens)}</Text>
 
@@ -74,7 +89,7 @@ export function PlanCard({ tier, isCurrent, isBusy, isDisabled, onChoose, onActi
       <PrimaryButton
         label={isCurrent ? 'Current plan' : tier.callToAction}
         variant={isCurrent ? 'secondary' : 'primary'}
-        disabled={isCurrent || isDisabled}
+        disabled={isCurrent || isDisabled || priceState === 'unavailable'}
         loading={isBusy}
         onPress={() => onChoose(tier)}
       />

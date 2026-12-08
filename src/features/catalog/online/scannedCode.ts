@@ -40,6 +40,11 @@ const NOT_A_PRODUCT = /^(WIFI|mailto:|tel:|geo:|MECARD|BEGIN:VCARD)/i;
 /** A label code such as DB351SDANZ: letters and digits, not a sentence. */
 const LABEL_CODE = /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z0-9-]{4,24}$/;
 
+/** A plate or carton code, as opposed to a product name or a web address. */
+export function isLabelCode(value: string): boolean {
+  return LABEL_CODE.test(value.trim());
+}
+
 export type ScanReading =
   | { kind: 'barcode'; code: string }
   | { kind: 'item'; brand?: string; model?: string; serial?: string; search: string }

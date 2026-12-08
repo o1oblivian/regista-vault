@@ -55,7 +55,7 @@ export function CustomiseGroup() {
       </SettingRow>
       <SettingRow
         icon={{ ios: 'circle.lefthalf.filled', android: 'brightness_6' }}
-        title="Dark mode"
+        title="Theme"
         value={THEME_LABELS[preference]}
         expanded={open === 'theme'}
         onPress={() => toggle('theme')}>

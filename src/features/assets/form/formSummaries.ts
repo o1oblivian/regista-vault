@@ -42,6 +42,13 @@ export function filingSummary(values: AssetFormValues): string {
   ]);
 }
 
+export function claimValuesSummary(values: AssetFormValues): string {
+  return joined([
+    values.replacementValue.trim() !== '' && `Replace ${values.replacementValue.trim()}`,
+    values.actualCashValue.trim() !== '' && `Worth ${values.actualCashValue.trim()}`,
+  ]);
+}
+
 export function specsSummary(values: AssetFormValues): string {
   const count = values.specs.filter((row) => row.key.trim() !== '' && row.value.trim() !== '').length;
   return count === 0 ? NOTHING_YET : `${count} added`;

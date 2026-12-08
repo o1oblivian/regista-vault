@@ -2,25 +2,29 @@ import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AssetPhoto } from '@/components/AssetPhoto';
-import { HEADING_FONT, Spacing, subtleAccent, Typography, useTheme, useThemeScheme } from '@/core/theme';
+import { HEADING_FONT, subtleAccent, Typography, useTheme, useThemeScheme } from '@/core/theme';
 import { daysUntil, formatShortDate } from '@/lib/dates';
 import { formatMoney, getActiveCurrency } from '@/lib/money';
 import type { Asset } from '@/types/asset';
 
-import { STATUS_CAPSULE_LABELS } from '../categories';
+import { CATEGORY_ICONS, STATUS_CAPSULE_LABELS } from '../categories';
 import { ledgerItemTitle, ledgerMeta } from '../logic/ledgerLine';
 import { describeWarranty } from '../logic/warrantyCountdown';
 
 interface AssetCardProps {
   asset: Asset;
   onPress: (asset: Asset) => void;
+  /** Also selects the row. Used by Work records, where a long press picks the item the same way a tap does. */
+  onLongPress?: (asset: Asset) => void;
+  /** Announces the row as selected. The caller draws the highlight. */
+  selected?: boolean;
 }
 
 /**
  * One holding: a small photograph, the item, the identifying line, and the cost on a tabular column.
  * The brand lives on the lower line, with the date and proof. Red is used only when the warranty has already lapsed.
  */
-function AssetCardComponent({ asset, onPress }: AssetCardProps) {
+function AssetCardComponent({ asset, onPress, onLongPress, selected }: AssetCardProps) {
   const colors = useTheme();
   const scheme = useThemeScheme();
   const currency = asset.currency || getActiveCurrency();
@@ -38,10 +42,12 @@ function AssetCardComponent({ asset, onPress }: AssetCardProps) {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={selected === undefined ? undefined : { selected }}
       accessibilityLabel={`${title}, ${meta}${expired ? ', Warranty expired' : ''}, ${price}`}
       onPress={() => onPress(asset)}
+      onLongPress={onLongPress ? () => onLongPress(asset) : undefined}
       style={({ pressed }) => [styles.row, { borderTopColor: colors.border, opacity: pressed ? 0.6 : 1 }]}>
-      <AssetPhoto uri={asset.photoUrl} style={[styles.thumb, { backgroundColor: colors.backgroundElement }]} />
+      <AssetPhoto uri={asset.photoUrl} icon={CATEGORY_ICONS[asset.category]} iconSize={16} style={styles.thumb} />
       <View style={styles.names}>
         <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
           {title}
@@ -62,13 +68,13 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.three,
-    paddingVertical: Spacing.three,
+    gap: 10,
+    paddingVertical: 10,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  thumb: { width: 44, height: 44 },
-  names: { flex: 1, minWidth: 0, gap: 2 },
-  name: { fontFamily: HEADING_FONT, fontSize: 15, lineHeight: 20 },
+  thumb: { width: 36, height: 36 },
+  names: { flex: 1, minWidth: 0, gap: 1 },
+  name: { fontFamily: HEADING_FONT, fontSize: 14, lineHeight: 18 },
   meta: { fontSize: 12, lineHeight: 16 },
-  amount: { ...Typography.tabular, fontFamily: HEADING_FONT, fontSize: 15, letterSpacing: 0.2 },
+  amount: { ...Typography.tabular, fontFamily: HEADING_FONT, fontSize: 14, letterSpacing: 0.2 },
 });

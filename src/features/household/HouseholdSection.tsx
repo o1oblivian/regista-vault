@@ -6,7 +6,6 @@ import { SettingGroup, SettingRow } from '@/components/SettingRow';
 import { useAuth } from '@/features/auth/AuthContext';
 import { InviteModal, type InviteKind } from '@/features/subscription/components/InviteModal';
 import { memberRoleLabel, seatsOpen } from '@/features/household/inviteMessage';
-import { useSyncStatus } from '@/features/sync/useSyncStatus';
 import { loadHousehold, type HouseholdSnapshot } from '@/services/householdInviteService';
 import { activeWorkspaceId } from '@/services/workspaceService';
 
@@ -17,7 +16,6 @@ import { activeWorkspaceId } from '@/services/workspaceService';
 export function HouseholdSection() {
   const db = useSQLiteContext();
   const { status, user } = useAuth();
-  const sync = useSyncStatus();
   const [household, setHousehold] = useState<HouseholdSnapshot | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -50,7 +48,7 @@ export function HouseholdSection() {
       return () => {
         active = false;
       };
-    }, [db, status, user, sync.phase, sync.lastSyncedAt])
+    }, [db, status, user])
   );
 
   if (status !== 'signedIn' || !user) {

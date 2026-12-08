@@ -1,0 +1,127 @@
+import { useRef, useState } from 'react';
+
+import { DEFAULT_LOCATIONS } from '@/features/catalog/logic/defaultLocations';
+import { searchProducts } from '@/features/catalog/online/products';
+import type { AssetCategory } from '@/types/asset';
+
+import { extractFromImage } from '../extract/extractFromImage';
+import type { AssetFormState } from '../../assets/form/useAssetForm';
+import { labelImage } from './labelImage';
+import { ocrHint } from './photoStatus';
+import { pickSuggestedName, productQuery, queryFromName } from './productName';
+import { suggestCategory } from './suggestCategory';
+
+export interface PhotoAssist {
+  /** True while a photo is being labelled or a lookup is in flight. Never blocks the next step. */
+  reading: boolean;
+  /** Set when the category was filled in for them. Null once they pick one themselves. */
+  categoryNote: string | null;
+  /** Set when the name was filled in, or while a lookup is still running. */
+  nameNote: string | null;
+  /** True once a lookup filled the name and the owner has not typed over it. */
+  nameSuggested: boolean;
+  /** A short line when the photo itself contained a brand, model or serial. */
+  ocrNote: string | null;
+  readPhoto: (uri: string) => void;
+  /** The owner typed a name, so a lookup must not replace it. The words can still suggest a category. */
+  lockName: () => void;
+  suggestFromName: (name: string) => void;
+  /** The owner tapped a category, so nothing automatic may change it. */
+  lockCategory: () => void;
+}
+
+/**
+ * Photo help for the add flow. Labelling and the product lookup run after the photo is stored, and every failure
+ * ends in "leave the form as it is". A name the owner has typed is never overwritten.
+ */
+export function usePhotoAssist(
+  form: Pick<AssetFormState, 'setValue' | 'current'>,
+  allowed: readonly AssetCategory[]
+): PhotoAssist {
+  const nameLocked = useRef(false);
+  const categoryLocked = useRef(false);
+  const generation = useRef(0);
+  const [reading, setReading] = useState(false);
+  const [categoryNote, setCategoryNote] = useState<string | null>(null);
+  const [nameSuggested, setNameSuggested] = useState(false);
+  const [ocrNote, setOcrNote] = useState<string | null>(null);
+
+  const applyCategory = (category: AssetCategory, source: 'photo' | 'name') => {
+    if (categoryLocked.current) return;
+    if (form.current().location.trim() === '') form.setValue('location', DEFAULT_LOCATIONS[category]);
+    form.setValue('category', category);
+    setCategoryNote(
+      source === 'photo'
+        ? 'Suggested from the photo. Tap another if it is wrong.'
+        : 'Suggested from the name. Tap another if it is wrong.'
+    );
+  };
+
+  const lockName = () => {
+    nameLocked.current = true;
+    setNameSuggested(false);
+  };
+
+  const lockCategory = () => {
+    categoryLocked.current = true;
+    setCategoryNote(null);
+  };
+
+  const suggestFromName = (name: string) => {
+    const category = suggestCategory(name, allowed);
+    if (category) applyCategory(category, 'name');
+  };
+
+  const readPhoto = (uri: string) => {
+    const id = ++generation.current;
+    if (uri.trim() === '') return;
+    setOcrNote(null);
+    setReading(true);
+    void (async () => {
+      try {
+        const [labels, outcome] = await Promise.all([labelImage(uri), extractFromImage(uri, 'label')]);
+        if (generation.current !== id) return;
+        const fields = outcome.status === 'found' ? outcome.fields : null;
+        setOcrNote(ocrHint(fields));
+        const read = form.current();
+        if (fields?.serialNumber && read.serialNumber.trim() === '') form.setValue('serialNumber', fields.serialNumber);
+        if (fields?.modelNumber && read.modelNumber.trim() === '') form.setValue('modelNumber', fields.modelNumber);
+        if (fields?.brand && read.brand.trim() === '') form.setValue('brand', fields.brand);
+        if (fields?.price && read.purchasePrice.trim() === '') form.setValue('purchasePrice', String(fields.price));
+        const readText = fields ? [fields.brand, fields.modelNumber, fields.merchant].filter(Boolean).join(' ') : '';
+        const fromPhoto = suggestCategory(`${labels.join(' ')} ${readText}`, allowed);
+        if (fromPhoto) applyCategory(fromPhoto, 'photo');
+
+        const query = productQuery(fields, labels) ?? queryFromName(form.current().name);
+        if (!query) return;
+        const results = await searchProducts(query).catch(() => []);
+        if (generation.current !== id) return;
+        const title = pickSuggestedName(results);
+        const current = form.current();
+        if (title && !nameLocked.current && current.name.trim() === '') {
+          form.setValue('name', title);
+          setNameSuggested(true);
+        }
+        const top = results[0];
+        if (!top) return;
+        const now = form.current();
+        if (top.brand.trim() !== '' && now.brand.trim() === '') form.setValue('brand', top.brand);
+        if (top.model.trim() !== '' && now.modelNumber.trim() === '') form.setValue('modelNumber', top.model);
+        if (!fromPhoto) {
+          const fromListing = suggestCategory(`${top.categoryPath} ${top.title}`, allowed);
+          if (fromListing) applyCategory(fromListing, 'photo');
+        }
+      } finally {
+        if (generation.current === id) setReading(false);
+      }
+    })();
+  };
+
+  const nameNote = nameSuggested
+    ? 'Suggested name. Change it if it is wrong.'
+    : reading
+      ? 'Checking the photo for a name. You can keep going.'
+      : null;
+
+  return { reading, categoryNote, nameNote, nameSuggested, ocrNote, readPhoto, lockName, suggestFromName, lockCategory };
+}

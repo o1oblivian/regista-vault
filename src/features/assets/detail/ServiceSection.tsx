@@ -1,14 +1,16 @@
 import { router } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { InfoRow } from '@/components/InfoRow';
-import { useTheme } from '@/core/theme';
+import { LABEL_FONT, useTheme } from '@/core/theme';
 import { useAssetMaintenance } from '@/db/hooks';
 import { formatShortDate } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
 import type { Asset, MaintenanceRecord } from '@/types/asset';
 
 import { DueChip } from '../components/DueChip';
+import { LogServiceSheet } from './LogServiceSheet';
 import { Section } from './Section';
 
 const NO_RECORDS: MaintenanceRecord[] = [];
@@ -20,6 +22,7 @@ function describeCompleted(record: MaintenanceRecord, currency: string): string 
 /** The next service with a one-tap completion, then any notes and history. One quiet line when nothing is planned. */
 export function ServiceSection({ asset }: { asset: Asset }) {
   const colors = useTheme();
+  const [logging, setLogging] = useState(false);
   const { data } = useAssetMaintenance(asset.id);
   const records = data ?? NO_RECORDS;
   const pending = records.find((record) => !record.completedDate);
@@ -47,6 +50,10 @@ export function ServiceSection({ asset }: { asset: Asset }) {
       ) : (
         <Text style={[styles.empty, { color: colors.textSecondary }]}>Nothing scheduled.</Text>
       )}
+      <Pressable accessibilityRole="button" accessibilityLabel="Log service, calibration or inspection" hitSlop={8} onPress={() => setLogging(true)}>
+        <Text style={[styles.log, { color: colors.accent }]}>LOG SERVICE OR CALIBRATION</Text>
+      </Pressable>
+      {logging ? <LogServiceSheet asset={asset} visible onClose={() => setLogging(false)} /> : null}
       {asset.serviceNotes ? <InfoRow label="Notes" value={asset.serviceNotes} /> : null}
       {history.map((record) => (
         <InfoRow
@@ -65,4 +72,5 @@ const styles = StyleSheet.create({
   pendingTitle: { fontSize: 15, fontWeight: '500' },
   pendingDate: { fontSize: 13 },
   empty: { fontSize: 14 },
+  log: { fontFamily: LABEL_FONT, fontSize: 12, letterSpacing: 1.6, paddingTop: 4 },
 });

@@ -1,41 +1,35 @@
 import { Modal, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-
-import { HeaderTextButton } from '@/components/HeaderTextButton';
-import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/core/theme';
 
 import { SerialScanner, type ScanMode } from './SerialScanner';
 
 interface SerialScanModalProps {
   visible: boolean;
   onScan: (serialNumber: string) => void;
+  /** Dismisses the camera and stays on the current screen. */
   onClose: () => void;
+  /** Types the item instead of scanning. Defaults to closing the camera. */
+  onManual?: (suggestedName?: string) => void;
   hint?: string;
   /** True while the lookup after a scan is still running. */
   busy?: boolean;
-  /** Limits the camera to barcodes or to QR codes. Omitted, it reads both. */
+  /** Which reader opens first. Omitted, it reads a serial label (barcodes and QR together). */
   mode?: ScanMode;
 }
 
-/** Full-screen serial scanner that returns the barcode to the form without leaving it. */
-export function SerialScanModal({ visible, onScan, onClose, hint, busy = false, mode }: SerialScanModalProps) {
+/** Full-screen serial scanner that returns the code to the caller without leaving that screen. */
+export function SerialScanModal({ visible, onScan, onClose, onManual, hint, busy = false, mode }: SerialScanModalProps) {
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
-      <ThemedView style={styles.fill}>
-        <SafeAreaView style={styles.fill} edges={['top']}>
-          <View style={styles.header}>
-            <HeaderTextButton label="Cancel" onPress={onClose} />
-          </View>
-          {/* Mounted only while visible so the camera is released as soon as the modal closes. */}
-          {visible ? <SerialScanner onScan={onScan} onManual={onClose} hint={hint} busy={busy} mode={mode} /> : null}
-        </SafeAreaView>
-      </ThemedView>
+      <View style={styles.fill}>
+        {/* Mounted only while visible so the camera is released as soon as the modal closes. */}
+        {visible ? (
+          <SerialScanner onScan={onScan} onManual={onManual ?? onClose} onCancel={onClose} hint={hint} busy={busy} mode={mode} />
+        ) : null}
+      </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
-  header: { padding: Spacing.three, alignItems: 'flex-start' },
+  fill: { flex: 1, backgroundColor: '#000000' },
 });

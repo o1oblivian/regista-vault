@@ -7,6 +7,7 @@ import { SegmentedTabs } from '@/components/SegmentedTabs';
 import { ThemedView } from '@/components/themed-view';
 import { useTheme } from '@/core/theme';
 import { useAssets, useDocuments, useLedger } from '@/db/hooks';
+import { registerTabs } from '@/features/assets/logic/registerTabs';
 import { AllAssetsView } from '@/features/assets/views/AllAssetsView';
 import { WorkRecordsView } from '@/features/records/WorkRecordsView';
 import { LuxuryVaultView } from '@/features/vault/LuxuryVaultView';
@@ -14,19 +15,13 @@ import type { Asset, VaultDocument } from '@/types/asset';
 
 type RegisterTab = 'all' | 'work' | 'luxury' | 'school';
 
-const TABS: readonly { id: RegisterTab; label: string }[] = [
-  { id: 'all', label: 'All' },
-  { id: 'luxury', label: 'Luxury' },
-];
-
-const SCHOOL_TAB = { id: 'school', label: 'School' } as const;
 const NO_ASSETS: Asset[] = [];
 const NO_DOCUMENTS: VaultDocument[] = [];
 
 /**
- * The register, in three views. All Assets is the whole portfolio filtered by product category; Work Records
- * is the commercial records pack, and only appears on a Commercial plan. Luxury & Vault is the high-value pieces behind
- * a biometric lock. Leaving this view unmounts it; the unlock still lasts until the app is closed.
+ * The register. All is the whole portfolio. Work is every item filed as Work (and is always there on a Commercial
+ * plan). Luxury is the high-value pieces. School appears once something is filed as School / Kids. The item's name
+ * does not choose a tab. Leaving Luxury unmounts it; the unlock still lasts until the app is closed.
  */
 export default function AssetsScreen() {
   const colors = useTheme();
@@ -37,14 +32,12 @@ export default function AssetsScreen() {
   const assets = data ?? NO_ASSETS;
   const documents = documentData ?? NO_DOCUMENTS;
   const commercial = useLedger() === 'business';
-  // The School tab only appears once something is filed as School / Kids. Work is the commercial records pack.
   const schoolAssets = assets.filter((asset) => asset.recordClass === 'school');
-  const tabs = [
-    TABS[0],
-    ...(commercial ? [{ id: 'work' as const, label: 'Work' }] : []),
-    TABS[1],
-    ...(schoolAssets.length > 0 ? [SCHOOL_TAB] : []),
-  ];
+  const tabs = registerTabs({
+    commercial,
+    workCount: assets.filter((asset) => asset.recordClass === 'work').length,
+    schoolCount: schoolAssets.length,
+  });
   const activeTab = tabs.some((option) => option.id === tab) ? tab : 'all';
 
   return (

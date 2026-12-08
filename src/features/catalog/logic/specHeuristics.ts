@@ -269,7 +269,8 @@ const CATEGORY_KEYWORDS: Readonly<Record<PersonalCategory, readonly string[]>> =
   appliances: [
     'coffee', 'espresso', 'fridge', 'refrigerator', 'freezer', 'washer', 'washing', 'dryer', 'dishwasher',
     'vacuum', 'oven', 'cooktop', 'blender', 'mixer', 'kettle', 'toaster', 'microwave', 'purifier',
-    'humidifier', 'airfryer', 'fryer', 'cooker', 'grinder', 'juicer',
+    'humidifier', 'airfryer', 'fryer', 'cooker', 'grinder', 'juicer', 'appliance',
+    'blastboss', 'blendboss', 'foodi', 'nutribullet', 'thermomix',
   ],
   machinery: [
     'drill', 'saw', 'generator', 'mower', 'driver', 'sander', 'chainsaw', 'compressor', 'wrench', 'impact',

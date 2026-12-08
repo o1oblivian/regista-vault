@@ -5,7 +5,7 @@ export interface WarrantyCountdown {
   tone: ToneName;
 }
 
-const EXPIRING_SOON_DAYS = 90;
+export const EXPIRING_SOON_DAYS = 90;
 
 /** Compact remaining time: "2y 4m", "5mo" or "45d". */
 export function formatRemaining(days: number): string {

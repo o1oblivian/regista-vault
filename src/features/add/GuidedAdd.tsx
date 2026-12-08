@@ -7,6 +7,8 @@ import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 're
 import { AssetPhoto } from '@/components/AssetPhoto';
 import { InfoRow } from '@/components/InfoRow';
 import { PrimaryButton } from '@/components/primary-button';
+import { ScanSweep } from '@/components/ScanSweep';
+import { useCaptureSweep } from '@/components/useCaptureSweep';
 import { ThemedView } from '@/components/themed-view';
 import { HEADING_FONT, LABEL_FONT, SERIF_FONT, Spacing, useTheme } from '@/core/theme';
 import { useLedger } from '@/db/hooks';
@@ -24,7 +26,13 @@ import { haptics } from '@/lib/haptics';
 import { CATEGORY_LABELS } from '@/features/assets/categories';
 import type { AssetCategory } from '@/types/asset';
 
+import { fieldLabels } from '@/features/capture/extract/applyExtraction';
+import { ExtractionNotice } from '@/features/capture/extract/ExtractionNotice';
+import type { ExtractedFields } from '@/features/capture/extract/parseDocumentText';
+import { useExtraction } from '@/features/capture/extract/useExtraction';
+
 import type { AddDraft } from './draft';
+import { paramsFromReading } from './readingParams';
 
 /** What the scan or search found, passed along as route params (so every value is a string). */
 export type GuidedParams = AddDraft & {
@@ -112,6 +120,19 @@ export function GuidedAdd({ params }: GuidedAddProps) {
     }
   };
 
+  /** What the phone read off the receipt. It rides along to the form, where every value can still be changed. */
+  const [readFields, setReadFields] = useState<ExtractedFields | null>(null);
+  const extraction = useExtraction();
+  const captureReceiptPhoto = () =>
+    void capture('Receipt or invoice', (uri) => {
+      setReceiptUri(uri);
+      setReadFields(null);
+      void extraction.run(uri, 'receipt', (fields) => {
+        setReadFields(fields);
+        return { patch: {}, undo: {}, filled: fieldLabels(fields) };
+      });
+    });
+
   const finish = async () => {
     setIsFinishing(true);
     try {
@@ -144,6 +165,7 @@ export function GuidedAdd({ params }: GuidedAddProps) {
         ...(service ? { nextService: serviceDate } : {}),
         ...(receiptUri ? { receiptUri } : {}),
         ...(warrantyCardUri ? { warrantyCardUri } : {}),
+        ...paramsFromReading(readFields, draft),
       },
     });
   };
@@ -222,19 +244,27 @@ export function GuidedAdd({ params }: GuidedAddProps) {
             <Text style={[styles.why, { color: colors.textSecondary }]}>
               Your receipt proves when you bought it, which starts the warranty clock. It is the first thing a claim or a buyer asks for.
             </Text>
-            <DocumentFrame
-              label="Receipt or invoice"
-              uri={receiptUri}
-              onCapture={() => void capture('Receipt or invoice', setReceiptUri)}
-            />
+            <DocumentFrame label="Receipt or invoice" uri={receiptUri} onCapture={captureReceiptPhoto} />
+            {receiptUri ? (
+              <ExtractionNotice
+                state={extraction.state}
+                subject="receipt"
+                photoSaved
+                onUndo={() => {
+                  setReadFields(null);
+                  extraction.reset();
+                }}
+                onDismiss={extraction.reset}
+              />
+            ) : null}
             {receiptUri ? (
               <>
                 <PrimaryButton label="Continue" onPress={next} />
-                <PrimaryButton label="Retake or replace" variant="secondary" onPress={() => void capture('Receipt or invoice', setReceiptUri)} />
+                <PrimaryButton label="Retake or replace" variant="secondary" onPress={captureReceiptPhoto} />
               </>
             ) : (
               <>
-                <PrimaryButton label="Scan or choose receipt" onPress={() => void capture('Receipt or invoice', setReceiptUri)} />
+                <PrimaryButton label="Scan or choose receipt" onPress={captureReceiptPhoto} />
                 <Pressable accessibilityRole="button" onPress={skipReceipt} style={styles.skip}>
                   <Text style={[styles.skipText, { color: colors.textMuted }]}>I don’t have it right now</Text>
                 </Pressable>
@@ -330,6 +360,7 @@ export function GuidedAdd({ params }: GuidedAddProps) {
 
 function DocumentFrame({ label, uri, onCapture }: { label: string; uri: string; onCapture: () => void }) {
   const colors = useTheme();
+  const sweep = useCaptureSweep(uri);
   return (
     <Pressable
       accessibilityRole="button"
@@ -337,6 +368,7 @@ function DocumentFrame({ label, uri, onCapture }: { label: string; uri: string; 
       onPress={onCapture}
       style={[styles.frame, { borderColor: colors.borderSubtle }]}>
       <AssetPhoto uri={uri || undefined} style={styles.frameImage} accessibilityLabel={`${label} preview`} />
+      <ScanSweep active={sweep} passes={1} trigger={uri} />
     </Pressable>
   );
 }

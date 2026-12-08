@@ -15,7 +15,7 @@ export const ELIGIBLE_LABEL = 'Instant Asset Write-Off Eligible';
 export const DEPRECIATION_LABEL = 'Capital Depreciation Asset';
 
 export const SCHEDULE_DISCLAIMER =
-  'IMPORTANT: These figures are calculated by Regista from the prices, work-use percentages and receipts entered by the owner, using the formulas in the column headings (GST = total price / 11). Regista does not provide tax advice and has not determined that any amount can be claimed. GST credits apply only to GST-registered businesses. The write-off label is a threshold test against a net cost of AUD ' +
+  'IMPORTANT: These figures are calculated by Regista from the prices, work-use percentages, GST amounts and receipts entered by the owner. GST is the amount entered on the item, or total price / 11 when none was entered. Regista does not provide tax advice and has not determined that any amount can be claimed. GST credits apply only to GST-registered businesses. The write-off label is a threshold test against a net cost of AUD ' +
   `${INSTANT_WRITE_OFF_THRESHOLD_AUD.toLocaleString('en-AU')}; the correct rule depends on your business and financial year. Confirm every figure and classification with a registered tax agent before lodging.`;
 
 export const SCHEDULE_HEADER: readonly string[] = [
@@ -25,13 +25,28 @@ export const SCHEDULE_HEADER: readonly string[] = [
   'Serial Number',
   'Store / Supplier',
   'Total Purchase Price AUD (Gross)',
-  'GST Paid (Total Price / 11)',
+  'GST Paid (entered, or Total Price / 11 when blank)',
   'Business / Sole Trader Use %',
   'Claimable GST Credit (GST Paid * Business Use %)',
   'Net Depreciable Basis / Tax Deduction ((Total Price - GST Paid) * Business Use %)',
   'Tax Classification',
   'Receipt / Invoice File Reference',
+  'Australian Financial Year (1 Jul - 30 Jun)',
+  'Net Purchase Price ex GST (Total Price - GST Paid)',
+  'Last Service / Calibration (DD/MM/YYYY)',
+  'Next Service / Calibration Due (DD/MM/YYYY)',
+  'Effective Life (years) - for your accountant to complete',
+  'Depreciation Method - for your accountant to complete',
 ];
+
+/** `2026-03-14` is in the 2025-26 Australian financial year; `2026-07-01` starts 2026-27. Non-dates pass through. */
+export function financialYear(iso: string): string {
+  const match = /^(\d{4})-(\d{2})-\d{2}$/.exec(iso);
+  if (!match) return iso;
+  const year = Number(match[1]);
+  const start = Number(match[2]) >= 7 ? year : year - 1;
+  return `${start}-${String((start + 1) % 100).padStart(2, '0')}`;
+}
 
 /** A receipt file on record, with its name and the SHA-256 of its bytes (null when the file cannot be read). */
 export interface ScheduleReceipt {
@@ -42,6 +57,8 @@ export interface ScheduleReceipt {
 export interface ScheduleItem {
   asset: Asset;
   receipts: readonly ScheduleReceipt[];
+  /** ISO date of the latest completed service or calibration, when the item has any. */
+  lastServiceDate?: string;
 }
 
 /** Every figure for one row, in whole cents, so nothing drifts through floating point. */
@@ -54,9 +71,13 @@ export interface ScheduleFigures {
   classification: string;
 }
 
-export function scheduleFigures(asset: Pick<Asset, 'purchasePrice' | 'originalPrice' | 'workUsePct'>): ScheduleFigures {
+export function scheduleFigures(
+  asset: Pick<Asset, 'purchasePrice' | 'originalPrice' | 'workUsePct' | 'gstPaid'>
+): ScheduleFigures {
   const grossCents = Math.round((asset.originalPrice ?? asset.purchasePrice) * 100);
-  const gstCents = Math.round(grossCents / 11);
+  const estimated = Math.round(grossCents / 11);
+  const recorded = asset.gstPaid === undefined ? null : Math.round(asset.gstPaid * 100);
+  const gstCents = Math.min(grossCents, Math.max(0, recorded ?? estimated));
   const usePct = workUseOf(asset);
   const netCents = grossCents - gstCents;
   return {
@@ -111,7 +132,7 @@ export function buildAccountantScheduleCsv(items: readonly ScheduleItem[]): stri
   const sorted = [...items].sort(
     (a, b) => a.asset.purchaseDate.localeCompare(b.asset.purchaseDate) || a.asset.name.localeCompare(b.asset.name)
   );
-  const rows: CsvCell[][] = sorted.map(({ asset, receipts }) => {
+  const rows: CsvCell[][] = sorted.map(({ asset, receipts, lastServiceDate }) => {
     const figures = scheduleFigures(asset);
     return [
       ddmmyyyy(asset.purchaseDate),
@@ -126,6 +147,12 @@ export function buildAccountantScheduleCsv(items: readonly ScheduleItem[]): stri
       money(figures.basisCents),
       figures.classification,
       receiptReference(receipts),
+      financialYear(asset.purchaseDate),
+      money(figures.grossCents - figures.gstCents),
+      lastServiceDate ? ddmmyyyy(lastServiceDate) : '',
+      asset.nextServiceDate ? ddmmyyyy(asset.nextServiceDate) : '',
+      '',
+      '',
     ];
   });
   const totals = scheduleTotals(sorted);

@@ -2,7 +2,7 @@ import { Alert, Linking } from 'react-native';
 
 import { captureImage, type CaptureOptions, type CaptureSource, type CapturedImage } from './capture';
 
-function chooseSource(title: string): Promise<CaptureSource | null> {
+export function chooseCaptureSource(title: string): Promise<CaptureSource | null> {
   return new Promise((resolve) => {
     Alert.alert(
       title,
@@ -34,7 +34,7 @@ function explainCameraDenied(canAskAgain: boolean) {
  * Resolves with the image, or null when the user cancelled or something went wrong.
  */
 export async function acquireImage(title: string, options?: CaptureOptions): Promise<CapturedImage | null> {
-  const source = await chooseSource(title);
+  const source = await chooseCaptureSource(title);
   if (source === null) return null;
   return captureWithFeedback(source, options);
 }

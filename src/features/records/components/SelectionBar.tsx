@@ -1,5 +1,4 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '@/components/primary-button';
 import { LABEL_FONT, Spacing, useTheme } from '@/core/theme';
@@ -13,17 +12,15 @@ interface SelectionBarProps {
   onCreate: () => void;
 }
 
-/** Pinned to the bottom while picking: the count, two quick picks, and the button that opens the export sheet. */
+/**
+ * Sits in the list column, directly above the tab bar. The tab bar already keeps the home-indicator inset,
+ * so this bar does not add it again.
+ */
 export function SelectionBar({ selectedCount, receiptCount, onSelectWithReceipts, onClear, onCreate }: SelectionBarProps) {
   const colors = useTheme();
-  const insets = useSafeAreaInsets();
 
   return (
-    <View
-      style={[
-        styles.bar,
-        { backgroundColor: colors.background, borderTopColor: colors.border, paddingBottom: Math.max(insets.bottom, Spacing.three) },
-      ]}>
+    <View style={[styles.bar, { backgroundColor: colors.background, borderTopColor: colors.border }]}>
       <View style={styles.actions}>
         <Text style={[styles.count, { color: colors.text }]}>{selectedCount} selected</Text>
         <View style={styles.links}>
@@ -42,12 +39,9 @@ export function SelectionBar({ selectedCount, receiptCount, onSelectWithReceipts
 
 const styles = StyleSheet.create({
   bar: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    gap: Spacing.three,
-    paddingTop: Spacing.three,
+    gap: Spacing.two,
+    paddingTop: Spacing.two,
+    paddingBottom: Spacing.two,
     paddingHorizontal: Spacing.three,
     borderTopWidth: StyleSheet.hairlineWidth,
   },

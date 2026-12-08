@@ -21,6 +21,8 @@ import { MIGRATION_V20 } from './v20';
 import { MIGRATION_V21 } from './v21';
 import { MIGRATION_V22 } from './v22';
 import { MIGRATION_V23 } from './v23';
+import { MIGRATION_V24 } from './v24';
+import { MIGRATION_V25 } from './v25';
 
 /**
  * Ordered migrations. Index 0 upgrades user_version 0 -> 1, and so on.
@@ -50,6 +52,8 @@ export const MIGRATIONS: readonly string[] = [
   MIGRATION_V21,
   MIGRATION_V22,
   MIGRATION_V23,
+  MIGRATION_V24,
+  MIGRATION_V25,
 ];
 
 export const DATABASE_VERSION = MIGRATIONS.length;

@@ -1,4 +1,3 @@
-import { SymbolView } from 'expo-symbols';
 import { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -14,7 +13,7 @@ interface SelectableAssetRowProps {
   onToggle: (asset: Asset) => void;
 }
 
-/** The register row while picking items: a square tick on the left, the usual card, and whether a receipt is on file. */
+/** A work row. Tap or long-press picks it. A selected row takes a short accent rule and a quiet fill, with no checkbox column. */
 function SelectableAssetRowComponent({ asset, isSelected, hasReceipt, onToggle }: SelectableAssetRowProps) {
   const colors = useTheme();
 
@@ -24,14 +23,10 @@ function SelectableAssetRowComponent({ asset, isSelected, hasReceipt, onToggle }
   };
 
   return (
-    <View style={styles.row} accessibilityState={{ selected: isSelected }}>
-      <View
-        pointerEvents="none"
-        style={[styles.box, { borderColor: isSelected ? colors.accent : colors.text, backgroundColor: isSelected ? colors.accent : 'transparent' }]}>
-        {isSelected ? <SymbolView name={{ ios: 'checkmark', android: 'check' }} tintColor={colors.onBrand} size={12} /> : null}
-      </View>
+    <View style={[styles.row, isSelected ? { backgroundColor: colors.backgroundSelected } : null]}>
+      <View style={[styles.mark, { backgroundColor: isSelected ? colors.accent : 'transparent' }]} />
       <View style={styles.card}>
-        <AssetCard asset={asset} onPress={toggle} />
+        <AssetCard asset={asset} selected={isSelected} onPress={toggle} onLongPress={toggle} />
         <Text style={[styles.receipt, { color: colors.textMuted }]}>{hasReceipt ? 'Receipt on file' : 'No receipt on file'}</Text>
       </View>
     </View>
@@ -41,16 +36,15 @@ function SelectableAssetRowComponent({ asset, isSelected, hasReceipt, onToggle }
 export const SelectableAssetRow = memo(SelectableAssetRowComponent);
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'flex-start', paddingLeft: Spacing.three },
-  box: { width: 20, height: 20, borderWidth: 1, marginTop: 28, alignItems: 'center', justifyContent: 'center' },
-  card: { flex: 1 },
+  row: { flexDirection: 'row' },
+  mark: { width: 3 },
+  card: { flex: 1, paddingHorizontal: Spacing.three },
   receipt: {
     fontFamily: LABEL_FONT,
     fontSize: 10,
     letterSpacing: 1.4,
     textTransform: 'uppercase',
-    paddingHorizontal: 0,
-    paddingBottom: 14,
-    marginTop: -6,
+    paddingBottom: Spacing.two,
+    marginTop: -2,
   },
 });

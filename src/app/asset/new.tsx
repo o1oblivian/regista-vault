@@ -20,10 +20,18 @@ type NewAssetParams = AddDraft & {
   warrantyCardUri?: string;
   /** Registry type id, when a type of item was chosen on the Add screen. */
   type?: string;
+  /** The raw barcode, QR or label text. The form looks it up after opening. */
+  scanSource?: string | string[];
 };
 
+function firstParam(value: string | string[] | undefined): string | undefined {
+  const raw = Array.isArray(value) ? value[0] : value;
+  const text = raw?.trim() ?? '';
+  return text === '' ? undefined : text;
+}
+
 /** Starts the form blank, from a registry type, or from a product chosen on the Add screen. */
-function buildInitialValues({ serialNumber, receiptUri, warrantyCardUri, type, ...draft }: NewAssetParams): AssetFormValues {
+function buildInitialValues({ serialNumber, receiptUri, warrantyCardUri, type, scanSource: _scanSource, ...draft }: NewAssetParams): AssetFormValues {
   const base = emptyFormValues();
   const registered = findType(type);
   const start = applyDraft(registered ? applyRegistryType(base, registered) : base, draft);
@@ -68,7 +76,12 @@ function NewAssetScreen() {
           headerLeft: () => <HeaderTextButton label="Cancel" onPress={router.back} />,
         }}
       />
-      <AssetWizard initialValues={initialValues} submitLabel="Save to Regista" onSubmit={handleSubmit} />
+      <AssetWizard
+        initialValues={initialValues}
+        scanSource={firstParam(params.scanSource)}
+        submitLabel="Save to Regista"
+        onSubmit={handleSubmit}
+      />
     </ThemedView>
   );
 }

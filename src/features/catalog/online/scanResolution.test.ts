@@ -46,7 +46,7 @@ describe('resolveScan', () => {
     assert.equal(params.serialNumber, 'FT-1');
     assert.equal(params.notes, '1. Fit the rail\n2. Set the depth');
     assert.equal(params.warrantyMonths, undefined);
-    assert.equal(params.name, undefined);
+    assert.equal(params.name, 'TS 55');
     const values = applyResolvedScan(emptyFormValues(), scan);
     assert.equal(values.maintenanceIntervalDays, '');
     assert.equal(values.modelNumber, 'TS 55');
@@ -264,6 +264,87 @@ describe('resolveScan', () => {
       scan.specs.map((row) => row.key),
       ['Source']
     );
+  });
+
+  it('treats a model code as a model, then fills the product a search actually matches', async () => {
+    let asked = '';
+    const scan = await resolveScan('DB351SDANZ', {
+      lookupBarcode: async () => null,
+      fetchPage: async () => null,
+      lookupCatalog: async () => null,
+      searchProducts: async (query) => {
+        asked = query;
+        return [
+          { id: '1', title: 'USB cable', brand: 'Generic', model: 'USB2', categoryPath: 'Electronics' },
+          {
+            id: '2',
+            title: 'Ninja BlastBoss Personal Blender',
+            brand: 'Ninja',
+            model: 'DB351',
+            categoryPath: 'Kitchen > Blenders',
+            imageUrl: 'https://images.example.com/blast.jpg',
+          },
+        ];
+      },
+    });
+    assert.equal(asked, 'DB351SDANZ');
+    assert.equal(scan.name, 'Ninja BlastBoss Personal Blender');
+    assert.equal(scan.brand, 'Ninja');
+    assert.equal(scan.modelNumber, 'DB351SDANZ');
+    assert.equal(scan.serialNumber, undefined);
+    assert.equal(scan.category, 'appliances');
+    assert.equal(scan.photo, 'https://images.example.com/blast.jpg');
+    assert.equal(scan.warrantyMonths, 12);
+    assert.equal(JSON.stringify(scan).includes('USB cable'), false);
+  });
+
+  it('reads a registration URL, a price, and a rating plate without using the URL as the name', async () => {
+    const scan = await resolveScan(
+      'https://www.registryourninja.com/?m=DB351SDANZ&s=R13X3099F3A4\nPrice: $199\n220-240V~ 50-60Hz 90W',
+      {
+        lookupBarcode: async () => null,
+        fetchPage: async () => null,
+        lookupCatalog: async () => null,
+      }
+    );
+    assert.equal(scan.brand, 'Ninja');
+    assert.equal(scan.modelNumber, 'DB351SDANZ');
+    assert.equal(scan.serialNumber, 'R13X3099F3A4');
+    assert.equal(scan.category, 'appliances');
+    assert.equal(scan.price, '199');
+    assert.equal(scan.name, 'Ninja DB351SDANZ');
+    assert.equal(scan.photo, undefined);
+    assert.equal(scan.specs.some((row) => row.key === 'Power' && row.value.includes('90W')), true);
+    assert.equal(scan.name?.includes('http'), false);
+  });
+
+  it('keeps a typed name and price, replaces a model-code name, and drops a stale lookup photo', () => {
+    const scan = {
+      name: 'Ninja BlastBoss',
+      brand: 'Ninja',
+      modelNumber: 'DB351SDANZ',
+      category: 'appliances' as const,
+      price: '249',
+      photo: 'https://images.example.com/new.jpg',
+      specs: [],
+    };
+    const typed = applyResolvedScan(
+      { ...emptyFormValues(), name: 'My blender', purchasePrice: '180', photoUri: 'file:///mine.jpg', category: '', location: '' },
+      scan
+    );
+    assert.equal(typed.name, 'My blender');
+    assert.equal(typed.purchasePrice, '180');
+    assert.equal(typed.photoUri, 'file:///mine.jpg');
+    assert.equal(typed.brand, 'Ninja');
+
+    const seeded = applyResolvedScan(
+      { ...emptyFormValues(), name: 'DB351SDANZ', photoUri: 'https://images.example.com/old.jpg', category: '', location: '' },
+      { ...scan, photo: undefined }
+    );
+    assert.equal(seeded.name, 'Ninja BlastBoss');
+    assert.equal(seeded.purchasePrice, '249');
+    assert.equal(seeded.photoUri, '');
+    assert.equal(seeded.category, 'appliances');
   });
 });
 

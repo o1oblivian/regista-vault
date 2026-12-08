@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { LABEL_FONT, Spacing, useTheme } from '@/core/theme';
-import { useAssetDocuments, useAssetMaintenance } from '@/db/hooks';
+import { useAssetDocuments, useAssetMaintenance, useAssetPhotos } from '@/db/hooks';
 import { recordIssuedDossier } from '@/db/repositories/dossiers';
 import { haptics } from '@/lib/haptics';
 import { shareAssetDossier } from '@/services/dossierService';
@@ -19,21 +19,27 @@ export function DossierRow({ asset }: { asset: Asset }) {
   const colors = useTheme();
   const { data: maintenance } = useAssetMaintenance(asset.id);
   const { data: documents } = useAssetDocuments(asset.id);
+  const { data: photos } = useAssetPhotos(asset.id);
   const [isBuilding, setIsBuilding] = useState(false);
-  const isReady = maintenance !== undefined && documents !== undefined;
+  const isReady = maintenance !== undefined && documents !== undefined && photos !== undefined;
 
   const exportDossier = async () => {
-    if (!maintenance || !documents || isBuilding) return;
+    if (!maintenance || !documents || !photos || isBuilding) return;
     setIsBuilding(true);
     try {
-      await shareAssetDossier(asset, maintenance, documents, (result) =>
-        recordIssuedDossier(db, {
-          id: result.dossierId,
-          assetId: asset.id,
-          assetName: asset.name,
-          verificationHash: result.verificationHash,
-          issuedAt: result.issuedAt,
-        })
+      await shareAssetDossier(
+        asset,
+        maintenance,
+        documents,
+        (result) =>
+          recordIssuedDossier(db, {
+            id: result.dossierId,
+            assetId: asset.id,
+            assetName: asset.name,
+            verificationHash: result.verificationHash,
+            issuedAt: result.issuedAt,
+          }),
+        photos.map((photo) => photo.uri)
       );
       haptics.success();
     } catch (error) {

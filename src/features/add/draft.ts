@@ -1,5 +1,6 @@
 import { modelDisplayName, type ModelSpec } from '@/data/modelCatalog';
 import { addMonthsIso, isValidIsoDate } from '@/lib/dates';
+import { parseMoneyInput } from '@/lib/money';
 import { inferSpec } from '../catalog/logic/specHeuristics';
 import { findKnownWarranty } from '../catalog/online/knownWarranties';
 import { ASSET_CATEGORIES, type AssetCategory } from '@/types/asset';
@@ -27,6 +28,10 @@ export type AddDraft = {
   nextService?: string;
   /** `YYYY-MM-DD` from a scanned code. */
   purchaseDate?: string;
+  /** The amount paid, read off a receipt. The form still shows it for the owner to confirm or change. */
+  price?: string;
+  /** The seller, read off a receipt. */
+  store?: string;
   /** Free text from a scanned code, kept with the service notes for review. */
   notes?: string;
   /** The page the code pointed at. Stored as a Source spec so it can be checked before saving. */
@@ -136,6 +141,8 @@ export function applyDraft(base: AssetFormValues, draft: AddDraft): AssetFormVal
     category,
     photoUri: draft.photo ?? base.photoUri,
     purchaseDate,
+    purchasePrice: draft.price && parseMoneyInput(draft.price) !== null ? draft.price : base.purchasePrice,
+    store: draft.store?.trim() ? draft.store.trim() : base.store,
     location: base.location === '' ? usualPlace(category) : base.location,
     warrantyEndDate,
     maintenanceIntervalDays: serviceDays ? String(serviceDays) : base.maintenanceIntervalDays,

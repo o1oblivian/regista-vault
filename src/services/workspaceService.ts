@@ -94,22 +94,37 @@ export function activeWorkspaceId(db: SQLiteDatabase): Promise<string | null> {
  * skipped, and a document or service record is only assigned along with its item. Safe to run again.
  * Assigning a row bumps its `updated_at` (a trigger does that), which is what makes the next sync upload it.
  */
-export async function assignWorkspace(db: SQLiteDatabase, workspaceId: string): Promise<void> {
+export async function assignWorkspace(db: SQLiteDatabase, workspaceId: string, ownerId?: string): Promise<void> {
+  // With an account, unowned rows are only picked up by the account that already owns this phone's unowned rows.
+  // Another account signing in must not be handed them. Callers that omit the account keep the original behaviour.
+  const ownRows = ownerId
+    ? `AND (
+         owner_id = ?
+         OR (
+           owner_id IS NULL AND (
+             (SELECT value FROM app_meta WHERE key = 'account.null_owner') IS NULL
+             OR (SELECT value FROM app_meta WHERE key = 'account.null_owner') = ?
+           )
+         )
+       )`
+    : '';
   await dbTransaction(db, async () => {
     await setMeta(db, ACTIVE_KEY, workspaceId);
     await dbRun(
       db,
       `UPDATE assets SET workspace_id = ?
-       WHERE workspace_id IS NULL AND id NOT LIKE 'demo-%' AND id NOT LIKE 'seed-%'`,
-      [workspaceId]
+       WHERE workspace_id IS NULL AND id NOT LIKE 'demo-%' AND id NOT LIKE 'seed-%'
+       ${ownRows}`,
+      ownerId ? [workspaceId, ownerId, ownerId] : [workspaceId]
     );
     await dbRun(
       db,
       `UPDATE documents SET workspace_id = CASE
          WHEN asset_id IS NULL THEN ? ELSE (SELECT a.workspace_id FROM assets a WHERE a.id = documents.asset_id) END
        WHERE workspace_id IS NULL
-         AND (asset_id IS NULL OR (SELECT a.workspace_id FROM assets a WHERE a.id = documents.asset_id) IS NOT NULL)`,
-      [workspaceId]
+         AND (asset_id IS NULL OR (SELECT a.workspace_id FROM assets a WHERE a.id = documents.asset_id) IS NOT NULL)
+         ${ownRows}`,
+      ownerId ? [workspaceId, ownerId, ownerId] : [workspaceId]
     );
     await dbRun(
       db,
@@ -136,7 +151,7 @@ export async function forgetWorkspace(db: SQLiteDatabase, userId: string): Promi
  */
 export async function adoptWorkspace(db: SQLiteDatabase, userId: string, workspaceId: string): Promise<void> {
   await setMeta(db, accountKey(userId), workspaceId);
-  await assignWorkspace(db, workspaceId);
+  await assignWorkspace(db, workspaceId, userId);
 }
 
 /**
@@ -160,7 +175,7 @@ export async function ensureWorkspace(
     await setMeta(db, planKey(workspaceId), planSignature(plan));
   }
   await setMeta(db, accountKey(user.id), workspaceId);
-  await assignWorkspace(db, workspaceId);
+  await assignWorkspace(db, workspaceId, user.id);
   return workspaceId;
 }
 

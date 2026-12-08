@@ -36,6 +36,10 @@ export interface AssetFormValues {
   gstPaid: string;
   /** Whether that tax is inside the price, on top, or not shown. Empty until the owner says. */
   priceTax: PriceTaxMode | '';
+  /** What it would cost to replace today, as typed, in the same currency as the price. Optional. */
+  replacementValue: string;
+  /** What it is worth today (actual cash value), as typed. Optional. */
+  actualCashValue: string;
   purchaseDate: string;
   warrantyEndDate: string;
   warrantyProvider: string;
@@ -68,7 +72,7 @@ export function emptyFormValues(): AssetFormValues {
     name: '',
     brand: '',
     modelNumber: '',
-    category: 'tech',
+    category: '',
     itemType: '',
     recordClass: '',
     workUsePct: '100',
@@ -77,6 +81,8 @@ export function emptyFormValues(): AssetFormValues {
     currency: getActiveCurrency(),
     gstPaid: '',
     priceTax: '',
+    replacementValue: '',
+    actualCashValue: '',
     purchaseDate,
     warrantyEndDate: addMonthsIso(purchaseDate, DEFAULT_WARRANTY_MONTHS),
     warrantyProvider: '',
@@ -109,6 +115,8 @@ export function valuesFromAsset(asset: Asset): AssetFormValues {
     currency: asset.originalCurrency ?? asset.currency,
     gstPaid: asset.gstPaid === undefined ? '' : String(asset.gstPaid),
     priceTax: asset.priceTax ?? '',
+    replacementValue: asset.replacementValue === undefined ? '' : String(asset.replacementValue),
+    actualCashValue: asset.actualCashValue === undefined ? '' : String(asset.actualCashValue),
     purchaseDate: asset.purchaseDate,
     warrantyEndDate: asset.warrantyEndDate,
     warrantyProvider: asset.warrantyProvider ?? '',
@@ -128,6 +136,11 @@ function blankToUndefined(text: string): string | undefined {
   return trimmed === '' ? undefined : trimmed;
 }
 
+/** An optional money field: blank is "not entered", anything else was already checked by `formErrors`. */
+function optionalAmount(text: string): number | undefined {
+  return text.trim() === '' ? undefined : (parseMoneyInput(text) ?? undefined);
+}
+
 export function formErrors(values: AssetFormValues): FormErrors {
   const errors: FormErrors = {};
   if (values.name.trim() === '') errors.name = 'Enter a name.';
@@ -135,6 +148,13 @@ export function formErrors(values: AssetFormValues): FormErrors {
   if (values.location.trim() === '') errors.location = 'Choose where it is kept.';
   if (parseMoneyInput(values.purchasePrice) === null) errors.purchasePrice = 'Enter the price you paid.';
   if (values.gstPaid.trim() !== '' && parseMoneyInput(values.gstPaid) === null) errors.gstPaid = 'Enter the GST amount as printed on the receipt.';
+
+  if (values.replacementValue.trim() !== '' && parseMoneyInput(values.replacementValue) === null) {
+    errors.replacementValue = 'Enter the replacement cost as a number.';
+  }
+  if (values.actualCashValue.trim() !== '' && parseMoneyInput(values.actualCashValue) === null) {
+    errors.actualCashValue = 'Enter the current value as a number.';
+  }
 
   if (!isValidIsoDate(values.purchaseDate)) errors.purchaseDate = 'Pick the purchase date.';
   if (!isValidIsoDate(values.warrantyEndDate)) {
@@ -189,6 +209,8 @@ export function toAssetInput(values: AssetFormValues): FormResult {
           ? undefined
           : (parseMoneyInput(values.gstPaid) ?? undefined),
       currency: values.currency,
+      replacementValue: optionalAmount(values.replacementValue),
+      actualCashValue: optionalAmount(values.actualCashValue),
       purchaseDate: values.purchaseDate,
       warrantyEndDate: values.warrantyEndDate,
       warrantyProvider: blankToUndefined(values.warrantyProvider),

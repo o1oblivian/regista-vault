@@ -14,7 +14,7 @@ export const DEFAULT_LOCATIONS: Readonly<Record<AssetCategory, string>> = {
   mobility: 'Garage',
   fitness: 'Home',
   gaming: 'Living room',
-  outdoor: 'Garage',
+  outdoor: 'Outdoor',
   instruments: 'Home',
   eyewear: 'Home',
   furniture: 'Living room',

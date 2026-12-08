@@ -112,6 +112,7 @@ export async function collectLocalChanges(db: SQLiteDatabase, workspaceId: strin
     const rows = await dbAll<Row>(db, `SELECT * FROM ${table} WHERE workspace_id = ? AND updated_at > ?`, [workspaceId, since]);
     for (const row of rows) {
       for (const column of DEVICE_COLUMNS[table]) delete row[column];
+      delete row.owner_id;
       (Number(row.created_at) > since ? changes[table].created : changes[table].updated).push(row);
     }
     const gone = await dbAll<{ record_id: string }>(

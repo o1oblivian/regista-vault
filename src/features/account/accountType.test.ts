@@ -41,7 +41,7 @@ describe('ledger for a plan', () => {
     assert.equal(categoryAllowed('personal', 'vehicles', ''), false);
     assert.equal(categoryAllowed('personal', 'vehicles', 'vehicles'), true);
     assert.equal(categoryAllowed('personal', 'watches', ''), true);
-    assert.equal(recordChoices('personal', '').some((choice) => choice.value === 'work'), false);
+    assert.equal(recordChoices('personal', '').some((choice) => choice.value === 'work'), true);
     assert.equal(recordChoices('business', '').some((choice) => choice.value === 'personal'), false);
   });
 });

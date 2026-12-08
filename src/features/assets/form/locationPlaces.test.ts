@@ -5,8 +5,15 @@ import { locationInfo, locationOptions, placesFor, selectedPlace, taxName } from
 
 describe('where it is kept', () => {
   it('offers household places to a personal account and workplace places to a business', () => {
-    assert.deepEqual(placesFor('personal'), ['Home', 'Kitchen', 'Living room', 'Bedroom', 'Garage', 'Safe']);
-    assert.deepEqual(placesFor('business'), ['Office', 'Workshop', 'Warehouse', 'Shop', 'Site', 'Vehicle']);
+    assert.deepEqual(placesFor('personal'), [
+      'Home', 'Kitchen', 'Living room', 'Bedroom', 'Home office', 'Garage', 'Workshop', 'Outdoor', 'Vehicle', 'Storage', 'Safe',
+    ]);
+    assert.deepEqual(placesFor('business'), [
+      'Office', 'Home office', 'Workshop', 'Warehouse', 'Shop', 'Site', 'Vehicle', 'Outdoor', 'Storage',
+    ]);
+    assert.equal(locationOptions('personal', '').find((option) => option.value === 'Workshop')?.label, 'Workshop / shed');
+    assert.equal(locationOptions('personal', '').find((option) => option.value === 'Vehicle')?.label, 'Vehicle / van');
+    assert.equal(locationOptions('personal', '').find((option) => option.value === 'Storage')?.label, 'Storage / attic / laundry');
     assert.deepEqual(placesFor('dual'), placesFor('personal'));
   });
 

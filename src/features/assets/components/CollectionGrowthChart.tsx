@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import { PanResponder, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import Animated, { Easing, ReduceMotion, useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 
 import { Typography, Spacing, useTheme } from '@/core/theme';
 import { useActiveCurrency } from '@/db/hooks';
-import { polylineLength, type ChartPoint } from '@/lib/chartPath';
+import { buildAreaPath, polylineLength, type ChartPoint } from '@/lib/chartPath';
 import { daysBetweenIso, formatShortDate } from '@/lib/dates';
 import { formatCompactMoney, formatMoney } from '@/lib/money';
 
@@ -14,27 +14,49 @@ import type { GrowthPoint } from '../types';
 const CHART_HEIGHT = 132;
 const PAD_TOP = 12;
 const PAD_BOTTOM = 8;
-const PAD_RIGHT = 4;
-const PAD_LEFT = 44;
-const DOT_RADIUS = 2.5;
+const PAD_RIGHT = 12;
+const PAD_LEFT = 28;
+const DOT_RADIUS = 3.5;
+const HALO_RADIUS = 8;
+const STROKE_WIDTH = 2;
 const DRAW_MS = 800;
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+
+/** The series last drawn. A rebuilt chart for the same points shows the finished line instead of drawing again. */
+let drawnSeriesKey = '';
+
+function growthSeriesKey(points: readonly GrowthPoint[]): string {
+  let key = '';
+  for (const point of points) key += `${point.date}:${point.total}|`;
+  return key;
+}
+
+function sameGrowth(prev: readonly GrowthPoint[], next: readonly GrowthPoint[]): boolean {
+  if (prev === next) return true;
+  if (prev.length !== next.length) return false;
+  for (let index = 0; index < prev.length; index += 1) {
+    if (prev[index].date !== next[index].date || prev[index].total !== next[index].total) return false;
+  }
+  return true;
+}
 
 interface CollectionGrowthChartProps {
   points: readonly GrowthPoint[];
 }
 
 /**
- * Cumulative cost by purchase date, as a step line: the total only changes on the day something is bought.
- * A hairline step, three quiet gridlines, and a scrub that reads the date and the total.
- * The line draws from left to right once. Reduce Motion shows it complete.
+ * Cumulative cost by purchase date, as a step line in the accent colour. The total only changes on a purchase day.
+ * A quiet fill sits under the steps. The axis keeps the dates and the zero line; the headline already shows the total.
+ * The dot at the end marks today. The line draws once. Reduce Motion shows it complete.
  * Needs two distinct dates, so a brand-new collection shows nothing rather than a lone dot.
  */
-export function CollectionGrowthChart({ points }: CollectionGrowthChartProps) {
+function CollectionGrowthChartComponent({ points }: CollectionGrowthChartProps) {
   const colors = useTheme();
   const currency = useActiveCurrency();
+  const seriesKey = useMemo(() => growthSeriesKey(points), [points]);
+  const skipDraw = useRef(drawnSeriesKey !== '' && drawnSeriesKey === seriesKey);
   const [width, setWidth] = useState(0);
   const [scrubIndex, setScrubIndex] = useState<number | null>(null);
 
@@ -61,13 +83,18 @@ export function CollectionGrowthChart({ points }: CollectionGrowthChartProps) {
       steps.push({ x: chartPoints[i].x, y: chartPoints[i - 1].y }, chartPoints[i]);
     }
     const line = steps.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+    const baseline = yFor(0);
 
     return {
       chartPoints,
       line,
+      area: buildAreaPath(line, steps, baseline),
       end: chartPoints[chartPoints.length - 1],
       dashLength: Math.ceil(polylineLength(steps)) + 2,
-      grid: [0, 0.5, 1].map((level) => ({ y: yFor(maxTotal * level), label: formatCompactMoney(maxTotal * level, currency) })),
+      grid: [0, 0.5, 1].map((level) => ({
+        y: yFor(maxTotal * level),
+        label: level === 0 ? formatCompactMoney(0, currency) : null,
+      })),
     };
   }, [points, width, currency]);
 
@@ -90,14 +117,24 @@ export function CollectionGrowthChart({ points }: CollectionGrowthChartProps) {
   }, [geometry]);
 
   const dashLength = geometry?.dashLength ?? 0;
-  const progress = useSharedValue(0);
+  const progress = useSharedValue(skipDraw.current ? 1 : 0);
   useEffect(() => {
     if (dashLength === 0) return;
+    // Same series as the chart already on screen: keep the finished line. A new series still draws once.
+    if (skipDraw.current && seriesKey === drawnSeriesKey) {
+      progress.set(1);
+      return;
+    }
+    skipDraw.current = false;
+    drawnSeriesKey = seriesKey;
     progress.set(0);
     progress.set(withTiming(1, { duration: DRAW_MS, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.System }));
-  }, [dashLength, progress]);
+  }, [dashLength, seriesKey, progress]);
   const lineProps = useAnimatedProps(() => ({
     strokeDashoffset: dashLength * (1 - progress.get()),
+  }));
+  const fillProps = useAnimatedProps(() => ({
+    fillOpacity: 0.16 * progress.get(),
   }));
   const dotProps = useAnimatedProps(() => ({
     opacity: progress.get() > 0.98 ? 1 : 0,
@@ -114,7 +151,7 @@ export function CollectionGrowthChart({ points }: CollectionGrowthChartProps) {
 
   const active = scrubIndex !== null ? points[scrubIndex] : null;
   const activePoint = scrubIndex !== null && geometry ? geometry.chartPoints[scrubIndex] : null;
-  const stroke = colors.text;
+  const stroke = colors.accent;
 
   return (
     <View accessible accessibilityLabel={summary} style={styles.container}>
@@ -124,21 +161,23 @@ export function CollectionGrowthChart({ points }: CollectionGrowthChartProps) {
             <Svg width={width} height={CHART_HEIGHT} pointerEvents="none">
               {geometry.grid.map((gridLine) => (
                 <Line
-                  key={gridLine.label + gridLine.y}
+                  key={gridLine.y}
                   x1={PAD_LEFT}
                   x2={width}
                   y1={gridLine.y}
                   y2={gridLine.y}
                   stroke={colors.textMuted}
-                  strokeOpacity={0.28}
+                  strokeOpacity={0.22}
                   strokeWidth={StyleSheet.hairlineWidth}
                 />
               ))}
+              <AnimatedPath d={geometry.area} fill={stroke} animatedProps={fillProps} />
               <AnimatedPath
                 d={geometry.line}
                 stroke={stroke}
-                strokeOpacity={0.92}
-                strokeWidth={1.25}
+                strokeWidth={STROKE_WIDTH}
+                strokeLinejoin="round"
+                strokeLinecap="round"
                 fill="none"
                 strokeDasharray={`${dashLength} ${dashLength}`}
                 animatedProps={lineProps}
@@ -147,19 +186,21 @@ export function CollectionGrowthChart({ points }: CollectionGrowthChartProps) {
                 <Line x1={activePoint.x} x2={activePoint.x} y1={0} y2={CHART_HEIGHT} stroke={stroke} strokeOpacity={0.35} strokeWidth={StyleSheet.hairlineWidth} />
               ) : null}
               {activePoint ? (
-                <Circle cx={activePoint.x} cy={activePoint.y} r={DOT_RADIUS} fill={stroke} />
+                <EndMark cx={activePoint.x} cy={activePoint.y} color={stroke} />
               ) : (
-                <AnimatedCircle cx={geometry.end.x} cy={geometry.end.y} r={DOT_RADIUS} fill={stroke} animatedProps={dotProps} />
+                <EndMark cx={geometry.end.x} cy={geometry.end.y} color={stroke} animatedProps={dotProps} />
               )}
             </Svg>
-            {geometry.grid.map((gridLine) => (
-              <Text
-                key={`l${gridLine.label}${gridLine.y}`}
-                pointerEvents="none"
-                style={[styles.gridLabel, { top: Math.max(gridLine.y - 13, 0), color: colors.textMuted }]}>
-                {gridLine.label}
-              </Text>
-            ))}
+            {geometry.grid.map((gridLine) =>
+              gridLine.label ? (
+                <Text
+                  key={`l${gridLine.label}${gridLine.y}`}
+                  pointerEvents="none"
+                  style={[styles.gridLabel, { top: Math.max(gridLine.y - 13, 0), color: colors.textMuted }]}>
+                  {gridLine.label}
+                </Text>
+              ) : null
+            )}
           </>
         ) : null}
       </View>
@@ -177,6 +218,35 @@ export function CollectionGrowthChart({ points }: CollectionGrowthChartProps) {
         )}
       </View>
     </View>
+  );
+}
+
+export const CollectionGrowthChart = memo(CollectionGrowthChartComponent, (prev, next) => sameGrowth(prev.points, next.points));
+
+function EndMark({
+  cx,
+  cy,
+  color,
+  animatedProps,
+}: {
+  cx: number;
+  cy: number;
+  color: string;
+  animatedProps?: ComponentProps<typeof AnimatedCircle>['animatedProps'];
+}) {
+  if (animatedProps) {
+    return (
+      <>
+        <AnimatedCircle cx={cx} cy={cy} r={HALO_RADIUS} fill={color} fillOpacity={0.28} animatedProps={animatedProps} />
+        <AnimatedCircle cx={cx} cy={cy} r={DOT_RADIUS} fill={color} animatedProps={animatedProps} />
+      </>
+    );
+  }
+  return (
+    <>
+      <Circle cx={cx} cy={cy} r={HALO_RADIUS} fill={color} fillOpacity={0.28} />
+      <Circle cx={cx} cy={cy} r={DOT_RADIUS} fill={color} />
+    </>
   );
 }
 

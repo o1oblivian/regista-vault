@@ -9,10 +9,11 @@ export type ThemePreference = 'system' | 'light' | 'dark';
 
 export const THEME_PREFERENCES: readonly ThemePreference[] = ['system', 'light', 'dark'];
 
-/** The app is designed light-first; dark and "follow the phone" are opt-in from Settings. */
-const DEFAULT_THEME_PREFERENCE: ThemePreference = 'light';
+/** Dark is the app's own look. Light and "follow the phone" stay available in Settings. */
+const DEFAULT_THEME_PREFERENCE: ThemePreference = 'dark';
 
-const STORAGE_KEY = 'gearos.theme-preference';
+// v2 drops the old light default so a phone that never picked a theme opens in dark.
+const STORAGE_KEY = 'gearos.theme-preference.v2';
 const ACCENT_KEY = 'gearos.accent';
 
 export interface ThemeContextValue {

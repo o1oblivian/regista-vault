@@ -49,6 +49,8 @@ export function rowToAsset(row: AssetRow): Asset {
     currency: home,
     originalPrice: paid,
     originalCurrency: row.currency,
+    ...(row.replacement_value_cents == null ? {} : { replacementValue: fromCents(row.replacement_value_cents) }),
+    ...(row.acv_cents == null ? {} : { actualCashValue: fromCents(row.acv_cents) }),
     purchaseDate: row.purchase_date,
     warrantyEndDate: row.warranty_end_date,
     warrantyProvider: orUndefined(row.warranty_provider),

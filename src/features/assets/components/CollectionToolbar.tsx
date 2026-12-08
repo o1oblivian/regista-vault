@@ -20,6 +20,8 @@ interface CollectionToolbarProps {
   /** A category is selected: the burger wears a small mark. */
   isFiltering: boolean;
   onOpenMenu: () => void;
+  /** Opens the barcode / QR scanner from the search bar. */
+  onScan: () => void;
   viewMode: ViewMode;
   onChangeViewMode: (mode: ViewMode) => void;
 }
@@ -34,6 +36,7 @@ export function CollectionToolbar({
   onChangeQuery,
   isFiltering,
   onOpenMenu,
+  onScan,
   viewMode,
   onChangeViewMode,
 }: CollectionToolbarProps) {
@@ -67,6 +70,16 @@ export function CollectionToolbar({
         />
         <Pressable
           accessibilityRole="button"
+          accessibilityLabel="Scan a serial, barcode or QR code"
+          onPress={() => {
+            haptics.tap();
+            onScan();
+          }}
+          style={[styles.cell, styles.dividerLeft, frame]}>
+          <SymbolView name={{ ios: 'barcode.viewfinder', android: 'barcode_scanner' }} tintColor={colors.text} size={22} />
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
           accessibilityLabel="Close search"
           onPress={closeSearch}
           style={[styles.cell, styles.dividerLeft, frame]}>
@@ -98,6 +111,16 @@ export function CollectionToolbar({
         }}
         style={[styles.cell, styles.divider, frame]}>
         <SymbolView name={{ ios: 'magnifyingglass', android: 'search' }} tintColor={colors.text} size={24} />
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Scan a serial, barcode or QR code"
+        onPress={() => {
+          haptics.tap();
+          onScan();
+        }}
+        style={[styles.cell, styles.divider, frame]}>
+        <SymbolView name={{ ios: 'barcode.viewfinder', android: 'barcode_scanner' }} tintColor={colors.text} size={24} />
       </Pressable>
 
       <Text style={[styles.count, { color: colors.textMuted }]} numberOfLines={1}>

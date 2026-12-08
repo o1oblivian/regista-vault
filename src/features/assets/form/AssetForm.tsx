@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useSQLiteContext } from 'expo-sqlite';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,14 +9,16 @@ import { Spacing, useTheme } from '@/core/theme';
 import { addMonthsIso } from '@/lib/dates';
 import { useLedger } from '@/db/hooks';
 import { categoryAllowed, categoryChoices, recordChoices } from '@/features/account/accountType';
-import { lookupWithCache } from '@/features/catalog/online/barcodeCache';
-import { fetchPageText } from '@/features/catalog/online/fetchPage';
-import { lookupProduct } from '@/features/catalog/online/products';
-import { FETCHING_PRODUCT_DETAILS, applyResolvedScan, resolveScan } from '@/features/catalog/online/scanResolution';
+import { scanDeps } from '@/features/catalog/online/scanDeps';
+import { FETCHING_PRODUCT_DETAILS, resolveScan } from '@/features/catalog/online/scanResolution';
 import { SerialScanModal } from '@/features/intake/components/SerialScanModal';
+import { FormExtractionNotice } from '@/features/capture/extract/FormExtractionNotice';
+import { ReadLabelButton } from '@/features/capture/extract/ReadLabelButton';
+import { useFormExtraction } from '@/features/capture/extract/useFormExtraction';
 import type { NewAssetInput } from '@/types/asset';
 
 import { SEGMENT_LABELS, findGroup, findType } from '../../registry/registry';
+import { applyScanToForm } from './applyScanToForm';
 import { ChoiceChips } from './components/ChoiceChips';
 import { DateField } from './components/DateField';
 import { FormField } from './components/FormField';
@@ -27,7 +29,7 @@ import { PhotoField } from './components/PhotoField';
 import { ReceiptField } from './components/ReceiptField';
 import { SpecsEditor } from './components/SpecsEditor';
 import { computeFormProof } from './formProof';
-import { filingSummary, identitySummary, proofSummary, serviceSummary, specsSummary, warrantySummary } from './formSummaries';
+import { claimValuesSummary, filingSummary, identitySummary, proofSummary, serviceSummary, specsSummary, warrantySummary } from './formSummaries';
 import type { AssetFormValues, PriceTaxMode } from './formValues';
 import { useAssetForm } from './useAssetForm';
 
@@ -52,10 +54,14 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, onSubmit }:
   const db = useSQLiteContext();
   const account = useLedger();
   const commercial = account === 'business';
-  const { values, errors, setValue, validate } = useAssetForm(initialValues);
+  const form = useAssetForm(initialValues);
+  const { values, errors, setValue, validate } = form;
+  const extraction = useFormExtraction(form, commercial);
   const [isSaving, setIsSaving] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
   const [isFetching, setIsFetching] = useState(false);
+  const fetchGeneration = useRef(0);
+  const keptCategory = categoryAllowed(account, initialValues.category, '') ? initialValues.category : '';
   const hasErrors = Object.values(errors).some(Boolean);
   const insets = useSafeAreaInsets();
   const proof = computeFormProof(values);
@@ -120,7 +126,14 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, onSubmit }:
         <View style={styles.more}>
           {showReceipt ? (
             <Disclosure title="Receipt & warranty card" summary={proofSummary(values)} defaultOpen>
-              <ReceiptField uri={values.receiptUri} onChange={(uri) => setValue('receiptUri', uri)} />
+              <ReceiptField
+                uri={values.receiptUri}
+                onChange={(uri) => {
+                  setValue('receiptUri', uri);
+                  extraction.readReceipt(uri);
+                }}
+              />
+              <FormExtractionNotice extraction={extraction} kind="receipt" />
               <ReceiptField
                 uri={values.warrantyCardUri}
                 onChange={(uri) => setValue('warrantyCardUri', uri)}
@@ -137,6 +150,8 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, onSubmit }:
             <FormField label="Model number" value={values.modelNumber} onChangeText={(t) => setValue('modelNumber', t)} autoCapitalize="characters" />
             <FormField label="Serial number" value={values.serialNumber} onChangeText={(t) => setValue('serialNumber', t)} autoCapitalize="characters" autoCorrect={false} />
             <PrimaryButton label="Scan barcode or QR" variant="secondary" onPress={() => setIsScanning(true)} />
+            <ReadLabelButton onPhoto={extraction.readLabel} />
+            <FormExtractionNotice extraction={extraction} kind="label" />
           </Disclosure>
 
           <Disclosure title="Warranty" summary={warrantySummary(values)} forceOpen={errors.warrantyEndDate !== undefined}>
@@ -196,11 +211,22 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, onSubmit }:
               }}
             />
             <ChoiceChips options={recordChoices(account, initialValues.recordClass)} selected={values.recordClass} onSelect={(c) => setValue('recordClass', c)} />
-            {commercial && values.recordClass === 'work' ? (
+            {values.recordClass === 'work' ? (
               <FormField label="Work use (%)" value={values.workUsePct} onChangeText={(t) => setValue('workUsePct', t)} error={errors.workUsePct} keyboardType="number-pad" placeholder="100" />
             ) : null}
             <Text style={[styles.hint, { color: colors.textSecondary }]}>
               Your own label for filing this record. Regista does not assess tax treatment; confirm with your accountant.
+            </Text>
+          </Disclosure>
+
+          <Disclosure
+            title="Claim values"
+            summary={claimValuesSummary(values)}
+            forceOpen={errors.replacementValue !== undefined || errors.actualCashValue !== undefined}>
+            <FormField label={`Replacement cost today (${values.currency})`} value={values.replacementValue} onChangeText={(t) => setValue('replacementValue', t)} error={errors.replacementValue} keyboardType="decimal-pad" />
+            <FormField label={`Worth today, actual cash value (${values.currency})`} value={values.actualCashValue} onChangeText={(t) => setValue('actualCashValue', t)} error={errors.actualCashValue} keyboardType="decimal-pad" />
+            <Text style={[styles.hint, { color: colors.textSecondary }]}>
+              Insurers ask what it would cost to replace this item and what it is worth now. Leave these blank and claim exports show an estimate, clearly marked as one. It is not an appraisal.
             </Text>
           </Disclosure>
 
@@ -226,38 +252,28 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, onSubmit }:
         busy={isFetching}
         hint={isFetching ? FETCHING_PRODUCT_DETAILS : 'Point at the barcode or QR code'}
         onClose={() => {
+          fetchGeneration.current += 1;
           setIsFetching(false);
           setIsScanning(false);
         }}
         onScan={(raw) => {
           const text = raw.trim();
           if (text === '') return;
+          const generation = fetchGeneration.current + 1;
+          fetchGeneration.current = generation;
           setIsFetching(true);
-          void resolveScan(text, {
-            lookupBarcode: async (code) => {
-              try {
-                return (await lookupWithCache(db, code, lookupProduct))?.product ?? null;
-              } catch {
-                return null;
-              }
-            },
-            fetchPage: fetchPageText,
-          }).then((resolved) => {
-            setIsFetching(false);
-            const next = applyResolvedScan(values, resolved);
-            setValue('name', next.name);
-            setValue('brand', next.brand);
-            setValue('modelNumber', next.modelNumber);
-            setValue('serialNumber', next.serialNumber);
-            if (categoryAllowed(account, next.category, initialValues.category)) setValue('category', next.category);
-            setValue('purchaseDate', next.purchaseDate);
-            setValue('warrantyEndDate', next.warrantyEndDate);
-            setValue('photoUri', next.photoUri);
-            setValue('serviceNotes', next.serviceNotes);
-            setValue('location', next.location);
-            setValue('specs', next.specs);
-            setIsScanning(false);
-          });
+          void resolveScan(text, scanDeps(db))
+            .then((resolved) => {
+              if (fetchGeneration.current !== generation) return;
+              setIsFetching(false);
+              applyScanToForm(form, resolved, account, keptCategory);
+              setIsScanning(false);
+            })
+            .catch(() => {
+              if (fetchGeneration.current !== generation) return;
+              setIsFetching(false);
+              setIsScanning(false);
+            });
         }}
       />
     </KeyboardAvoidingView>

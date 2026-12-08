@@ -1,4 +1,6 @@
+import { claimValuesOf } from '@/features/claims/valuation';
 import { toCsv, type CsvCell } from '@/lib/csv';
+import { todayIso } from '@/lib/dates';
 import { kindLabel } from '@/features/registry/registry';
 
 import { PACK_DISCLAIMER } from '../disclaimers';
@@ -20,28 +22,44 @@ const HEADER: readonly string[] = [
   'Receipts on file',
   'Receipt files',
   'Location',
+  'Replacement cost',
+  'Replacement cost source',
+  'Cash value (ACV)',
+  'Cash value source',
+  'Value currency',
 ];
 
+const SOURCE_LABELS = { owner: 'Owner-stated', 'purchase-price': 'Purchase price used', estimate: 'Estimate' } as const;
+
 /**
- * The selected items as a spreadsheet, in the order given. Values are exactly what the owner entered; nothing
- * is calculated beyond the item rows. The disclaimer closes the file.
+ * The selected items as a spreadsheet, in the order given. Values are exactly what the owner entered, except the
+ * last five columns: replacement cost and cash value, each labelled as owner-stated or as the estimate Regista
+ * used because none was entered. The disclaimer closes the file.
  */
-export function buildPackCsv(items: readonly PackItem[]): string {
-  const rows: CsvCell[][] = items.map(({ asset, receipts }) => [
-    asset.name,
-    asset.brand,
-    asset.modelNumber,
-    asset.serialNumber,
-    kindLabel(asset),
-    recordClassLabel(asset),
-    asset.recordClass === 'work' ? workUseOf(asset) : null,
-    asset.purchaseDate,
-    asset.store,
-    asset.originalPrice ?? asset.purchasePrice,
-    asset.originalCurrency ?? asset.currency,
-    receipts.length,
-    receipts.map((receipt) => receipt.title).join('; '),
-    asset.location,
-  ]);
+export function buildPackCsv(items: readonly PackItem[], today: string = todayIso()): string {
+  const rows: CsvCell[][] = items.map(({ asset, receipts }) => {
+    const values = claimValuesOf(asset, today);
+    return [
+      asset.name,
+      asset.brand,
+      asset.modelNumber,
+      asset.serialNumber,
+      kindLabel(asset),
+      recordClassLabel(asset),
+      asset.recordClass === 'work' ? workUseOf(asset) : null,
+      asset.purchaseDate,
+      asset.store,
+      asset.originalPrice ?? asset.purchasePrice,
+      asset.originalCurrency ?? asset.currency,
+      receipts.length,
+      receipts.map((receipt) => receipt.title).join('; '),
+      asset.location,
+      values.replacement,
+      SOURCE_LABELS[values.replacementSource],
+      values.acv,
+      SOURCE_LABELS[values.acvSource],
+      values.currency,
+    ];
+  });
   return toCsv([HEADER, ...rows, [], [PACK_DISCLAIMER]]);
 }

@@ -38,7 +38,7 @@ function DocumentTileComponent({ document, width, onOpen, filingTag }: DocumentT
       </View>
       <View style={styles.details}>
         <Text style={[styles.kind, { color: colors.textMuted }]} numberOfLines={1}>
-          {filingTag ? `${DOCUMENT_KIND_LABELS[document.kind]} · ${filingTag}` : DOCUMENT_KIND_LABELS[document.kind]}
+          {filingTag ?? DOCUMENT_KIND_LABELS[document.kind]}
         </Text>
         <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>
           {document.title}

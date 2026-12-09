@@ -4,6 +4,8 @@ import type {
   Asset,
   BinnedAsset,
   BinnedDocument,
+  ListingPlatform,
+  ListingStatus,
   MaintenanceItem,
   MaintenanceRecord,
   VaultDocument,
@@ -11,8 +13,18 @@ import type {
 
 import type { AssetRow, DocumentRow, MaintenanceItemRow, MaintenanceRow } from './rows';
 
-function orUndefined<T>(value: T | null): T | undefined {
-  return value === null ? undefined : value;
+function orUndefined<T>(value: T | null | undefined): T | undefined {
+  return value === null || value === undefined ? undefined : value;
+}
+
+function listingPlatform(value: string | null | undefined): ListingPlatform | undefined {
+  if (value === 'facebook' || value === 'ebay' || value === 'gumtree') return value;
+  return undefined;
+}
+
+function listingStatus(value: string | null | undefined): ListingStatus | undefined {
+  if (value === 'listed' || value === 'sold') return value;
+  return undefined;
 }
 
 /** Specs are free-form text pairs; anything that is not a string value is dropped. */
@@ -31,9 +43,13 @@ export function parseSpecs(json: string): Record<string, string> {
 export function rowToAsset(row: AssetRow): Asset {
   const home = getActiveCurrency();
   const paid = fromCents(row.purchase_price_cents);
+  const listedOn = listingPlatform(row.listed_platform);
+  const holding = listingStatus(row.listing_status);
+  const soldOn = listingPlatform(row.sold_platform);
   return {
     id: row.id,
     name: row.name,
+    ...(row.second_name?.trim() ? { secondName: row.second_name.trim() } : {}),
     brand: row.brand,
     modelNumber: row.model_number,
     category: row.category,
@@ -66,6 +82,14 @@ export function rowToAsset(row: AssetRow): Asset {
     maintenanceIntervalDays: orUndefined(row.maintenance_interval_days),
     nextServiceDate: orUndefined(row.next_service_date),
     serviceNotes: orUndefined(row.service_notes),
+    ...(row.listed_at == null ? {} : { listedAt: row.listed_at }),
+    ...(listedOn ? { listedPlatform: listedOn } : {}),
+    ...(row.listed_price_cents == null ? {} : { listedPrice: fromCents(row.listed_price_cents) }),
+    ...(holding ? { listingStatus: holding } : {}),
+    ...(row.listing_check_at == null ? {} : { listingCheckAt: row.listing_check_at }),
+    ...(row.sold_at == null ? {} : { soldAt: row.sold_at }),
+    ...(row.sold_price_cents == null ? {} : { soldPrice: fromCents(row.sold_price_cents) }),
+    ...(soldOn ? { soldPlatform: soldOn } : {}),
   };
 }
 

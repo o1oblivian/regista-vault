@@ -19,6 +19,7 @@ interface CategorySheetProps {
   onSelect: (choice: CategoryChoice) => void;
   counts: Record<AssetCategory, number>;
   total: number;
+  soldCount: number;
   /** The plan's ledger. One deck. An item already filed on the other deck is not offered here. */
   accountType: AccountType;
 }
@@ -58,13 +59,13 @@ function Row({ label, count, icon, isSelected, onPress }: RowProps) {
 }
 
 /** "Select category": All categories first with the total, then the sixteen as rows. Picking one closes the sheet. */
-export function CategorySheet({ visible, onClose, value, onSelect, counts, total, accountType }: CategorySheetProps) {
+export function CategorySheet({ visible, onClose, value, onSelect, counts, total, soldCount, accountType }: CategorySheetProps) {
   const colors = useTheme();
   const insets = useSafeAreaInsets();
   const decks = decksFor(accountType);
   const [deckChoice, setDeckChoice] = useState<CategoryDeck | null>(null);
   // The owner's pick if it still applies, else the deck of the active filter, else the account's first deck.
-  const activeDeck = value === 'all' ? undefined : deckOf(value);
+  const activeDeck = value === 'all' || value === 'sold' ? undefined : deckOf(value);
   const deck: CategoryDeck =
     deckChoice && decks.includes(deckChoice) ? deckChoice : activeDeck && decks.includes(activeDeck) ? activeDeck : decks[0];
   const choose = (choice: CategoryChoice) => {
@@ -114,6 +115,13 @@ export function CategorySheet({ visible, onClose, value, onSelect, counts, total
               icon={{ ios: 'square.grid.2x2', android: 'grid_view' }}
               isSelected={value === 'all'}
               onPress={() => choose('all')}
+            />
+            <Row
+              label="Sold"
+              count={soldCount}
+              icon={{ ios: 'checkmark.seal', android: 'verified' }}
+              isSelected={value === 'sold'}
+              onPress={() => choose('sold')}
             />
             {categoriesInDeck(deck).map((entry) => (
               <Row

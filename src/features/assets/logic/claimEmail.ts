@@ -2,6 +2,8 @@ import { formatShortDate } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
 import type { Asset, VaultDocument } from '@/types/asset';
 
+import { productTitleOnce } from './ledgerLine';
+
 export interface ClaimEmail {
   recipients: string[];
   subject: string;
@@ -42,22 +44,35 @@ function paid(asset: Asset): { amount: number; currency: string } {
   return { amount: asset.purchasePrice, currency: asset.currency };
 }
 
+export interface ClaimLetterOptions {
+  /** A receipt file will actually be handed to the mail or share sheet. */
+  receiptAttached?: boolean;
+  /** A warranty-card file will actually be handed to the mail or share sheet. */
+  warrantyAttached?: boolean;
+}
+
 /**
  * The warranty claim email, ready for the mail composer. It states only what the owner recorded and leaves
- * the fault for them to write. Nothing is sent until they press send.
+ * the fault for them to write. The sign-off uses the account name when one is set, and leaves it off otherwise.
+ * Nothing is sent until they press send.
  */
-export function buildClaimEmail(asset: Asset, ownerName: string | undefined): ClaimEmail {
-  const brand = asset.brand.trim();
-  const name = asset.name.trim();
+export function buildClaimEmail(
+  asset: Asset,
+  ownerName: string | undefined,
+  options: ClaimLetterOptions = {}
+): ClaimEmail {
+  const product = productTitleOnce(asset.brand, asset.name);
   const model = asset.modelNumber.trim() || 'not recorded';
   const serial = asset.serialNumber?.trim() || 'not recorded';
   const price = paid(asset);
+  const signed = ownerName?.trim() ?? '';
 
   const body = [
     'Hello Support Team,',
     '',
     `I am submitting a warranty claim for the following item purchased on ${formatShortDate(asset.purchaseDate)}:`,
-    `- Product: ${brand} ${name}`.trimEnd(),
+    `- Product: ${product}`,
+    ...(asset.secondName?.trim() ? [`- Also known as: ${asset.secondName.trim()}`] : []),
     `- Model: ${model}`,
     `- Serial Number: ${serial}`,
     `- Price Paid: ${formatMoney(price.amount, price.currency, true)} ${price.currency}`,
@@ -65,25 +80,47 @@ export function buildClaimEmail(asset: Asset, ownerName: string | undefined): Cl
     'Fault Description:',
     '[Please describe the fault here]',
     '',
-    'Attached is my proof of purchase / receipt.',
+    options.receiptAttached
+      ? 'Attached is my proof of purchase / receipt.'
+      : 'Proof of purchase is not attached.',
+    ...(options.warrantyAttached ? ['The warranty card is attached.'] : []),
     '',
     'Kind regards,',
-    ownerName?.trim() || '[User Name]',
+    ...(signed === '' ? [] : [signed]),
   ].join('\n');
 
   return {
     recipients: claimRecipients(asset),
-    subject: `Warranty Claim: ${brand} ${name} - S/N: ${serial}`.replace(/ +/g, ' ').trim(),
+    subject: `Warranty Claim: ${product} - S/N: ${serial}`.replace(/ +/g, ' ').trim(),
     body,
   };
 }
 
-/** The receipt on the item, and any receipt filed against it, each once. Warranty cards stay out. */
-export function receiptAttachmentUris(asset: Asset, documents: readonly VaultDocument[]): string[] {
-  const uris = new Set<string>();
-  if (asset.receiptUrl) uris.add(asset.receiptUrl);
+export interface ClaimFile {
+  uri: string;
+  kind: 'receipt' | 'warranty';
+}
+
+function localFile(uri: string | undefined): string | undefined {
+  const value = uri?.trim() ?? '';
+  return value.startsWith('file:') || value.startsWith('content:') ? value : undefined;
+}
+
+/** Receipt and warranty files saved on this phone, each path once, receipts first. Remote links are left out. */
+export function claimFiles(asset: Asset, documents: readonly VaultDocument[]): ClaimFile[] {
+  const seen = new Set<string>();
+  const files: ClaimFile[] = [];
+  const add = (kind: ClaimFile['kind'], uri: string | undefined) => {
+    const local = localFile(uri);
+    if (!local || seen.has(local)) return;
+    seen.add(local);
+    files.push({ uri: local, kind });
+  };
+
+  add('receipt', asset.receiptUrl);
   for (const document of documents) {
-    if (document.assetId === asset.id && document.kind === 'receipt') uris.add(document.fileUri);
+    if (document.assetId !== undefined && document.assetId !== asset.id) continue;
+    if (document.kind === 'receipt' || document.kind === 'warranty') add(document.kind, document.fileUri);
   }
-  return [...uris].filter((uri) => uri.startsWith('file:'));
+  return [...files.filter((file) => file.kind === 'receipt'), ...files.filter((file) => file.kind === 'warranty')];
 }

@@ -1,32 +1,40 @@
 import { daysBetweenIso, todayIso } from '@/lib/dates';
 import type { Asset } from '@/types/asset';
 
-import type { CategoryFilterId, PortfolioStats } from '../types';
+import type { CategoryChoice } from './categoryCounts';
+import type { PortfolioStats } from '../types';
 import { computeCategoryBreakdown } from './categoryBreakdown';
 import { isAlertDue } from './dueStatus';
 import { computeCollectionGrowth, computeProofCoverage, findNextWarrantyExpiry } from './portfolioInsights';
 
+/** Owned items only. A sold record stays in the archive and out of the cost basis. */
+export function ownedAssets(assets: readonly Asset[]): Asset[] {
+  return assets.filter((asset) => asset.listingStatus !== 'sold');
+}
+
 /** Everything the portfolio header shows. `today` is injectable so the result is deterministic in tests. */
 export function computePortfolioStats(assets: readonly Asset[], today: string = todayIso()): PortfolioStats {
+  const owned = ownedAssets(assets);
   return {
-    assetCount: assets.length,
-    totalValue: assets.reduce((sum, asset) => sum + asset.purchasePrice, 0),
-    alertCount: assets.filter(isAlertDue).length,
-    breakdown: computeCategoryBreakdown(assets),
-    growth: computeCollectionGrowth(assets),
-    proofCoverage: computeProofCoverage(assets),
-    nextExpiry: findNextWarrantyExpiry(assets, today),
+    assetCount: owned.length,
+    totalValue: owned.reduce((sum, asset) => sum + asset.purchasePrice, 0),
+    alertCount: owned.filter(isAlertDue).length,
+    breakdown: computeCategoryBreakdown(owned),
+    growth: computeCollectionGrowth(owned),
+    proofCoverage: computeProofCoverage(owned),
+    nextExpiry: findNextWarrantyExpiry(owned, today),
   };
 }
 
-/** Filters by category, then by a case-insensitive match on name, brand, model, serial or location. */
-export function filterAssets(assets: readonly Asset[], category: CategoryFilterId, query: string): Asset[] {
+/** Filters by holding, then category, then a case-insensitive match on name, second name, brand, model, serial or location. */
+export function filterAssets(assets: readonly Asset[], category: CategoryChoice, query: string): Asset[] {
   const needle = query.trim().toLowerCase();
+  const holding = assets.filter((asset) => (category === 'sold' ? asset.listingStatus === 'sold' : asset.listingStatus !== 'sold'));
 
-  return assets.filter((asset) => {
-    if (category !== 'all' && asset.category !== category) return false;
+  return holding.filter((asset) => {
+    if (category !== 'all' && category !== 'sold' && asset.category !== category) return false;
     if (needle === '') return true;
-    return [asset.name, asset.brand, asset.modelNumber, asset.serialNumber, asset.location].some((field) =>
+    return [asset.name, asset.secondName, asset.brand, asset.modelNumber, asset.serialNumber, asset.location].some((field) =>
       field?.toLowerCase().includes(needle)
     );
   });

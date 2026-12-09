@@ -6,6 +6,7 @@ import { SettingGroup, SettingRow } from '@/components/SettingRow';
 import { useAuth } from '@/features/auth/AuthContext';
 import { SyncControls } from '@/features/sync/SyncControls';
 import { ACCOUNTS_AVAILABLE, deleteAccount, signOut } from '@/services/authService';
+import { confirmOwner } from '@/services/biometricService';
 
 import { BackupControls } from './BackupControls';
 
@@ -65,6 +66,11 @@ export function DeleteAccountSection() {
   if (status !== 'signedIn' || !user) return null;
 
   const remove = async () => {
+    const owner = await confirmOwner('Confirm it is you to delete your Regista account');
+    if (!owner.ok) {
+      if (owner.reason === 'failed') Alert.alert('Account not deleted', owner.message);
+      return;
+    }
     setIsDeleting(true);
     const result = await deleteAccount();
     setIsDeleting(false);

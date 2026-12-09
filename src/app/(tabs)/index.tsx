@@ -9,6 +9,8 @@ import { useTheme } from '@/core/theme';
 import { useAssets, useDocuments, useLedger } from '@/db/hooks';
 import { registerTabs } from '@/features/assets/logic/registerTabs';
 import { AllAssetsView } from '@/features/assets/views/AllAssetsView';
+import { RecallAlertBanner } from '@/features/recalls/RecallAlertBanner';
+import { useRecallWatch } from '@/features/recalls/useRecallWatch';
 import { WorkRecordsView } from '@/features/records/WorkRecordsView';
 import { LuxuryVaultView } from '@/features/vault/LuxuryVaultView';
 import type { Asset, VaultDocument } from '@/types/asset';
@@ -31,6 +33,7 @@ export default function AssetsScreen() {
 
   const assets = data ?? NO_ASSETS;
   const documents = documentData ?? NO_DOCUMENTS;
+  const recalls = useRecallWatch(assets, false);
   const commercial = useLedger() === 'business';
   const schoolAssets = assets.filter((asset) => asset.recordClass === 'school');
   const tabs = registerTabs({
@@ -45,6 +48,10 @@ export default function AssetsScreen() {
       <SafeAreaView style={styles.screen} edges={['top']}>
         <BrandBar />
         <SegmentedTabs options={tabs} value={activeTab} onChange={setTab} />
+        {/* Hidden on the Luxury tab, which keeps a vaulted item's name private until it is unlocked. */}
+        {activeTab === 'luxury' ? null : (
+          <RecallAlertBanner alerts={recalls.alerts} scope="list" onAcknowledge={() => void recalls.acknowledge(recalls.alerts)} />
+        )}
         {isLoading ? (
           <ActivityIndicator style={styles.loader} color={colors.accent} />
         ) : activeTab === 'all' ? (

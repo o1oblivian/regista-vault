@@ -39,8 +39,9 @@ function plural(count: number, unit: string): string {
 }
 
 /**
- * Every notification worth scheduling right now: warranty expiries two weeks and three days ahead, and each
- * pending service three days ahead and on the day. It is a pure function of the data, so the scheduler can
+ * Every notification worth scheduling right now: a listed item's sold check-in, warranty expiries two weeks
+ * and three days ahead, and each pending service three days ahead and on the day. Sold items stay quiet.
+ * It is a pure function of the data, so the scheduler can
  * rebuild it after any change and replace the old set wholesale. Only future moments are included,
  * soonest first, trimmed to the platform limit.
  */
@@ -54,7 +55,19 @@ export function buildReminderPlan({
   const plan: PlannedReminder[] = [];
   const today = toIsoDate(now);
 
+  const soldIds = new Set(assets.filter((asset) => asset.listingStatus === 'sold').map((asset) => asset.id));
+
   for (const asset of assets) {
+    if (soldIds.has(asset.id)) continue;
+    if (asset.listingStatus === 'listed' && asset.listingCheckAt !== undefined) {
+      plan.push({
+        id: `listing:${asset.id}:${asset.listingCheckAt}`,
+        fireAt: new Date(asset.listingCheckAt),
+        title: 'Has it sold?',
+        body: `Has ${asset.name} sold yet?`,
+        assetId: asset.id,
+      });
+    }
     if (daysBetweenIso(today, asset.warrantyEndDate) < 0) continue;
     for (const lead of WARRANTY_LEAD_DAYS) {
       plan.push({
@@ -68,7 +81,7 @@ export function buildReminderPlan({
   }
 
   for (const item of maintenance) {
-    if (item.completedDate !== undefined) continue;
+    if (item.completedDate !== undefined || soldIds.has(item.assetId)) continue;
     for (const lead of SERVICE_LEAD_DAYS) {
       plan.push({
         id: `service:${item.id}:${lead}`,

@@ -46,3 +46,6 @@ example
 
 # local export output and device screenshots
 /output/
+
+# Supabase CLI scratch
+supabase/.temp/

@@ -46,7 +46,7 @@ function DocumentRowComponent({ document, onOpen, filingTag }: DocumentRowProps)
         )}
         <View style={styles.text}>
           <Text style={[styles.kind, { color: colors.accent }]} numberOfLines={1}>
-            {filingTag ? `${DOCUMENT_KIND_LABELS[document.kind]} · ${filingTag}` : DOCUMENT_KIND_LABELS[document.kind]}
+            {filingTag ?? DOCUMENT_KIND_LABELS[document.kind]}
           </Text>
           <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>
             {document.title}

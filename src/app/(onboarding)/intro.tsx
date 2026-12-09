@@ -36,7 +36,12 @@ export default function IntroStep() {
   const next = () => {
     haptics.tap();
     if (isLastPage) goOn();
-    else listRef.current?.scrollToIndex({ index: page + 1, animated: true });
+    else {
+      // Set the page here as well: a scroll started from code does not reliably fire the momentum-end event
+      // (it never does on web), which left Continue stuck on the second page.
+      setPage(page + 1);
+      listRef.current?.scrollToIndex({ index: page + 1, animated: true });
+    }
   };
 
   const onScrollEnd = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -60,8 +65,7 @@ export default function IntroStep() {
           horizontal
           pagingEnabled
           showsHorizontalScrollIndicator={false}
-          onMomentumScrollEnd={onScrollEnd}
-          getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
+          onMomentumScrollEnd={onScrollEnd}          getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
           renderItem={({ item, index }) => (
             <View style={[styles.page, { width }]}>
               <SlideMark id={item.id} color={colors.text} />

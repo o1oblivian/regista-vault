@@ -7,6 +7,7 @@ import { haptics } from '@/lib/haptics';
 import { describeBackupMoment, describeBackupTime } from '@/services/backup/backupCopy';
 import { backupErrorMessage, backupNow, fetchBackupEnvelope, getBackupInfo, restoreBackup } from '@/services/backup/backupService';
 import type { BackupEnvelope } from '@/services/backup/backupCrypto';
+import { confirmOwner } from '@/services/biometricService';
 
 const SIGN_IN = 'Sign in to enable cloud backup.';
 
@@ -87,6 +88,11 @@ export function BackupControls({ userId }: { userId: string | null }) {
 
   const restore = async (envelope: BackupEnvelope) => {
     if (!userId) return;
+    const owner = await confirmOwner('Confirm it is you to restore your backup');
+    if (!owner.ok) {
+      if (owner.reason === 'failed') Alert.alert('Not restored', owner.message);
+      return;
+    }
     setBusy('restore');
     try {
       const result = await restoreBackup(db, userId, envelope);

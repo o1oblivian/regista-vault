@@ -12,11 +12,16 @@
       "bundleIdentifier": "com.regista.vault",
       "usesAppleSignIn": true,
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "UIBackgroundModes": [
+          "fetch"
+        ]
       }
     },
     "android": {
       "package": "com.regista.vault",
+      "backgroundColor": "#000000",
+      "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#000000",
         "foregroundImage": "./assets/adaptive-icon.png",
@@ -33,6 +38,15 @@
           "backgroundColor": "#000000",
           "image": "./assets/splash.png",
           "imageWidth": 240,
+          "android": {
+            "imageWidth": 168,
+            "backgroundColor": "#000000",
+            "image": "./assets/splash.png",
+            "dark": {
+              "backgroundColor": "#000000",
+              "image": "./assets/splash.png"
+            }
+          },
           "dark": {
             "backgroundColor": "#000000",
             "image": "./assets/splash.png"
@@ -75,9 +89,12 @@
           "mode": "production"
         }
       ],
+      "expo-task-manager",
+      "expo-background-fetch",
       "expo-asset",
       "expo-apple-authentication",
-      "expo-localization"
+      "expo-localization",
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true,

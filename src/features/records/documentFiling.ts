@@ -1,7 +1,8 @@
+import { DOCUMENT_KIND_LABELS } from '@/features/vault/documentKinds';
 import type { Asset, VaultDocument } from '@/types/asset';
 
 /** Where a stored document ends up. It follows the item it belongs to; a document has no class of its own. */
-export type FilingDestination = 'work' | 'personal' | 'collectible' | 'unclassified' | 'unlinked';
+export type FilingDestination = 'work' | 'personal' | 'school' | 'collectible' | 'unclassified' | 'unlinked';
 
 export interface Filing {
   destination: FilingDestination;
@@ -62,12 +63,35 @@ export function fileDocument(
         hint: `Personal. Kept with ${asset.name}; it is not part of a Work records pack.`,
         inWorkPack: false,
       };
-    default:
+    case 'school':
       return {
-        destination: 'unclassified',
-        tag: 'Not filed',
-        hint: `${asset.name} is not filed as Work, Personal or Luxury yet. File the item as Work / Business and its receipts join Work records.`,
+        destination: 'school',
+        tag: 'School',
+        hint: `School / Kids. Kept with ${asset.name}.`,
         inWorkPack: false,
       };
+    default: {
+      const kind = DOCUMENT_KIND_LABELS[document.kind];
+      return {
+        destination: 'unclassified',
+        tag: kind,
+        hint: `${asset.name} is not in a folder yet. This ${kind.toLowerCase()} stays with the item until you file the item.`,
+        inWorkPack: false,
+      };
+    }
   }
+}
+
+/**
+ * The line under a saved document. A file on an item with no folder is named by what it is
+ * (Receipt, Warranty). A file on a filed item also names that folder. A missing file stays "Not filed".
+ */
+export function documentStatusLine(
+  document: Pick<VaultDocument, 'kind' | 'fileUri'>,
+  asset: Pick<Asset, 'name' | 'recordClass'> | undefined
+): string {
+  const kind = DOCUMENT_KIND_LABELS[document.kind];
+  if ((document.fileUri ?? '').trim() === '') return `${kind} · Not filed`;
+  const tag = fileDocument(document, asset).tag;
+  return tag === kind ? kind : `${kind} · ${tag}`;
 }

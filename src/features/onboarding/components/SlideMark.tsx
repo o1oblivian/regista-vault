@@ -31,6 +31,13 @@ export function SlideMark({ id, color }: { id: WelcomeStep['id']; color: string 
         </>
       ) : null}
       {id === 'vault' ? <Path d="M28 6 L46 12 V30 C46 42 38 50 28 54 C18 50 10 42 10 30 V12 Z" {...common} /> : null}
+      {id === 'guard' ? (
+        <>
+          <Rect x={16} y={26} width={24} height={18} rx={2} {...common} />
+          <Path d="M22 26 V18 A6 6 0 0 1 34 18 V26" {...common} />
+          <Circle cx={28} cy={35} r={1.6} fill={color} stroke="none" />
+        </>
+      ) : null}
       {id === 'filing' ? (
         <>
           <Path d="M12 14 V46 M28 14 V46 M44 14 V46" {...common} />

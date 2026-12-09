@@ -141,6 +141,27 @@ describe('selectNextMoves', () => {
     const assets = Array.from({ length: 12 }, (_, index) => makeAsset({ id: `weak-${index}` }));
     assert.equal(selectNextMoves({ assets, maintenance: [], documents: [], today: TODAY }).length, MAX_MOVES);
   });
+
+  it('asks about a listing whose check-in has arrived, and leaves a sold collection with nothing to do', () => {
+    const listed = makeAsset({
+      id: 'listed',
+      name: 'Barista',
+      listingStatus: 'listed',
+      listingCheckAt: Date.parse('2026-06-15T09:00:00'),
+    });
+    const moves = selectNextMoves({
+      assets: [documented({ id: 'ready' }), listed],
+      maintenance: [],
+      documents: claimReadyDocs('ready'),
+      today: TODAY,
+    });
+    assert.equal(moves[0]?.kind, 'listing');
+    if (moves[0]?.kind === 'listing') assert.equal(moves[0].asset.name, 'Barista');
+    assert.equal(
+      selectNextMoves({ assets: [makeAsset({ listingStatus: 'sold' })], maintenance: [], documents: [], today: TODAY })[0]?.kind,
+      'done',
+    );
+  });
 });
 describe('computeSpaces', () => {
   it('groups by location, most valuable first, merging case and spacing differences', () => {

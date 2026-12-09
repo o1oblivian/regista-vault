@@ -219,6 +219,7 @@ export function buildHtml(content: DossierContent): string {
     <div class="grid">
       ${field('Brand', asset.brand)}
       ${field('Model name', asset.name)}
+      ${asset.secondName ? field('Second name', asset.secondName) : ''}
       ${field('Reference number', asset.modelNumber, true)}
       ${field('Serial number', asset.serialNumber ?? '', true)}
       ${field('Type', kindLabel(asset))}

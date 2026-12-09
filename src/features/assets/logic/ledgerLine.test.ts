@@ -1,7 +1,19 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { ledgerItemTitle, ledgerMeta } from './ledgerLine';
+import { ledgerItemTitle, ledgerMeta, productTitleOnce } from './ledgerLine';
+
+describe('productTitleOnce', () => {
+  it('keeps a brand that the name already starts with', () => {
+    assert.equal(productTitleOnce('Ninja', 'Ninja DB351SDANZ'), 'Ninja DB351SDANZ');
+    assert.equal(productTitleOnce('Leica', 'Leica M11 Rangefinder Camera'), 'Leica M11 Rangefinder Camera');
+  });
+
+  it('adds the brand when the name does not already include it', () => {
+    assert.equal(productTitleOnce('Ninja', 'DB351SDANZ'), 'Ninja DB351SDANZ');
+    assert.equal(productTitleOnce('Sony', 'WH-1000XM5'), 'Sony WH-1000XM5');
+  });
+});
 
 describe('ledgerItemTitle', () => {
   it('drops a leading brand so the model is the title', () => {

@@ -45,6 +45,15 @@ export function describeNextMove(move: NextMove): NextMoveCopy {
       };
     }
 
+    case 'listing':
+      return {
+        label: 'HAS IT SOLD?',
+        title: `Has ${move.asset.name} sold yet?`,
+        body: 'Yes, sold, or not yet. Not yet only moves the question to the next check-in.',
+        action: { label: 'Open item', target: { to: 'asset', assetId: move.asset.id } },
+        emphasis: 'calm',
+      };
+
     case 'warranty':
       return {
         label: 'WARRANTY ENDING',

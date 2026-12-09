@@ -21,15 +21,16 @@ export interface LocalNotifications {
   cancelAllScheduledNotificationsAsync: () => Promise<void>;
   scheduleNotificationAsync: (request: {
     identifier?: string;
-    content: { title: string; body: string; data?: Record<string, unknown> };
-    trigger: { type: string; date?: Date; seconds?: number; channelId?: string } | null;
+    content: { title: string; body: string; data?: Record<string, unknown>; sound?: boolean; priority?: string };
+    /** `null` delivers now. A trigger with only `channelId` delivers now on that Android channel. */
+    trigger: { type?: string; date?: Date; seconds?: number; channelId?: string } | null;
   }) => Promise<string>;
   addNotificationResponseReceivedListener: (
     listener: (response: {
       notification: { request: { content: { data?: Record<string, unknown> } } };
     }) => void
   ) => { remove: () => void };
-  AndroidImportance: { DEFAULT: number };
+  AndroidImportance: { DEFAULT: number; HIGH: number };
   IosAuthorizationStatus: { PROVISIONAL: number };
   SchedulableTriggerInputTypes: { DATE: string; TIME_INTERVAL: string };
 }

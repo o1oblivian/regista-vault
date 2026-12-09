@@ -91,6 +91,20 @@ every answer in Supabase, so a product anyone has looked up once is instant afte
 To add a provider, write a function that returns `Product[]` in `supabase/functions/product-lookup/index.ts` and put
 it in the list in `ask(...)`. Check a provider's terms before caching its data; this is why no marketplace listing
 API is wired in.
+
+## Recall feed (worldwide Recall Watch)
+
+Recall Watch works without this: the phone reads the US CPSC, Australian ACCC and UK OPSS lists itself. The
+`recall-feed` Edge Function adds the OECD GlobalRecalls portal (40+ countries), EU Safety Gate, Health Canada and NZ
+Product Safety, and serves every agency as one cached list. Only public notices pass through it; the request carries
+nothing about anyone's items.
+
+1. Run `supabase/migrations/0011_recall_cache.sql` (SQL Editor, or `supabase db push`). Without it the function still
+   answers, but fetches every agency on every request.
+2. Deploy: `supabase functions deploy recall-feed`.
+3. Nothing to set in the app. Background checks (`expo-background-fetch`) and alert notifications need a development or
+   store build; Expo Go runs the foreground check only.
+
 ## 5. Before submitting
 
 - Set `EXPO_PUBLIC_PRIVACY_URL`, `EXPO_PUBLIC_TERMS_URL` and `EXPO_PUBLIC_SUPPORT_EMAIL`. Both stores require a

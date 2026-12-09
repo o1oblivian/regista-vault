@@ -2,7 +2,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { dbFirst, dbRun } from '@/db/query';
 
-import type { OnlineProduct } from './upcItemDb';
+import { fillProduct, type OnlineProduct } from './upcItemDb';
 
 const key = (barcode: string) => `barcode:${barcode.trim()}`;
 
@@ -17,6 +17,7 @@ function parseProduct(raw: string | undefined): OnlineProduct | null {
       model: typeof data.model === 'string' ? data.model : '',
       categoryPath: typeof data.categoryPath === 'string' ? data.categoryPath : '',
       imageUrl: typeof data.imageUrl === 'string' ? data.imageUrl : undefined,
+      ...(typeof data.description === 'string' && data.description !== '' ? { description: data.description } : {}),
     };
   } catch {
     return null;
@@ -34,7 +35,8 @@ export async function cacheProduct(db: SQLiteDatabase, barcode: string, product:
 
 /**
  * Looks a scanned barcode up on this device first, so a product scanned before works offline and costs no
- * request; otherwise asks `remote` and remembers the answer. A product that nobody knows is not cached.
+ * request. A saved product with no photo is asked again, so a later catalog photo can fill it in.
+ * A product that nobody knows is not cached.
  */
 export async function lookupWithCache(
   db: SQLiteDatabase,
@@ -42,9 +44,16 @@ export async function lookupWithCache(
   remote: (barcode: string) => Promise<OnlineProduct | null>
 ): Promise<{ product: OnlineProduct; fromCache: boolean } | null> {
   const cached = await getCachedProduct(db, barcode);
-  if (cached) return { product: cached, fromCache: true };
-  const product = await remote(barcode);
-  if (!product) return null;
-  await cacheProduct(db, barcode, product);
-  return { product, fromCache: false };
+  if (cached?.imageUrl) return { product: cached, fromCache: true };
+  let product: OnlineProduct | null = null;
+  try {
+    product = await remote(barcode);
+  } catch (error) {
+    if (cached) return { product: cached, fromCache: true };
+    throw error;
+  }
+  const merged = fillProduct(cached, product);
+  if (!merged) return null;
+  if (product) await cacheProduct(db, barcode, merged);
+  return { product: merged, fromCache: !product && cached !== null };
 }

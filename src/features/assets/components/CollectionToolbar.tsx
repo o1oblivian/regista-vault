@@ -1,7 +1,7 @@
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import Svg, { Rect } from 'react-native-svg';
+import Svg, { Circle, Line, Rect } from 'react-native-svg';
 
 import type { ViewMode } from '@/components/ListToolbar';
 import { LABEL_FONT, SERIF_FONT, useTheme } from '@/core/theme';
@@ -131,7 +131,7 @@ export function CollectionToolbar({
         label="List view"
         isActive={viewMode === 'list'}
         onPress={() => onChangeViewMode('list')}
-        shape="single"
+        shape="list"
       />
       <ModeButton
         label="Tile view"
@@ -153,10 +153,11 @@ function ModeButton({
   label: string;
   isActive: boolean;
   onPress: () => void;
-  shape: 'single' | 'grid';
+  shape: 'list' | 'grid';
   withDivider?: boolean;
 }) {
   const colors = useTheme();
+  const tint = isActive ? colors.accent : colors.textMuted;
 
   return (
     <Pressable
@@ -167,26 +168,39 @@ function ModeButton({
         haptics.select();
         onPress();
       }}
-      style={[styles.cell, withDivider && styles.dividerLeft, { borderColor: colors.border }]}>
-      <ViewIcon shape={shape} color={isActive ? colors.accent : colors.textMuted} />
+      style={[
+        styles.cell,
+        styles.mode,
+        withDivider && styles.dividerLeft,
+        { borderColor: colors.border, borderBottomColor: isActive ? colors.accent : 'transparent' },
+      ]}>
+      {shape === 'list' ? <ListIcon color={tint} /> : <ViewIcon color={tint} />}
     </Pressable>
   );
 }
 
-/** The two view icons drawn as plain squares: one solid block for the list, four small blocks for tiles. */
-function ViewIcon({ shape, color }: { shape: 'single' | 'grid'; color: string }) {
+/** Three rules with a mark, the same line list the Vault toolbar uses. */
+function ListIcon({ color }: { color: string }) {
+  return (
+    <Svg width={ICON} height={ICON} viewBox="0 0 24 24">
+      <Circle cx={3.5} cy={6} r={1.35} fill={color} />
+      <Circle cx={3.5} cy={12} r={1.35} fill={color} />
+      <Circle cx={3.5} cy={18} r={1.35} fill={color} />
+      <Line x1={7.5} y1={6} x2={21} y2={6} stroke={color} strokeWidth={1.6} strokeLinecap="round" />
+      <Line x1={7.5} y1={12} x2={21} y2={12} stroke={color} strokeWidth={1.6} strokeLinecap="round" />
+      <Line x1={7.5} y1={18} x2={21} y2={18} stroke={color} strokeWidth={1.6} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
+/** Four small blocks, the same tile mark the bar has always used. */
+function ViewIcon({ color }: { color: string }) {
   return (
     <Svg width={ICON} height={ICON} viewBox="0 0 30 30">
-      {shape === 'single' ? (
-        <Rect x={0} y={0} width={30} height={30} fill={color} />
-      ) : (
-        <>
-          <Rect x={0} y={0} width={13} height={13} fill={color} />
-          <Rect x={17} y={0} width={13} height={13} fill={color} />
-          <Rect x={0} y={17} width={13} height={13} fill={color} />
-          <Rect x={17} y={17} width={13} height={13} fill={color} />
-        </>
-      )}
+      <Rect x={0} y={0} width={13} height={13} fill={color} />
+      <Rect x={17} y={0} width={13} height={13} fill={color} />
+      <Rect x={0} y={17} width={13} height={13} fill={color} />
+      <Rect x={17} y={17} width={13} height={13} fill={color} />
     </Svg>
   );
 }
@@ -200,6 +214,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   cell: { width: CELL, alignItems: 'center', justifyContent: 'center' },
+  mode: { borderBottomWidth: 2, borderBottomColor: 'transparent' },
   divider: { borderRightWidth: StyleSheet.hairlineWidth },
   dividerLeft: { borderLeftWidth: StyleSheet.hairlineWidth },
   dot: { position: 'absolute', top: 12, right: 12, width: 7, height: 7 },

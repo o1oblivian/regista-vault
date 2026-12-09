@@ -9,7 +9,7 @@ import { StudioEmptyState } from '@/components/StudioEmptyState';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing, useTheme } from '@/core/theme';
 import { useAssets, useDocuments, useVaultLockRequired } from '@/db/hooks';
-import { fileDocument } from '@/features/records/documentFiling';
+import { documentStatusLine } from '@/features/records/documentFiling';
 import { CategoryPill } from '@/features/assets/components/CategoryPill';
 import { DocumentRow } from '@/features/vault/components/DocumentRow';
 import { DocumentTile } from '@/features/vault/components/DocumentTile';
@@ -61,10 +61,10 @@ export default function VaultScreen() {
   const offered = DOCUMENT_FILTERS.filter((option) => option.id === 'all' || counts[option.id] > 0);
   const visible = activeFilter === 'all' ? documents : documents.filter((document) => document.kind === activeFilter);
   const countLabel = `${visible.length} ${visible.length === 1 ? 'document' : 'documents'}`;
-  // Each document is tagged with where its item files it (Work, Personal, Luxury) or Unfiled.
+  // A saved file is named by what it is, and by its folder when the item has one.
   const assetsById = new Map((assets ?? []).map((asset) => [asset.id, asset]));
   const tagFor = (document: VaultDocument) =>
-    fileDocument(document, document.assetId ? assetsById.get(document.assetId) : undefined).tag;
+    documentStatusLine(document, document.assetId ? assetsById.get(document.assetId) : undefined);
 
   const header = (
     <View style={styles.header}>

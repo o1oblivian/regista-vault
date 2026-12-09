@@ -6,7 +6,8 @@
 //  - Provider keys stay here. Nothing in the app bundle can be used to run up a bill.
 //  - Providers can be swapped or added without shipping a new app.
 //
-// Providers today: UPCitemdb (names and barcodes; set UPCITEMDB_USER_KEY for the paid plan's higher limits).
+// Providers today: UPCitemdb, then Open Food Facts, Open Beauty Facts and Open Products Facts when a barcode
+// needs a second catalog. Set UPCITEMDB_USER_KEY for the paid plan's higher limits.
 // Add another by writing a function that returns Product[] and putting it in the lists below.
 //
 // Deploy:  supabase functions deploy product-lookup
@@ -15,11 +16,14 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
+import { clientKey, createRateLimiter, declaresTooLarge } from '../_shared/rateLimit.ts';
+
 import {
   cacheKey,
   isBarcode,
   mergeProducts,
   normaliseQuery,
+  parseOpenFacts,
   parseUpcItems,
   type Product,
 } from './normalise.ts';
@@ -67,30 +71,78 @@ const searchUpc = async (query: string): Promise<Product[]> =>
 const lookupUpc = async (barcode: string): Promise<Product[]> =>
   parseUpcItems(await getJson(`${upcBase()}/lookup?upc=${encodeURIComponent(barcode)}`, upcHeaders()));
 
+const FACT_HOSTS = [
+  'https://world.openfoodfacts.org',
+  'https://world.openbeautyfacts.org',
+  'https://world.openproductsfacts.org',
+];
+const FACT_FIELDS = 'code,product_name,product_name_en,generic_name,brands,categories,image_url,image_front_url,selected_images,ingredients_text';
+
+const lookupOpenFacts = async (barcode: string): Promise<Product[]> => {
+  const found: Product[] = [];
+  for (const host of FACT_HOSTS) {
+    try {
+      const body = await getJson(
+        `${host}/api/v2/product/${encodeURIComponent(barcode)}.json?fields=${FACT_FIELDS}`,
+        { 'User-Agent': 'Regista/1.0 (barcode lookup)' }
+      );
+      const product = parseOpenFacts(body);
+      if (!product) continue;
+      found.push(product);
+      if (product.imageUrl) break;
+    } catch {
+      // This catalog missed. The next one, or UPCitemdb, can still answer.
+    }
+  }
+  return found;
+};
+
 /**
- * Runs every provider and keeps what answered. Only when nothing answered at all is that an error, and a
- * rate limit is reported as one so the app can say so.
+ * Runs every provider and keeps what answered. A rate limit or a total outage is an error so a miss is
+ * not cached over a live catalog. A real empty answer is returned as an empty list.
  */
 async function ask(providers: readonly Promise<Product[]>[]): Promise<Product[]> {
   const settled = await Promise.allSettled(providers);
   const answered = settled.filter((result): result is PromiseFulfilledResult<Product[]> => result.status === 'fulfilled');
-
-  if (answered.length === 0) {
+  const products = mergeProducts(answered.map((result) => result.value));
+  if (products.length > 0) return products;
+  const rejected = settled.some((result) => result.status === 'rejected');
+  if (rejected || answered.length === 0) {
     const limited = settled.some((result) => result.status === 'rejected' && result.reason instanceof RateLimited);
     throw limited ? new RateLimited('Daily lookup limit reached.') : new Error('Every provider failed.');
   }
-  return mergeProducts(answered.map((result) => result.value));
+  return products;
 }
+
+/** Every request counts here. Answers from the cache are cheap, so the allowance is generous. */
+const requestLimiter = createRateLimiter({ limit: 60, windowMs: 60_000 });
+/** Only a cache miss spends provider quota, so it gets a much smaller allowance. */
+const providerLimiter = createRateLimiter({ limit: 12, windowMs: 60_000 });
+const MAX_BODY_BYTES = 2048;
+
+const limited = (retryAfterSeconds: number) =>
+  new Response(JSON.stringify({ error: 'rate_limited' }), {
+    status: 429,
+    headers: { 'Content-Type': 'application/json', 'Retry-After': String(retryAfterSeconds) },
+  });
 
 Deno.serve(async (request) => {
   if (request.method !== 'POST') return json({ error: 'Use POST.' }, 405);
 
+  const caller = clientKey(request.headers);
+  const allowance = requestLimiter.check(caller);
+  if (!allowance.allowed) return limited(allowance.retryAfterSeconds);
+  if (declaresTooLarge(request.headers, MAX_BODY_BYTES)) return json({ error: 'Request too large.' }, 413);
+
   let body: { query?: unknown; barcode?: unknown };
   try {
-    body = await request.json();
+    const text = await request.text();
+    if (text.length > MAX_BODY_BYTES) return json({ error: 'Request too large.' }, 413);
+    body = JSON.parse(text) as typeof body;
   } catch {
     return json({ error: 'Send JSON.' }, 400);
   }
+  if (typeof body !== 'object' || body === null) return json({ error: 'Send JSON.' }, 400);
 
   const barcode = typeof body.barcode === 'string' && isBarcode(body.barcode) ? body.barcode.trim() : null;
   const query = typeof body.query === 'string' ? normaliseQuery(body.query) : '';
@@ -102,14 +154,26 @@ Deno.serve(async (request) => {
 
   const { data: cached } = await admin.from('product_cache').select('payload, expires_at').eq('key', key).maybeSingle();
   const cachedProducts = (cached?.payload as Product[] | undefined) ?? null;
-  if (cachedProducts && new Date(cached!.expires_at).getTime() > Date.now()) {
+  const fresh = Boolean(cachedProducts && new Date(cached!.expires_at).getTime() > Date.now());
+  const thinBarcode = Boolean(
+    barcode !== null && fresh && cachedProducts && cachedProducts.length > 0 && cachedProducts.every((item) => !item.imageUrl)
+  );
+  if (fresh && !thinBarcode) {
     return json({ products: cachedProducts, cached: true });
   }
 
+  const providerAllowance = providerLimiter.check(caller);
+  if (!providerAllowance.allowed) {
+    // Out of lookups for now. An older answer beats none; otherwise the app shows its own "try again" message.
+    if (cachedProducts) return json({ products: cachedProducts, cached: true, stale: true });
+    return limited(providerAllowance.retryAfterSeconds);
+  }
+
   try {
-    const products = await ask(
-      barcode !== null ? [lookupUpc(barcode)] : [searchUpc(query)]
-    );
+    const products = await ask(barcode !== null ? [lookupUpc(barcode), lookupOpenFacts(barcode)] : [searchUpc(query)]);
+    if (products.length === 0 && cachedProducts && cachedProducts.length > 0) {
+      return json({ products: cachedProducts, cached: true, stale: true });
+    }
     const expiresAt = new Date(Date.now() + (products.length > 0 ? HIT_DAYS * 24 : MISS_HOURS) * 3_600_000);
     await admin
       .from('product_cache')

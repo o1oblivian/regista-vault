@@ -47,6 +47,16 @@ describe('describeNextMove', () => {
     assert.match(copy.body, /Scan the receipt or invoice\. Its record is 35 of 100/);
   });
 
+  it('asks whether a live listing has sold and opens the item', () => {
+    const asset = makeAsset({ id: 'a1', name: 'Barista' });
+    const copy = describeNextMove({ kind: 'listing', asset });
+    assert.equal(copy.label, 'HAS IT SOLD?');
+    assert.equal(copy.title, 'Has Barista sold yet?');
+    assert.equal(copy.emphasis, 'calm');
+    assert.match(copy.body, /Not yet/);
+    assert.deepEqual(copy.action?.target, { to: 'asset', assetId: 'a1' });
+  });
+
   it('has no action when everything is in order', () => {
     const copy = describeNextMove({ kind: 'done' });
     assert.equal(copy.action, null);

@@ -1,17 +1,30 @@
 import type { Asset } from '@/types/asset';
 
-export type RecallSource = 'cpsc' | 'accc';
+/** The agency behind a notice. `oecd` is the GlobalRecalls portal, which relays 40+ countries. */
+export type RecallSource = 'oecd' | 'safetygate' | 'cpsc' | 'accc' | 'opss' | 'healthcanada' | 'nz';
 
 export const SOURCE_NAMES: Record<RecallSource, string> = {
+  oecd: 'OECD GlobalRecalls',
+  safetygate: 'EU Safety Gate',
   cpsc: 'US CPSC',
   accc: 'Australia ACCC',
+  opss: 'UK OPSS',
+  healthcanada: 'Health Canada',
+  nz: 'NZ Product Safety',
 };
+
+/** Every agency, in the order the notice and the screen list them. */
+export const ALL_SOURCES = Object.keys(SOURCE_NAMES) as RecallSource[];
 
 /** One public product recall, reduced to what matching and display need. */
 export interface Recall {
   /** Unique across sources, for example `cpsc:24-123`. */
   id: string;
   source: RecallSource;
+  /** ISO country of the agency (`EU` for Safety Gate). Absent on notices saved before the worldwide feed. */
+  country?: string;
+  /** Brand named by the agency, when it names one. */
+  brand?: string;
   title: string;
   /** Trimmed so the saved list stays small. */
   summary: string;
@@ -76,7 +89,7 @@ function usableModel(model: string): boolean {
  */
 export function matchOne(asset: Asset, recall: Recall): RecallMatch | null {
   const model = squash(asset.modelNumber);
-  const heading = [recall.title, ...recall.products.map((p) => p.name)].join(' ');
+  const heading = [recall.title, recall.brand ?? '', ...recall.products.map((p) => p.name)].join(' ');
   const headingSquashed = squash(heading);
   const headingWords = new Set(words(heading));
 
@@ -136,4 +149,10 @@ export function describeChecked(checkedAt: number | null, now: number): string {
 
 export function dismissKey(assetId: string, recallId: string): string {
   return `${assetId}:${recallId}`;
+}
+
+/** The agency's name, with its country when that adds something ("OECD GlobalRecalls · KR"). */
+export function agencyLabel(recall: Recall): string {
+  const name = SOURCE_NAMES[recall.source];
+  return recall.source === 'oecd' && recall.country ? `${name} · ${recall.country}` : name;
 }

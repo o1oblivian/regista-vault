@@ -1,4 +1,5 @@
-import { looksLikeLocator, tidy } from './textClean';
+import { bestHttpsImage } from './productImage';
+import { looksLikeLocator, productTitleParts, tidy } from './textClean';
 
 /** What a fetched page actually stated. Missing fields were not on the page. */
 export interface PageFacts {
@@ -8,6 +9,10 @@ export interface PageFacts {
   serialNumber?: string;
   /** Image from a Product node. A page preview is `previewImage` and is not a product photo. */
   imageUrl?: string;
+  /** A short product description from structured data. */
+  description?: string;
+  /** A price the page printed for the product. Absent when the page did not state one. */
+  price?: string;
   previewImage?: string;
   /** True when a Product node was present, so the fields are the product rather than the page chrome. */
   fromProduct: boolean;
@@ -25,13 +30,32 @@ function text(value: unknown): string {
   return typeof value === 'string' ? tidy(value) : '';
 }
 
-function weakTitle(title: string): boolean {
-  return WEAK_TITLE.test(title) || /^register\b/i.test(title) || looksLikeLocator(title);
+function money(value: unknown): string | undefined {
+  const raw = typeof value === 'number' && Number.isFinite(value) ? String(value) : text(value);
+  if (raw === '') return undefined;
+  const match = raw.replace(/,/g, '').match(/^(?:aud|usd|eur|gbp|\$|€|£)?\s*(\d+(?:\.\d{1,2})?)(?:\s*(?:aud|usd|eur|gbp))?$/i);
+  if (!match) return undefined;
+  const amount = Number(match[1]);
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 1_000_000) return undefined;
+  return Number.isInteger(amount) ? String(amount) : amount.toFixed(2);
 }
 
-function httpsUrl(value: unknown): string | undefined {
-  const raw = text(value);
-  return /^https:\/\//i.test(raw) ? raw : undefined;
+function offerPrice(value: unknown): string | undefined {
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const found = offerPrice(item);
+      if (found) return found;
+    }
+    return undefined;
+  }
+  if (typeof value === 'number' || typeof value === 'string') return money(value);
+  if (!value || typeof value !== 'object') return undefined;
+  const record = value as Record<string, unknown>;
+  return money(record.price) ?? money(record.lowPrice) ?? offerPrice(record.priceSpecification);
+}
+
+function weakTitle(title: string): boolean {
+  return WEAK_TITLE.test(title) || /^register\b/i.test(title) || looksLikeLocator(title);
 }
 
 function typesOf(value: unknown): string[] {
@@ -97,16 +121,21 @@ function absorb(facts: PageFacts, node: unknown): void {
   const types = typesOf(record['@type']);
   if (types.some((type) => type === 'product' || type.endsWith('product'))) {
     facts.fromProduct = true;
-    const name = text(record.name);
-    if (name && !facts.name) facts.name = name;
+    const named = productTitleParts(text(record.name));
+    if (named.title && !facts.name) facts.name = named.title;
+    if (named.size) addSpec(facts, 'Size', named.size);
+    const price = offerPrice(record.offers);
+    if (price && !facts.price) facts.price = price;
     const brand = brandName(record.brand) || brandName(record.manufacturer);
     if (brand && !facts.brand) facts.brand = brand;
     const model = text(record.model) || text(record.mpn) || text(record.sku);
     if (model && !facts.model) facts.model = model;
     const serial = text(record.serialNumber);
     if (serial && !facts.serialNumber) facts.serialNumber = serial;
-    const image = httpsUrl(record.image) ?? (Array.isArray(record.image) ? httpsUrl(record.image[0]) : undefined);
-    if (image && !facts.imageUrl) facts.imageUrl = image;
+    const described = text(record.description);
+    if (described && !facts.description) facts.description = described.length > 240 ? `${described.slice(0, 237).trimEnd()}...` : described;
+    const image = bestHttpsImage([facts.imageUrl, record.image]);
+    if (image) facts.imageUrl = image;
     readProperties(facts, record.additionalProperty);
   }
   if (types.some((type) => type === 'howto' || type === 'howtostep' || type === 'howtodirection')) {
@@ -151,8 +180,14 @@ export function parsePageFacts(body: string): PageFacts {
 
   if (!facts.name) {
     const title = metaContent(body, 'og:title');
-    const cleaned = title ? tidy(title) : '';
-    if (cleaned && !weakTitle(cleaned)) facts.name = cleaned;
+    const named = title ? productTitleParts(tidy(title)) : { title: '' };
+    if (named.title && !weakTitle(named.title)) facts.name = named.title;
+    if (named.size) addSpec(facts, 'Size', named.size);
+  }
+  if (!facts.price) {
+    const amount = metaContent(body, 'product:price:amount') ?? metaContent(body, 'og:price:amount');
+    const parsed = amount ? money(amount) : undefined;
+    if (parsed) facts.price = parsed;
   }
   if (!facts.brand) {
     const brand = metaContent(body, 'product:brand');
@@ -162,7 +197,14 @@ export function parsePageFacts(body: string): PageFacts {
     const model = metaContent(body, 'product:mfr_part_no') ?? metaContent(body, 'product:retailer_item_id');
     if (model) facts.model = tidy(model);
   }
-  const preview = httpsUrl(metaContent(body, 'og:image'));
+  if (!facts.description) {
+    const described = metaContent(body, 'og:description');
+    const cleaned = described ? tidy(described) : '';
+    if (cleaned && !looksLikeLocator(cleaned)) {
+      facts.description = cleaned.length > 240 ? `${cleaned.slice(0, 237).trimEnd()}...` : cleaned;
+    }
+  }
+  const preview = bestHttpsImage(metaContent(body, 'og:image'));
   if (preview) facts.previewImage = preview;
   if (!facts.manualUrl) facts.manualUrl = manualLink(body);
   return facts;

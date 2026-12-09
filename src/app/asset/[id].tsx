@@ -1,14 +1,16 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { SymbolView } from 'expo-symbols';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HeaderTextButton } from '@/components/HeaderTextButton';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { LABEL_FONT, Spacing, useTheme } from '@/core/theme';
 import { useAsset } from '@/db/hooks';
+import { keepLast } from '@/features/assets/keepLast';
 import { BIN_RETENTION_DAYS, moveToBin } from '@/db/repositories/bin';
 import { AssetHero } from '@/features/assets/detail/AssetHero';
 import { DetailsSection } from '@/features/assets/detail/DetailsSection';
@@ -19,14 +21,22 @@ import { ReminderSheet } from '@/features/assets/detail/ReminderSheet';
 import { ResaleSection } from '@/features/assets/detail/ResaleSection';
 import { ServiceSection } from '@/features/assets/detail/ServiceSection';
 import { WarrantySection } from '@/features/assets/detail/WarrantySection';
+import { RecallAlertBanner } from '@/features/recalls/RecallAlertBanner';
+import { useRecallWatch } from '@/features/recalls/useRecallWatch';
 
 /** One item: photo and the three facts first, then proof, warranty, service, documents and details. */
 export default function AssetDetailScreen() {
   const db = useSQLiteContext();
   const colors = useTheme();
+  const insets = useSafeAreaInsets();
+  const [bottomInset, setBottomInset] = useState(insets.bottom);
+  if (insets.bottom > bottomInset) setBottomInset(insets.bottom);
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data: asset, isLoading } = useAsset(id);
+  const { data, isLoading } = useAsset(id);
+  const asset = keepLast('asset', id, data);
   const [remindersOpen, setRemindersOpen] = useState(false);
+  const thisAsset = useMemo(() => (asset ? [asset] : []), [asset]);
+  const recalls = useRecallWatch(thisAsset, false);
 
   const confirmMoveToBin = () => {
     Alert.alert(
@@ -76,10 +86,11 @@ export default function AssetDetailScreen() {
             : undefined,
         }}
       />
-      {isLoading ? (
-        <ActivityIndicator style={styles.screen} />
-      ) : asset ? (
-        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      {asset ? (
+        <ScrollView
+          contentContainerStyle={{ paddingBottom: Spacing.six + bottomInset }}
+          showsVerticalScrollIndicator={false}>
+          <RecallAlertBanner alerts={recalls.alerts} scope="item" onAcknowledge={() => void recalls.acknowledge(recalls.alerts)} />
           <AssetHero asset={asset} />
           <View style={styles.body}>
             <ProofSection asset={asset} />
@@ -95,6 +106,8 @@ export default function AssetDetailScreen() {
           </View>
           <ReminderSheet asset={asset} visible={remindersOpen} onClose={() => setRemindersOpen(false)} />
         </ScrollView>
+      ) : isLoading ? (
+        <ActivityIndicator style={styles.screen} />
       ) : (
         <ThemedText themeColor="textSecondary" style={styles.message}>
           This item no longer exists.
@@ -108,7 +121,6 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   headerActions: { flexDirection: 'row', alignItems: 'center' },
   headerIcon: { padding: Spacing.two },
-  content: { paddingBottom: Spacing.six },
   body: { paddingHorizontal: Spacing.three },
   message: { padding: Spacing.four, textAlign: 'center' },
   bin: { alignSelf: 'center', paddingVertical: Spacing.four },

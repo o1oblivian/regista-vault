@@ -1,15 +1,14 @@
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Alert, FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 
 import type { ViewMode } from '@/components/ListToolbar';
 import { ThemedText } from '@/components/themed-text';
 import { DISPLAY_FONT, Spacing, useTheme } from '@/core/theme';
 import { useLedger, useMaintenanceItems } from '@/db/hooks';
-import { LOCAL_SCAN_DEPS, paramsForNewItem, resolveScan } from '@/features/catalog/online/scanResolution';
-import { findAssets, singleConfidentMatch } from '@/features/find/findAssets';
 import { SerialScanModal } from '@/features/intake/components/SerialScanModal';
+import { routeScannedCode } from '@/features/intake/routeScan';
 import { todayIso } from '@/lib/dates';
 import type { Asset, MaintenanceItem, VaultDocument } from '@/types/asset';
 
@@ -54,6 +53,7 @@ export function AllAssetsView({ assets, documents, error }: AllAssetsViewProps) 
   const { data: maintenanceItems } = useMaintenanceItems();
   const accountType = useLedger();
 
+  const ownedCount = assets.filter((asset) => asset.listingStatus !== 'sold').length;
   const counts = countByCategory(assets);
   // Any of the sixteen can be picked, even an empty one: the list then says so and the badge resets it.
   const activeCategory = category;
@@ -63,11 +63,14 @@ export function AllAssetsView({ assets, documents, error }: AllAssetsViewProps) 
     [assets, activeCategory]
   );
   const visibleAssets = useMemo(
-    () => filterAssets(categoryAssets, 'all', query),
-    [categoryAssets, query]
+    () => filterAssets(assets, activeCategory, query),
+    [assets, activeCategory, query]
   );
-  // Cost basis follows the category on screen. Search only narrows the rows, so typing does not move the figure.
-  const stats = useMemo(() => computePortfolioStats(categoryAssets), [categoryAssets]);
+  // Cost basis follows the owned items in the category on screen. The Sold archive does not change that figure.
+  const stats = useMemo(
+    () => computePortfolioStats(activeCategory === 'sold' ? assets.filter((asset) => asset.listingStatus !== 'sold') : categoryAssets),
+    [activeCategory, assets, categoryAssets],
+  );
   const today = todayIso();
   const nextMoves = useMemo(
     () =>
@@ -82,7 +85,10 @@ export function AllAssetsView({ assets, documents, error }: AllAssetsViewProps) 
 
   const isTiles = viewMode === 'tiles';
   const tileWidth = (windowWidth - Spacing.three * 2 - TILE_GAP) / 2;
-  const countLabel = `${visibleAssets.length} ${visibleAssets.length === 1 ? 'item' : 'items'}`;
+  const countLabel =
+    activeCategory === 'sold'
+      ? `${visibleAssets.length} sold`
+      : `${visibleAssets.length} ${visibleAssets.length === 1 ? 'item' : 'items'}`;
   const pairs = useMemo(() => (isTiles ? tilePairs(visibleAssets) : []), [isTiles, visibleAssets]);
   const listRef = useRef<FlatList<Asset | TilePair>>(null);
   const offsetRef = useRef(0);
@@ -213,7 +219,7 @@ export function AllAssetsView({ assets, documents, error }: AllAssetsViewProps) 
             </ThemedText>
           ) : (
             <AssetsEmptyState
-              filterLabel={activeCategory === 'all' ? null : CATEGORY_LABELS[activeCategory]}
+              filterLabel={activeCategory === 'all' ? null : activeCategory === 'sold' ? 'Sold' : CATEGORY_LABELS[activeCategory]}
               query={query}
             />
           )
@@ -228,33 +234,14 @@ export function AllAssetsView({ assets, documents, error }: AllAssetsViewProps) 
         visible={scanning}
         onScan={(code) => {
           setScanning(false);
-          const exact = singleConfidentMatch(findAssets(assets, code));
-          if (exact) {
-            router.push({ pathname: '/asset/[id]', params: { id: exact.id } });
-            return;
-          }
-          void resolveScan(code, LOCAL_SCAN_DEPS).then((resolved) => {
-            const label = resolved.name || resolved.modelNumber || resolved.serialNumber || code;
-            const shown = label.length > 80 ? `${label.slice(0, 77)}…` : label;
-            Alert.alert(
-              'No item has this code',
-              `Nothing in this account matches “${shown}”. Add it with the details filled in?`,
-              [
-                { text: 'Not now', style: 'cancel' },
-                {
-                  text: 'Add item',
-                  onPress: () => router.push({ pathname: '/asset/new', params: paramsForNewItem(resolved, code) }),
-                },
-              ]
-            );
-          });
+          routeScannedCode(code, assets);
         }}
         onClose={() => setScanning(false)}
         onManual={(name) => {
           setScanning(false);
           router.push({ pathname: '/asset/new', params: name ? { name } : {} });
         }}
-        hint="Point at the serial barcode or QR label"
+        hint="Point at the barcode or QR code"
       />
       <CategorySheet
         visible={isSheetOpen}
@@ -262,7 +249,8 @@ export function AllAssetsView({ assets, documents, error }: AllAssetsViewProps) 
         value={activeCategory}
         onSelect={setCategory}
         counts={counts}
-        total={assets.length}
+        total={ownedCount}
+        soldCount={assets.length - ownedCount}
         accountType={accountType}
       />
     </>

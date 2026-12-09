@@ -6,24 +6,34 @@ import { ThemedView } from '@/components/themed-view';
 import { ToneBadge } from '@/components/ToneBadge';
 import { Spacing, Typography, useTheme } from '@/core/theme';
 import { useAssets } from '@/db/hooks';
-import { SOURCE_NAMES, describeChecked, type RecallMatch } from '@/features/recalls/recalls';
+import { pairKey } from '@/features/recalls/recallAlerts';
+import { agencyLabel, describeChecked, type RecallMatch } from '@/features/recalls/recalls';
 import { useRecallWatch } from '@/features/recalls/useRecallWatch';
 import { formatShortDate } from '@/lib/dates';
 
 const NO_ASSETS: never[] = [];
 
-function MatchCard({ match, onDismiss }: { match: RecallMatch; onDismiss: (match: RecallMatch) => void }) {
+interface MatchCardProps {
+  match: RecallMatch;
+  acknowledged: boolean;
+  onDismiss: (match: RecallMatch) => void;
+  onAcknowledge: (match: RecallMatch) => void;
+}
+
+function MatchCard({ match, acknowledged, onDismiss, onAcknowledge }: MatchCardProps) {
   const colors = useTheme();
   const { asset, recall } = match;
+  const model = recall.products.find((product) => product.model)?.model;
   return (
     <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>
       <View style={styles.cardHead}>
         <ToneBadge label={match.confidence === 'likely' ? 'Likely match' : 'Possible match'} tone={match.confidence === 'likely' ? 'danger' : 'warning'} />
-        <Text style={[styles.source, { color: colors.textMuted }]}>
-          {SOURCE_NAMES[recall.source]}
-          {recall.date ? ` · ${formatShortDate(recall.date)}` : ''}
-        </Text>
+        {acknowledged ? <Text style={[styles.source, { color: colors.textMuted }]}>Acknowledged</Text> : null}
       </View>
+      <Text style={[styles.source, { color: colors.textMuted }]}>
+        {agencyLabel(recall)}
+        {recall.date ? ` · Published ${formatShortDate(recall.date)}` : ''}
+      </Text>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Open ${asset.name}`}
@@ -31,6 +41,8 @@ function MatchCard({ match, onDismiss }: { match: RecallMatch; onDismiss: (match
         <Text style={[styles.itemName, { color: colors.text }]}>{asset.name}</Text>
       </Pressable>
       <Text style={[styles.title, { color: colors.text }]}>{recall.title}</Text>
+      {recall.brand ? <Text style={[styles.line, { color: colors.textSecondary }]}>Brand: {recall.brand}</Text> : null}
+      {model ? <Text style={[styles.line, { color: colors.textSecondary }]}>Model: {model}</Text> : null}
       {recall.hazard ? <Text style={[styles.line, { color: colors.textSecondary }]}>Hazard: {recall.hazard}</Text> : null}
       {recall.remedy ? <Text style={[styles.line, { color: colors.textSecondary }]}>Remedy: {recall.remedy}</Text> : null}
       <Text style={[styles.why, { color: colors.textMuted }]}>{match.reason}. Compare the notice with your item before acting.</Text>
@@ -40,6 +52,11 @@ function MatchCard({ match, onDismiss }: { match: RecallMatch; onDismiss: (match
             <Text style={[styles.action, { color: colors.accent }]}>READ NOTICE</Text>
           </Pressable>
         ) : null}
+        {acknowledged ? null : (
+          <Pressable accessibilityRole="button" accessibilityLabel={`Got it: hide the alert for ${asset.name}`} hitSlop={8} onPress={() => onAcknowledge(match)}>
+            <Text style={[styles.action, { color: colors.accent }]}>GOT IT</Text>
+          </Pressable>
+        )}
         <Pressable accessibilityRole="button" accessibilityLabel={`Not my item: hide this notice for ${asset.name}`} hitSlop={8} onPress={() => onDismiss(match)}>
           <Text style={[styles.action, { color: colors.textSecondary }]}>NOT MY ITEM</Text>
         </Pressable>
@@ -49,8 +66,9 @@ function MatchCard({ match, onDismiss }: { match: RecallMatch; onDismiss: (match
 }
 
 /**
- * Items that public recall notices (US CPSC, Australian ACCC) may concern. Matching happens on this device from
- * a saved list, so the screen opens instantly and still works offline; the list refreshes quietly in the background.
+ * Items that public recall notices may concern, from agencies worldwide (OECD GlobalRecalls, EU Safety Gate, US CPSC,
+ * Australia ACCC, UK OPSS, Health Canada, NZ Product Safety). Matching happens on this device from a saved list, so the
+ * screen opens instantly and still works offline; the list refreshes quietly in the background.
  */
 export default function RecallsScreen() {
   const colors = useTheme();
@@ -72,15 +90,24 @@ export default function RecallsScreen() {
           {watch.checking ? 'Checking the recall lists…' : describeChecked(watch.checkedAt, now)}
           {' · pull down to check again'}
         </Text>
+        <Text style={[styles.status, { color: colors.textSecondary }]}>
+          Worldwide coverage: the OECD GlobalRecalls portal (40+ countries), EU Safety Gate, US CPSC, Australia ACCC, UK OPSS, Health Canada and NZ Product Safety. Regista checks when you open the app and in the background, and alerts you to new matches.
+        </Text>
         {watch.notice ? <Text style={[styles.notice, { color: colors.textSecondary, borderColor: colors.border }]}>{watch.notice}</Text> : null}
 
         {watch.matches.map((match) => (
-          <MatchCard key={`${match.asset.id}:${match.recall.id}`} match={match} onDismiss={(m) => void watch.dismiss(m)} />
+          <MatchCard
+            key={pairKey(match)}
+            match={match}
+            acknowledged={watch.acknowledged.has(pairKey(match))}
+            onDismiss={(m) => void watch.dismiss(m)}
+            onAcknowledge={(m) => void watch.acknowledge([m])}
+          />
         ))}
 
         {watch.matches.length === 0 && !watch.checking ? (
           <Text style={[styles.empty, { color: colors.textSecondary }]}>
-            Regista compares the brand and model of each item with the latest US CPSC and Australian ACCC notices. Items with a brand and model number match best.
+            Regista compares the brand and model of each item with the latest notices. Items with a brand and model number match best.
           </Text>
         ) : null}
         <Text style={[styles.fine, { color: colors.textMuted }]}>

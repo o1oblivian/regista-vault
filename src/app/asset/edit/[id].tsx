@@ -1,6 +1,6 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { ActivityIndicator, StyleSheet } from 'react-native';
+import { ActivityIndicator, Keyboard, StyleSheet } from 'react-native';
 
 import { HeaderTextButton } from '@/components/HeaderTextButton';
 import { ThemedText } from '@/components/themed-text';
@@ -8,35 +8,45 @@ import { ThemedView } from '@/components/themed-view';
 import { useAsset } from '@/db/hooks';
 import { updateAsset } from '@/db/repositories/assets';
 import { AssetForm } from '@/features/assets/form/AssetForm';
+import { parseEditFocus } from '@/features/assets/form/editFocus';
 import { valuesFromAsset } from '@/features/assets/form/formValues';
+import { keepLast } from '@/features/assets/keepLast';
 import type { NewAssetInput } from '@/types/asset';
 
 export default function EditAssetScreen() {
   const db = useSQLiteContext();
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const { data: asset, isLoading } = useAsset(id);
+  const { id, focus: focusParam } = useLocalSearchParams<{ id: string; focus?: string | string[] }>();
+  const focus = parseEditFocus(focusParam);
+  const { data, isLoading } = useAsset(id);
+  const asset = keepLast('asset', id, data);
+  const close = () => {
+    Keyboard.dismiss();
+    router.back();
+  };
 
   // The edit form has no receipt field, so `receiptUrl` is empty here and `updateAsset` ignores it.
   const handleSubmit = async (input: NewAssetInput) => {
     await updateAsset(db, id, input);
-    router.back();
+    close();
   };
 
   return (
     <ThemedView style={styles.screen}>
       <Stack.Screen
-        options={{ title: 'Edit item', headerLeft: () => <HeaderTextButton label="Cancel" onPress={router.back} /> }}
+        options={{ title: 'Edit item', headerLeft: () => <HeaderTextButton label="Cancel" onPress={close} /> }}
       />
-      {isLoading ? (
-        <ActivityIndicator style={styles.screen} />
-      ) : asset ? (
+      {asset ? (
         <AssetForm
           key={asset.id}
           initialValues={valuesFromAsset(asset)}
           submitLabel="Save changes"
           showReceipt={false}
+          assetId={id}
+          focus={focus}
           onSubmit={handleSubmit}
         />
+      ) : isLoading ? (
+        <ActivityIndicator style={styles.screen} />
       ) : (
         <ThemedText themeColor="textSecondary" style={styles.message}>
           This item no longer exists.

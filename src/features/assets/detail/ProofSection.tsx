@@ -8,15 +8,16 @@ import { haptics } from '@/lib/haptics';
 import type { Asset, VaultDocument } from '@/types/asset';
 
 import { ClaimReadyCelebration } from '../components/ClaimReadyCelebration';
-import { computeProofScore, didReachClaimReady, type ProofItem, type ProofTier } from '../logic/proofScore';
+import { focusForProofPrompt } from '../form/editFocus';
+import { computeProofScore, didReachClaimReady, type ProofTier } from '../logic/proofScore';
 import { Section } from './Section';
 import { useProofActions } from './useProofActions';
 
 const NO_DOCUMENTS: VaultDocument[] = [];
 
 /**
- * The one thing worth adding next, as a single tappable line. The full checklist stays folded away until
- * asked for; the score itself lives in the facts under the photo, so it is not repeated here.
+ * What is still missing, as one line. The serial and the warranty provider open Edit.
+ * Photos are added only from Edit item. Receipts, warranty cards and manuals are filed from Documents.
  */
 export function ProofSection({ asset }: { asset: Asset }) {
   const colors = useTheme();
@@ -36,22 +37,31 @@ export function ProofSection({ asset }: { asset: Asset }) {
   }, [data, proof.tier]);
   const stopCelebrating = useCallback(() => setIsCelebrating(false), []);
 
-  const complete = (item: ProofItem) => {
+  const openEdit = (key: 'serial' | 'provider') => {
     haptics.tap();
-    void actions.complete(item.key);
+    actions.editDetails(focusForProofPrompt(key));
   };
 
   return (
     <Section title="Proof" action={{ label: isOpen ? 'Hide' : 'Checklist', onPress: () => setIsOpen((open) => !open) }}>
       {proof.next ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${proof.next.hint} Adds ${proof.next.points} points.`}
-          onPress={() => complete(proof.next as ProofItem)}
-          style={({ pressed }) => [styles.next, { opacity: pressed ? 0.6 : 1 }]}>
-          <Text style={[styles.nextText, { color: colors.text }]}>{proof.next.hint}</Text>
-          <Text style={[styles.points, { color: colors.textSecondary }]}>{`+${proof.next.points}`}</Text>
-        </Pressable>
+        proof.next.key === 'serial' || proof.next.key === 'provider' ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${proof.next.hint} Adds ${proof.next.points} points.`}
+            onPress={() => openEdit(proof.next && proof.next.key === 'serial' ? 'serial' : 'provider')}
+            style={({ pressed }) => [styles.next, { opacity: pressed ? 0.6 : 1 }]}>
+            <Text style={[styles.nextText, { color: colors.text }]}>{proof.next.hint}</Text>
+            <Text style={[styles.points, { color: colors.textSecondary }]}>{`+${proof.next.points}`}</Text>
+          </Pressable>
+        ) : (
+          <View style={styles.next}>
+            <Text style={[styles.nextText, { color: colors.text }]}>
+              {proof.next.key === 'photo' ? 'Add a photo in Edit.' : proof.next.hint}
+            </Text>
+            <Text style={[styles.points, { color: colors.textSecondary }]}>{`+${proof.next.points}`}</Text>
+          </View>
+        )
       ) : (
         <Text style={[styles.done, { color: colors.textSecondary }]}>
           Everything an insurer or buyer asks for is on file.
@@ -60,27 +70,39 @@ export function ProofSection({ asset }: { asset: Asset }) {
 
       {isOpen ? (
         <View>
-          {proof.items.map((item) => (
-            <Pressable
-              key={item.key}
-              accessibilityRole={item.isDone ? 'text' : 'button'}
-              accessibilityLabel={item.isDone ? `${item.label}, on file` : `${item.label}, missing. ${item.hint}`}
-              disabled={item.isDone}
-              onPress={() => complete(item)}
-              style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}>
-              <SymbolView
-                name={
-                  item.isDone
-                    ? { ios: 'checkmark.circle.fill', android: 'check_circle' }
-                    : { ios: 'circle', android: 'radio_button_unchecked' }
-                }
-                tintColor={item.isDone ? colors.text : colors.textMuted}
-                size={18}
-              />
-              <Text style={[styles.label, { color: item.isDone ? colors.text : colors.textSecondary }]}>{item.label}</Text>
-              <Text style={[styles.status, { color: colors.textMuted }]}>{item.isDone ? 'On file' : `+${item.points}`}</Text>
-            </Pressable>
-          ))}
+          {proof.items.map((item) => {
+            const toEdit = !item.isDone && (item.key === 'serial' || item.key === 'provider');
+            const status = item.isDone ? 'On file' : toEdit ? 'Edit' : `+${item.points}`;
+            const row = (
+              <>
+                <SymbolView
+                  name={
+                    item.isDone
+                      ? { ios: 'checkmark.circle.fill', android: 'check_circle' }
+                      : { ios: 'circle', android: 'radio_button_unchecked' }
+                  }
+                  tintColor={item.isDone ? colors.text : colors.textMuted}
+                  size={18}
+                />
+                <Text style={[styles.label, { color: item.isDone ? colors.text : colors.textSecondary }]}>{item.label}</Text>
+                <Text style={[styles.status, { color: colors.textMuted }]}>{status}</Text>
+              </>
+            );
+            return toEdit ? (
+              <Pressable
+                key={item.key}
+                accessibilityRole="button"
+                accessibilityLabel={`${item.label}, missing. Opens Edit.`}
+                onPress={() => openEdit(item.key === 'serial' ? 'serial' : 'provider')}
+                style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}>
+                {row}
+              </Pressable>
+            ) : (
+              <View key={item.key} accessibilityLabel={item.isDone ? `${item.label}, on file` : `${item.label}, not on file`} style={styles.row}>
+                {row}
+              </View>
+            );
+          })}
         </View>
       ) : null}
       <ClaimReadyCelebration visible={isCelebrating} itemName={asset.name} onDone={stopCelebrating} />

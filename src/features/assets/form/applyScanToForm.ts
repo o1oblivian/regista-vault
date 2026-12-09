@@ -1,8 +1,21 @@
 import { categoryAllowed, type AccountType } from '@/features/account/accountType';
 import { applyResolvedScan, type ResolvedScan } from '@/features/catalog/online/scanResolution';
+import { downloadPhotoOrKeepUrl } from '@/lib/media-storage';
 import type { AssetCategory } from '@/types/asset';
 
 import type { AssetFormState } from './useAssetForm';
+
+/** Downloads a catalog photo onto this phone so the item keeps it after the link goes away. */
+export async function withStoredScanPhoto(scan: ResolvedScan): Promise<ResolvedScan> {
+  const photo = scan.photo?.trim() ?? '';
+  if (!/^https?:\/\//i.test(photo)) return scan;
+  try {
+    const stored = await downloadPhotoOrKeepUrl(photo);
+    return stored && stored !== photo ? { ...scan, photo: stored } : scan;
+  } catch {
+    return scan;
+  }
+}
 
 /** Writes a scan into the open form. A name, price or photo the person already set is left alone. */
 export function applyScanToForm(

@@ -38,8 +38,11 @@ export function ReminderSync() {
     const Notifications = getNotifications();
     if (!Notifications) return;
     const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
-      const assetId = response.notification.request.content.data?.assetId;
+      const data = response.notification.request.content.data;
+      const assetId = data?.assetId;
       if (typeof assetId === 'string') router.push({ pathname: '/asset/[id]', params: { id: assetId } });
+      // A recall summary names no single item, so it opens the full list.
+      else if (data?.type === 'recall') router.push('/recalls');
     });
     return () => subscription.remove();
   }, []);

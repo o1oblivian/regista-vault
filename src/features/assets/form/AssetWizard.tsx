@@ -29,7 +29,7 @@ import { PriceTaxFields } from './components/PriceTaxFields';
 import { ReceiptField } from './components/ReceiptField';
 import { SpecsEditor } from './components/SpecsEditor';
 import { computeFormProof } from './formProof';
-import { applyScanToForm } from './applyScanToForm';
+import { applyScanToForm, withStoredScanPhoto } from './applyScanToForm';
 import { formErrors, type AssetFormValues, type PriceTaxMode } from './formValues';
 import { useAssetForm } from './useAssetForm';
 import { WIZARD_STEP_COUNT, WIZARD_TITLES, errorsOnStep, firstStepWithErrors } from './wizardSteps';
@@ -71,6 +71,9 @@ export function AssetWizard({ initialValues, scanSource, submitLabel, onSubmit }
   const [isSaving, setIsSaving] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
   const [isFetching, setIsFetching] = useState(false);
+  const [resolvedScan, setResolvedScan] = useState<string | null>(null);
+  const scanKey = scanSource?.trim() ?? '';
+  const isResolving = scanKey !== '' && resolvedScan !== scanKey;
   const fetchGeneration = useRef(0);
   const formRef = useRef(form);
   const insets = useSafeAreaInsets();
@@ -84,9 +87,14 @@ export function AssetWizard({ initialValues, scanSource, submitLabel, onSubmit }
     if (raw === '') return;
     let cancelled = false;
     // The code's own fields are already in the form. This only fills what a lookup can add.
-    void resolveScan(raw, scanDeps(db)).then((resolved) => {
-      if (!cancelled) applyScanToForm(formRef.current, resolved, account, keptCategory);
-    });
+    void resolveScan(raw, scanDeps(db))
+      .then((resolved) => withStoredScanPhoto(resolved))
+      .then((resolved) => {
+        if (!cancelled) applyScanToForm(formRef.current, resolved, account, keptCategory);
+      })
+      .finally(() => {
+        if (!cancelled) setResolvedScan(raw);
+      });
     return () => {
       cancelled = true;
     };
@@ -172,6 +180,7 @@ export function AssetWizard({ initialValues, scanSource, submitLabel, onSubmit }
                 assist.readPhoto(uri);
               }}
               error={errors.photoUri}
+              loading={isResolving || isFetching || assist.reading}
               badges={photoStatusBadges({
                 reading: assist.reading,
                 categorySuggested: assist.categoryNote !== null,
@@ -393,6 +402,7 @@ export function AssetWizard({ initialValues, scanSource, submitLabel, onSubmit }
           fetchGeneration.current = generation;
           setIsFetching(true);
           void resolveScan(text, scanDeps(db))
+            .then((resolved) => withStoredScanPhoto(resolved))
             .then((resolved) => {
               if (fetchGeneration.current !== generation) return;
               setIsFetching(false);

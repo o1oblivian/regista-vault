@@ -6,6 +6,7 @@ export const HOME_PLACES = [
   'Kitchen',
   'Living room',
   'Bedroom',
+  'Wardrobe',
   'Home office',
   'Garage',
   'Workshop',

@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 
 import { haptics } from '@/lib/haptics';
 import { authenticate, getDeviceSecurity, VAULT_PROMPT, type DeviceSecurity } from '@/services/biometricService';
+
+import { shouldRelock } from './relock';
 
 /** How long the "unlocked" moment is held before the Vault contents appear. */
 const GRANT_HOLD_MS = 950;
 
 /**
- * One successful unlock lasts until this process ends. Opening a receipt pushes another screen and
- * blurs the Vault; that used to clear the unlock. Closing the app throws this away, so the next
- * launch starts locked again.
+ * One successful unlock lasts until this process ends, or until the app has been in the background for
+ * `RELOCK_AFTER_MS`. Opening a receipt pushes another screen and blurs the Vault; that used to clear the
+ * unlock, and it still does not. Closing the app throws this away, so the next launch starts locked again.
  */
 let sessionUnlocked = false;
 
@@ -54,6 +57,24 @@ export function useVaultGate(isLockRequired: boolean): VaultGate {
     },
     []
   );
+
+  // Locks again after the app has been in the background for a while, so a phone put down open is not left open.
+  useEffect(() => {
+    let leftAt: number | null = null;
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'background') {
+        leftAt ??= Date.now();
+        return;
+      }
+      if (state !== 'active') return;
+      if (shouldRelock(leftAt, Date.now())) {
+        sessionUnlocked = false;
+        setIsUnlocked(false);
+      }
+      leftAt = null;
+    });
+    return () => subscription.remove();
+  }, []);
 
   const unlock = async () => {
     if (isAuthenticating || isGranted) return;

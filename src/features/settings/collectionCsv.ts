@@ -18,6 +18,7 @@ const HEADER: readonly string[] = [
   'Location',
   'Proof status',
   'Next service',
+  'Second name',
 ];
 
 /** The whole collection as a spreadsheet: one row per item, prices as plain numbers, dates as ISO. */
@@ -37,6 +38,7 @@ export function buildCollectionCsv(assets: readonly Asset[]): string {
     asset.location,
     asset.status,
     asset.nextServiceDate,
+    asset.secondName ?? '',
   ]);
   return toCsv([HEADER, ...rows]);
 }

@@ -127,7 +127,15 @@ function ServiceSetup({ asset }: { asset: Asset }) {
     <View style={styles.stack}>
       <View style={styles.switchRow}>
         <Text style={[styles.switchLabel, { color: colors.text }]}>Requires recurring service or maintenance?</Text>
-        <Switch value={enabled} onValueChange={(v) => { setEnabled(v); setMessage(null); }} />
+        <Switch
+          accessibilityLabel="Requires recurring service or maintenance"
+          value={enabled}
+          onValueChange={(v) => {
+            setEnabled(v);
+            setMessage(null);
+          }}
+          trackColor={{ true: colors.accent }}
+        />
       </View>
       {enabled ? (
         <>
@@ -207,6 +215,9 @@ export default function AssetSetupScreen() {
           <Text style={[styles.lede, { color: colors.text }]}>{`${asset.name} is saved. Add its proof while you have the paperwork in hand.`}</Text>
 
           <StepCard step={1} title="Scan tax receipt / invoice" done={hasReceipt}>
+            <Text style={[styles.note, { color: colors.textSecondary }]}>
+              The receipt or invoice from the shop. It is the proof of when you bought it and what you paid.
+            </Text>
             <PrimaryButton
               label={hasReceipt ? 'Scan another receipt' : 'Scan receipt'}
               variant={hasReceipt ? 'secondary' : 'primary'}

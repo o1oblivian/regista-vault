@@ -5,6 +5,9 @@
  * in an unknown currency.
  */
 
+import { bestHttpsImage } from './productImage';
+import { cleanProductTitle } from './textClean';
+
 const SEARCH_ENDPOINT = 'https://api.upcitemdb.com/prod/trial/search';
 const LOOKUP_ENDPOINT = 'https://api.upcitemdb.com/prod/trial/lookup';
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -20,6 +23,8 @@ export interface OnlineProduct {
   categoryPath: string;
   /** Always `https`; absent when the listing has no secure image. */
   imageUrl?: string;
+  /** A short description from the catalog, when it sent one. */
+  description?: string;
 }
 
 export type OnlineSearchFailure = 'offline' | 'rate_limited' | 'timeout' | 'unavailable';
@@ -53,8 +58,11 @@ function text(value: unknown): string {
 }
 
 function secureImage(images: unknown): string | undefined {
-  if (!Array.isArray(images)) return undefined;
-  return images.find((image): image is string => typeof image === 'string' && /^https:\/\//i.test(image.trim()));
+  return bestHttpsImage(images);
+}
+
+function clip(value: string): string {
+  return value.length > 240 ? `${value.slice(0, 237).trimEnd()}...` : value;
 }
 
 /** Reads the API body defensively. Anything without a title or barcode is dropped, and repeats are merged. */
@@ -65,18 +73,21 @@ export function parseUpcItems(body: unknown): OnlineProduct[] {
   const seen = new Set<string>();
   const products: OnlineProduct[] = [];
   for (const raw of items as Record<string, unknown>[]) {
-    const title = text(raw?.title);
+    const title = cleanProductTitle(text(raw?.title));
     const id = text(raw?.ean) || text(raw?.upc);
     if (title === '' || id === '' || seen.has(id)) continue;
     seen.add(id);
 
+    const imageUrl = secureImage(raw.images);
+    const description = clip(text(raw.description));
     products.push({
       id,
       title,
       brand: text(raw.brand),
       model: text(raw.model),
       categoryPath: text(raw.category),
-      imageUrl: secureImage(raw.images)?.trim(),
+      ...(imageUrl ? { imageUrl } : {}),
+      ...(description ? { description } : {}),
     });
     if (products.length >= MAX_RESULTS) break;
   }
@@ -156,4 +167,21 @@ async function fetchProducts(url: string, fetchImpl: FetchLike, timeoutMs: numbe
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Copies any field the first product is missing from the second. Either side may be a miss. */
+export function fillProduct(primary: OnlineProduct | null, extra: OnlineProduct | null): OnlineProduct | null {
+  if (!primary) return extra;
+  if (!extra) return primary;
+  const imageUrl = bestHttpsImage([primary.imageUrl, extra.imageUrl]);
+  const description = primary.description || extra.description;
+  return {
+    id: primary.id || extra.id,
+    title: primary.title || extra.title,
+    brand: primary.brand || extra.brand,
+    model: primary.model || extra.model,
+    categoryPath: primary.categoryPath || extra.categoryPath,
+    ...(imageUrl ? { imageUrl } : {}),
+    ...(description ? { description } : {}),
+  };
 }

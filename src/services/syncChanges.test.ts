@@ -41,6 +41,7 @@ describe('workspace sync, on the device', () => {
       ['mine']
     );
     assert.ok(!('photo_uri' in (changes.assets.created[0] ?? {})), 'device paths are not sent');
+    assert.equal(changes.assets.created[0]?.second_name, '', 'a second name is sent with the item');
     assert.equal((await collectLocalChanges(db, 'w1', 6000)).assets.created.length, 0, 'nothing newer than the cursor');
   });
 
@@ -56,15 +57,16 @@ describe('workspace sync, on the device', () => {
       .run();
 
     const changes = emptyChanges();
-    changes.assets.updated.push(asset('a1', 3000, 'Remote name'), asset('a1b', 100, 'Stale'));
+    changes.assets.updated.push({ ...asset('a1', 3000, 'Remote name'), second_name: 'The other name' }, asset('a1b', 100, 'Stale'));
     changes.assets.created.push(asset('a2', 3000, 'New from partner'));
     await applyPulledChanges(db, 'w1', changes);
 
     const get = (id: string) =>
-      raw.prepare('SELECT name, photo_uri, workspace_id FROM assets WHERE id = ?').get(id) as
-        | { name: string; photo_uri: string; workspace_id: string }
+      raw.prepare('SELECT name, photo_uri, workspace_id, second_name FROM assets WHERE id = ?').get(id) as
+        | { name: string; photo_uri: string; workspace_id: string; second_name: string }
         | undefined;
     assert.equal(get('a1')?.name, 'Remote name', 'newer remote row wins');
+    assert.equal(get('a1')?.second_name, 'The other name', 'the second name arrives with the row');
     assert.equal(get('a1')?.photo_uri, 'file://local.jpg', 'the local photo path is kept');
     assert.equal(get('a2')?.workspace_id, 'w1');
     assert.equal(get('a2')?.photo_uri, '', 'a new row has no local file yet');

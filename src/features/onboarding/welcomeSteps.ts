@@ -1,12 +1,12 @@
 export interface WelcomeStep {
-  id: 'collection' | 'proof' | 'service' | 'vault' | 'filing';
+  id: 'collection' | 'proof' | 'service' | 'vault' | 'guard' | 'filing';
   title: string;
   body: string;
 }
 
 /**
  * The first-run slides. Each one describes something the app does today, in the order a person meets it:
- * the collection, the proof on an item, servicing, the Vault, then how items are filed.
+ * the collection, the proof on an item, servicing, the Vault, the protections around it, then how items are filed.
  */
 export const WELCOME_STEPS: readonly WelcomeStep[] = [
   {
@@ -28,6 +28,11 @@ export const WELCOME_STEPS: readonly WelcomeStep[] = [
     id: 'vault',
     title: 'Documents behind a lock',
     body: 'Receipts, warranties and insurance sit in the Vault. You can ask for a fingerprint or your face before those documents open.',
+  },
+  {
+    id: 'guard',
+    title: 'Protected on this phone',
+    body: 'Exporting the collection, or deleting an account, asks for your face, fingerprint or passcode, so someone else holding the phone cannot do it. Recall Watch compares public safety notices on this phone and alerts you when one of your items is recalled. Your items stay on the phone for that check.',
   },
   {
     id: 'filing',

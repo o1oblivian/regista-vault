@@ -24,6 +24,7 @@ import { VaultLockToggle } from '@/features/settings/VaultLockToggle';
 import { formatShortDate } from '@/lib/dates';
 import { formatBytes } from '@/lib/format';
 import { haptics } from '@/lib/haptics';
+import { confirmOwner } from '@/services/biometricService';
 import { shareCollectionCsv } from '@/services/exportService';
 import { importCollectionFromFile } from '@/services/importService';
 import { purchasesAvailable } from '@/services/purchases/purchasesService';
@@ -115,6 +116,11 @@ export default function SettingsScreen() {
   };
 
   const exportCsv = async () => {
+    const owner = await confirmOwner('Confirm it is you to export your collection');
+    if (!owner.ok) {
+      if (owner.reason === 'failed') Alert.alert('Not exported', owner.message);
+      return;
+    }
     setIsExporting(true);
     try {
       const exported = await shareCollectionCsv(db);

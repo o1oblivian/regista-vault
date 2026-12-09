@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { useRef, useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LABEL_FONT, SIGNAL_RED, Spacing } from '@/core/theme';
@@ -15,15 +15,12 @@ import {
   cropBounds,
   cropPixels,
   frameForAspect,
-  hitCorner,
+  layoutNumber,
   maxZoom,
   minCoverScale,
   panTransform,
   pinchTransform,
-  resizeFrame,
-  settleFrame,
   type CropAspect,
-  type CropCorner,
   type Rect,
 } from './cropFrame';
 
@@ -37,7 +34,7 @@ interface PhotoCropperProps {
 
 /**
  * Frames a library photo before it lands on Name & photo.
- * The window matches the picture by default and can be square, 4:3, 3:4, or any shape.
+ * The window matches the picture by default, or locks to square, 4:3, or 3:4.
  * Pinch zooms around the fingers. Drag moves the photo. The saved file is the region inside the window.
  */
 export function PhotoCropper({ image, onCancel, onConfirm }: PhotoCropperProps) {
@@ -50,18 +47,10 @@ export function PhotoCropper({ image, onCancel, onConfirm }: PhotoCropperProps) 
 
   const stageW = useSharedValue(0);
   const stageH = useSharedValue(0);
-  const boundsX = useSharedValue(0);
-  const boundsY = useSharedValue(0);
-  const boundsW = useSharedValue(0);
-  const boundsH = useSharedValue(0);
   const frameX = useSharedValue(0);
   const frameY = useSharedValue(0);
   const frameW = useSharedValue(0);
   const frameH = useSharedValue(0);
-  const originX = useSharedValue(0);
-  const originY = useSharedValue(0);
-  const originW = useSharedValue(0);
-  const originH = useSharedValue(0);
   const imageW = useSharedValue(image.width ?? 0);
   const imageH = useSharedValue(image.height ?? 0);
   const base = useSharedValue(1);
@@ -71,24 +60,19 @@ export function PhotoCropper({ image, onCancel, onConfirm }: PhotoCropperProps) 
   const ty = useSharedValue(0);
   const savedTx = useSharedValue(0);
   const savedTy = useSharedValue(0);
-  const free = useSharedValue(0);
-  const resizing = useSharedValue<CropCorner | ''>('');
 
   const place = (next: CropAspect, width: number, height: number) => {
     const photo = sizeRef.current;
-    if (width < 2 || height < 2 || photo.width < 2 || photo.height < 2) return;
+    if (!(width >= 2) || !(height >= 2) || !(photo.width >= 2) || !(photo.height >= 2)) return;
     const stage = { width, height };
     const bounds = cropBounds(stage);
     const frame = frameForAspect(bounds, next, photo);
+    if (![frame.x, frame.y, frame.width, frame.height].every((value) => Number.isFinite(value) && value >= 0 && frame.width >= 1 && frame.height >= 1)) return;
     const fitted = containBase(photo, bounds);
     const minScale = minCoverScale(photo, frame, fitted);
     const pan = centeredPan(stage, frame, photo, fitted, minScale);
     stageW.set(width);
     stageH.set(height);
-    boundsX.set(bounds.x);
-    boundsY.set(bounds.y);
-    boundsW.set(bounds.width);
-    boundsH.set(bounds.height);
     frameX.set(frame.x);
     frameY.set(frame.y);
     frameW.set(frame.width);
@@ -102,7 +86,6 @@ export function PhotoCropper({ image, onCancel, onConfirm }: PhotoCropperProps) 
     ty.set(pan.ty);
     savedTx.set(pan.tx);
     savedTy.set(pan.ty);
-    free.set(next === 'free' ? 1 : 0);
     setReady(true);
   };
 
@@ -122,7 +105,9 @@ export function PhotoCropper({ image, onCancel, onConfirm }: PhotoCropperProps) 
     if (busy) return;
     aspectRef.current = next;
     setAspect(next);
-    place(next, stageW.get(), stageH.get());
+    const width = stageW.get();
+    const height = stageH.get();
+    if (Number.isFinite(width) && Number.isFinite(height)) place(next, width, height);
   };
 
   const confirm = async () => {
@@ -159,49 +144,29 @@ export function PhotoCropper({ image, onCancel, onConfirm }: PhotoCropperProps) 
       'worklet';
       return { width: imageW.get(), height: imageH.get() };
     };
-    const readBounds = (): Rect => {
-      'worklet';
-      return { x: boundsX.get(), y: boundsY.get(), width: boundsW.get(), height: boundsH.get() };
-    };
-
     const pan = Gesture.Pan()
       .maxPointers(1)
       .minDistance(0)
-      .onBegin((event) => {
+      .onBegin(() => {
         savedTx.set(tx.get());
         savedTy.set(ty.get());
-        originX.set(frameX.get());
-        originY.set(frameY.get());
-        originW.set(frameW.get());
-        originH.set(frameH.get());
-        const corner = free.get() === 1 ? hitCorner(event.x, event.y, readFrame()) : null;
-        resizing.set(corner ?? '');
       })
       .onUpdate((event) => {
-        const corner = resizing.get();
         const stage = readStage();
         const photo = readImage();
         const fitted = base.get();
-        if (corner) {
-          const next = resizeFrame(
-            { x: originX.get(), y: originY.get(), width: originW.get(), height: originH.get() },
-            corner,
-            { x: event.x, y: event.y },
-            readBounds(),
-          );
-          const settled = settleFrame(next, tx.get(), ty.get(), scale.get(), stage, photo, fitted);
-          frameX.set(next.x);
-          frameY.set(next.y);
-          frameW.set(next.width);
-          frameH.set(next.height);
-          scale.set(settled.scale);
-          savedScale.set(settled.scale);
-          tx.set(settled.tx);
-          ty.set(settled.ty);
-          return;
-        }
         const frame = readFrame();
-        const moved = panTransform(savedTx.get(), savedTy.get(), event.translationX, event.translationY, stage, frame, photo, fitted, scale.get());
+        const moved = panTransform(
+          savedTx.get(),
+          savedTy.get(),
+          layoutNumber(event.translationX, 0),
+          layoutNumber(event.translationY, 0),
+          stage,
+          frame,
+          photo,
+          fitted,
+          layoutNumber(scale.get(), 1),
+        );
         tx.set(moved.tx);
         ty.set(moved.ty);
       })
@@ -209,7 +174,6 @@ export function PhotoCropper({ image, onCancel, onConfirm }: PhotoCropperProps) 
         savedTx.set(tx.get());
         savedTy.set(ty.get());
         savedScale.set(scale.get());
-        resizing.set('');
       });
 
     const pinch = Gesture.Pinch()
@@ -219,7 +183,6 @@ export function PhotoCropper({ image, onCancel, onConfirm }: PhotoCropperProps) 
         savedTy.set(ty.get());
       })
       .onUpdate((event) => {
-        if (resizing.get()) return;
         const photo = readImage();
         const frame = readFrame();
         const fitted = base.get();
@@ -228,9 +191,9 @@ export function PhotoCropper({ image, onCancel, onConfirm }: PhotoCropperProps) 
           startScale: savedScale.get(),
           startTx: savedTx.get(),
           startTy: savedTy.get(),
-          factor: event.scale,
-          focalX: event.focalX,
-          focalY: event.focalY,
+          factor: layoutNumber(event.scale, 1),
+          focalX: layoutNumber(event.focalX, stageW.get() / 2),
+          focalY: layoutNumber(event.focalY, stageH.get() / 2),
           stage: readStage(),
           frame,
           image: photo,
@@ -252,15 +215,18 @@ export function PhotoCropper({ image, onCancel, onConfirm }: PhotoCropperProps) 
 
   const imageStyle = useAnimatedStyle(() => {
     const known = imageW.get() > 1 && imageH.get() > 1;
-    const width = known ? imageW.get() * base.get() : Math.max(stageW.get(), 1);
-    const height = known ? imageH.get() * base.get() : Math.max(stageH.get(), 1);
+    const stageWidth = layoutNumber(stageW.get(), 1);
+    const stageHeight = layoutNumber(stageH.get(), 1);
+    const width = Math.max(1, known ? layoutNumber(imageW.get() * base.get(), 1) : stageWidth);
+    const height = Math.max(1, known ? layoutNumber(imageH.get() * base.get(), 1) : stageHeight);
+    const zoom = layoutNumber(scale.get(), 1);
     return {
       position: 'absolute',
       width,
       height,
-      left: (stageW.get() - width) / 2,
-      top: (stageH.get() - height) / 2,
-      transform: [{ translateX: tx.get() }, { translateY: ty.get() }, { scale: scale.get() }],
+      left: (stageWidth - width) / 2,
+      top: (stageHeight - height) / 2,
+      transform: [{ translateX: layoutNumber(tx.get(), 0) }, { translateY: layoutNumber(ty.get(), 0) }, { scale: zoom > 0 ? zoom : 1 }],
     };
   });
   const topDim = useAnimatedStyle(() => ({
@@ -268,46 +234,45 @@ export function PhotoCropper({ image, onCancel, onConfirm }: PhotoCropperProps) 
     left: 0,
     right: 0,
     top: 0,
-    height: Math.max(0, frameY.get()),
+    height: Math.max(0, layoutNumber(frameY.get(), 0)),
     backgroundColor: DIM,
   }));
-  const bottomDim = useAnimatedStyle(() => ({
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    top: frameY.get() + frameH.get(),
-    bottom: 0,
-    backgroundColor: DIM,
-  }));
+  const bottomDim = useAnimatedStyle(() => {
+    const top = layoutNumber(frameY.get() + frameH.get(), 0);
+    return {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      top,
+      height: Math.max(0, layoutNumber(stageH.get(), 0) - top),
+      backgroundColor: DIM,
+    };
+  });
   const leftDim = useAnimatedStyle(() => ({
     position: 'absolute',
     left: 0,
-    top: frameY.get(),
-    width: Math.max(0, frameX.get()),
-    height: frameH.get(),
+    top: layoutNumber(frameY.get(), 0),
+    width: Math.max(0, layoutNumber(frameX.get(), 0)),
+    height: Math.max(0, layoutNumber(frameH.get(), 0)),
     backgroundColor: DIM,
   }));
   const rightDim = useAnimatedStyle(() => ({
     position: 'absolute',
-    left: frameX.get() + frameW.get(),
-    right: 0,
-    top: frameY.get(),
-    height: frameH.get(),
+    left: layoutNumber(frameX.get() + frameW.get(), 0),
+    top: layoutNumber(frameY.get(), 0),
+    width: Math.max(0, layoutNumber(stageW.get() - (frameX.get() + frameW.get()), 0)),
+    height: Math.max(0, layoutNumber(frameH.get(), 0)),
     backgroundColor: DIM,
   }));
   const border = useAnimatedStyle(() => ({
     position: 'absolute',
-    left: frameX.get(),
-    top: frameY.get(),
-    width: frameW.get(),
-    height: frameH.get(),
+    left: layoutNumber(frameX.get(), 0),
+    top: layoutNumber(frameY.get(), 0),
+    width: Math.max(0, layoutNumber(frameW.get(), 0)),
+    height: Math.max(0, layoutNumber(frameH.get(), 0)),
     borderWidth: 1.5,
     borderColor: SIGNAL_RED,
   }));
-  const cornerTL = useCornerStyle(frameX, frameY, frameW, frameH, 0, 0);
-  const cornerTR = useCornerStyle(frameX, frameY, frameW, frameH, 1, 0);
-  const cornerBL = useCornerStyle(frameX, frameY, frameW, frameH, 0, 1);
-  const cornerBR = useCornerStyle(frameX, frameY, frameW, frameH, 1, 1);
 
   return (
     <Modal visible animationType="fade" presentationStyle="fullScreen" statusBarTranslucent onRequestClose={onCancel}>
@@ -334,21 +299,11 @@ export function PhotoCropper({ image, onCancel, onConfirm }: PhotoCropperProps) 
             <Animated.View pointerEvents="none" style={leftDim} />
             <Animated.View pointerEvents="none" style={rightDim} />
             <Animated.View pointerEvents="none" style={border} />
-            {aspect === 'free' ? (
-              <>
-                <Animated.View pointerEvents="none" style={cornerTL} />
-                <Animated.View pointerEvents="none" style={cornerTR} />
-                <Animated.View pointerEvents="none" style={cornerBL} />
-                <Animated.View pointerEvents="none" style={cornerBR} />
-              </>
-            ) : null}
           </Animated.View>
         </GestureDetector>
 
         <View style={[styles.bottom, { paddingBottom: Math.max(insets.bottom, Spacing.three) }]}>
-          <Text style={styles.hint}>
-            {aspect === 'free' ? 'Drag a corner to reshape. Pinch to zoom, drag to move.' : 'Pinch to zoom. Drag to move the photo.'}
-          </Text>
+          <Text style={styles.hint}>Pinch to zoom. Drag to move the photo.</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.aspects}>
             {CROP_ASPECTS.map((option) => {
               const selected = option.id === aspect;
@@ -377,24 +332,6 @@ export function PhotoCropper({ image, onCancel, onConfirm }: PhotoCropperProps) 
       </GestureHandlerRootView>
     </Modal>
   );
-}
-
-function useCornerStyle(
-  frameX: SharedValue<number>,
-  frameY: SharedValue<number>,
-  frameW: SharedValue<number>,
-  frameH: SharedValue<number>,
-  dx: 0 | 1,
-  dy: 0 | 1,
-) {
-  return useAnimatedStyle(() => ({
-    position: 'absolute',
-    width: 12,
-    height: 12,
-    backgroundColor: '#FFFFFF',
-    left: frameX.get() + (dx ? frameW.get() : 0) - 6,
-    top: frameY.get() + (dy ? frameH.get() : 0) - 6,
-  }));
 }
 
 const styles = StyleSheet.create({

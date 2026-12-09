@@ -45,7 +45,18 @@ export function RootStack() {
         }}
       />
       <Stack.Screen name="asset/setup/[id]" options={{ ...MODAL_WITH_HEADER, title: 'Attach proof & set up', gestureEnabled: false }} />
-      <Stack.Screen name="asset/edit/[id]" options={{ ...MODAL_WITH_HEADER, title: 'Edit item' }} />
+      <Stack.Screen
+        name="asset/edit/[id]"
+        options={{
+          ...MODAL_WITH_HEADER,
+          title: 'Edit item',
+          // A fade keeps the form from reflowing into a half-sized card on the way back to the item.
+          presentation: 'card',
+          animation: 'fade',
+          animationDuration: 180,
+          headerBackVisible: false,
+        }}
+      />
       <Stack.Screen name="maintenance/complete/[id]" options={{ ...MODAL_WITH_HEADER, title: 'Complete service' }} />
       <Stack.Screen name="document/new" options={{ ...MODAL_WITH_HEADER, title: 'Add document' }} />
       <Stack.Screen name="verify" options={{ ...MODAL_WITH_HEADER, title: 'Verify dossier' }} />

@@ -9,7 +9,7 @@ import { createTestDb } from '@/test/sqliteTestDb';
 import type { Asset } from '@/types/asset';
 
 import { lookupWithCache } from '../catalog/online/barcodeCache';
-import { brandSupportEmail, buildClaimEmail, claimRecipients, receiptAttachmentUris } from './logic/claimEmail';
+import { brandSupportEmail, buildClaimEmail, claimFiles, claimRecipients } from './logic/claimEmail';
 import {
   addResaleEstimate,
   getResaleHistory,
@@ -53,24 +53,37 @@ async function freshDb() {
 
 describe('warranty claim email', () => {
   it('fills the subject and body from the item', () => {
-    const email = buildClaimEmail(asset(), 'Oblivian');
-    assert.equal(email.subject, 'Warranty Claim: Leica Leica M11 Rangefinder Camera - S/N: 5130471');
+    const email = buildClaimEmail(asset(), 'Oblivian', { receiptAttached: true, warrantyAttached: true });
+    assert.equal(email.subject, 'Warranty Claim: Leica M11 Rangefinder Camera - S/N: 5130471');
     assert.match(email.body, /Hello Support Team,/);
     assert.match(email.body, /purchased on 2 Nov 2025:/);
-    assert.match(email.body, /- Product: Leica Leica M11 Rangefinder Camera/);
+    assert.match(email.body, /- Product: Leica M11 Rangefinder Camera/);
+    assert.equal(email.body.includes('Leica Leica'), false);
     assert.match(email.body, /- Model: M11/);
     assert.match(email.body, /- Serial Number: 5130471/);
     assert.match(email.body, /- Price Paid: .* AUD/);
     assert.match(email.body, /\[Please describe the fault here\]/);
     assert.match(email.body, /Attached is my proof of purchase \/ receipt\./);
+    assert.match(email.body, /The warranty card is attached\./);
     assert.ok(email.body.endsWith('Oblivian'));
   });
 
-  it('leaves a blank for a missing serial and signs off with a placeholder', () => {
+  it('names a product once when the brand is already in the name, and both when it is not', () => {
+    const repeated = buildClaimEmail(asset({ brand: 'Ninja', name: 'Ninja DB351SDANZ' }), 'Sam');
+    const separate = buildClaimEmail(asset({ brand: 'Ninja', name: 'DB351SDANZ' }), 'Sam');
+    assert.equal(repeated.subject.startsWith('Warranty Claim: Ninja DB351SDANZ'), true);
+    assert.equal(repeated.body.includes('Ninja Ninja'), false);
+    assert.match(separate.body, /- Product: Ninja DB351SDANZ/);
+  });
+
+  it('leaves a blank for a missing serial and omits a name and a receipt that are not on file', () => {
     const email = buildClaimEmail(asset({ serialNumber: undefined }), undefined);
     assert.match(email.subject, /S\/N: not recorded$/);
     assert.match(email.body, /- Serial Number: not recorded/);
-    assert.ok(email.body.endsWith('[User Name]'));
+    assert.match(email.body, /Proof of purchase is not attached\./);
+    assert.equal(email.body.includes('Attached is my proof of purchase'), false);
+    assert.equal(email.body.includes('[User Name]'), false);
+    assert.ok(email.body.trimEnd().endsWith('Kind regards,'));
   });
 
   it('writes to the shop when an email was saved, and to the brand otherwise', () => {
@@ -81,13 +94,17 @@ describe('warranty claim email', () => {
     assert.deepEqual(claimRecipients({ store: 'JB Hi-Fi', brand: '' }), []);
   });
 
-  it('attaches the receipt image or PDF and leaves the warranty card off', () => {
-    const uris = receiptAttachmentUris(asset({ receiptUrl: 'file:///receipt.jpg' }), [
+  it('attaches the saved receipt and warranty files, and skips another item and a remote link', () => {
+    const files = claimFiles(asset({ receiptUrl: 'file:///receipt.jpg' }), [
       { id: 'card', assetId: 'a1', kind: 'warranty', title: 'Card', fileUri: 'file:///card.jpg', createdAt: 1 },
       { id: 'pdf', assetId: 'a1', kind: 'receipt', title: 'Invoice', fileUri: 'file:///invoice.pdf', createdAt: 1 },
+      { id: 'web', assetId: 'a1', kind: 'receipt', title: 'Link', fileUri: 'https://example.com/invoice.pdf', createdAt: 1 },
       { id: 'other', assetId: 'a2', kind: 'receipt', title: 'Other', fileUri: 'file:///other.pdf', createdAt: 1 },
     ]);
-    assert.deepEqual(uris, ['file:///receipt.jpg', 'file:///invoice.pdf']);
+    assert.deepEqual(
+      files.map((file) => file.uri),
+      ['file:///receipt.jpg', 'file:///invoice.pdf', 'file:///card.jpg']
+    );
   });
 });
 
@@ -154,6 +171,37 @@ describe('barcode cache', () => {
     assert.equal(await lookupWithCache(db, '999', remote), null);
     assert.equal(await lookupWithCache(db, '999', remote), null);
     assert.equal(calls, 2);
+  });
+
+  it('asks again when the saved product has no photo, and keeps it when the next lookup fails', async () => {
+    const { db } = await freshDb();
+    const thin = { id: '111', title: 'Thin', brand: '', model: '', categoryPath: '' };
+    const full = { ...thin, imageUrl: 'https://cdn.example/full.jpg', description: 'A full carton.' };
+    let calls = 0;
+    const first = await lookupWithCache(db, '111', async () => {
+      calls += 1;
+      return thin;
+    });
+    const second = await lookupWithCache(db, '111', async () => {
+      calls += 1;
+      return full;
+    });
+    const third = await lookupWithCache(db, '111', async () => {
+      calls += 1;
+      return full;
+    });
+    assert.equal(first?.product.imageUrl, undefined);
+    assert.equal(second?.product.imageUrl, full.imageUrl);
+    assert.equal(second?.product.description, 'A full carton.');
+    assert.equal(third?.fromCache, true);
+    assert.equal(calls, 2);
+
+    const kept = await lookupWithCache(db, '222', async () => thin);
+    const fallback = await lookupWithCache(db, '222', async () => {
+      throw new Error('down');
+    });
+    assert.equal(fallback?.fromCache, true);
+    assert.equal(fallback?.product.title, kept?.product.title);
   });
 });
 

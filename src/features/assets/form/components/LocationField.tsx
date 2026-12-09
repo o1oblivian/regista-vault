@@ -1,4 +1,5 @@
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import type { ComponentRef, Ref } from 'react';
+import { Alert, Pressable, StyleSheet, Text, View, type TextInput } from 'react-native';
 
 import { LABEL_FONT, useTheme } from '@/core/theme';
 import type { AccountType } from '@/features/account/accountType';
@@ -18,12 +19,14 @@ export function LocationField({
   value,
   onChange,
   error,
+  inputRef,
 }: {
   accountType: AccountType;
   currency: string;
   value: string;
   onChange: (place: string) => void;
   error?: string;
+  inputRef?: Ref<ComponentRef<typeof TextInput>>;
 }) {
   const colors = useTheme();
   const options = placesFor(accountType).map((place) => ({ value: place, label: placeLabel(place) }));
@@ -49,6 +52,7 @@ export function LocationField({
       </View>
       <ChoiceChips options={options} selected={selected} onSelect={onChange} />
       <FormField
+        inputRef={inputRef}
         label="Somewhere else"
         value={selected ? '' : value}
         onChangeText={onChange}

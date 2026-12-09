@@ -1,4 +1,5 @@
-import type { OnlineProduct } from './upcItemDb';
+import { cleanProductTitle } from './textClean';
+import { fillProduct, type OnlineProduct } from './upcItemDb';
 
 /** What the app asks the lookup service. Exactly one of the two is set. */
 export interface ProductRequest {
@@ -19,6 +20,8 @@ export interface ProductSourceDeps {
     search: (query: string) => Promise<OnlineProduct[]>;
     lookup: (barcode: string) => Promise<OnlineProduct | null>;
   };
+  /** A second catalog used when the first barcode answer has no product photo. */
+  fillBarcode?: (barcode: string) => Promise<OnlineProduct | null>;
 }
 
 function text(value: unknown): string {
@@ -34,12 +37,14 @@ export function parseServiceProducts(body: unknown): OnlineProduct[] | null {
     .filter((raw) => text(raw?.id) !== '' && text(raw?.title) !== '')
     .map((raw) => ({
       id: text(raw.id),
-      title: text(raw.title),
+      title: cleanProductTitle(text(raw.title)),
       brand: text(raw.brand),
       model: text(raw.model),
       categoryPath: text(raw.categoryPath),
       imageUrl: /^https:\/\//i.test(text(raw.imageUrl)) ? text(raw.imageUrl) : undefined,
-    }));
+      ...(text(raw.description) ? { description: text(raw.description) } : {}),
+    }))
+    .filter((item) => item.title !== '');
 }
 
 /**
@@ -47,7 +52,7 @@ export function parseServiceProducts(body: unknown): OnlineProduct[] | null {
  * person) when there is one, and if it cannot answer, fall back to the direct lookup rather than fail.
  * The direct lookup's own error is the one reported, because that is the last thing tried.
  */
-export function createProductSource({ callService, direct }: ProductSourceDeps) {
+export function createProductSource({ callService, direct, fillBarcode }: ProductSourceDeps) {
   async function viaService(request: ProductRequest): Promise<OnlineProduct[] | null> {
     if (!callService) return null;
     try {
@@ -65,7 +70,23 @@ export function createProductSource({ callService, direct }: ProductSourceDeps) 
 
     async lookup(barcode: string): Promise<OnlineProduct | null> {
       const products = await viaService({ barcode });
-      return products ? (products[0] ?? null) : direct.lookup(barcode);
+      let primary: OnlineProduct | null = null;
+      if (products) primary = products[0] ?? null;
+      else {
+        try {
+          primary = await direct.lookup(barcode);
+        } catch (error) {
+          if (!fillBarcode) throw error;
+          primary = null;
+        }
+      }
+      const rich = Boolean(primary?.title && primary.imageUrl && primary.brand);
+      if (!fillBarcode || rich) return primary;
+      try {
+        return fillProduct(primary, await fillBarcode(barcode));
+      } catch {
+        return primary;
+      }
     },
   };
 }

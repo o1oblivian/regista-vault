@@ -158,7 +158,7 @@ describe('refreshRecalls', () => {
     assert.equal(outcome.kind, 'updated');
     if (outcome.kind !== 'updated') return;
     assert.ok(outcome.saved.recalls.some((recall) => recall.id === 'accc:saved'));
-    assert.deepEqual(outcome.missing, ['accc']);
+    assert.deepEqual(outcome.missing, ['accc', 'opss']);
 
     const timedOut: FetchLike = (url) =>
       url.includes('saferproducts')

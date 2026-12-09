@@ -60,9 +60,17 @@ export type RecordClass = (typeof RECORD_CLASSES)[number];
 /** How well ownership is evidenced. Derived from the serial number and receipt, never typed in. */
 export type AssetStatus = 'verified' | 'partial' | 'unverified';
 
+/** Where a prepared listing was handed off. */
+export type ListingPlatform = 'facebook' | 'ebay' | 'gumtree';
+
+/** `listed` is still for sale. `sold` has left the owned totals and kept its record. */
+export type ListingStatus = 'listed' | 'sold';
+
 export interface Asset {
   id: string;
   name: string;
+  /** Another name this product goes by, such as a shop title or a short name. Absent until entered. */
+  secondName?: string;
   brand: string;
   modelNumber: string;
   category: AssetCategory;
@@ -116,6 +124,19 @@ export interface Asset {
   maintenanceIntervalDays?: number;
   nextServiceDate?: string; // ISO
   serviceNotes?: string;
+  /** When the listing was last shared or opened, epoch milliseconds. */
+  listedAt?: number;
+  listedPlatform?: ListingPlatform;
+  /** The asking price, in the home currency. */
+  listedPrice?: number;
+  listingStatus?: ListingStatus;
+  /** When the next "Has it sold?" check-in is due, epoch milliseconds. */
+  listingCheckAt?: number;
+  /** When the sale was recorded, epoch milliseconds. */
+  soldAt?: number;
+  /** What it sold for, in the home currency. */
+  soldPrice?: number;
+  soldPlatform?: ListingPlatform;
 }
 
 /** An item in the bin: everything it was, plus when it was moved there (epoch milliseconds). */

@@ -107,7 +107,7 @@ describe('findNextWarrantyExpiry', () => {
 
 describe('filterAssets', () => {
   const watch = makeAsset({ name: 'Submariner', brand: 'Rolex', category: 'watches', serialNumber: 'AB12' });
-  const laptop = makeAsset({ name: 'MacBook', brand: 'Apple', category: 'tech', location: 'Home Office' });
+  const laptop = makeAsset({ name: 'MacBook', secondName: 'Work laptop', brand: 'Apple', category: 'tech', location: 'Home Office' });
   const assets = [watch, laptop];
 
   it('filters by category', () => {
@@ -115,15 +115,26 @@ describe('filterAssets', () => {
     assert.deepEqual(filterAssets(assets, 'all', ''), assets);
   });
 
-  it('matches name, brand, serial and location case-insensitively', () => {
+  it('matches name, second name, brand, serial and location case-insensitively', () => {
     assert.deepEqual(filterAssets(assets, 'all', 'rolex'), [watch]);
     assert.deepEqual(filterAssets(assets, 'all', 'ab12'), [watch]);
     assert.deepEqual(filterAssets(assets, 'all', 'HOME'), [laptop]);
+    assert.deepEqual(filterAssets(assets, 'all', 'work laptop'), [laptop]);
   });
 
   it('combines category and query, and ignores surrounding whitespace', () => {
     assert.deepEqual(filterAssets(assets, 'tech', '  mac  '), [laptop]);
     assert.deepEqual(filterAssets(assets, 'watches', 'mac'), []);
+  });
+
+  it('keeps a sold item out of the owned list and under Sold', () => {
+    const sold = makeAsset({ name: 'Sold watch', listingStatus: 'sold', purchasePrice: 9000 });
+    assert.deepEqual(filterAssets([watch, sold], 'all', ''), [watch]);
+    assert.deepEqual(filterAssets([watch, sold], 'sold', ''), [sold]);
+    assert.deepEqual(filterAssets([watch, sold], 'sold', 'sold watch'), [sold]);
+    assert.deepEqual(filterAssets([watch, sold], 'watches', ''), [watch]);
+    assert.equal(computePortfolioStats([watch, laptop, sold]).totalValue, watch.purchasePrice + laptop.purchasePrice);
+    assert.equal(computePortfolioStats([watch, laptop, sold]).assetCount, 2);
   });
 });
 

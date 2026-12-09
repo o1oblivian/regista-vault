@@ -77,6 +77,7 @@ function moveKey(move: NextMove, index: number): string {
       return `service-${move.item.id}`;
     case 'warranty':
     case 'proof':
+    case 'listing':
       return `${move.kind}-${move.asset.id}`;
     default:
       return `${move.kind}-${index}`;

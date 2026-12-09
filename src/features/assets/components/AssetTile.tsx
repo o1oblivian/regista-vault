@@ -22,7 +22,7 @@ function AssetTileComponent({ asset, width, onPress }: AssetTileProps) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${asset.name}, ${formatMoney(asset.purchasePrice, currency)}`}
+      accessibilityLabel={`${asset.name}, ${formatMoney(asset.listingStatus === 'sold' ? (asset.soldPrice ?? asset.purchasePrice) : asset.purchasePrice, currency)}${asset.listingStatus === 'sold' ? ', Sold' : asset.listingStatus === 'listed' ? ', Listed' : ''}`}
       onPress={() => onPress(asset)}
       style={({ pressed }) => [{ width, opacity: pressed ? 0.85 : 1 }]}>
       <View style={[styles.photo, { width, height: Math.round(width * 0.82) }]}>
@@ -33,10 +33,10 @@ function AssetTileComponent({ asset, width, onPress }: AssetTileProps) {
           {asset.name}
         </Text>
         <Text style={[styles.price, { color: colors.text }]} numberOfLines={1}>
-          {formatMoney(asset.purchasePrice, currency, true)}
+          {formatMoney(asset.listingStatus === 'sold' ? (asset.soldPrice ?? asset.purchasePrice) : asset.purchasePrice, currency, true)}
         </Text>
-        <Text style={[styles.proof, { color: colors.textMuted }]} numberOfLines={1}>
-          {STATUS_CAPSULE_LABELS[asset.status]}
+        <Text style={[styles.proof, { color: asset.listingStatus === 'sold' ? colors.danger : colors.textMuted }]} numberOfLines={1}>
+          {asset.listingStatus === 'sold' ? 'Sold' : asset.listingStatus === 'listed' ? 'Listed' : STATUS_CAPSULE_LABELS[asset.status]}
         </Text>
       </View>
     </Pressable>

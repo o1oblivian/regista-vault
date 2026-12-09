@@ -18,20 +18,23 @@ import { useFormExtraction } from '@/features/capture/extract/useFormExtraction'
 import type { NewAssetInput } from '@/types/asset';
 
 import { SEGMENT_LABELS, findGroup, findType } from '../../registry/registry';
-import { applyScanToForm } from './applyScanToForm';
+import { applyScanToForm, withStoredScanPhoto } from './applyScanToForm';
 import { ChoiceChips } from './components/ChoiceChips';
 import { DateField } from './components/DateField';
 import { FormField } from './components/FormField';
 import { PriceTaxFields } from './components/PriceTaxFields';
 import { LocationField } from './components/LocationField';
 import { FormProofMeter } from './components/FormProofMeter';
+import { EditItemPhotos } from './components/EditItemPhotos';
 import { PhotoField } from './components/PhotoField';
 import { ReceiptField } from './components/ReceiptField';
 import { SpecsEditor } from './components/SpecsEditor';
+import { editFocusOpens, type EditFocus } from './editFocus';
 import { computeFormProof } from './formProof';
 import { claimValuesSummary, filingSummary, identitySummary, proofSummary, serviceSummary, specsSummary, warrantySummary } from './formSummaries';
 import type { AssetFormValues, PriceTaxMode } from './formValues';
 import { useAssetForm } from './useAssetForm';
+import { FocusAnchor, useEditFocus, type EditContentHandle, type EditScrollHandle } from './useEditFocus';
 
 const WRONG_CATEGORY = 'That category belongs to the other plan. A Residential plan files household gear. A Commercial plan files business gear.';
 
@@ -45,11 +48,15 @@ interface AssetFormProps {
   submitLabel: string;
   /** Receipts are captured here only for new assets; afterwards they are managed from the asset screen. */
   showReceipt: boolean;
+  /** When set, photos can be added, removed, and chosen as the main photo. */
+  assetId?: string;
+  /** Scrolls to this field and focuses its input. Omitted, the form stays at the top. */
+  focus?: EditFocus;
   onSubmit: (input: NewAssetInput) => Promise<void>;
 }
 
 /** Shared create and edit form for an asset passport. */
-export function AssetForm({ initialValues, submitLabel, showReceipt, onSubmit }: AssetFormProps) {
+export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, focus, onSubmit }: AssetFormProps) {
   const colors = useTheme();
   const db = useSQLiteContext();
   const account = useLedger();
@@ -68,6 +75,10 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, onSubmit }:
   const type = findType(values.itemType);
   const group = findGroup(type?.group);
   const registeredType = type && group ? `${SEGMENT_LABELS[group.segment]}  ·  ${group.label}  ·  ${type.label}` : null;
+  const opened = editFocusOpens(focus);
+  const scrollRef = useRef<EditScrollHandle>(null);
+  const contentRef = useRef<EditContentHandle>(null);
+  const targeting = useEditFocus(focus, scrollRef, contentRef);
 
   const warrantyMonths = WARRANTY_OPTIONS.find(
     (option) => addMonthsIso(values.purchaseDate, option.value) === values.warrantyEndDate
@@ -92,36 +103,72 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, onSubmit }:
   return (
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView
-        contentContainerStyle={styles.content}
+        ref={scrollRef}
+        contentContainerStyle={styles.contentGrow}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}>
+        <View ref={contentRef} collapsable={false} style={styles.content}>
         {showReceipt ? <FormProofMeter proof={proof} /> : null}
 
-        <View style={styles.hero}>
-          <PhotoField compact uri={values.photoUri} onChange={(uri) => setValue('photoUri', uri)} error={errors.photoUri} />
-          <View style={styles.heroName}>
-            <FormField label="Name" value={values.name} onChangeText={(t) => setValue('name', t)} error={errors.name} />
-          </View>
-        </View>
-        {registeredType ? (
-          <Text style={[styles.typeLine, { color: colors.textSecondary }]}>{registeredType}</Text>
+        {assetId ? (
+          <EditItemPhotos assetId={assetId} coverUri={values.photoUri} onCoverChange={(uri) => setValue('photoUri', uri)} />
         ) : (
-          <ChoiceChips
-            options={categoryChoices(account, initialValues.category)}
-            selected={values.category === '' ? undefined : values.category}
-            onSelect={(c) => setValue('category', c)}
-          />
+          <PhotoField uri={values.photoUri} onChange={(uri) => setValue('photoUri', uri)} error={errors.photoUri} />
         )}
-        <FormField label={`Price paid (${values.currency})`} value={values.purchasePrice} onChangeText={(t) => setValue('purchasePrice', t)} error={errors.purchasePrice} keyboardType="decimal-pad" />
+        <FocusAnchor name="name" active={focus === 'name'} handles={targeting}>
+          <FormField
+            inputRef={targeting.bindInput.name}
+            label="Name"
+            value={values.name}
+            onChangeText={(t) => setValue('name', t)}
+            error={errors.name}
+          />
+        </FocusAnchor>
+        {assetId ? (
+          <FocusAnchor name="secondName" active={focus === 'secondName'} handles={targeting}>
+            <FormField
+              inputRef={targeting.bindInput.secondName}
+              label="Second name"
+              value={values.secondName}
+              onChangeText={(t) => setValue('secondName', t)}
+              autoCapitalize="words"
+              placeholder="Another name this item goes by"
+            />
+          </FocusAnchor>
+        ) : null}
+        <FocusAnchor name="category" active={focus === 'category'} handles={targeting}>
+          {registeredType ? (
+            <Text style={[styles.typeLine, { color: colors.textSecondary }]}>{registeredType}</Text>
+          ) : (
+            <ChoiceChips
+              options={categoryChoices(account, initialValues.category)}
+              selected={values.category === '' ? undefined : values.category}
+              onSelect={(c) => setValue('category', c)}
+            />
+          )}
+        </FocusAnchor>
+        <FocusAnchor name="price" active={focus === 'price'} handles={targeting}>
+          <FormField
+            inputRef={targeting.bindInput.price}
+            label={`Price paid (${values.currency})`}
+            value={values.purchasePrice}
+            onChangeText={(t) => setValue('purchasePrice', t)}
+            error={errors.purchasePrice}
+            keyboardType="decimal-pad"
+          />
+        </FocusAnchor>
         <DateField label="Purchase date" value={values.purchaseDate} onChange={(d) => setValue('purchaseDate', d)} error={errors.purchaseDate} />
-        <LocationField
-          accountType={account}
-          currency={values.currency}
-          value={values.location}
-          onChange={(place) => setValue('location', place)}
-          error={errors.location}
-        />
+        <FocusAnchor name="location" active={focus === 'location'} handles={targeting}>
+          <LocationField
+            accountType={account}
+            currency={values.currency}
+            value={values.location}
+            onChange={(place) => setValue('location', place)}
+            error={errors.location}
+            inputRef={targeting.bindInput.location}
+          />
+        </FocusAnchor>
 
         <View style={styles.more}>
           {showReceipt ? (
@@ -145,17 +192,38 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, onSubmit }:
             </Disclosure>
           ) : null}
 
-          <Disclosure title="Brand, model & serial" summary={identitySummary(values)}>
+          <Disclosure title="Brand, model & serial" summary={identitySummary(values)} defaultOpen={opened.identity}>
             <FormField label="Brand" value={values.brand} onChangeText={(t) => setValue('brand', t)} />
             <FormField label="Model number" value={values.modelNumber} onChangeText={(t) => setValue('modelNumber', t)} autoCapitalize="characters" />
-            <FormField label="Serial number" value={values.serialNumber} onChangeText={(t) => setValue('serialNumber', t)} autoCapitalize="characters" autoCorrect={false} />
+            <FocusAnchor name="serialNumber" active={focus === 'serialNumber'} handles={targeting}>
+              <FormField
+                inputRef={targeting.bindInput.serialNumber}
+                label="Serial number"
+                value={values.serialNumber}
+                onChangeText={(t) => setValue('serialNumber', t)}
+                autoCapitalize="characters"
+                autoCorrect={false}
+              />
+            </FocusAnchor>
             <PrimaryButton label="Scan barcode or QR" variant="secondary" onPress={() => setIsScanning(true)} />
             <ReadLabelButton onPhoto={extraction.readLabel} />
             <FormExtractionNotice extraction={extraction} kind="label" />
           </Disclosure>
 
-          <Disclosure title="Warranty" summary={warrantySummary(values)} forceOpen={errors.warrantyEndDate !== undefined}>
-            <FormField label="Provider (optional)" value={values.warrantyProvider} onChangeText={(t) => setValue('warrantyProvider', t)} placeholder="Manufacturer, retailer or insurer" />
+          <Disclosure
+            title="Warranty"
+            summary={warrantySummary(values)}
+            defaultOpen={opened.warranty}
+            forceOpen={errors.warrantyEndDate !== undefined}>
+            <FocusAnchor name="warrantyProvider" active={focus === 'warrantyProvider'} handles={targeting}>
+              <FormField
+                inputRef={targeting.bindInput.warrantyProvider}
+                label="Provider (optional)"
+                value={values.warrantyProvider}
+                onChangeText={(t) => setValue('warrantyProvider', t)}
+                placeholder="Manufacturer, retailer or insurer"
+              />
+            </FocusAnchor>
             <ChoiceChips options={WARRANTY_OPTIONS} selected={warrantyMonths} onSelect={(m) => setValue('warrantyEndDate', addMonthsIso(values.purchaseDate, m))} />
             <DateField label="Warranty ends" value={values.warrantyEndDate} onChange={(d) => setValue('warrantyEndDate', d)} error={errors.warrantyEndDate} />
             <View style={styles.extended}>
@@ -187,10 +255,29 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, onSubmit }:
           <Disclosure
             title="Service"
             summary={serviceSummary(values)}
+            defaultOpen={opened.service}
             forceOpen={errors.maintenanceIntervalDays !== undefined || errors.nextServiceDate !== undefined}>
-            <FormField label="Service every (days)" value={values.maintenanceIntervalDays} onChangeText={(t) => setValue('maintenanceIntervalDays', t)} error={errors.maintenanceIntervalDays} keyboardType="number-pad" placeholder="180" />
+            <FocusAnchor name="service" active={focus === 'service'} handles={targeting}>
+              <FormField
+                inputRef={targeting.bindInput.service}
+                label="Service every (days)"
+                value={values.maintenanceIntervalDays}
+                onChangeText={(t) => setValue('maintenanceIntervalDays', t)}
+                error={errors.maintenanceIntervalDays}
+                keyboardType="number-pad"
+                placeholder="180"
+              />
+            </FocusAnchor>
             <DateField label="Next service" value={values.nextServiceDate} onChange={(d) => setValue('nextServiceDate', d)} error={errors.nextServiceDate} clearable />
-            <FormField label="Service notes (optional)" value={values.serviceNotes} onChangeText={(t) => setValue('serviceNotes', t)} multiline />
+            <FocusAnchor name="notes" active={focus === 'notes'} handles={targeting}>
+              <FormField
+                inputRef={targeting.bindInput.notes}
+                label="Service notes (optional)"
+                value={values.serviceNotes}
+                onChangeText={(t) => setValue('serviceNotes', t)}
+                multiline
+              />
+            </FocusAnchor>
           </Disclosure>
 
           <Disclosure
@@ -234,6 +321,7 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, onSubmit }:
             <SpecsEditor rows={values.specs} onChange={(rows) => setValue('specs', rows)} />
           </Disclosure>
         </View>
+        </View>
       </ScrollView>
       <View
         style={[
@@ -263,6 +351,7 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, onSubmit }:
           fetchGeneration.current = generation;
           setIsFetching(true);
           void resolveScan(text, scanDeps(db))
+            .then((resolved) => withStoredScanPhoto(resolved))
             .then((resolved) => {
               if (fetchGeneration.current !== generation) return;
               setIsFetching(false);
@@ -286,10 +375,9 @@ const styles = StyleSheet.create({
   extended: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   extendedText: { flex: 1, gap: Spacing.one },
   extendedTitle: { fontSize: 16 },
-  hero: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three },
-  heroName: { flex: 1 },
   more: { marginTop: Spacing.two },
   typeLine: { fontSize: 11, letterSpacing: 1.6, textTransform: 'uppercase' },
+  contentGrow: { flexGrow: 1 },
   content: { padding: Spacing.three, gap: Spacing.four, paddingBottom: Spacing.four },
   footer: {
     gap: Spacing.two,

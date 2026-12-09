@@ -1,20 +1,24 @@
-import { Alert } from 'react-native';
+import { router } from 'expo-router';
+import { Alert, Pressable } from 'react-native';
 
 import { InfoRow } from '@/components/InfoRow';
 import { useAssetDocuments } from '@/db/hooks';
+import { useAuth } from '@/features/auth/AuthContext';
 import { formatShortDate } from '@/lib/dates';
 import { draftWarrantyClaimEmail } from '@/services/claimEmailService';
 import type { Asset } from '@/types/asset';
 
+import { editItemParams } from '../form/editFocus';
 import { Section } from './Section';
 
 /** Who covers it and for how long. How many days are left is said once, under the photo. */
 export function WarrantySection({ asset }: { asset: Asset }) {
   const { data: documents } = useAssetDocuments(asset.id);
+  const { user } = useAuth();
 
   const draftClaim = async () => {
     try {
-      await draftWarrantyClaimEmail(asset, documents ?? []);
+      await draftWarrantyClaimEmail(asset, documents ?? [], user?.name);
     } catch (error) {
       Alert.alert('Could not start the claim email', error instanceof Error ? error.message : String(error));
     }
@@ -22,7 +26,12 @@ export function WarrantySection({ asset }: { asset: Asset }) {
 
   return (
     <Section title="Warranty" action={{ label: 'Draft a claim', onPress: () => void draftClaim() }}>
-      <InfoRow label="Provider" value={asset.warrantyProvider ?? 'Not recorded'} />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Warranty provider. Opens Edit."
+        onPress={() => router.push({ pathname: '/asset/edit/[id]', params: editItemParams(asset.id, 'warrantyProvider') })}>
+        <InfoRow label="Provider" value={asset.warrantyProvider ?? 'Not recorded'} />
+      </Pressable>
       <InfoRow label="Covered" value={`${formatShortDate(asset.purchaseDate)} to ${formatShortDate(asset.warrantyEndDate)}`} />
     </Section>
   );

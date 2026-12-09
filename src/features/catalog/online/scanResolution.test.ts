@@ -318,6 +318,63 @@ describe('resolveScan', () => {
     assert.equal(scan.name?.includes('http'), false);
   });
 
+  it('reads a product page image and description, and keeps a catalog description on a barcode hit', async () => {
+    const page = await resolveScan('https://shop.example.com/blender', {
+      lookupBarcode: async () => null,
+      fetchPage: async () =>
+        `<script type="application/ld+json">{
+          "@type":"Product",
+          "name":"Ninja Blender",
+          "brand":"Ninja",
+          "sku":"BL610",
+          "description":"A 1000 W blender.",
+          "image":[
+            {"@type":"ImageObject","url":"https://cdn.example/thumb.jpg","width":100},
+            {"@type":"ImageObject","url":"https://cdn.example/high.jpg","width":1600}
+          ]
+        }</script>`,
+      lookupCatalog: async () => null,
+    });
+    assert.equal(page.name, 'Ninja Blender');
+    assert.equal(page.brand, 'Ninja');
+    assert.equal(page.modelNumber, 'BL610');
+    assert.equal(page.photo, 'https://cdn.example/high.jpg');
+    assert.equal(page.specs.some((row) => row.key === 'Description' && row.value === 'A 1000 W blender'), true);
+
+    const barcode = await resolveScan('0194252098431', {
+      lookupBarcode: async () => product({ description: 'Blends ice and smoothies.', imageUrl: 'https://cdn.example/packshot.jpg' }),
+      fetchPage: async () => null,
+      lookupCatalog: async () => null,
+    });
+    assert.equal(barcode.photo, 'https://cdn.example/packshot.jpg');
+    assert.equal(barcode.specs.some((row) => row.key === 'Description' && row.value === 'Blends ice and smoothies'), true);
+    assert.equal(barcode.name, 'Ninja BlendBoss');
+  });
+
+  it('drops a retailer tail from the product name and keeps the page price and photo', async () => {
+    const scan = await resolveScan('https://www.nordstrom.com/s/ysl-y', {
+      lookupBarcode: async () => null,
+      fetchPage: async () =>
+        `<script type="application/ld+json">{
+          "@type":"Product",
+          "name":"Saint Laurent Y Eau de Parfum Intense at Nordstrom, Size 100ml",
+          "brand":"Saint Laurent",
+          "sku":"YEDP100",
+          "offers":{"@type":"Offer","price":"195.00","priceCurrency":"AUD"},
+          "image":"https://cdn.example/ysl.jpg"
+        }</script>`,
+      lookupCatalog: async () => null,
+    });
+    assert.equal(scan.name, 'Saint Laurent Y Eau de Parfum Intense');
+    assert.equal(scan.brand, 'Saint Laurent');
+    assert.equal(scan.modelNumber, 'YEDP100');
+    assert.equal(scan.price, '195');
+    assert.equal(scan.photo, 'https://cdn.example/ysl.jpg');
+    assert.equal(scan.category, 'fragrance');
+    assert.equal(scan.specs.some((row) => row.key === 'Size' && row.value === '100ml'), true);
+    assert.equal(scan.name?.toLowerCase().includes('nordstrom'), false);
+  });
+
   it('keeps a typed name and price, replaces a model-code name, and drops a stale lookup photo', () => {
     const scan = {
       name: 'Ninja BlastBoss',

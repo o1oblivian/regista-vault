@@ -1,4 +1,5 @@
-import { daysBetweenIso } from '@/lib/dates';
+import { isListingCheckDue } from '@/features/assets/resale/saleCheck';
+import { daysBetweenIso, parseIsoDate } from '@/lib/dates';
 import type { Asset, MaintenanceItem, VaultDocument } from '@/types/asset';
 
 import { computeProofScore, type ProofItem } from './proofScore';
@@ -13,6 +14,7 @@ const SERVICE_WINDOW_DAYS = 7;
 export type NextMove =
   | { kind: 'empty' }
   | { kind: 'service'; item: MaintenanceItem; daysUntilDue: number }
+  | { kind: 'listing'; asset: Asset }
   | { kind: 'warranty'; asset: Asset; daysRemaining: number }
   | { kind: 'proof'; asset: Asset; step: ProofItem; score: number }
   | { kind: 'done' };
@@ -35,15 +37,24 @@ export const MAX_MOVES = 6;
  */
 export function selectNextMoves({ assets, maintenance, documents, today }: Input): NextMove[] {
   if (assets.length === 0) return [{ kind: 'empty' }];
+  const active = assets.filter((asset) => asset.listingStatus !== 'sold');
+  if (active.length === 0) return [{ kind: 'done' }];
+  const endOfToday = parseIsoDate(today);
+  endOfToday.setHours(23, 59, 59, 999);
 
   const services = maintenance
+    .filter((item) => active.some((asset) => asset.id === item.assetId))
     .filter((item) => item.completedDate === undefined)
     .map((item) => ({ item, daysUntilDue: daysBetweenIso(today, item.dueDate) }))
     .filter(({ daysUntilDue }) => daysUntilDue <= SERVICE_WINDOW_DAYS)
     .sort((a, b) => a.daysUntilDue - b.daysUntilDue)
     .map((service): NextMove => ({ kind: 'service', ...service }));
 
-  const warranties = assets
+  const listings = active
+    .filter((asset) => isListingCheckDue(asset, endOfToday.getTime()))
+    .map((asset): NextMove => ({ kind: 'listing', asset }));
+
+  const warranties = active
     .map((asset) => ({ asset, daysRemaining: daysBetweenIso(today, asset.warrantyEndDate) }))
     .filter(({ daysRemaining }) => daysRemaining >= 0 && daysRemaining <= WARRANTY_WINDOW_DAYS)
     .sort((a, b) => a.daysRemaining - b.daysRemaining)
@@ -55,7 +66,7 @@ export function selectNextMoves({ assets, maintenance, documents, today }: Input
     documentsByAsset.set(document.assetId, [...(documentsByAsset.get(document.assetId) ?? []), document]);
   }
 
-  const proofs = assets
+  const proofs = active
     .map((asset) => ({ asset, proof: computeProofScore(asset, documentsByAsset.get(asset.id) ?? []) }))
     .filter(({ proof }) => proof.score < CLAIM_READY_SCORE && proof.next !== null)
     .sort((a, b) => a.proof.score - b.proof.score || b.asset.purchasePrice - a.asset.purchasePrice)
@@ -63,6 +74,6 @@ export function selectNextMoves({ assets, maintenance, documents, today }: Input
       proof.next ? [{ kind: 'proof', asset, step: proof.next, score: proof.score }] : []
     );
 
-  const moves = [...services, ...warranties, ...proofs].slice(0, MAX_MOVES);
+  const moves = [...services, ...listings, ...warranties, ...proofs].slice(0, MAX_MOVES);
   return moves.length > 0 ? moves : [{ kind: 'done' }];
 }

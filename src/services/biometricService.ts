@@ -62,3 +62,14 @@ export async function authenticate(promptMessage: string): Promise<AuthOutcome> 
 }
 
 export const VAULT_PROMPT = 'Authenticate to access Regista Vault';
+
+/**
+ * Asks the person holding the phone to prove they are the owner before something hard to undo or that copies
+ * everything out: deleting the account, restoring a backup, exporting the collection. A phone left unlocked
+ * on a table should not be enough. A device with no screen lock cannot be asked, so it passes, as in the Vault.
+ * `cancelled` is a quiet outcome (the person changed their mind); only `failed` carries a message to show.
+ */
+export async function confirmOwner(reason: string): Promise<AuthOutcome> {
+  if ((await getDeviceSecurity()) === 'none') return { ok: true };
+  return authenticate(reason);
+}

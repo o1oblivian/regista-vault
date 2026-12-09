@@ -68,6 +68,22 @@ describe('buildReminderPlan', () => {
     assert.ok(plan[1].body.includes('Watch'));
   });
 
+  it('asks whether a live listing has sold, and stays quiet once it has', () => {
+    const checkAt = new Date(2026, 5, 4, 9, 0, 0).getTime();
+    const listed = buildReminderPlan({
+      assets: [makeAsset({ id: 'a', name: 'Barista', warrantyEndDate: '2026-06-02', listingStatus: 'listed', listingCheckAt: checkAt })],
+      maintenance: [],
+      now: NOW,
+    });
+    assert.ok(listed.some((reminder) => reminder.id === `listing:a:${checkAt}` && reminder.body === 'Has Barista sold yet?'));
+    const sold = buildReminderPlan({
+      assets: [makeAsset({ id: 'a', warrantyEndDate: '2026-07-15', listingStatus: 'sold', listingCheckAt: checkAt })],
+      maintenance: [makeMaintenanceItem({ id: 'm', assetId: 'a', dueDate: '2026-06-05' })],
+      now: NOW,
+    });
+    assert.equal(sold.some((reminder) => reminder.id.startsWith('listing:') || reminder.id.startsWith('service:')), false);
+  });
+
   it('orders everything soonest first', () => {
     const plan = buildReminderPlan({
       assets: [makeAsset({ id: 'a', warrantyEndDate: '2026-12-31' })],

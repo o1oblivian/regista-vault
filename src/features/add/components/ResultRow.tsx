@@ -30,7 +30,7 @@ export function ResultRow({ title, subtitle, imageUrl, onPress }: ResultRowProps
           {title}
         </Text>
         {subtitle ? (
-          <Text style={[styles.subtitle, { color: colors.textMuted }]} numberOfLines={1}>
+          <Text style={[styles.subtitle, { color: colors.textMuted }]} numberOfLines={2}>
             {subtitle}
           </Text>
         ) : null}

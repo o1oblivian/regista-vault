@@ -1,6 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { dbAll, dbFirst, dbRun, dbTransaction } from '@/db/query';
+import { normalizeCategory } from '@/features/assets/legacyCategory';
 
 /**
  * The on-device half of workspace sync: which rows changed here, and writing rows pulled from the server.
@@ -124,6 +125,62 @@ export async function collectLocalChanges(db: SQLiteDatabase, workspaceId: strin
     changes[table].deleted = gone.map((row) => row.record_id);
   }
   return changes;
+}
+
+/**
+ * Categories the server only accepts after `supabase/migrations/0012_asset_categories.sql` has been run. The first
+ * server schema (0003) did not list them, so a push carrying one fails with `assets_category_check`.
+ */
+export const CATEGORIES_NEEDING_SERVER_MIGRATION: ReadonlySet<string> = new Set(['fragrance', 'apparel', 'collectibles', 'wine']);
+
+export interface SkippedAsset {
+  id: string;
+  /** The category as stored. It is a short label from a fixed list, not personal data. */
+  category: string;
+}
+
+/**
+ * The outgoing asset rows with each category as one of today's ids. Older ids (electronics, tools, ...) are mapped
+ * the same way a backup restore maps them. A row whose category cannot be recognised is left out and reported, so
+ * one odd item cannot fail the push for every other item. Rows are copied; the database is not touched.
+ */
+export function normalizeOutgoingCategories(changes: SyncChanges): { changes: SyncChanges; skipped: SkippedAsset[] } {
+  const skipped: SkippedAsset[] = [];
+  const clean = (rows: Row[]): Row[] => {
+    const kept: Row[] = [];
+    for (const row of rows) {
+      const category = normalizeCategory(row.category, row.item_type);
+      if (category === null) {
+        skipped.push({ id: String(row.id), category: typeof row.category === 'string' ? row.category.slice(0, 40) : typeof row.category });
+        continue;
+      }
+      kept.push(category === row.category ? row : { ...row, category });
+    }
+    return kept;
+  };
+  return {
+    changes: { ...changes, assets: { ...changes.assets, created: clean(changes.assets.created), updated: clean(changes.assets.updated) } },
+    skipped,
+  };
+}
+
+/** True when the server refused a push because of the category check. */
+export function isCategoryConstraintError(error: unknown): boolean {
+  const text = `${(error as { message?: string } | null)?.message ?? error}`;
+  return text.includes('assets_category_check');
+}
+
+/**
+ * The outgoing changes without the assets that need server migration 0012, and how many were held back. Used
+ * after a push was refused for its category: everything else goes through, and the held items are sent on a later
+ * sync (the push cursor stays put) once the server accepts their category.
+ */
+export function withoutUnmigratedCategories(changes: SyncChanges): { changes: SyncChanges; held: number } {
+  const accepted = (row: Row) => !CATEGORIES_NEEDING_SERVER_MIGRATION.has(String(row.category));
+  const created = changes.assets.created.filter(accepted);
+  const updated = changes.assets.updated.filter(accepted);
+  const held = changes.assets.created.length - created.length + (changes.assets.updated.length - updated.length);
+  return { changes: { ...changes, assets: { ...changes.assets, created, updated } }, held };
 }
 
 /** Writes pulled rows into SQLite. Newer-wins per row; local file paths and unknown columns are left alone. */

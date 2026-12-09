@@ -102,4 +102,72 @@ describe('createProductSource', () => {
     assert.equal(await createProductSource(unknown).lookup('012345678905'), null);
     assert.deepEqual(unknown.calls, []);
   });
+
+  it('fills a missing barcode photo from the fallback and skips it when a photo is already there', async () => {
+    const calls: string[] = [];
+    const thin = createProductSource({
+      callService: async () => ({ ok: true, body: { products: [{ id: '1', title: 'Known', brand: 'Acme' }] } }),
+      direct: {
+        search: async () => [],
+        lookup: async () => {
+          calls.push('direct');
+          return null;
+        },
+      },
+      fillBarcode: async () => {
+        calls.push('fill');
+        return {
+          id: '1',
+          title: 'Known',
+          brand: '',
+          model: 'X1',
+          categoryPath: 'Pantry',
+          imageUrl: 'https://cdn.example/full.jpg',
+          description: 'Oat drink',
+        };
+      },
+    });
+    const found = await thin.lookup('012345678905');
+    assert.equal(found?.brand, 'Acme');
+    assert.equal(found?.model, 'X1');
+    assert.equal(found?.imageUrl, 'https://cdn.example/full.jpg');
+    assert.equal(found?.description, 'Oat drink');
+    assert.deepEqual(calls, ['fill']);
+
+    let filled = false;
+    const ready = createProductSource({
+      callService: async () => ({
+        ok: true,
+        body: { products: [{ id: '1', title: 'Known', brand: 'Acme', imageUrl: 'https://cdn.example/a.jpg' }] },
+      }),
+      direct: { search: async () => [], lookup: async () => null },
+      fillBarcode: async () => {
+        filled = true;
+        return null;
+      },
+    });
+    assert.equal((await ready.lookup('012345678905'))?.imageUrl, 'https://cdn.example/a.jpg');
+    assert.equal(filled, false);
+  });
+
+  it('uses the fallback when the direct lookup fails, and still returns null when every catalog misses', async () => {
+    const failed = createProductSource({
+      callService: null,
+      direct: {
+        search: async () => [],
+        lookup: async () => {
+          throw new Error('down');
+        },
+      },
+      fillBarcode: async () => ({ id: '1', title: 'From facts', brand: 'Acme', model: '', categoryPath: '' }),
+    });
+    assert.equal((await failed.lookup('012345678905'))?.title, 'From facts');
+
+    const missed = createProductSource({
+      callService: async () => ({ ok: true, body: { products: [] } }),
+      direct: { search: async () => [], lookup: async () => null },
+      fillBarcode: async () => null,
+    });
+    assert.equal(await missed.lookup('012345678905'), null);
+  });
 });

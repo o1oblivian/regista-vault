@@ -5,6 +5,8 @@ import type { AssetCategory, AssetStatus, DocumentKind, RecordClass } from '@/ty
 export interface AssetRow {
   id: string;
   name: string;
+  /** Another name for the same product. Empty when none was entered. */
+  second_name?: string | null;
   brand: string;
   model_number: string;
   category: AssetCategory;
@@ -37,6 +39,17 @@ export interface AssetRow {
   store: string | null;
   /** Epoch milliseconds when the item was moved to the bin; null while it is live. */
   deleted_at: number | null;
+  /** Epoch milliseconds. Null until a listing is shared or opened. */
+  listed_at?: number | null;
+  listed_platform?: string | null;
+  listed_price_cents?: number | null;
+  /** `listed`, `sold`, or empty when the item has never been listed. */
+  listing_status?: string | null;
+  /** Epoch milliseconds for the next sold check-in. */
+  listing_check_at?: number | null;
+  sold_at?: number | null;
+  sold_price_cents?: number | null;
+  sold_platform?: string | null;
 }
 
 export interface MaintenanceRow {

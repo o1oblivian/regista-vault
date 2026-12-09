@@ -28,7 +28,8 @@ function AssetCardComponent({ asset, onPress, onLongPress, selected }: AssetCard
   const colors = useTheme();
   const scheme = useThemeScheme();
   const currency = asset.currency || getActiveCurrency();
-  const price = formatMoney(asset.purchasePrice, currency, true);
+  const price = formatMoney(asset.listingStatus === 'sold' ? (asset.soldPrice ?? asset.purchasePrice) : asset.purchasePrice, currency, true);
+  const holding = asset.listingStatus === 'sold' ? 'Sold' : asset.listingStatus === 'listed' ? 'Listed' : '';
   const expired = describeWarranty(daysUntil(asset.warrantyEndDate)).tone === 'danger';
   const title = ledgerItemTitle(asset.name, asset.brand);
   const meta = ledgerMeta({
@@ -43,7 +44,7 @@ function AssetCardComponent({ asset, onPress, onLongPress, selected }: AssetCard
     <Pressable
       accessibilityRole="button"
       accessibilityState={selected === undefined ? undefined : { selected }}
-      accessibilityLabel={`${title}, ${meta}${expired ? ', Warranty expired' : ''}, ${price}`}
+      accessibilityLabel={`${title}, ${meta}${holding ? `, ${holding}` : ''}${expired ? ', Warranty expired' : ''}, ${price}`}
       onPress={() => onPress(asset)}
       onLongPress={onLongPress ? () => onLongPress(asset) : undefined}
       style={({ pressed }) => [styles.row, { borderTopColor: colors.border, opacity: pressed ? 0.6 : 1 }]}>
@@ -54,6 +55,9 @@ function AssetCardComponent({ asset, onPress, onLongPress, selected }: AssetCard
         </Text>
         <Text style={[styles.meta, { color: subtleAccent(colors.accent, scheme) }]} numberOfLines={1}>
           {meta}
+          {holding ? (
+            <Text style={{ color: asset.listingStatus === 'sold' ? colors.danger : colors.text }}>{` · ${holding}`}</Text>
+          ) : null}
           {expired ? <Text style={{ color: colors.danger }}> · Warranty expired</Text> : null}
         </Text>
       </View>

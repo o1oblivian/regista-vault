@@ -9,6 +9,7 @@ import { formatShortDate } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
 import type { Asset, MaintenanceRecord } from '@/types/asset';
 
+import { editItemParams } from '../form/editFocus';
 import { DueChip } from '../components/DueChip';
 import { LogServiceSheet } from './LogServiceSheet';
 import { Section } from './Section';
@@ -30,7 +31,8 @@ export function ServiceSection({ asset }: { asset: Asset }) {
 
   const markDone = () =>
     pending && router.push({ pathname: '/maintenance/complete/[id]', params: { id: pending.id } });
-  const schedule = () => router.push({ pathname: '/asset/edit/[id]', params: { id: asset.id } });
+  const schedule = () => router.push({ pathname: '/asset/edit/[id]', params: editItemParams(asset.id, 'service') });
+  const editNotes = () => router.push({ pathname: '/asset/edit/[id]', params: editItemParams(asset.id, 'notes') });
 
   return (
     <Section
@@ -54,7 +56,11 @@ export function ServiceSection({ asset }: { asset: Asset }) {
         <Text style={[styles.log, { color: colors.accent }]}>LOG SERVICE OR CALIBRATION</Text>
       </Pressable>
       {logging ? <LogServiceSheet asset={asset} visible onClose={() => setLogging(false)} /> : null}
-      {asset.serviceNotes ? <InfoRow label="Notes" value={asset.serviceNotes} /> : null}
+      {asset.serviceNotes ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Notes. Opens Edit." onPress={editNotes}>
+          <InfoRow label="Notes" value={asset.serviceNotes} />
+        </Pressable>
+      ) : null}
       {history.map((record) => (
         <InfoRow
           key={record.id}

@@ -28,6 +28,7 @@ export function buildWarrantyClaimMessage(
     'Warranty claim request',
     '',
     `Product: ${asset.name}`,
+    ...(asset.secondName?.trim() ? [`Also known as: ${asset.secondName.trim()}`] : []),
     `Brand and model: ${asset.brand}, ref. ${asset.modelNumber}`,
     `Serial number: ${asset.serialNumber ?? 'not recorded'}`,
     `Purchased: ${formatShortDate(asset.purchaseDate)} for ${formatMoney(asset.purchasePrice, asset.currency, true)} ${asset.currency}`,

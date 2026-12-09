@@ -18,6 +18,14 @@ describe('WELCOME_STEPS', () => {
     assert.doesNotMatch(text, /\bsync\b|\bcloud\b|\bbackup\b/);
   });
 
+  it('describes the on-device protections', () => {
+    const guard = WELCOME_STEPS.find((step) => step.id === 'guard');
+    assert.ok(guard);
+    assert.match(guard.body, /face, fingerprint or passcode/);
+    assert.match(guard.body, /Recall Watch/);
+    assert.match(guard.body, /stay on the phone/);
+  });
+
   it('names the home figure as cost basis from recorded purchase cost', () => {
     const collection = WELCOME_STEPS.find((step) => step.id === 'collection');
     assert.ok(collection);

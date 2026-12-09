@@ -67,9 +67,17 @@ export function AssetHero({ asset }: { asset: Asset }) {
 
       <View style={styles.identity}>
         <Text style={[styles.eyebrow, { color: colors.textSecondary }]} numberOfLines={1}>
-          {`${asset.brand}  ·  ${kindLabel(asset)}`}
+          {[asset.brand.trim(), kindLabel(asset)].filter((part) => part !== '').join('  ·  ')}
         </Text>
+        {asset.listingStatus ? (
+          <Text style={[styles.badge, { color: asset.listingStatus === 'sold' ? colors.danger : colors.accent }]}>
+            {asset.listingStatus === 'sold' ? 'Sold' : 'Listed'}
+          </Text>
+        ) : null}
         <Text style={[styles.name, { color: colors.text }]}>{asset.name}</Text>
+        {asset.secondName ? (
+          <Text style={[styles.secondName, { color: colors.textSecondary }]}>{asset.secondName}</Text>
+        ) : null}
         <RedRule style={styles.rule} />
       </View>
 
@@ -91,7 +99,9 @@ export function AssetHero({ asset }: { asset: Asset }) {
 const styles = StyleSheet.create({
   identity: { gap: 6, paddingHorizontal: Spacing.three, paddingTop: Spacing.three + 4, paddingBottom: Spacing.three },
   eyebrow: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.8, textTransform: 'uppercase' },
+  badge: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.8, textTransform: 'uppercase' },
   name: { fontFamily: SERIF_FONT, fontSize: 30, lineHeight: 36 },
+  secondName: { fontFamily: SERIF_FONT, fontSize: 18, lineHeight: 24 },
   rule: { marginTop: Spacing.one },
   strip: {
     flexDirection: 'row',

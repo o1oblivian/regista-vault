@@ -48,6 +48,7 @@ export async function generateAssetDossierPDF(
       asset: {
         id: asset.id,
         name: asset.name,
+        secondName: asset.secondName ?? null,
         brand: asset.brand,
         modelNumber: asset.modelNumber,
         serialNumber: asset.serialNumber ?? null,

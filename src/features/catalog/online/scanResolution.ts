@@ -7,9 +7,10 @@ import { fetchPageText } from './fetchPage';
 import { lookupIcecat, type CatalogQuery, type CatalogSheet } from './icecat';
 import { findKnownWarranty } from './knownWarranties';
 import { parsePageFacts } from './pageFacts';
+import { bestHttpsImage } from './productImage';
 import { parseQrAssetPayload, type QrAssetPayload } from './qrPayload';
 import { productCodeFromScan } from './scannedCode';
-import { looksLikeLocator, tidy } from './textClean';
+import { looksLikeLocator, productTitleParts, tidy } from './textClean';
 import type { OnlineProduct } from './upcItemDb';
 
 function normCode(value: string): string {
@@ -80,9 +81,14 @@ function clean(value: string | undefined): string | undefined {
   return text;
 }
 
-function cleanPhoto(value: string | undefined): string | undefined {
-  const text = value?.trim();
-  return text && /^https?:\/\//i.test(text) ? text : undefined;
+/** A catalog or page title with the shop name removed. A trailing size is returned on its own. */
+function presentName(value: string | undefined): { title?: string; size?: string } {
+  const text = clean(value);
+  if (!text) return {};
+  const parts = productTitleParts(text);
+  const title = clean(parts.title);
+  if (!title) return {};
+  return { title, ...(parts.size ? { size: parts.size } : {}) };
 }
 
 /** Makers whose registration codes name the brand and the kind of gear, without inventing a photo or a spec. */
@@ -190,19 +196,26 @@ export async function resolveScan(raw: string, deps: ScanDeps): Promise<Resolved
   // A bare model code is not a product title. The catalog name wins, then "Brand MODEL", then the code itself
   // so the name step is not left blank.
   const explicitName = earlyName && earlyName.toLowerCase() !== earlyModel?.toLowerCase() ? earlyName : undefined;
-  const named =
-    explicitName ?? clean(sheet?.name) ?? clean(listed?.title) ?? (usePage ? clean(page?.name) : undefined);
+  const chosen =
+    [presentName(explicitName), presentName(sheet?.name), presentName(listed?.title), usePage ? presentName(page?.name) : {}].find(
+      (item) => item.title
+    ) ?? {};
+  const named = chosen.title;
   const hintedBrand = brand ?? (named && /^ninja\b/i.test(named) ? 'Ninja' : undefined);
   const name = named ?? (hintedBrand && modelNumber ? `${hintedBrand} ${modelNumber}` : modelNumber);
   const serialNumber = clean(payload.serialNumber) ?? (usePage ? clean(page?.serialNumber) : undefined);
-  const photo =
-    cleanPhoto(sheet?.imageUrl) ??
-    cleanPhoto(listed?.imageUrl) ??
-    (usePage ? cleanPhoto(page?.imageUrl) : undefined) ??
-    (!registration ? cleanPhoto(page?.previewImage) : undefined);
+  const photo = bestHttpsImage([
+    sheet?.imageUrl,
+    listed?.imageUrl,
+    usePage ? page?.imageUrl : undefined,
+    !registration ? page?.previewImage : undefined,
+  ]);
+  const described = clean(listed?.description) ?? (usePage ? clean(page?.description) : undefined);
   const category =
     detectCategoryFromText(
-      [name, hintedBrand, modelNumber, sheet?.categoryName, listed?.title, listed?.categoryPath].filter(Boolean).join(' ')
+      [name, hintedBrand, modelNumber, sheet?.categoryName, listed?.title, listed?.categoryPath, listed?.description, usePage ? page?.description : undefined]
+        .filter(Boolean)
+        .join(' ')
     ) ??
     site?.category ??
     (/ninja/i.test(hintedBrand ?? '') ? 'appliances' : undefined);
@@ -212,6 +225,8 @@ export async function resolveScan(raw: string, deps: ScanDeps): Promise<Resolved
   for (const row of payload.specs ?? []) addSpec(specs, row.key, row.value);
   for (const row of sheet?.specs ?? []) addSpec(specs, row.key, row.value);
   if (usePage) for (const row of page?.specs ?? []) addSpec(specs, row.key, row.value);
+  if (described && described.toLowerCase() !== name?.toLowerCase()) addSpec(specs, 'Description', described);
+  if (chosen.size) addSpec(specs, 'Size', chosen.size);
   if (code) addSpec(specs, 'Barcode', code);
   if (url) addSpec(specs, 'Source', url);
   const manual = sheet?.manualUrl ?? (usePage ? page?.manualUrl : undefined);
@@ -230,7 +245,7 @@ export async function resolveScan(raw: string, deps: ScanDeps): Promise<Resolved
     purchaseDate: payload.purchaseDate,
     warrantyMonths: payload.warrantyMonths ?? known?.months,
     notes: steps ?? clean(payload.notes),
-    price: payload.price,
+    price: payload.price ?? (usePage ? page?.price : undefined),
     photo,
     specs,
   };

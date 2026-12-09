@@ -5,16 +5,15 @@ import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from '
 
 import { ThemedView } from '@/components/themed-view';
 import { LABEL_FONT, SERIF_FONT, Spacing, useTheme } from '@/core/theme';
-import { useLedger } from '@/db/hooks';
+import { useAssets, useLedger } from '@/db/hooks';
 import { categoryAllowed } from '@/features/account/accountType';
 import { modelDisplayName } from '@/data/modelCatalog';
 import { AssetSearchBar } from '@/features/assets/components/AssetSearchBar';
 import { searchCatalog } from '@/features/catalog/logic/fuzzySearch';
 import { findKnownWarranty } from '@/features/catalog/online/knownWarranties';
-import { LOCAL_SCAN_DEPS, paramsForNewItem, resolveScan } from '@/features/catalog/online/scanResolution';
+import { routeScannedCode } from '@/features/intake/routeScan';
 import { describeOnlineFailure, type OnlineProduct } from '@/features/catalog/online/upcItemDb';
 import { SerialScanModal } from '@/features/intake/components/SerialScanModal';
-import type { ScanMode } from '@/features/intake/components/SerialScanner';
 import { describeType, searchTypes } from '@/features/registry/registry';
 import { haptics } from '@/lib/haptics';
 
@@ -56,12 +55,12 @@ type Row = { id: string; title: string; subtitle?: string; imageUrl?: string; op
  */
 export function AddScreen() {
   const ledger = useLedger();
+  const { data: owned } = useAssets();
+  const ownedItems = owned ?? [];
   const colors = useTheme();
   const [query, setQuery] = useState('');
   const [isScanning, setIsScanning] = useState(false);
   const scanGeneration = useRef(0);
-  const [scanMenu, setScanMenu] = useState(false);
-  const [scanMode, setScanMode] = useState<ScanMode>('barcode');
   const [notice, setNotice] = useState<string | null>(null);
   const search = useProductSearch(query);
   const needle = query.trim();
@@ -74,12 +73,7 @@ export function AddScreen() {
     scanGeneration.current = generation;
     setNotice(null);
     setIsScanning(false);
-    // Open with what the code itself says. The form looks the rest up without holding the camera open.
-    void resolveScan(text, LOCAL_SCAN_DEPS).then((resolved) => {
-      if (scanGeneration.current !== generation) return;
-      haptics.success();
-      router.push({ pathname: '/asset/new', params: paramsForNewItem(resolved, text) });
-    });
+    routeScannedCode(text, ownedItems, () => scanGeneration.current === generation);
   };
 
   const closeScanner = () => {
@@ -139,22 +133,12 @@ export function AddScreen() {
     rows = [byName, ...models, ...typeRows];
   }
 
-  const chooseScan = (mode: ScanMode) => {
-    haptics.tap();
-    setScanMode(mode);
-    setScanMenu(false);
-    setIsScanning(true);
-  };
-
   const isBusy = search.status === 'loading';
   const hint =
     needle.length < MIN_SEARCH_LENGTH ? 'Type a product name or model, or scan a barcode or QR code.' : null;
 
   return (
     <ThemedView style={styles.screen}>
-      {scanMenu ? (
-        <Pressable accessibilityLabel="Close scan menu" style={[StyleSheet.absoluteFill, styles.menuScrim]} onPress={() => setScanMenu(false)} />
-      ) : null}
       <View style={styles.searchRow}>
         <View style={styles.field}>
           <AssetSearchBar
@@ -172,31 +156,13 @@ export function AddScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Scan a barcode or QR code"
-            accessibilityState={{ expanded: scanMenu }}
             onPress={() => {
               haptics.tap();
-              setScanMenu((open) => !open);
+              setIsScanning(true);
             }}
             style={({ pressed }) => [styles.scan, { borderColor: colors.border, opacity: pressed ? 0.6 : 1 }]}>
             <SymbolView name={{ ios: 'barcode.viewfinder', android: 'barcode_scanner' }} tintColor={colors.text} size={24} />
           </Pressable>
-          {scanMenu ? (
-            <View style={[styles.menu, { backgroundColor: colors.backgroundSheet, borderColor: colors.border }]}>
-              <Pressable accessibilityRole="button" onPress={() => chooseScan('barcode')} style={styles.option}>
-                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[styles.optionText, { color: colors.text }]}>
-                  Barcode
-                </Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => chooseScan('qr')}
-                style={[styles.option, styles.optionLast, { borderTopColor: colors.border }]}>
-                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[styles.optionText, { color: colors.text }]}>
-                  QR code
-                </Text>
-              </Pressable>
-            </View>
-          ) : null}
         </View>
       </View>
 
@@ -249,8 +215,7 @@ export function AddScreen() {
           closeScanner();
           router.push({ pathname: '/asset/new', params: name ? { name } : {} });
         }}
-        mode={scanMode}
-        hint={scanMode === 'qr' ? 'Point at the QR code' : 'Point at the barcode'}
+        hint="Point at the barcode or QR code"
       />
     </ThemedView>
   );
@@ -269,11 +234,6 @@ const styles = StyleSheet.create({
   field: { flex: 1 },
   scanSlot: { width: SCAN_SIZE, marginBottom: 4, zIndex: 2, elevation: 4 },
   scan: { width: SCAN_SIZE, height: SCAN_SIZE, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
-  menuScrim: { zIndex: 1 },
-  menu: { position: 'absolute', top: SCAN_SIZE, left: 0, width: SCAN_SIZE, borderWidth: StyleSheet.hairlineWidth },
-  option: { minHeight: 36, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2, paddingVertical: 6 },
-  optionLast: { borderTopWidth: StyleSheet.hairlineWidth },
-  optionText: { fontFamily: LABEL_FONT, fontSize: 9, textAlign: 'center' },
   list: { paddingBottom: Spacing.six },
   status: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.three, gap: Spacing.two, minHeight: 56 },
   statusText: { fontFamily: SERIF_FONT, fontSize: 16, lineHeight: 23 },

@@ -1,13 +1,10 @@
 import { Image } from 'expo-image';
-import { forwardRef, useImperativeHandle, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 
 import { AssetPhoto } from '@/components/AssetPhoto';
 import { PrimaryButton } from '@/components/primary-button';
-import { ScanSweep } from '@/components/ScanSweep';
-import { useCaptureSweep } from '@/components/useCaptureSweep';
-import { ViewfinderCorners } from '@/components/ViewfinderCorners';
 import { LABEL_FONT, Radius, SIGNAL_RED, Spacing, useTheme } from '@/core/theme';
 import { captureWithFeedback, chooseCaptureSource } from '@/features/media/acquireImage';
 import type { CapturedImage, CaptureSource } from '@/features/media/capture';
@@ -32,15 +29,16 @@ interface PhotoFieldProps {
   compact?: boolean;
   /** Short status lines drawn on the photo: a suggestion, or something the reader found. */
   badges?: readonly string[];
+  /** Counts in the corner while a lookup or a photo read is still running. */
+  loading?: boolean;
 }
 
 /** Hero photo of the item: frame it, preview it, then keep it or take another. */
 export const PhotoField = forwardRef<PhotoFieldHandle, PhotoFieldProps>(function PhotoField(
-  { uri, onChange, error, compact = false, badges = [] },
+  { uri, onChange, error, compact = false, badges = [], loading = false },
   ref
 ) {
   const colors = useTheme();
-  const sweep = useCaptureSweep(uri);
   const [pending, setPending] = useState<string | null>(null);
   const [libraryPhoto, setLibraryPhoto] = useState<CapturedImage | null>(null);
   const [ratio, setRatio] = useState(4 / 3);
@@ -138,9 +136,8 @@ export const PhotoField = forwardRef<PhotoFieldHandle, PhotoFieldProps>(function
         ) : (
           <RegistaMark />
         )}
-        <ScanSweep active={Boolean(pending) || sweep} passes={1} trigger={shown} />
-        {shown ? <ViewfinderCorners color={SIGNAL_RED} inset={compact ? 4 : 10} /> : null}
-        {shown && !pending && badges.length > 0 ? <PhotoBadges badges={badges} /> : null}
+        <LoadPercent active={loading} />
+        {shown && !pending && !loading && badges.length > 0 ? <PhotoBadges badges={badges} /> : null}
         {compact ? (
           <View pointerEvents="none" style={[styles.pill, styles.compactPill, { backgroundColor: colors.backgroundSheet, borderColor: colors.border }]}>
             <Text style={[styles.pillLabel, { color: colors.text }]}>{uri ? 'Change' : 'Photo'}</Text>
@@ -180,6 +177,46 @@ export const PhotoField = forwardRef<PhotoFieldHandle, PhotoFieldProps>(function
     </View>
   );
 });
+
+/** 1% to 100% in the corner of the photo, then gone once the read has finished. */
+function LoadPercent({ active }: { active: boolean }) {
+  const [value, setValue] = useState<number | null>(null);
+  const ran = useRef(false);
+
+  useEffect(() => {
+    if (active) {
+      ran.current = true;
+      const started = Date.now();
+      const kick = setTimeout(() => setValue(1), 0);
+      const timer = setInterval(() => {
+        const seconds = (Date.now() - started) / 1000;
+        const next = Math.min(96, Math.round(1 + 95 * (1 - Math.exp(-seconds / 2.2))));
+        setValue(next);
+      }, 90);
+      return () => {
+        clearTimeout(kick);
+        clearInterval(timer);
+      };
+    }
+    if (!ran.current) return;
+    const finish = setTimeout(() => setValue(100), 0);
+    const hide = setTimeout(() => {
+      setValue(null);
+      ran.current = false;
+    }, 320);
+    return () => {
+      clearTimeout(finish);
+      clearTimeout(hide);
+    };
+  }, [active]);
+
+  if (value === null) return null;
+  return (
+    <View accessibilityLiveRegion="polite" accessibilityLabel={`${value} percent`} pointerEvents="none" style={styles.percent}>
+      <Text style={styles.percentText}>{value}%</Text>
+    </View>
+  );
+}
 
 /** Empty-frame watermark. A chosen photo replaces the whole mark. */
 function RegistaMark({ compact = false }: { compact?: boolean }) {
@@ -242,6 +279,15 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   pillLabel: { fontSize: 13, fontWeight: '600' },
+  percent: {
+    position: 'absolute',
+    top: 8,
+    left: 8,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+  },
+  percentText: { color: '#FFFFFF', fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 0.4, fontVariant: ['tabular-nums'] },
   badges: { position: 'absolute', top: Spacing.two, left: Spacing.two, right: Spacing.five, gap: Spacing.one },
   badge: {
     alignSelf: 'flex-start',

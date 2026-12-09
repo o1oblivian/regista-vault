@@ -51,6 +51,21 @@ describe('parseUpcItems', () => {
     });
   });
 
+  it('prefers a full product image over a thumbnail and keeps a description', () => {
+    const [first] = parseUpcItems({
+      items: [
+        {
+          ean: '1',
+          title: 'A',
+          description: '  A quiet speaker.  ',
+          images: ['https://cdn.example/thumb/a.jpg', 'https://cdn.example/a.jpg'],
+        },
+      ],
+    });
+    assert.equal(first?.imageUrl, 'https://cdn.example/a.jpg');
+    assert.equal(first?.description, 'A quiet speaker.');
+  });
+
   it('leaves the image out when only insecure ones exist', () => {
     const [first] = parseUpcItems({ items: [{ ean: '1', title: 'A', images: ['http://a.example.com/x.jpg'] }] });
     assert.equal(first?.imageUrl, undefined);

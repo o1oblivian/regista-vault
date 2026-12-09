@@ -131,5 +131,6 @@ describe('listing requirements', () => {
     assert.match(listingMessage(ready(), '$420'), /Condition: Used/);
     assert.equal(defaultListing(blender).title, 'Ninja DB351SDANZ');
     assert.match(defaultListing(blender).description, /Serial R13X3099F3A4/);
+    assert.equal(defaultListing(blender).place, '');
   });
 });

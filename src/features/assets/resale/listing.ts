@@ -3,6 +3,15 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { dbFirst, dbRun } from '@/db/query';
 import { BUSINESS_CATEGORY_IDS, type Asset, type AssetCategory } from '@/types/asset';
 
+import {
+  defaultForms,
+  emptySeller,
+  mergeListingForms,
+  parseSellerLocation,
+  type ListingForms,
+  type ListingItem,
+  type SellerLocation,
+} from './listingPlatform';
 import { resaleQuery } from './resale';
 
 /** A handoff. Regista does not publish the listing. */
@@ -150,10 +159,11 @@ const EMAIL = /\b[\w.+-]+@[\w.-]+\.[a-z]{2,}\b/i;
 const PHONE = /\b(?:\+61|0)(?:4\d{8}|[2378]\d{8})\b/;
 
 /** A starting listing from the item. Condition and postcode stay empty until the owner sets them. */
-export function defaultListing(asset: Pick<Asset, 'brand' | 'modelNumber' | 'name' | 'location' | 'serialNumber' | 'purchaseDate'>): ListingDraft {
+export function defaultListing(asset: Pick<Asset, 'brand' | 'modelNumber' | 'name' | 'secondName' | 'location' | 'serialNumber' | 'purchaseDate'>): ListingDraft {
   const year = /^\d{4}/.test(asset.purchaseDate) ? asset.purchaseDate.slice(0, 4) : '';
   const description = [
     asset.name.trim(),
+    asset.secondName?.trim(),
     asset.modelNumber.trim() ? `Model ${asset.modelNumber.trim()}.` : '',
     asset.serialNumber?.trim() ? `Serial ${asset.serialNumber.trim()}.` : '',
     year ? `Bought ${year}.` : '',
@@ -165,7 +175,8 @@ export function defaultListing(asset: Pick<Asset, 'brand' | 'modelNumber' | 'nam
     description,
     condition: '',
     postcode: '',
-    place: asset.location.trim(),
+    // A room such as Kitchen is where the item is kept, not the suburb a marketplace asks for.
+    place: '',
   };
 }
 
@@ -239,4 +250,29 @@ export async function getListingDraft(
 
 export async function saveListingDraft(db: SQLiteDatabase, assetId: string, draft: ListingDraft): Promise<void> {
   await dbRun(db, 'INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)', [listingKey(assetId), JSON.stringify(draft)]);
+}
+
+const SELLER_KEY = 'listing:seller';
+const formsKey = (assetId: string) => `listing:platforms:${assetId}`;
+
+/** The suburb and postcode the owner sells from. Shared by later listings. */
+export async function getSellerLocation(db: SQLiteDatabase): Promise<SellerLocation> {
+  const row = await dbFirst<{ value: string }>(db, 'SELECT value FROM app_meta WHERE key = ?', [SELLER_KEY]);
+  return parseSellerLocation(row?.value) ?? emptySeller();
+}
+
+export async function saveSellerLocation(db: SQLiteDatabase, location: SellerLocation): Promise<void> {
+  const saved = { suburb: location.suburb.trim(), postcode: location.postcode.trim() };
+  await dbRun(db, 'INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)', [SELLER_KEY, JSON.stringify(saved)]);
+}
+
+/** The three marketplace forms for one item, or fresh copy when nothing has been saved. */
+export async function getListingForms(db: SQLiteDatabase, assetId: string, item: ListingItem, price: string): Promise<ListingForms> {
+  const seller = await getSellerLocation(db);
+  const row = await dbFirst<{ value: string }>(db, 'SELECT value FROM app_meta WHERE key = ?', [formsKey(assetId)]);
+  return mergeListingForms(row?.value, defaultForms(item, price, seller));
+}
+
+export async function saveListingForms(db: SQLiteDatabase, assetId: string, forms: ListingForms): Promise<void> {
+  await dbRun(db, 'INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)', [formsKey(assetId), JSON.stringify(forms)]);
 }

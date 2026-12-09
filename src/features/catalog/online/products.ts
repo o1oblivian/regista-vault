@@ -5,6 +5,7 @@ import { getSupabase } from '@/services/supabase/client';
 
 import { createProductSource, type ProductRequest, type ServiceResult } from './productSource';
 import { createCombinedSearch } from './combinedSearch';
+import { lookupOpenFacts } from './openFacts';
 import { lookupBarcode, searchProductsOnline } from './upcItemDb';
 import { searchWikipedia } from './wikipediaSearch';
 
@@ -21,6 +22,7 @@ async function callService(request: ProductRequest): Promise<ServiceResult> {
 const source = createProductSource({
   callService: isSupabaseConfigured ? callService : null,
   direct: { search: searchProductsOnline, lookup: lookupBarcode },
+  fillBarcode: (barcode) => lookupOpenFacts(barcode).catch(() => null),
 });
 
 /** Live product search for the Add screen. Rejects with an `OnlineSearchError` when nothing could answer. */

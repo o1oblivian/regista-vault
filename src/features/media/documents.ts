@@ -3,6 +3,8 @@ import { Alert } from 'react-native';
 
 import { ShareUnavailableError, shareFile } from '@/services/shareFile';
 
+import { previewKind } from './documentPreview';
+
 function fileNameOf(uri: string): string {
   return decodeURIComponent(uri.split('?')[0]?.split('/').pop() ?? 'document');
 }
@@ -45,9 +47,9 @@ export async function shareDocument(uri: string, mimeType?: string): Promise<voi
 }
 
 export function isPdfDocument(uri: string, mimeType?: string): boolean {
-  return mimeType ? mimeType === 'application/pdf' : /\.pdf$/i.test(uri);
+  return previewKind(uri, mimeType) === 'pdf';
 }
 
 export function isImageDocument(uri: string, mimeType?: string): boolean {
-  return mimeType ? mimeType.startsWith('image/') : /\.(jpe?g|png|heic|webp)$/i.test(uri);
+  return previewKind(uri, mimeType) === 'image';
 }

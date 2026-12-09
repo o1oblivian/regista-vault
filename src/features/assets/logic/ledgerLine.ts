@@ -25,6 +25,18 @@ function leadingBrandLength(name: string, brand: string): number {
   return 0;
 }
 
+/**
+ * The product as one line. The brand is included once, so "Ninja" plus "Ninja DB351SDANZ"
+ * stays "Ninja DB351SDANZ", and a name that does not already start with the brand keeps both.
+ */
+export function productTitleOnce(brand: string, name: string): string {
+  const label = brand.trim();
+  const title = name.trim();
+  if (label === '') return title;
+  if (title === '') return label;
+  return leadingBrandLength(title, label) > 0 ? title : `${label} ${title}`;
+}
+
 /** The holding title: the stored name, without a brand prefix that the subtitle already shows. */
 export function ledgerItemTitle(name: string, brand: string): string {
   const trimmed = name.trim();

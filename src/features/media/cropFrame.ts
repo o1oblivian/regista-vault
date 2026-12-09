@@ -17,51 +17,60 @@ export interface CropPixels {
   height: number;
 }
 
-/** Original keeps the photo's own shape. Free starts there and the corners can move. */
-export type CropAspect = 'original' | 'free' | 'square' | '4:3' | '3:4';
-
-export type CropCorner = 'tl' | 'tr' | 'bl' | 'br';
+/** Original keeps the photo's own shape. The others lock the window to a fixed ratio. */
+export type CropAspect = 'original' | 'square' | '4:3' | '3:4';
 
 export const CROP_ASPECTS: readonly { id: CropAspect; label: string }[] = [
   { id: 'original', label: 'Original' },
-  { id: 'free', label: 'Free' },
   { id: 'square', label: 'Square' },
   { id: '4:3', label: '4:3' },
   { id: '3:4', label: '3:4' },
 ];
 
-/** Smallest edge the freeform window can shrink to. */
-export const MIN_CROP_EDGE = 96;
-
 /** Tallest the Name & photo frame grows before it narrows to keep the whole crop visible. */
 export const PREVIEW_MAX_HEIGHT = 480;
 
+/** A number Android layout and gesture math can use. NaN and non-numbers become `fallback`. */
+export function layoutNumber(value: number, fallback: number): number {
+  'worklet';
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+}
+
 /** Step 1 frame. A wide crop uses the full slot. A tall crop shrinks so the top and bottom stay in view. */
 export function previewFrame(slotWidth: number, ratio: number, maxHeight = PREVIEW_MAX_HEIGHT): { width: number; height: number } | null {
-  if (slotWidth <= 0 || ratio <= 0) return null;
+  if (!(slotWidth > 0) || !(ratio > 0)) return null;
   const width = Math.min(slotWidth, maxHeight * ratio);
   return { width, height: width / ratio };
 }
 
-/** How far from a corner a drag still grabs that corner. */
-export const CORNER_HIT = 36;
-
 function clamp(value: number, min: number, max: number): number {
   'worklet';
-  return Math.min(max, Math.max(min, value));
+  const low = Number.isFinite(min) ? min : 0;
+  const high = Number.isFinite(max) ? max : low;
+  const floor = low < high ? low : high;
+  const ceiling = low < high ? high : low;
+  const next = Number.isFinite(value) ? value : floor;
+  return Math.min(ceiling, Math.max(floor, next));
 }
 
 /** The area the crop window may occupy. A few percent of inset, so the frame can fill the screen. */
 export function cropBounds(stage: Size): Rect {
   'worklet';
-  const insetX = Math.max(12, Math.round(stage.width * 0.04));
-  const insetY = Math.max(12, Math.round(stage.height * 0.04));
+  const stageW = layoutNumber(stage.width, 0);
+  const stageH = layoutNumber(stage.height, 0);
+  const insetX = Math.max(12, Math.round(stageW * 0.04));
+  const insetY = Math.max(12, Math.round(stageH * 0.04));
   return {
     x: insetX,
     y: insetY,
-    width: Math.max(1, stage.width - insetX * 2),
-    height: Math.max(1, stage.height - insetY * 2),
+    width: Math.max(1, stageW - insetX * 2),
+    height: Math.max(1, stageH - insetY * 2),
   };
+}
+
+function positive(value: number, fallback = 1): number {
+  'worklet';
+  return Number.isFinite(value) && value > 0 ? value : fallback;
 }
 
 function ratioFor(aspect: CropAspect, image: Size): number {
@@ -69,50 +78,50 @@ function ratioFor(aspect: CropAspect, image: Size): number {
   if (aspect === 'square') return 1;
   if (aspect === '4:3') return 4 / 3;
   if (aspect === '3:4') return 3 / 4;
-  const width = Math.max(image.width, 1);
-  const height = Math.max(image.height, 1);
-  return width / height;
+  return positive(image.width) / positive(image.height);
 }
 
 function fitRatio(bounds: Rect, ratio: number): Rect {
   'worklet';
-  let width = bounds.width;
-  let height = width / ratio;
-  if (height > bounds.height) {
-    height = bounds.height;
-    width = height * ratio;
+  const safeRatio = positive(ratio);
+  const boundsW = positive(bounds.width);
+  const boundsH = positive(bounds.height);
+  let width = boundsW;
+  let height = width / safeRatio;
+  if (height > boundsH) {
+    height = boundsH;
+    width = height * safeRatio;
   }
   return {
-    x: bounds.x + (bounds.width - width) / 2,
-    y: bounds.y + (bounds.height - height) / 2,
+    x: layoutNumber(bounds.x, 0) + (boundsW - width) / 2,
+    y: layoutNumber(bounds.y, 0) + (boundsH - height) / 2,
     width,
     height,
   };
 }
 
-/**
- * Largest crop window of the chosen shape that fits in the stage.
- * Free starts as the photo's own shape; the corners then move it.
- */
+/** Largest crop window of the chosen shape that fits in the stage. */
 export function frameForAspect(bounds: Rect, aspect: CropAspect, image: Size): Rect {
   'worklet';
-  return fitRatio(bounds, ratioFor(aspect === 'free' ? 'original' : aspect, image));
+  return fitRatio(bounds, ratioFor(aspect, image));
 }
 
 /** Screen pixels per image pixel when the whole photo fits in `bounds` (gesture scale 1). */
 export function containBase(image: Size, bounds: Size): number {
   'worklet';
-  const width = Math.max(image.width, 1);
-  const height = Math.max(image.height, 1);
-  return Math.min(bounds.width / width, bounds.height / height);
+  const width = positive(image.width);
+  const height = positive(image.height);
+  const fitted = Math.min(positive(bounds.width) / width, positive(bounds.height) / height);
+  return Number.isFinite(fitted) && fitted > 0 ? fitted : 1;
 }
 
 /** Smallest gesture scale at which the photo still covers the crop window. */
 export function minCoverScale(image: Size, frame: Size, base: number): number {
   'worklet';
-  if (base <= 0 || image.width <= 0 || image.height <= 0) return 1;
+  if (!(base > 0) || !(image.width > 0) || !(image.height > 0) || !(frame.width > 0) || !(frame.height > 0)) return 1;
   const cover = Math.max(frame.width / image.width, frame.height / image.height);
-  return Math.max(cover / base, 1);
+  const scale = cover / base;
+  return Number.isFinite(scale) ? Math.max(scale, 1) : 1;
 }
 
 export function maxZoom(minScale: number): number {
@@ -178,12 +187,17 @@ export function pinchTransform(input: {
   maxScale: number;
 }): { scale: number; tx: number; ty: number } {
   'worklet';
-  const scale = clamp(input.startScale * input.factor, input.minScale, input.maxScale);
-  const ratio = input.startScale === 0 ? 1 : scale / input.startScale;
-  const startCx = input.stage.width / 2 + input.startTx;
-  const startCy = input.stage.height / 2 + input.startTy;
-  const nextCx = input.focalX - (input.focalX - startCx) * ratio;
-  const nextCy = input.focalY - (input.focalY - startCy) * ratio;
+  const factor = Number.isFinite(input.factor) && input.factor > 0 ? input.factor : 1;
+  const scale = clamp(input.startScale * factor, input.minScale, input.maxScale);
+  const ratio = !(input.startScale > 0) || !Number.isFinite(scale) ? 1 : scale / input.startScale;
+  const stageW = positive(input.stage.width);
+  const stageH = positive(input.stage.height);
+  const focalX = layoutNumber(input.focalX, stageW / 2);
+  const focalY = layoutNumber(input.focalY, stageH / 2);
+  const startCx = stageW / 2 + layoutNumber(input.startTx, 0);
+  const startCy = stageH / 2 + layoutNumber(input.startTy, 0);
+  const nextCx = focalX - (focalX - startCx) * ratio;
+  const nextCy = focalY - (focalY - startCy) * ratio;
   const pan = clampPan(
     nextCx - input.stage.width / 2,
     nextCy - input.stage.height / 2,
@@ -214,8 +228,8 @@ export function panTransform(
 /** Where the photo is drawn. Scale grows around its center; translation is in screen pixels. */
 export function imageDisplayRect(stage: Size, image: Size, base: number, scale: number, tx: number, ty: number): Rect {
   'worklet';
-  const width = image.width * base * scale;
-  const height = image.height * base * scale;
+  const width = positive(image.width, 0) * positive(base, 0) * positive(scale, 0);
+  const height = positive(image.height, 0) * positive(base, 0) * positive(scale, 0);
   const cx = stage.width / 2 + tx;
   const cy = stage.height / 2 + ty;
   return { x: cx - width / 2, y: cy - height / 2, width, height };
@@ -262,7 +276,7 @@ export function cropPixels(input: {
   'worklet';
   const display = imageDisplayRect(input.stage, input.image, input.base, input.scale, input.tx, input.ty);
   const active = intersection(input.frame, display);
-  if (!active || display.width <= 0 || display.height <= 0) {
+  if (!active || !(display.width > 0) || !(display.height > 0)) {
     return normalizeCrop({ originX: 0, originY: 0, width: input.image.width, height: input.image.height }, input.image);
   }
   const sx = input.image.width / display.width;
@@ -287,61 +301,3 @@ export function isWholeImage(crop: CropPixels, image: Size): boolean {
   );
 }
 
-export function hitCorner(x: number, y: number, frame: Rect, radius = CORNER_HIT): CropCorner | null {
-  'worklet';
-  const points: readonly [CropCorner, number, number][] = [
-    ['tl', frame.x, frame.y],
-    ['tr', frame.x + frame.width, frame.y],
-    ['bl', frame.x, frame.y + frame.height],
-    ['br', frame.x + frame.width, frame.y + frame.height],
-  ];
-  for (const [id, px, py] of points) {
-    if (Math.abs(x - px) <= radius && Math.abs(y - py) <= radius) return id;
-  }
-  return null;
-}
-
-/** Moves one corner. The opposite corner stays put, and the window stays inside `bounds`. */
-export function resizeFrame(start: Rect, corner: CropCorner, point: { x: number; y: number }, bounds: Rect, minSize = MIN_CROP_EDGE): Rect {
-  'worklet';
-  const minW = Math.min(minSize, bounds.width);
-  const minH = Math.min(minSize, bounds.height);
-  const anchorX = corner === 'tl' || corner === 'bl' ? start.x + start.width : start.x;
-  const anchorY = corner === 'tl' || corner === 'tr' ? start.y + start.height : start.y;
-  let x = clamp(point.x, bounds.x, bounds.x + bounds.width);
-  let y = clamp(point.y, bounds.y, bounds.y + bounds.height);
-  if (corner === 'tl' || corner === 'bl') x = Math.min(x, anchorX - minW);
-  else x = Math.max(x, anchorX + minW);
-  if (corner === 'tl' || corner === 'tr') y = Math.min(y, anchorY - minH);
-  else y = Math.max(y, anchorY + minH);
-  x = clamp(x, bounds.x, bounds.x + bounds.width);
-  y = clamp(y, bounds.y, bounds.y + bounds.height);
-
-  const left = Math.min(x, anchorX);
-  const top = Math.min(y, anchorY);
-  const width = Math.max(minW, Math.abs(anchorX - x));
-  const height = Math.max(minH, Math.abs(anchorY - y));
-  let rect = { x: left, y: top, width, height };
-  if (rect.x < bounds.x) rect = { ...rect, x: bounds.x };
-  if (rect.y < bounds.y) rect = { ...rect, y: bounds.y };
-  if (rect.x + rect.width > bounds.x + bounds.width) rect = { ...rect, width: bounds.x + bounds.width - rect.x };
-  if (rect.y + rect.height > bounds.y + bounds.height) rect = { ...rect, height: bounds.y + bounds.height - rect.y };
-  return rect;
-}
-
-/** After the window moves, zoom in only as far as needed so the photo still covers it. */
-export function settleFrame(
-  frame: Rect,
-  tx: number,
-  ty: number,
-  scale: number,
-  stage: Size,
-  image: Size,
-  base: number,
-): { scale: number; tx: number; ty: number } {
-  'worklet';
-  const minScale = minCoverScale(image, frame, base);
-  const nextScale = clamp(Math.max(scale, minScale), minScale, maxZoom(minScale));
-  const pan = clampPan(tx, ty, stage, frame, image, base, nextScale);
-  return { scale: nextScale, tx: pan.tx, ty: pan.ty };
-}

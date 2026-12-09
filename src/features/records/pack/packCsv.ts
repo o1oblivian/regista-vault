@@ -27,14 +27,15 @@ const HEADER: readonly string[] = [
   'Cash value (ACV)',
   'Cash value source',
   'Value currency',
+  'Second name',
 ];
 
 const SOURCE_LABELS = { owner: 'Owner-stated', 'purchase-price': 'Purchase price used', estimate: 'Estimate' } as const;
 
 /**
  * The selected items as a spreadsheet, in the order given. Values are exactly what the owner entered, except the
- * last five columns: replacement cost and cash value, each labelled as owner-stated or as the estimate Regista
- * used because none was entered. The disclaimer closes the file.
+ * last columns before the second name: replacement cost and cash value, each labelled as owner-stated or as the
+ * estimate Regista used because none was entered. The disclaimer closes the file.
  */
 export function buildPackCsv(items: readonly PackItem[], today: string = todayIso()): string {
   const rows: CsvCell[][] = items.map(({ asset, receipts }) => {
@@ -59,6 +60,7 @@ export function buildPackCsv(items: readonly PackItem[], today: string = todayIs
       values.acv,
       SOURCE_LABELS[values.acvSource],
       values.currency,
+      asset.secondName ?? '',
     ];
   });
   return toCsv([HEADER, ...rows, [], [PACK_DISCLAIMER]]);

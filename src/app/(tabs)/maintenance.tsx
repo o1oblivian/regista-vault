@@ -7,7 +7,7 @@ import { StatPanel } from '@/components/StatPanel';
 import { StudioEmptyState } from '@/components/StudioEmptyState';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing, Typography, useTheme } from '@/core/theme';
+import { LABEL_FONT, Spacing, useTheme } from '@/core/theme';
 import { useMaintenanceItems } from '@/db/hooks';
 import { MaintenanceRow } from '@/features/maintenance/components/MaintenanceRow';
 import {
@@ -53,7 +53,7 @@ export default function MaintenanceScreen() {
         accessibilityRole="button"
         accessibilityLabel="Coverage and recall watch"
         onPress={() => router.push('/coverage')}
-        style={[styles.coverageLink, { backgroundColor: colors.backgroundElement }]}>
+        style={[styles.coverageLink, { borderColor: colors.border }]}>
         <View style={styles.coverageText}>
           <ThemedText style={styles.coverageTitle}>Coverage & recall watch</ThemedText>
           <ThemedText themeColor="textSecondary" style={styles.coverageSub}>
@@ -115,8 +115,10 @@ const styles = StyleSheet.create({
   header: { gap: Spacing.three, paddingTop: Spacing.three, paddingBottom: Spacing.two },
   content: { paddingBottom: Spacing.six + Spacing.four },
   sectionTitle: {
-    ...Typography.heading,
-    fontSize: 18,
+    fontFamily: LABEL_FONT,
+    fontSize: 12,
+    letterSpacing: 1.8,
+    textTransform: 'uppercase',
     paddingHorizontal: Spacing.three,
     paddingTop: Spacing.four,
     paddingBottom: Spacing.two + 2,
@@ -125,7 +127,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     marginHorizontal: Spacing.three,
-    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
     padding: Spacing.three,
   },
   coverageText: { flex: 1, gap: 2 },

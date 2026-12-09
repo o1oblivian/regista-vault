@@ -10,9 +10,12 @@ import {
   collectLocalChanges,
   PUSH_OVERLAP_MS,
   fromRemoteChanges,
+  isCategoryConstraintError,
+  normalizeOutgoingCategories,
   readCursor,
   readPushCursor,
   toRemoteChanges,
+  withoutUnmigratedCategories,
   writeCursor,
   writePushCursor,
   type PullResult,
@@ -69,6 +72,27 @@ export async function pushChanges(client: SupabaseClient, workspaceId: string, c
   if (error) throw error;
 }
 
+/**
+ * Pushes, and if the server refuses a category it does not know yet (migration 0012 not run), pushes everything
+ * else and reports how many items were held back. Any other error is thrown as usual.
+ */
+async function pushAllowingForOldServer(client: SupabaseClient, workspaceId: string, changes: SyncChanges): Promise<number> {
+  try {
+    await pushChanges(client, workspaceId, changes);
+    return 0;
+  } catch (error) {
+    if (!isCategoryConstraintError(error)) throw error;
+    const { changes: accepted, held } = withoutUnmigratedCategories(changes);
+    // Nothing to hold back means the category problem is something else; surface it.
+    if (held === 0) throw error;
+    console.warn(
+      `Sync held back ${held} item(s) in a category the server does not accept yet. Run supabase/migrations/0012_asset_categories.sql.`
+    );
+    await pushChanges(client, workspaceId, accepted);
+    return held;
+  }
+}
+
 const count = (changes: SyncChanges) =>
   SYNCED_TABLES.reduce((sum, table) => sum + changes[table].created.length + changes[table].updated.length + changes[table].deleted.length, 0);
 
@@ -97,15 +121,24 @@ export async function syncWorkspace(
     const client = await rpcClient(supabaseUrl, anonKey);
     const startedAt = Date.now();
     const lastPulledAt = await readCursor(db, workspaceId);
-    const outgoing = await collectLocalChanges(db, workspaceId, await readPushCursor(db, workspaceId));
+    const collected = await collectLocalChanges(db, workspaceId, await readPushCursor(db, workspaceId));
+    const { changes: outgoing, skipped } = normalizeOutgoingCategories(collected);
+    if (skipped.length > 0) {
+      // Ids and category labels only. Names, prices and serial numbers are never logged.
+      console.warn(
+        `Sync left out ${skipped.length} item(s) with a category it could not recognise`,
+        skipped.slice(0, 5).map((item) => `${item.id}:${item.category}`)
+      );
+    }
 
     const pulled = await pullChanges(client, workspaceId, lastPulledAt);
     const applied = await applyPulledChanges(db, workspaceId, pulled.changes);
-    await pushChanges(client, workspaceId, outgoing);
+    const heldBack = await pushAllowingForOldServer(client, workspaceId, outgoing);
 
     await writeCursor(db, workspaceId, pulled.timestamp);
-    // Anything edited while this sync was in flight is newer than `startedAt` and goes out next time.
-    await writePushCursor(db, workspaceId, startedAt - PUSH_OVERLAP_MS);
+    // Anything edited while this sync was in flight is newer than `startedAt` and goes out next time. Held-back
+    // items stay ahead of the cursor too, so they are sent as soon as the server accepts their category.
+    if (heldBack === 0) await writePushCursor(db, workspaceId, startedAt - PUSH_OVERLAP_MS);
     return { status: 'synced', pulled: applied, pushed: count(outgoing), at: pulled.timestamp };
   } catch (error) {
     if (isOfflineError(error)) return { status: 'offline' };

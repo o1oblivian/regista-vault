@@ -1,11 +1,10 @@
 import { Share } from 'react-native';
 
-import { buildClaimEmail, receiptAttachmentUris } from '@/features/assets/logic/claimEmail';
+import { buildClaimEmail, claimFiles, type ClaimFile } from '@/features/assets/logic/claimEmail';
 import { optionalModule } from '@/lib/optionalModule';
-import { getSupabase } from '@/services/supabase/client';
 import type { Asset, VaultDocument } from '@/types/asset';
 
-import { stageForSharing } from './shareFile';
+import { shareFile, stageForSharing } from './shareFile';
 
 const getMail = optionalModule(
   // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -14,15 +13,23 @@ const getMail = optionalModule(
 
 export type ClaimDraftResult = 'mail' | 'shared' | 'cancelled';
 
-/** The signed-in person's name for the sign-off, or undefined when signed out or the name is not set. */
-async function ownerName(): Promise<string | undefined> {
-  try {
-    const user = (await getSupabase()?.auth.getSession())?.data.session?.user;
-    const name = user?.user_metadata?.name ?? user?.user_metadata?.full_name;
-    return typeof name === 'string' && name.trim() !== '' ? name : undefined;
-  } catch {
-    return undefined;
-  }
+/** The account name shown on the profile. A blank or missing name is left off the letter. */
+function signOff(profileName: string | undefined): string | undefined {
+  const name = profileName?.trim() ?? '';
+  return name === '' ? undefined : name;
+}
+
+function fileName(assetName: string, file: ClaimFile, index: number): string {
+  const extension = /\.([a-z0-9]{2,5})$/i.exec(file.uri)?.[1] ?? 'jpg';
+  const label = file.kind === 'warranty' ? 'warranty' : 'receipt';
+  return `${assetName}-${label}-${index + 1}.${extension}`;
+}
+
+function mimeFor(uri: string): string {
+  if (/\.pdf$/i.test(uri)) return 'application/pdf';
+  if (/\.png$/i.test(uri)) return 'image/png';
+  if (/\.webp$/i.test(uri)) return 'image/webp';
+  return 'image/jpeg';
 }
 
 /**
@@ -33,25 +40,43 @@ async function ownerName(): Promise<string | undefined> {
  */
 export async function draftWarrantyClaimEmail(
   asset: Asset,
-  documents: readonly VaultDocument[]
+  documents: readonly VaultDocument[],
+  profileName?: string
 ): Promise<ClaimDraftResult> {
-  const email = buildClaimEmail(asset, await ownerName());
-  const mail = getMail();
-  if (!mail || !(await mail.isAvailableAsync())) {
-    await Share.share({ title: email.subject, message: email.body });
-    return 'shared';
-  }
-
-  const attachments: string[] = [];
-  for (const [index, uri] of receiptAttachmentUris(asset, documents).entries()) {
+  const staged: ClaimFile[] = [];
+  for (const [index, file] of claimFiles(asset, documents).entries()) {
     try {
-      const extension = /\.([a-z0-9]{2,5})$/i.exec(uri)?.[1] ?? 'jpg';
-      attachments.push(await stageForSharing(uri, `${asset.name}-claim-${index + 1}.${extension}`));
+      staged.push({ kind: file.kind, uri: await stageForSharing(file.uri, fileName(asset.name, file, index)) });
     } catch (error) {
       console.warn('Could not attach a file to the claim email', error);
     }
   }
 
-  const result = await mail.composeAsync({ ...email, attachments });
-  return result.status === 'cancelled' ? 'cancelled' : 'mail';
+  const email = buildClaimEmail(asset, signOff(profileName), {
+    receiptAttached: staged.some((file) => file.kind === 'receipt'),
+    warrantyAttached: staged.some((file) => file.kind === 'warranty'),
+  });
+  const mail = getMail();
+  if (mail && (await mail.isAvailableAsync())) {
+    const result = await mail.composeAsync({ ...email, attachments: staged.map((file) => file.uri) });
+    return result.status === 'cancelled' ? 'cancelled' : 'mail';
+  }
+
+  const first = staged[0];
+  if (first) {
+    try {
+      await shareFile({
+        uri: first.uri,
+        fileName: fileName(asset.name, first, 0),
+        mimeType: mimeFor(first.uri),
+        dialogTitle: email.subject,
+      });
+      return 'shared';
+    } catch (error) {
+      console.warn('Could not share the claim file', error);
+    }
+  }
+
+  await Share.share({ title: email.subject, message: email.body });
+  return 'shared';
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ComponentRef, type Ref } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
@@ -11,6 +11,8 @@ interface FormFieldProps extends Omit<TextInputProps, 'style' | 'value' | 'onCha
   value: string;
   onChangeText: (text: string) => void;
   error?: string;
+  /** Set when Edit item should focus this input after scrolling to it. */
+  inputRef?: Ref<ComponentRef<typeof TextInput>>;
 }
 
 /** Labelled text input drawn as a single underline (the chosen accent while focused) with an inline validation message. */
@@ -19,6 +21,7 @@ export function FormField({
   value,
   onChangeText,
   error,
+  inputRef,
   multiline,
   onFocus,
   onBlur,
@@ -39,6 +42,7 @@ export function FormField({
       <View style={[styles.field, { borderBottomColor: borderColor }]}>
         <TextInput
           {...inputProps}
+          ref={inputRef}
           accessibilityLabel={label}
           value={value}
           onChangeText={onChangeText}

@@ -14,10 +14,11 @@ function clamp(value: number, min: number, max: number): number {
 interface ZoomableImageProps {
   uri: string;
   accessibilityLabel: string;
+  onError?: () => void;
 }
 
 /** Full-bleed image with pinch to zoom, drag to pan while zoomed and double-tap to toggle 2.5x. */
-export function ZoomableImage({ uri, accessibilityLabel }: ZoomableImageProps) {
+export function ZoomableImage({ uri, accessibilityLabel, onError }: ZoomableImageProps) {
   const width = useSharedValue(0);
   const height = useSharedValue(0);
   const scale = useSharedValue(1);
@@ -89,6 +90,7 @@ export function ZoomableImage({ uri, accessibilityLabel }: ZoomableImageProps) {
             contentFit="contain"
             transition={150}
             accessibilityLabel={accessibilityLabel}
+            onError={onError}
           />
         </Animated.View>
       </GestureDetector>

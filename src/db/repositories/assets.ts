@@ -63,15 +63,16 @@ export async function insertAssetRow(
   await dbRun(
     db,
     `INSERT INTO assets (
-       id, name, brand, model_number, category, serial_number, purchase_price_cents, currency,
+       id, name, second_name, brand, model_number, category, serial_number, purchase_price_cents, currency,
        purchase_date, warranty_end_date, warranty_provider, photo_uri, receipt_uri, location,
        status, specs_json, maintenance_interval_days, next_service_date, service_notes,
        created_at, updated_at, store, item_type, filed_as, work_use_pct, gst_cents,
        extended_warranty, extended_warranty_note, price_tax, replacement_value_cents, acv_cents
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       input.name.trim(),
+      input.secondName?.trim() ?? '',
       input.brand.trim(),
       input.modelNumber.trim(),
       input.category,
@@ -187,7 +188,7 @@ export async function updateAsset(db: SQLiteDatabase, id: string, input: UpdateA
       await dbRun(
         db,
         `UPDATE assets SET
-           name = ?, brand = ?, model_number = ?, category = ?, serial_number = ?,
+           name = ?, second_name = ?, brand = ?, model_number = ?, category = ?, serial_number = ?,
            purchase_price_cents = ?, currency = ?, purchase_date = ?, warranty_end_date = ?,
            warranty_provider = ?, photo_uri = ?, location = ?, specs_json = ?,
            maintenance_interval_days = ?, service_notes = ?, updated_at = ?, store = ?, item_type = ?,
@@ -197,6 +198,7 @@ export async function updateAsset(db: SQLiteDatabase, id: string, input: UpdateA
          WHERE id = ?`,
         [
           input.name.trim(),
+          input.secondName?.trim() ?? '',
           input.brand.trim(),
           input.modelNumber.trim(),
           input.category,
@@ -236,7 +238,12 @@ export async function updateAsset(db: SQLiteDatabase, id: string, input: UpdateA
 }
 
 /** Sets a new primary receipt, replacing (and deleting) the previous one and its vault entry. */
-export async function replaceReceipt(db: SQLiteDatabase, assetId: string, sourceUri: string): Promise<void> {
+export async function replaceReceipt(
+  db: SQLiteDatabase,
+  assetId: string,
+  sourceUri: string,
+  mimeType?: string
+): Promise<void> {
   const asset = await dbFirst<{ name: string; receipt_uri: string | null }>(
     db,
     'SELECT name, receipt_uri FROM assets WHERE id = ?',
@@ -244,7 +251,7 @@ export async function replaceReceipt(db: SQLiteDatabase, assetId: string, source
   );
   if (!asset) throw new Error('Asset not found.');
 
-  const receiptUri = await persistMedia(sourceUri, 'receipts');
+  const receiptUri = await persistMedia(sourceUri, 'receipts', mimeType);
   try {
     await dbTransaction(db, async () => {
       if (asset.receipt_uri) await dbRun(db, 'DELETE FROM documents WHERE file_uri = ?', [asset.receipt_uri]);
@@ -254,6 +261,7 @@ export async function replaceReceipt(db: SQLiteDatabase, assetId: string, source
         kind: 'receipt',
         title: `${asset.name} receipt`,
         fileUri: receiptUri,
+        mimeType,
       });
       await refreshAssetStatus(db, assetId);
     });

@@ -18,6 +18,8 @@ export interface AssetFormValues {
   receiptUri: string;
   warrantyCardUri: string;
   name: string;
+  /** Another name this product goes by. Blank until entered. */
+  secondName: string;
   brand: string;
   modelNumber: string;
   /** Empty until the owner or a scan chooses one. A new item does not start on Tech. */
@@ -70,6 +72,7 @@ export function emptyFormValues(): AssetFormValues {
     receiptUri: '',
     warrantyCardUri: '',
     name: '',
+    secondName: '',
     brand: '',
     modelNumber: '',
     category: '',
@@ -104,6 +107,7 @@ export function valuesFromAsset(asset: Asset): AssetFormValues {
     receiptUri: asset.receiptUrl ?? '',
     warrantyCardUri: '',
     name: asset.name,
+    secondName: asset.secondName ?? '',
     brand: asset.brand,
     modelNumber: asset.modelNumber,
     category: asset.category,
@@ -195,6 +199,7 @@ export function toAssetInput(values: AssetFormValues): FormResult {
     ok: true,
     input: {
       name: values.name.trim(),
+      secondName: blankToUndefined(values.secondName),
       brand: values.brand.trim(),
       modelNumber: values.modelNumber.trim(),
       category: values.category,

@@ -1,15 +1,126 @@
+import { File } from 'expo-file-system';
 import { SymbolView } from 'expo-symbols';
+import { useEffect, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Typography, useTheme } from '@/core/theme';
-import { isImageDocument } from '@/features/media/documents';
+import { previewKind } from '@/features/media/documentPreview';
+import { optionalModule } from '@/lib/optionalModule';
 import type { VaultDocument } from '@/types/asset';
 
 import { DOCUMENT_KIND_LABELS } from '../documentKinds';
 import { LightboxControls } from './LightboxControls';
 import { ZoomableImage } from './ZoomableImage';
+
+const getWebView = optionalModule(
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  () => require('react-native-webview').WebView as typeof import('react-native-webview').WebView
+);
+const PdfWebView = getWebView();
+
+function fileIsPresent(uri: string): boolean {
+  if (!uri.startsWith('file://')) return true;
+  try {
+    return new File(uri).exists;
+  } catch {
+    return true;
+  }
+}
+
+function pdfHtml(base64: string): string {
+  return `<!DOCTYPE html>
+<html><head>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  html, body { margin: 0; background: #111; color: #ddd; font-family: sans-serif; }
+  canvas { display: block; width: 100%; height: auto; margin: 0 0 12px; }
+  p { padding: 24px; line-height: 1.5; }
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+</head><body>
+<div id="pages"></div>
+<script>
+  const fail = (message) => { document.body.innerHTML = '<p>' + message + '</p>'; };
+  try {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    const raw = atob(${JSON.stringify(base64)});
+    const bytes = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i += 1) bytes[i] = raw.charCodeAt(i);
+    pdfjsLib.getDocument({ data: bytes }).promise.then(async (pdf) => {
+      const root = document.getElementById('pages');
+      for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+        const page = await pdf.getPage(pageNumber);
+        const viewport = page.getViewport({ scale: 1.4 });
+        const canvas = document.createElement('canvas');
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+        root.appendChild(canvas);
+        await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+      }
+    }).catch(() => fail('This PDF is on file. Share or print it to open it.'));
+  } catch (error) {
+    fail('This PDF is on file. Share or print it to open it.');
+  }
+</script>
+</body></html>`;
+}
+
+function PdfPreview({ uri }: { uri: string }) {
+  const colors = useTheme();
+  const [html, setHtml] = useState<string | null>(Platform.OS === 'ios' && uri.startsWith('file://') ? '' : null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (Platform.OS === 'ios' && uri.startsWith('file://')) return;
+    let cancelled = false;
+    new File(uri)
+      .base64()
+      .then((base64) => {
+        if (!cancelled) setHtml(pdfHtml(base64));
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [uri]);
+
+  if (!PdfWebView || failed) {
+    return (
+      <Notice
+        message="This PDF is on file. Share or print it to open it."
+      />
+    );
+  }
+  if (html === null) {
+    return <ActivityIndicator color={colors.onMedia} style={styles.noPreview} />;
+  }
+  if (html === '' && Platform.OS === 'ios') {
+    return (
+      <PdfWebView
+        source={{ uri }}
+        style={styles.preview}
+        originWhitelist={['*']}
+        allowFileAccess
+        allowingReadAccessToURL={uri}
+      />
+    );
+  }
+  return <PdfWebView source={{ html }} style={styles.preview} originWhitelist={['*']} />;
+}
+
+function Notice({ message }: { message: string }) {
+  const colors = useTheme();
+  return (
+    <View style={styles.noPreview}>
+      <SymbolView name={{ ios: 'doc.richtext', android: 'description' }} tintColor={colors.onMedia} size={48} />
+      <Text style={[styles.noPreviewText, { color: colors.onMedia }]}>{message}</Text>
+    </View>
+  );
+}
 
 interface DocumentLightboxProps {
   document: VaultDocument;
@@ -23,7 +134,8 @@ interface DocumentLightboxProps {
 export function DocumentLightbox({ document, onClose, onShare, onPrint, onDelete }: DocumentLightboxProps) {
   const colors = useTheme();
   const insets = useSafeAreaInsets();
-  const isImage = isImageDocument(document.fileUri, document.mimeType);
+  const [imageFailed, setImageFailed] = useState(false);
+  const kind = fileIsPresent(document.fileUri) ? previewKind(document.fileUri, document.mimeType) : 'missing';
 
   return (
     <GestureHandlerRootView style={[styles.root, { backgroundColor: colors.darkroom }]}>
@@ -48,15 +160,14 @@ export function DocumentLightbox({ document, onClose, onShare, onPrint, onDelete
         <View style={styles.close} />
       </View>
 
-      {isImage ? (
-        <ZoomableImage uri={document.fileUri} accessibilityLabel={document.title} />
+      {kind === 'missing' ? (
+        <Notice message="This file is not on the phone. Add it again from Documents." />
+      ) : kind === 'pdf' ? (
+        <PdfPreview uri={document.fileUri} />
+      ) : kind === 'image' && !imageFailed ? (
+        <ZoomableImage uri={document.fileUri} accessibilityLabel={document.title} onError={() => setImageFailed(true)} />
       ) : (
-        <View style={styles.noPreview}>
-          <SymbolView name={{ ios: 'doc.richtext', android: 'description' }} tintColor={colors.onMedia} size={48} />
-          <Text style={[styles.noPreviewText, { color: colors.onMedia }]}>
-            No preview for this file type. Share or print it instead.
-          </Text>
-        </View>
+        <Notice message="No preview for this file type. Share or print it instead." />
       )}
 
       <LightboxControls onShare={onShare} onPrint={onPrint} onDelete={onDelete} />
@@ -71,6 +182,7 @@ const styles = StyleSheet.create({
   titles: { flex: 1, minWidth: 0, alignItems: 'center', gap: 2 },
   title: { fontSize: 16, fontWeight: '700', letterSpacing: -0.2 },
   subtitle: { ...Typography.micro, fontSize: 9, letterSpacing: 1.2, opacity: 0.6 },
+  preview: { flex: 1, backgroundColor: 'transparent' },
   noPreview: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, paddingHorizontal: 40 },
   noPreviewText: { fontSize: 14, textAlign: 'center', opacity: 0.7 },
 });

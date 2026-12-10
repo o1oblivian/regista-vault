@@ -94,11 +94,11 @@ export default function AssetDetailScreen() {
           <AssetHero asset={asset} />
           <View style={styles.body}>
             <ProofSection asset={asset} />
-            <WarrantySection asset={asset} />
-            <ResaleSection asset={asset} />
-            <ServiceSection asset={asset} />
             <DocumentsSection asset={asset} />
+            <WarrantySection asset={asset} />
             <DetailsSection asset={asset} />
+            <ServiceSection asset={asset} />
+            <ResaleSection asset={asset} />
             <DossierRow asset={asset} />
             <Pressable accessibilityRole="button" onPress={confirmMoveToBin} hitSlop={8} style={styles.bin}>
               <Text style={[styles.binLabel, { color: colors.danger }]}>Move to bin</Text>

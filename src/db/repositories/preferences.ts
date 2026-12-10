@@ -22,6 +22,8 @@ export const PREFERENCE_KEYS = {
   businessTrade: 'business_trade',
   crewSize: 'crew_size',
   autoSync: 'auto_sync',
+  reminderSchedule: 'reminder_schedule',
+  reminderOverrides: 'reminder_overrides',
 } as const;
 
 export type PreferenceKey = (typeof PREFERENCE_KEYS)[keyof typeof PREFERENCE_KEYS];
@@ -37,6 +39,16 @@ export async function getBooleanPreference(
 
 export async function setBooleanPreference(db: SQLiteDatabase, key: PreferenceKey, value: boolean): Promise<void> {
   await dbRun(db, 'INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)', [PREFIX + key, value ? '1' : '0']);
+}
+
+/** A preference stored as text, such as JSON. `null` when it has never been saved. */
+export async function getTextPreference(db: SQLiteDatabase, key: PreferenceKey): Promise<string | null> {
+  const row = await dbFirst<{ value: string }>(db, 'SELECT value FROM app_meta WHERE key = ?', [PREFIX + key]);
+  return row?.value ?? null;
+}
+
+export async function setTextPreference(db: SQLiteDatabase, key: PreferenceKey, value: string): Promise<void> {
+  await dbRun(db, 'INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)', [PREFIX + key, value]);
 }
 
 /** Whether the Vault asks for Face ID or a fingerprint. On unless the user turned it off. */

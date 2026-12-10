@@ -4,7 +4,7 @@ import { Alert } from 'react-native';
 
 import { SettingRow } from '@/components/SettingRow';
 import { haptics } from '@/lib/haptics';
-import { describeBackupMoment, describeBackupTime } from '@/services/backup/backupCopy';
+import { describeBackupMoment, describeBackupResult, describeBackupTime } from '@/services/backup/backupCopy';
 import { backupErrorMessage, backupNow, fetchBackupEnvelope, getBackupInfo, restoreBackup } from '@/services/backup/backupService';
 import type { BackupEnvelope } from '@/services/backup/backupCrypto';
 import { confirmOwner } from '@/services/biometricService';
@@ -69,15 +69,14 @@ export function BackupControls({ userId }: { userId: string | null }) {
     try {
       const result = await backupNow(db, userId);
       haptics.success();
-      const items = `${result.items} ${result.items === 1 ? 'item' : 'items'} saved.`;
-      const papers = result.filesUploaded > 0 ? ` ${result.filesUploaded} receipt and warranty file(s) saved.` : '';
-      const photos = result.filesFailed === 0 ? ' Item photos stay on this phone.' : '';
-      const missing = result.filesMissing > 0 ? ` ${result.filesMissing} file(s) are not on this phone.` : '';
-      const failed =
-        result.filesFailed > 0
-          ? ` ${result.filesFailed} file(s) could not be uploaded${result.fileError ? ` (${result.fileError})` : ''}. Back up again to retry.`
-          : '';
-      Alert.alert('Backed up', `${items}${papers}${photos}${missing}${failed}`);
+      const summary = describeBackupResult({
+        items: result.items,
+        filesSaved: result.filesUploaded + result.filesAlreadySaved,
+        filesMissing: result.filesMissing,
+        filesFailed: result.filesFailed,
+        fileError: result.fileError,
+      });
+      Alert.alert(summary.title, summary.message);
       await refresh();
     } catch (error) {
       Alert.alert('Could not back up', backupErrorMessage(error));

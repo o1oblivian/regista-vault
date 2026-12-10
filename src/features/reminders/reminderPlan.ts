@@ -1,5 +1,17 @@
-import { addDaysIso, daysBetweenIso, formatShortDate, parseIsoDate, toIsoDate } from '@/lib/dates';
+import { addDaysIso, daysBetweenIso, formatShortDate, toIsoDate } from '@/lib/dates';
 import type { Asset, MaintenanceItem } from '@/types/asset';
+
+import { categoryForStage, type CategorySpec } from './reminderActions';
+import {
+  DEFAULT_SCHEDULE,
+  resolveSchedule,
+  stageFireAt,
+  stageRoles,
+  timeForStage,
+  type ItemReminderOverride,
+  type ReminderSchedule,
+  type Stage,
+} from './reminderSchedule';
 
 export interface PlannedReminder {
   /** Stable across runs, so the same fact always yields the same reminder. */
@@ -8,6 +20,10 @@ export interface PlannedReminder {
   title: string;
   body: string;
   assetId: string;
+  /** Extra facts the notification carries, so a button press needs no lookup. */
+  data?: Record<string, unknown>;
+  /** The buttons this notification shows. Warranty and listing reminders have none. */
+  category?: CategorySpec;
 }
 
 export interface ReminderPlanInput {
@@ -15,41 +31,52 @@ export interface ReminderPlanInput {
   maintenance: readonly MaintenanceItem[];
   /** The current moment. Reminders at or before it are dropped. */
   now: Date;
-  /** Local hour of day reminders fire at. */
-  hour?: number;
+  /** The owner's global cadence and times. */
+  schedule?: ReminderSchedule;
+  /** Per-service changes, keyed by maintenance record id. */
+  overrides?: Readonly<Record<string, ItemReminderOverride>>;
+  /** Android shows three buttons at most, so the prompt carries fewer quick times there. */
+  platform?: 'ios' | 'android';
   /** iOS keeps at most 64 pending local notifications, so the plan stays under that. */
   limit?: number;
 }
 
 /** Days before a warranty ends that the owner is reminded. */
 export const WARRANTY_LEAD_DAYS: readonly number[] = [14, 3];
-/** Days before a service is due that the owner is reminded, besides the day itself. */
-export const SERVICE_LEAD_DAYS: readonly number[] = [3, 0];
 
 export const MAX_PENDING_REMINDERS = 60;
 
-function atHour(isoDate: string, hour: number): Date {
-  const date = parseIsoDate(isoDate);
-  date.setHours(hour, 0, 0, 0);
-  return date;
+function atTime(isoDate: string, time: string): Date {
+  return stageFireAt(isoDate, 0, time);
 }
 
 function plural(count: number, unit: string): string {
   return `${count} ${unit}${count === 1 ? '' : 's'}`;
 }
 
+function serviceStageContent(stage: Stage, item: MaintenanceItem): { title: string; body: string } {
+  const body = `${item.title} for ${item.assetName}.`;
+  const title = stage.offset === 0 ? 'Service due today' : `Service due in ${plural(stage.offset, 'day')}`;
+  if (stage.role !== 'prompt') return { title, body };
+  const when = stage.final === 0 ? 'on the day' : `${plural(stage.final, 'day')} before`;
+  return { title, body: `${body} When should we remind you ${when}?` };
+}
+
 /**
  * Every notification worth scheduling right now: a listed item's sold check-in, warranty expiries two weeks
- * and three days ahead, and each pending service three days ahead and on the day. Sold items stay quiet.
+ * and three days ahead, and each pending service at every stage of its cadence (7 days, 3 days and the day itself
+ * unless the owner changed them), plus any snooze. Sold items stay quiet.
  * It is a pure function of the data, so the scheduler can
- * rebuild it after any change and replace the old set wholesale. Only future moments are included,
+ * rebuild it after any change and reconcile the device with it. Only future moments are included,
  * soonest first, trimmed to the platform limit.
  */
 export function buildReminderPlan({
   assets,
   maintenance,
   now,
-  hour = 9,
+  schedule = DEFAULT_SCHEDULE,
+  overrides = {},
+  platform = 'ios',
   limit = MAX_PENDING_REMINDERS,
 }: ReminderPlanInput): PlannedReminder[] {
   const plan: PlannedReminder[] = [];
@@ -72,7 +99,7 @@ export function buildReminderPlan({
     for (const lead of WARRANTY_LEAD_DAYS) {
       plan.push({
         id: `warranty:${asset.id}:${lead}`,
-        fireAt: atHour(addDaysIso(asset.warrantyEndDate, -lead), hour),
+        fireAt: atTime(addDaysIso(asset.warrantyEndDate, -lead), schedule.defaultTime),
         title: 'Warranty ending soon',
         body: `${asset.name} is covered for ${plural(lead, 'more day')}, until ${formatShortDate(asset.warrantyEndDate)}. Check your receipt is on file.`,
         assetId: asset.id,
@@ -82,13 +109,32 @@ export function buildReminderPlan({
 
   for (const item of maintenance) {
     if (item.completedDate !== undefined || soldIds.has(item.assetId)) continue;
-    for (const lead of SERVICE_LEAD_DAYS) {
+    const override = overrides[item.id];
+    const resolved = resolveSchedule(schedule, override);
+    const stages = stageRoles(resolved.offsets);
+    const last = stages[stages.length - 1];
+
+    for (const stage of stages) {
       plan.push({
-        id: `service:${item.id}:${lead}`,
-        fireAt: atHour(addDaysIso(item.dueDate, -lead), hour),
-        title: lead === 0 ? 'Service due today' : `Service due in ${plural(lead, 'day')}`,
-        body: `${item.title} for ${item.assetName}.`,
+        id: `service:${item.id}:${stage.offset}`,
+        fireAt: stageFireAt(item.dueDate, stage.offset, timeForStage(resolved, stage.offset)),
+        ...serviceStageContent(stage, item),
         assetId: item.assetId,
+        data: { kind: 'service', itemId: item.id, stage: stage.offset, next: stage.next, final: stage.final },
+        category: categoryForStage(stage, resolved.quickTimes, platform),
+      });
+    }
+
+    // A snooze is one more reminder, kept until it has fired. It offers the same buttons as the last stage.
+    if (override?.snoozeUntil !== undefined && last) {
+      plan.push({
+        id: `service:${item.id}:snooze`,
+        fireAt: new Date(override.snoozeUntil),
+        title: 'Service reminder',
+        body: `${item.title} for ${item.assetName}, due ${formatShortDate(item.dueDate)}.`,
+        assetId: item.assetId,
+        data: { kind: 'service', itemId: item.id, stage: last.offset, final: last.final },
+        category: categoryForStage({ ...last, role: 'due', next: undefined }, resolved.quickTimes, platform),
       });
     }
   }
@@ -99,7 +145,18 @@ export function buildReminderPlan({
     .slice(0, limit);
 }
 
+/** What makes one reminder different from another on the device: when, what it says and which buttons it has. */
+export function reminderSignature(reminder: PlannedReminder): string {
+  return JSON.stringify([
+    reminder.fireAt.getTime(),
+    reminder.title,
+    reminder.body,
+    reminder.category?.identifier ?? null,
+    reminder.data ?? null,
+  ]);
+}
+
 /** A string that changes only when the set of reminders does, so unchanged data is not rescheduled. */
 export function reminderPlanSignature(plan: readonly PlannedReminder[]): string {
-  return plan.map((reminder) => `${reminder.id}@${reminder.fireAt.getTime()}`).join('|');
+  return plan.map((reminder) => `${reminder.id}@${reminderSignature(reminder)}`).join('|');
 }

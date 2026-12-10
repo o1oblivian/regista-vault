@@ -18,13 +18,15 @@ interface AssetCardProps {
   onLongPress?: (asset: Asset) => void;
   /** Announces the row as selected. The caller draws the highlight. */
   selected?: boolean;
+  /** Leaves out the word Verified. For lists where every row is verified and the word only crowds the date. Other statuses still show. */
+  hideVerified?: boolean;
 }
 
 /**
  * One holding: a small photograph, the item, the identifying line, and the cost on a tabular column.
  * The brand lives on the lower line, with the date and proof. Red is used only when the warranty has already lapsed.
  */
-function AssetCardComponent({ asset, onPress, onLongPress, selected }: AssetCardProps) {
+function AssetCardComponent({ asset, onPress, onLongPress, selected, hideVerified }: AssetCardProps) {
   const colors = useTheme();
   const scheme = useThemeScheme();
   const currency = asset.currency || getActiveCurrency();
@@ -37,7 +39,7 @@ function AssetCardComponent({ asset, onPress, onLongPress, selected }: AssetCard
     modelNumber: asset.modelNumber,
     title,
     date: formatShortDate(asset.purchaseDate),
-    status: STATUS_CAPSULE_LABELS[asset.status],
+    status: hideVerified && asset.status === 'verified' ? '' : STATUS_CAPSULE_LABELS[asset.status],
   });
 
   return (

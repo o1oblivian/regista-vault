@@ -1,9 +1,17 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { getActiveSubscription } from '@/db/repositories/subscriptions';
+import { purchasesAvailable } from '@/services/purchases/purchasesService';
 import { getSupabase } from '@/services/supabase/client';
 import { isOfflineError, syncWorkspace, type SyncResult } from '@/services/syncEngine';
 import { setSyncState } from '@/services/syncStatus';
-import { ensureWorkspace, forgetWorkspace, supabaseWorkspaceRemote, syncWorkspacePlan } from '@/services/workspaceService';
+import {
+  ensureWorkspace,
+  forgetWorkspace,
+  shouldPublishPlan,
+  supabaseWorkspaceRemote,
+  syncWorkspacePlan,
+} from '@/services/workspaceService';
 
 /**
  * One full sync for the signed-in account: find or create its workspace, assign this phone's rows to it, tell the
@@ -39,7 +47,9 @@ async function run(db: SQLiteDatabase, user: SyncUser): Promise<SyncResult> {
   try {
     const remote = supabaseWorkspaceRemote(client);
     const workspaceId = await ensureWorkspace(db, remote, user);
-    await syncWorkspacePlan(db, remote, workspaceId, user.id).catch(warn);
+    if (shouldPublishPlan((await getActiveSubscription(db, user.id)) !== null, purchasesAvailable())) {
+      await syncWorkspacePlan(db, remote, workspaceId, user.id).catch(warn);
+    }
     const result = await syncWorkspace(db, workspaceId);
     // The account was removed from that workspace: forget it so the next run looks it up again.
     if (result.status === 'error' && /not a member/i.test(result.message)) await forgetWorkspace(db, user.id);

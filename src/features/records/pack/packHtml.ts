@@ -47,10 +47,12 @@ function receiptPages(items: readonly PackItem[]): ReceiptPage[] {
 
 function receiptCell({ receipts }: PackItem): string {
   if (receipts.length === 0) return `<div class="strong">None</div><div class="sub clip">Not on file</div>`;
-  const missing = receipts.filter((receipt) => !receipt.dataUri).length;
-  return `<div class="strong">${receipts.length} on file</div><div class="sub clip">${
-    missing === 0 ? 'Attached' : `${missing} not embedded`
-  }</div>`;
+  const missing = receipts.filter((receipt) => receipt.missing).length;
+  const onFile = receipts.length - missing;
+  if (onFile === 0) return `<div class="strong">None</div><div class="sub clip">File missing</div>`;
+  const notEmbedded = receipts.filter((receipt) => !receipt.missing && !receipt.dataUri).length;
+  const notes = [notEmbedded > 0 ? `${notEmbedded} not embedded` : '', missing > 0 ? `${missing} file missing` : ''].filter(Boolean);
+  return `<div class="strong">${onFile} on file</div><div class="sub clip">${notes.length === 0 ? 'Attached' : notes.join(' · ')}</div>`;
 }
 
 function scheduleRow(item: PackItem, number: number): string {

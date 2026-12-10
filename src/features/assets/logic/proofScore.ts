@@ -1,3 +1,4 @@
+import { isWorkAttachment } from '@/lib/workRecord';
 import type { Asset, VaultDocument } from '@/types/asset';
 
 export type ProofItemKey = 'receipt' | 'serial' | 'warranty' | 'photo' | 'provider' | 'extras';
@@ -60,7 +61,9 @@ export function proofTierFor(score: number): ProofTier {
  * owner exactly which piece to add first.
  */
 export function computeProofScore(asset: Asset, documents: readonly VaultDocument[]): ProofScore {
-  const hasKind = (...kinds: VaultDocument['kind'][]) => documents.some((document) => kinds.includes(document.kind));
+  // A repair receipt or calibration certificate is filed with the item but is not one of its proof documents.
+  const hasKind = (...kinds: VaultDocument['kind'][]) =>
+    documents.some((document) => kinds.includes(document.kind) && !isWorkAttachment(document));
 
   const items: ProofItem[] = [
     {

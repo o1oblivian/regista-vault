@@ -6,15 +6,18 @@ import { AssetCard } from '@/features/assets/components/AssetCard';
 import { haptics } from '@/lib/haptics';
 import type { Asset } from '@/types/asset';
 
+import type { ReceiptFileState } from '../recordClass';
+
 interface SelectableAssetRowProps {
   asset: Asset;
   isSelected: boolean;
-  hasReceipt: boolean;
+  /** Whether a receipt file is on the device. Only a gap is called out on the row. */
+  receipt: ReceiptFileState;
   onToggle: (asset: Asset) => void;
 }
 
-/** A work row. Tap or long-press picks it. A selected row takes a short accent rule and a quiet fill, with no checkbox column. */
-function SelectableAssetRowComponent({ asset, isSelected, hasReceipt, onToggle }: SelectableAssetRowProps) {
+/** A work row. Tap or long-press picks it. Only a missing receipt is called out; the header already counts the rest. A selected row takes a short accent rule and a quiet fill, with no checkbox column. */
+function SelectableAssetRowComponent({ asset, isSelected, receipt, onToggle }: SelectableAssetRowProps) {
   const colors = useTheme();
 
   const toggle = (picked: Asset) => {
@@ -26,8 +29,12 @@ function SelectableAssetRowComponent({ asset, isSelected, hasReceipt, onToggle }
     <View style={[styles.row, isSelected ? { backgroundColor: colors.backgroundSelected } : null]}>
       <View style={[styles.mark, { backgroundColor: isSelected ? colors.accent : 'transparent' }]} />
       <View style={styles.card}>
-        <AssetCard asset={asset} selected={isSelected} onPress={toggle} onLongPress={toggle} />
-        <Text style={[styles.receipt, { color: colors.textMuted }]}>{hasReceipt ? 'Receipt on file' : 'No receipt on file'}</Text>
+        <AssetCard asset={asset} selected={isSelected} onPress={toggle} onLongPress={toggle} hideVerified />
+        {receipt === 'present' ? null : (
+          <Text style={[styles.receipt, { color: receipt === 'missing' ? colors.danger : colors.textMuted }]}>
+            {receipt === 'missing' ? 'Receipt file missing' : 'No receipt'}
+          </Text>
+        )}
       </View>
     </View>
   );

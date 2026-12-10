@@ -66,6 +66,12 @@ describe('computeProofScore', () => {
     assert.equal(withReceipt.next?.key, 'warranty');
   });
 
+  it('does not count a repair receipt or calibration certificate as the manual or policy', () => {
+    const repair: VaultDocument = { ...doc('other'), id: 'w1', title: 'Repair record · 10 Dec 2026' };
+    const result = computeProofScore(makeAsset({ photoUrl: '' }), [repair]);
+    assert.equal(result.items.find((item) => item.key === 'extras')?.isDone, false);
+  });
+
   it('accepts a manual, insurance policy or other document as the extra', () => {
     for (const kind of ['manual', 'insurance', 'other'] as const) {
       const result = computeProofScore(makeAsset({ photoUrl: '' }), [doc(kind)]);

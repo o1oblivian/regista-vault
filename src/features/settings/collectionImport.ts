@@ -35,6 +35,7 @@ const HEADER_ALIASES: Record<string, string> = {
   'warranty ends': 'warrantyEnd',
   location: 'location',
   'next service': 'nextService',
+  'second name': 'secondName',
 };
 
 const CATEGORY_LOOKUP = new Map<string, AssetCategory>([
@@ -120,6 +121,7 @@ export function parseCollectionCsv(text: string): ParsedCollection {
       location: cell(row, 'location') || 'Unsorted',
       specs: {},
       nextServiceDate: nextServiceText || undefined,
+      secondName: cell(row, 'secondName') || undefined,
     });
   });
 

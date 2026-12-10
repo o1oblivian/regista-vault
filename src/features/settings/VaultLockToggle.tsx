@@ -47,7 +47,7 @@ export function VaultLockToggle() {
     <SettingRow
       icon={{ ios: 'lock', android: 'lock' }}
       title="Lock the Vault"
-      subtitle="Ask once after you open the app. The Vault stays open until you close it."
+      subtitle="Ask once after you open the app. The Vault stays open until you close it. Luxury always asks."
       switchValue={isRequired ?? true}
       onSwitch={change}
       switchDisabled={isRequired === undefined || isBusy}

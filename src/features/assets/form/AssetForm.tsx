@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '@/components/primary-button';
 import { Disclosure } from '@/components/Disclosure';
-import { Spacing, useTheme } from '@/core/theme';
+import { LABEL_FONT, Spacing, useTheme } from '@/core/theme';
 import { addMonthsIso } from '@/lib/dates';
 import { useLedger } from '@/db/hooks';
 import { categoryAllowed, categoryChoices, recordChoices } from '@/features/account/accountType';
@@ -76,6 +76,8 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
   const group = findGroup(type?.group);
   const registeredType = type && group ? `${SEGMENT_LABELS[group.segment]}  ·  ${group.label}  ·  ${type.label}` : null;
   const opened = editFocusOpens(focus);
+  // Scanning is for finding a serial number. Once the item has one, the scan buttons only add clutter.
+  const hadSerial = initialValues.serialNumber.trim() !== '';
   const scrollRef = useRef<EditScrollHandle>(null);
   const contentRef = useRef<EditContentHandle>(null);
   const targeting = useEditFocus(focus, scrollRef, contentRef);
@@ -138,6 +140,7 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
           </FocusAnchor>
         ) : null}
         <FocusAnchor name="category" active={focus === 'category'} handles={targeting}>
+          <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Category</Text>
           {registeredType ? (
             <Text style={[styles.typeLine, { color: colors.textSecondary }]}>{registeredType}</Text>
           ) : (
@@ -148,6 +151,27 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
             />
           )}
         </FocusAnchor>
+        <Disclosure title="Brand, model & serial" summary={identitySummary(values)} defaultOpen>
+          <FormField label="Brand" value={values.brand} onChangeText={(t) => setValue('brand', t)} />
+          <FormField label="Model number" value={values.modelNumber} onChangeText={(t) => setValue('modelNumber', t)} autoCapitalize="characters" />
+          <FocusAnchor name="serialNumber" active={focus === 'serialNumber'} handles={targeting}>
+            <FormField
+              inputRef={targeting.bindInput.serialNumber}
+              label="Serial number"
+              value={values.serialNumber}
+              onChangeText={(t) => setValue('serialNumber', t)}
+              autoCapitalize="characters"
+              autoCorrect={false}
+            />
+          </FocusAnchor>
+          {hadSerial ? null : (
+            <>
+              <PrimaryButton label="Scan barcode or QR" variant="secondary" onPress={() => setIsScanning(true)} />
+              <ReadLabelButton onPhoto={extraction.readLabel} />
+            </>
+          )}
+          <FormExtractionNotice extraction={extraction} kind="label" />
+        </Disclosure>
         <FocusAnchor name="price" active={focus === 'price'} handles={targeting}>
           <FormField
             inputRef={targeting.bindInput.price}
@@ -159,6 +183,7 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
           />
         </FocusAnchor>
         <DateField label="Purchase date" value={values.purchaseDate} onChange={(d) => setValue('purchaseDate', d)} error={errors.purchaseDate} />
+        <FormField label="Purchased from (optional)" value={values.store} onChangeText={(t) => setValue('store', t)} autoCapitalize="words" />
         <FocusAnchor name="location" active={focus === 'location'} handles={targeting}>
           <LocationField
             accountType={account}
@@ -192,29 +217,13 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
             </Disclosure>
           ) : null}
 
-          <Disclosure title="Brand, model & serial" summary={identitySummary(values)} defaultOpen={opened.identity}>
-            <FormField label="Brand" value={values.brand} onChangeText={(t) => setValue('brand', t)} />
-            <FormField label="Model number" value={values.modelNumber} onChangeText={(t) => setValue('modelNumber', t)} autoCapitalize="characters" />
-            <FocusAnchor name="serialNumber" active={focus === 'serialNumber'} handles={targeting}>
-              <FormField
-                inputRef={targeting.bindInput.serialNumber}
-                label="Serial number"
-                value={values.serialNumber}
-                onChangeText={(t) => setValue('serialNumber', t)}
-                autoCapitalize="characters"
-                autoCorrect={false}
-              />
-            </FocusAnchor>
-            <PrimaryButton label="Scan barcode or QR" variant="secondary" onPress={() => setIsScanning(true)} />
-            <ReadLabelButton onPhoto={extraction.readLabel} />
-            <FormExtractionNotice extraction={extraction} kind="label" />
-          </Disclosure>
-
           <Disclosure
             title="Warranty"
             summary={warrantySummary(values)}
             defaultOpen={opened.warranty}
             forceOpen={errors.warrantyEndDate !== undefined}>
+            <ChoiceChips options={WARRANTY_OPTIONS} selected={warrantyMonths} onSelect={(m) => setValue('warrantyEndDate', addMonthsIso(values.purchaseDate, m))} />
+            <DateField label="Warranty ends" value={values.warrantyEndDate} onChange={(d) => setValue('warrantyEndDate', d)} error={errors.warrantyEndDate} />
             <FocusAnchor name="warrantyProvider" active={focus === 'warrantyProvider'} handles={targeting}>
               <FormField
                 inputRef={targeting.bindInput.warrantyProvider}
@@ -224,12 +233,10 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
                 placeholder="Manufacturer, retailer or insurer"
               />
             </FocusAnchor>
-            <ChoiceChips options={WARRANTY_OPTIONS} selected={warrantyMonths} onSelect={(m) => setValue('warrantyEndDate', addMonthsIso(values.purchaseDate, m))} />
-            <DateField label="Warranty ends" value={values.warrantyEndDate} onChange={(d) => setValue('warrantyEndDate', d)} error={errors.warrantyEndDate} />
             <View style={styles.extended}>
               <View style={styles.extendedText}>
                 <Text style={[styles.extendedTitle, { color: colors.text }]}>Extended warranty</Text>
-                <Text style={[styles.hint, { color: colors.textSecondary }]}>Turn this on only if you bought extra cover. Regista does not look one up.</Text>
+                <Text style={[styles.hint, { color: colors.textSecondary }]}>Only if you bought extra cover.</Text>
               </View>
               <Switch
                 accessibilityLabel="Extended warranty"
@@ -281,10 +288,9 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
           </Disclosure>
 
           <Disclosure
-            title={commercial ? 'Store, GST & filing' : 'Store & filing'}
+            title={commercial ? 'GST & filing' : 'Filing'}
             summary={filingSummary(values)}
             forceOpen={errors.gstPaid !== undefined || errors.workUsePct !== undefined}>
-            <FormField label="Purchased from (optional)" value={values.store} onChangeText={(t) => setValue('store', t)} autoCapitalize="words" />
             <PriceTaxFields
               currency={values.currency}
               gstPaid={values.gstPaid}
@@ -302,7 +308,7 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
               <FormField label="Work use (%)" value={values.workUsePct} onChangeText={(t) => setValue('workUsePct', t)} error={errors.workUsePct} keyboardType="number-pad" placeholder="100" />
             ) : null}
             <Text style={[styles.hint, { color: colors.textSecondary }]}>
-              Your own label for filing this record. Regista does not assess tax treatment; confirm with your accountant.
+              Your own filing label. Regista does not assess tax treatment; confirm with your accountant.
             </Text>
           </Disclosure>
 
@@ -313,7 +319,7 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
             <FormField label={`Replacement cost today (${values.currency})`} value={values.replacementValue} onChangeText={(t) => setValue('replacementValue', t)} error={errors.replacementValue} keyboardType="decimal-pad" />
             <FormField label={`Worth today, actual cash value (${values.currency})`} value={values.actualCashValue} onChangeText={(t) => setValue('actualCashValue', t)} error={errors.actualCashValue} keyboardType="decimal-pad" />
             <Text style={[styles.hint, { color: colors.textSecondary }]}>
-              Insurers ask what it would cost to replace this item and what it is worth now. Leave these blank and claim exports show an estimate, clearly marked as one. It is not an appraisal.
+              Insurers ask what it would cost to replace this and what it is worth now. Left blank, claim exports show a marked estimate, not an appraisal.
             </Text>
           </Disclosure>
 
@@ -377,6 +383,7 @@ const styles = StyleSheet.create({
   extendedTitle: { fontSize: 16 },
   more: { marginTop: Spacing.two },
   typeLine: { fontSize: 11, letterSpacing: 1.6, textTransform: 'uppercase' },
+  fieldLabel: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.6, textTransform: 'uppercase', marginBottom: 8 },
   contentGrow: { flexGrow: 1 },
   content: { padding: Spacing.three, gap: Spacing.four, paddingBottom: Spacing.four },
   footer: {

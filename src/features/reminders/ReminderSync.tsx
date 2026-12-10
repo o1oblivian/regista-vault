@@ -1,51 +1,99 @@
-import { router } from 'expo-router';
+import { router, useRootNavigationState } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useRef } from 'react';
 
 import { useRemindersEnabled } from '@/db/hooks';
+import { pruneReminderOverrides } from '@/db/repositories/reminderSettings';
 
-import { getNotifications } from './notificationsModule';
+import { getNotifications, type NativeNotificationResponse } from './notificationsModule';
 import { reminderPlanSignature } from './reminderPlan';
-import { cancelAllReminders, configureNotificationHandler, replaceScheduledReminders } from './scheduler';
-import { useReminderPlan } from './useReminderPlan';
+import { REMINDER_ACTION_TASK } from './reminderBackground';
+import { handleReminderResponse, type ResponseOutcome } from './reminderResponder';
+import { applyReminderPlan, cancelAllReminders, configureNotificationHandler, enableBackgroundActions } from './scheduler';
+import { useReminderPlanState } from './useReminderPlan';
 
 configureNotificationHandler();
 
+function open(outcome: ResponseOutcome): void {
+  if (outcome.type === 'openAsset') router.push({ pathname: '/asset/[id]', params: { id: outcome.assetId } });
+  // A recall summary names no single item, so it opens the full list.
+  else if (outcome.type === 'recalls') router.push('/recalls');
+  else if (outcome.type === 'editTimes') router.push({ pathname: '/reminder/[id]', params: { id: outcome.itemId, focus: 'due' } });
+}
+
 /**
  * Renders nothing. Keeps the device's scheduled notifications equal to the current reminder plan while
- * reminders are on (and clears them when off), and opens the item when a reminder is tapped.
- * Does nothing at all when this build has no notifications support.
+ * reminders are on (and clears them when off), applies button presses on a reminder, and opens the item
+ * when a reminder is tapped. Does nothing at all when this build has no notifications support.
  */
 export function ReminderSync() {
+  const db = useSQLiteContext();
   const { data: enabled } = useRemindersEnabled();
-  const plan = useReminderPlan();
+  const { plan, ready, pendingServiceIds } = useReminderPlanState();
   const lastApplied = useRef<string | null>(null);
+  const navigationReady = Boolean(useRootNavigationState()?.key);
+  const navigationReadyRef = useRef(false);
+  /** A destination from a tap that arrived before the navigator existed (a cold start). */
+  const pendingOutcome = useRef<ResponseOutcome | null>(null);
 
   useEffect(() => {
-    if (enabled === undefined || !getNotifications()) return;
+    if (enabled === undefined || !ready || !getNotifications()) return;
     const signature = enabled ? reminderPlanSignature(plan) : 'off';
     if (signature === lastApplied.current) return;
     lastApplied.current = signature;
 
-    const apply = enabled ? replaceScheduledReminders(plan) : cancelAllReminders();
+    // Buttons run without the app only once the system has the background handler. Find out before the first
+    // schedule, so the buttons are registered the right way.
+    const apply = enableBackgroundActions(REMINDER_ACTION_TASK).then(() =>
+      enabled ? applyReminderPlan(plan) : cancelAllReminders()
+    );
     apply.catch((error: unknown) => {
       // Let the next change retry instead of believing the schedule is in place.
       lastApplied.current = null;
       console.log('Could not update reminders', error);
     });
-  }, [enabled, plan]);
+  }, [enabled, plan, ready]);
+
+  // Settings kept for a service that is finished, deleted, or whose snooze has fired are dropped.
+  useEffect(() => {
+    if (!ready) return;
+    pruneReminderOverrides(db, pendingServiceIds, Date.now()).catch((error: unknown) => {
+      console.log('Could not tidy reminder settings', error);
+    });
+  }, [db, ready, pendingServiceIds]);
 
   useEffect(() => {
     const Notifications = getNotifications();
     if (!Notifications) return;
-    const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
-      const data = response.notification.request.content.data;
-      const assetId = data?.assetId;
-      if (typeof assetId === 'string') router.push({ pathname: '/asset/[id]', params: { id: assetId } });
-      // A recall summary names no single item, so it opens the full list.
-      else if (data?.type === 'recall') router.push('/recalls');
-    });
+
+    const respond = async (response: NativeNotificationResponse) => {
+      const outcome = await handleReminderResponse(db, response, Notifications.DEFAULT_ACTION_IDENTIFIER);
+      if (outcome.type === 'none') return;
+      if (navigationReadyRef.current) open(outcome);
+      else pendingOutcome.current = outcome;
+    };
+
+    const subscription = Notifications.addNotificationResponseReceivedListener((response) => void respond(response));
+
+    // A tap that launched the app arrives before any listener exists, so it is read once here.
+    Notifications.getLastNotificationResponseAsync()
+      .then((response) => {
+        if (!response) return;
+        void respond(response);
+        return Notifications.clearLastNotificationResponseAsync();
+      })
+      .catch(() => undefined);
+
     return () => subscription.remove();
-  }, []);
+  }, [db]);
+
+  // Navigation waits for the navigator, which a cold start has not built yet when the tap is read.
+  useEffect(() => {
+    navigationReadyRef.current = navigationReady;
+    if (!navigationReady || !pendingOutcome.current) return;
+    open(pendingOutcome.current);
+    pendingOutcome.current = null;
+  }, [navigationReady]);
 
   return null;
 }

@@ -16,6 +16,7 @@ import { previewKind } from '@/features/media/documentPreview';
 import { documentStatusLine } from '@/features/records/documentFiling';
 import { DocumentLightbox } from '@/features/vault/components/DocumentLightbox';
 import { DOCUMENT_KIND_LABELS } from '@/features/vault/documentKinds';
+import { isLooseReceipt, looseReceipt } from '@/features/vault/looseReceipt';
 import { openDocument } from '@/features/vault/openDocument';
 import { haptics } from '@/lib/haptics';
 import type { Asset, VaultDocument } from '@/types/asset';
@@ -58,25 +59,6 @@ const Thumb = memo(function Thumb({
   );
 });
 
-/** The item's receipt file when it was saved on the item and not also filed as its own document. */
-function receiptOnly(asset: Asset, documents: readonly VaultDocument[]): VaultDocument | null {
-  const uri = asset.receiptUrl?.trim() ?? '';
-  if (
-    uri === '' ||
-    documents.some((document) => document.fileUri === uri || (document.kind === 'receipt' && document.fileUri.trim() !== ''))
-  ) {
-    return null;
-  }
-  return {
-    id: `receipt-${asset.id}`,
-    assetId: asset.id,
-    kind: 'receipt',
-    title: `${asset.name} receipt`,
-    fileUri: uri,
-    createdAt: 0,
-  };
-}
-
 /**
  * Everything filed for this item. One Add menu files a receipt, a warranty card, or a manual/PDF.
  * Item photos stay on Edit.
@@ -87,8 +69,8 @@ export function DocumentsSection({ asset }: { asset: Asset }) {
   const { data } = useAssetDocuments(asset.id);
   const documents = data ?? NO_DOCUMENTS;
   const withFiles = documents.filter((document) => document.fileUri.trim() !== '');
-  const looseReceipt = receiptOnly(asset, withFiles);
-  const filed = looseReceipt ? [looseReceipt, ...withFiles] : withFiles;
+  const receiptOnFile = looseReceipt(asset, withFiles);
+  const filed = receiptOnFile ? [receiptOnFile, ...withFiles] : withFiles;
   const unfiled = documents.filter((document) => {
     if (document.fileUri.trim() !== '') return false;
     return !(document.kind === 'receipt' && (asset.receiptUrl?.trim() ?? '') !== '');
@@ -174,7 +156,7 @@ export function DocumentsSection({ asset }: { asset: Asset }) {
               asset={asset}
               onPress={() => {
                 if (previewKind(document.fileUri, document.mimeType) === 'missing') return;
-                if (document.id.startsWith('receipt-')) setLoose(document);
+                if (isLooseReceipt(document)) setLoose(document);
                 else openDocument(document);
               }}
             />

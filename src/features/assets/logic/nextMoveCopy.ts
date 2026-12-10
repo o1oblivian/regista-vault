@@ -1,6 +1,11 @@
 import type { NextMove } from './nextBestMove';
+import type { ProofItemKey } from './proofScore';
 
-export type NextMoveTarget = { to: 'add' } | { to: 'asset'; assetId: string };
+export type NextMoveTarget =
+  | { to: 'add' }
+  | { to: 'asset'; assetId: string }
+  /** The exact upload or field for one missing piece of proof, so the card does not stop at the top of the item. */
+  | { to: 'proof'; assetId: string; proof: ProofItemKey };
 
 export interface NextMoveCopy {
   /** Small caps eyebrow. */
@@ -68,7 +73,7 @@ export function describeNextMove(move: NextMove): NextMoveCopy {
         label: 'STRENGTHEN YOUR RECORD',
         title: `${move.asset.name}: ${move.step.label.toLowerCase()}`,
         body: `${move.step.hint} Its record is ${move.score} of 100 so far.`,
-        action: { label: 'Open item', target: { to: 'asset', assetId: move.asset.id } },
+        action: { label: 'Open item', target: { to: 'proof', assetId: move.asset.id, proof: move.step.key } },
         emphasis: 'calm',
       };
 

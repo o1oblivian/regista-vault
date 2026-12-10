@@ -2,7 +2,7 @@ import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
-import { useTheme } from '@/core/theme';
+import { accentSwitchTrack, useTheme } from '@/core/theme';
 import { haptics } from '@/lib/haptics';
 
 export interface SettingRowProps {
@@ -30,6 +30,11 @@ export interface SettingRowProps {
 }
 
 const CHIP = 36;
+/** How far an open row's body sits past the card padding, lining up with the title. Wide controls cancel this. */
+export const SETTING_ROW_INDENT = CHIP + 14;
+const SWITCH_OFF_TRACK = '#2C2C2E';
+const SWITCH_OFF_THUMB = '#8E8E93';
+const SWITCH_ON_THUMB = '#FFFFFF';
 
 /**
  * One line of a settings page: a tinted icon chip, a title with a short explanation beneath, and either a
@@ -85,7 +90,9 @@ export function SettingRow({
           value={switchValue}
           onValueChange={onSwitch}
           disabled={switchDisabled}
-          trackColor={{ true: colors.accent }}
+          trackColor={{ false: SWITCH_OFF_TRACK, true: accentSwitchTrack(colors.accent) }}
+          thumbColor={switchValue ? SWITCH_ON_THUMB : SWITCH_OFF_THUMB}
+          ios_backgroundColor={SWITCH_OFF_TRACK}
         />
       ) : loading ? (
         <ActivityIndicator color={colors.accent} />
@@ -124,7 +131,7 @@ export function SettingRow({
 interface SettingGroupProps {
   /** Small tracked heading above the group. */
   title?: string;
-  /** Position on the page, shown as a red two-digit numeral before the heading. */
+  /** Position on the page, shown as a two-digit numeral in the accent before the heading. */
   index?: number;
   /** A line of explanation below the group. */
   footer?: string;
@@ -140,7 +147,7 @@ export function SettingGroup({ title, index, footer, children }: SettingGroupPro
       {title ? (
         <View style={[styles.groupHead, { borderTopColor: colors.text }]}>
           {index !== undefined ? (
-            <Text style={[styles.groupIndex, { color: colors.brand }]}>{String(index).padStart(2, '0')}</Text>
+            <Text style={[styles.groupIndex, { color: colors.accent }]}>{String(index).padStart(2, '0')}</Text>
           ) : null}
           <Text style={[styles.groupTitle, { color: colors.textSecondary }]} accessibilityRole="header">
             {title}
@@ -172,5 +179,5 @@ const styles = StyleSheet.create({
   subtitle: { fontSize: 13, lineHeight: 18 },
   value: { flexShrink: 1, fontSize: 14, maxWidth: '40%' },
   open: { transform: [{ rotate: '90deg' }] },
-  body: { paddingHorizontal: 16, paddingBottom: 16, paddingLeft: 16 + CHIP + 14, gap: 10 },
+  body: { paddingHorizontal: 16, paddingBottom: 16, paddingLeft: 16 + SETTING_ROW_INDENT, gap: 10 },
 });

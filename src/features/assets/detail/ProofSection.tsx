@@ -1,30 +1,53 @@
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useTheme } from '@/core/theme';
 import { useAssetDocuments } from '@/db/hooks';
+import { previewKind } from '@/features/media/documentPreview';
+import { shareDocument } from '@/features/media/documents';
+import { printDocument } from '@/features/media/printDocument';
+import { DocumentLightbox } from '@/features/vault/components/DocumentLightbox';
+import { openDocument } from '@/features/vault/openDocument';
 import { haptics } from '@/lib/haptics';
 import type { Asset, VaultDocument } from '@/types/asset';
 
 import { ClaimReadyCelebration } from '../components/ClaimReadyCelebration';
-import { focusForProofPrompt } from '../form/editFocus';
-import { computeProofScore, didReachClaimReady, type ProofTier } from '../logic/proofScore';
+import { entryForProof, resolveProofDestination } from '../logic/proofDestination';
+import { computeProofScore, didReachClaimReady, type ProofItemKey, type ProofTier } from '../logic/proofScore';
+import { openProofEntry } from './openProofEntry';
 import { Section } from './Section';
-import { useProofActions } from './useProofActions';
 
 const NO_DOCUMENTS: VaultDocument[] = [];
 
+/** The checklist's original marks, at their original 18px: a ticked circle in the text colour, or an empty muted one. */
+function ProofBadge({ isDone }: { isDone: boolean }) {
+  const colors = useTheme();
+  return (
+    <SymbolView
+      name={
+        isDone
+          ? { ios: 'checkmark.circle.fill', android: 'check_circle' }
+          : { ios: 'circle', android: 'radio_button_unchecked' }
+      }
+      tintColor={isDone ? colors.text : colors.textMuted}
+      size={18}
+    />
+  );
+}
+
 /**
- * What is still missing, as one line. The serial and the warranty provider open Edit.
- * Photos are added only from Edit item. Receipts, warranty cards and manuals are filed from Documents.
+ * What is on file and what is missing, as one line plus the checklist. Every row opens the exact place to view, replace
+ * or add that proof: the filed document or Add document with its type chosen, or Edit item on the serial, provider
+ * or photo.
  */
 export function ProofSection({ asset }: { asset: Asset }) {
   const colors = useTheme();
   const { data } = useAssetDocuments(asset.id);
-  const actions = useProofActions(asset);
-  const proof = useMemo(() => computeProofScore(asset, data ?? NO_DOCUMENTS), [asset, data]);
+  const documents = data ?? NO_DOCUMENTS;
+  const proof = useMemo(() => computeProofScore(asset, documents), [asset, documents]);
   const [isOpen, setIsOpen] = useState(false);
+  const [receiptView, setReceiptView] = useState<VaultDocument | null>(null);
 
   // Celebrate when this item becomes claim-ready while it is open. Nothing is recorded until the documents
   // have loaded, otherwise an already-complete item would look like it had just crossed the line.
@@ -37,31 +60,35 @@ export function ProofSection({ asset }: { asset: Asset }) {
   }, [data, proof.tier]);
   const stopCelebrating = useCallback(() => setIsCelebrating(false), []);
 
-  const openEdit = (key: 'serial' | 'provider') => {
+  const go = (key: ProofItemKey) => {
     haptics.tap();
-    actions.editDetails(focusForProofPrompt(key));
+    const destination = resolveProofDestination(key, asset, documents);
+    if (destination.to === 'document' || destination.to === 'receipt-file') {
+      const { document } = destination;
+      // A document whose file has gone cannot be viewed; send the owner to upload it again.
+      if (previewKind(document.fileUri, document.mimeType) === 'missing') {
+        openProofEntry(asset.id, entryForProof(key));
+      } else if (destination.to === 'receipt-file') {
+        setReceiptView(document);
+      } else {
+        openDocument(document);
+      }
+      return;
+    }
+    openProofEntry(asset.id, destination);
   };
 
   return (
     <Section title="Proof" action={{ label: isOpen ? 'Hide' : 'Checklist', onPress: () => setIsOpen((open) => !open) }}>
       {proof.next ? (
-        proof.next.key === 'serial' || proof.next.key === 'provider' ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`${proof.next.hint} Adds ${proof.next.points} points.`}
-            onPress={() => openEdit(proof.next && proof.next.key === 'serial' ? 'serial' : 'provider')}
-            style={({ pressed }) => [styles.next, { opacity: pressed ? 0.6 : 1 }]}>
-            <Text style={[styles.nextText, { color: colors.text }]}>{proof.next.hint}</Text>
-            <Text style={[styles.points, { color: colors.textSecondary }]}>{`+${proof.next.points}`}</Text>
-          </Pressable>
-        ) : (
-          <View style={styles.next}>
-            <Text style={[styles.nextText, { color: colors.text }]}>
-              {proof.next.key === 'photo' ? 'Add a photo in Edit.' : proof.next.hint}
-            </Text>
-            <Text style={[styles.points, { color: colors.textSecondary }]}>{`+${proof.next.points}`}</Text>
-          </View>
-        )
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${proof.next.hint} Adds ${proof.next.points} points.`}
+          onPress={() => proof.next && go(proof.next.key)}
+          style={({ pressed }) => [styles.next, { opacity: pressed ? 0.6 : 1 }]}>
+          <Text style={[styles.nextText, { color: colors.text }]}>{proof.next.hint}</Text>
+          <Text style={[styles.points, { color: colors.textSecondary }]}>{`+${proof.next.points}`}</Text>
+        </Pressable>
       ) : (
         <Text style={[styles.done, { color: colors.textSecondary }]}>
           Everything an insurer or buyer asks for is on file.
@@ -71,39 +98,39 @@ export function ProofSection({ asset }: { asset: Asset }) {
       {isOpen ? (
         <View>
           {proof.items.map((item) => {
-            const toEdit = !item.isDone && (item.key === 'serial' || item.key === 'provider');
-            const status = item.isDone ? 'On file' : toEdit ? 'Edit' : `+${item.points}`;
-            const row = (
-              <>
-                <SymbolView
-                  name={
-                    item.isDone
-                      ? { ios: 'checkmark.circle.fill', android: 'check_circle' }
-                      : { ios: 'circle', android: 'radio_button_unchecked' }
-                  }
-                  tintColor={item.isDone ? colors.text : colors.textMuted}
-                  size={18}
-                />
-                <Text style={[styles.label, { color: item.isDone ? colors.text : colors.textSecondary }]}>{item.label}</Text>
-                <Text style={[styles.status, { color: colors.textMuted }]}>{status}</Text>
-              </>
-            );
-            return toEdit ? (
+            const opensField = item.key === 'serial' || item.key === 'provider' || item.key === 'photo';
+            const status = item.isDone ? 'On file' : opensField ? 'Edit' : `+${item.points}`;
+            const action = item.isDone ? (opensField ? 'Opens Edit item.' : 'Opens it.') : opensField ? 'Opens Edit item.' : 'Opens Add document.';
+            return (
               <Pressable
                 key={item.key}
                 accessibilityRole="button"
-                accessibilityLabel={`${item.label}, missing. Opens Edit.`}
-                onPress={() => openEdit(item.key === 'serial' ? 'serial' : 'provider')}
+                accessibilityLabel={`${item.label}, ${item.isDone ? 'on file' : 'missing'}. ${action}`}
+                onPress={() => go(item.key)}
                 style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}>
-                {row}
+                <ProofBadge isDone={item.isDone} />
+                <Text style={[styles.label, { color: item.isDone ? colors.text : colors.textSecondary }]}>{item.label}</Text>
+                <Text style={[styles.status, { color: colors.textMuted }]}>{status}</Text>
+                <SymbolView name={{ ios: 'chevron.right', android: 'chevron_right' }} tintColor={colors.textMuted} size={11} />
               </Pressable>
-            ) : (
-              <View key={item.key} accessibilityLabel={item.isDone ? `${item.label}, on file` : `${item.label}, not on file`} style={styles.row}>
-                {row}
-              </View>
             );
           })}
         </View>
+      ) : null}
+
+      {receiptView ? (
+        <Modal visible animationType="fade" onRequestClose={() => setReceiptView(null)}>
+          <DocumentLightbox
+            document={receiptView}
+            onClose={() => setReceiptView(null)}
+            onShare={() => void shareDocument(receiptView.fileUri, receiptView.mimeType)}
+            onPrint={() => void printDocument(receiptView.fileUri, receiptView.mimeType)}
+            onDelete={() => {
+              setReceiptView(null);
+              Alert.alert('Replace this receipt from Documents.', 'Choose Add, then Replace receipt, to file a new one.');
+            }}
+          />
+        </Modal>
       ) : null}
       <ClaimReadyCelebration visible={isCelebrating} itemName={asset.name} onDone={stopCelebrating} />
     </Section>

@@ -55,3 +55,24 @@ export function assetIdsWithReceipt(
   for (const document of documents) if (document.kind === 'receipt' && document.assetId) ids.add(document.assetId);
   return ids;
 }
+
+/** `present`: a receipt file is on the device. `missing`: a receipt is recorded but none of its files is here. `none`: nothing recorded. */
+export type ReceiptFileState = 'present' | 'missing' | 'none';
+
+/** Per item, whether its receipt is really on this device, not only recorded. */
+export function receiptFileStates(
+  assets: readonly Pick<Asset, 'id' | 'receiptUrl'>[],
+  documents: readonly Pick<VaultDocument, 'assetId' | 'kind' | 'fileUri'>[],
+  isPresent: (uri: string) => boolean
+): Map<string, ReceiptFileState> {
+  const states = new Map<string, ReceiptFileState>();
+  for (const asset of assets) {
+    const uris = new Set<string>();
+    if (asset.receiptUrl) uris.add(asset.receiptUrl);
+    for (const document of documents) {
+      if (document.kind === 'receipt' && document.assetId === asset.id && document.fileUri) uris.add(document.fileUri);
+    }
+    states.set(asset.id, uris.size === 0 ? 'none' : [...uris].some(isPresent) ? 'present' : 'missing');
+  }
+  return states;
+}

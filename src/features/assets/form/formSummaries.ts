@@ -33,7 +33,6 @@ export function serviceSummary(values: AssetFormValues): string {
 export function filingSummary(values: AssetFormValues): string {
   const tax = taxName(values.currency);
   return joined([
-    values.store.trim(),
     values.priceTax === 'included' && `${tax} included`,
     values.priceTax === 'extra' && `${tax} on top`,
     values.priceTax === 'hidden' && `${tax} not shown`,

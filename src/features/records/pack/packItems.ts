@@ -25,6 +25,10 @@ export interface ReceiptRef {
 /** A receipt as it goes into the pack: `dataUri` is the image inlined for the PDF, or null when it cannot be embedded. */
 export interface PackReceipt extends ReceiptRef {
   dataUri: string | null;
+  /** The file is recorded but no longer on this device. */
+  missing?: boolean;
+  /** Why an image receipt that is on the device could not be read. */
+  readError?: string;
 }
 
 export interface PackItem {
@@ -72,21 +76,26 @@ export interface PackSummary {
   withoutReceipt: number;
   /** Receipt pages that will appear in the PDF. */
   embeddedReceipts: number;
-  /** Receipt files that could not be placed in the PDF (PDF or unreadable files). */
+  /** Receipt files that could not be placed in the PDF (PDF or unreadable files) but are on the device. */
   notEmbedded: number;
+  /** Receipt files that are recorded but no longer on the device. */
+  missingFiles: number;
   total: number;
 }
 
 export function summarisePack(items: readonly PackItem[]): PackSummary {
   let embeddedReceipts = 0;
   let notEmbedded = 0;
+  let missingFiles = 0;
   let total = 0;
   let withReceipt = 0;
   for (const { asset, receipts } of items) {
     total += asset.purchasePrice;
-    if (receipts.length > 0) withReceipt += 1;
+    // A receipt whose file is gone does not count as one on file.
+    if (receipts.some((receipt) => !receipt.missing)) withReceipt += 1;
     for (const receipt of receipts) {
-      if (receipt.dataUri) embeddedReceipts += 1;
+      if (receipt.missing) missingFiles += 1;
+      else if (receipt.dataUri) embeddedReceipts += 1;
       else notEmbedded += 1;
     }
   }
@@ -96,6 +105,7 @@ export function summarisePack(items: readonly PackItem[]): PackSummary {
     withoutReceipt: items.length - withReceipt,
     embeddedReceipts,
     notEmbedded,
+    missingFiles,
     total: Math.round(total * 100) / 100,
   };
 }

@@ -33,6 +33,8 @@ export function PrimaryButton({
     secondary: { background: 'transparent', border: theme.text, text: theme.text },
     danger: { background: 'transparent', border: theme.tones.danger.border, text: theme.tones.danger.foreground },
   }[variant];
+  // A disabled solid button dimmed to 45% leaves its label unreadable. A quiet panel keeps it legible and plainly off.
+  const isQuiet = disabled && !loading && variant === 'primary';
 
   return (
     <Pressable
@@ -43,16 +45,16 @@ export function PrimaryButton({
       style={({ pressed }) => [
         styles.button,
         {
-          backgroundColor: palette.background,
-          borderColor: palette.border,
-          opacity: isInactive ? 0.45 : pressed ? 0.8 : 1,
+          backgroundColor: isQuiet ? theme.backgroundSelected : palette.background,
+          borderColor: isQuiet ? theme.border : palette.border,
+          opacity: isQuiet ? 1 : isInactive ? 0.45 : pressed ? 0.8 : 1,
         },
         style,
       ]}>
       {loading ? (
         <ActivityIndicator color={palette.text} />
       ) : (
-        <Text style={[styles.label, { color: palette.text }]}>{label}</Text>
+        <Text style={[styles.label, { color: isQuiet ? theme.textMuted : palette.text }]}>{label}</Text>
       )}
     </Pressable>
   );

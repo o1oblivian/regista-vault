@@ -105,10 +105,40 @@ nothing about anyone's items.
 3. Nothing to set in the app. Background checks (`expo-background-fetch`) and alert notifications need a development or
    store build; Expo Go runs the foreground check only.
 
+## Support inbox (Settings > Contact support)
+
+No support email address is kept in the app. A message is saved to the `support_requests` table (with a reference
+such as RG-1042, rate limits and the app version, platform, OS and account id), and the `notify-support` Edge
+Function emails it to your inbox. The sender's address is the email's Reply-To, so pressing Reply writes to them.
+
+1. Run `supabase/migrations/0014_support_requests.sql` (SQL Editor, or `supabase db push`).
+2. Create a [Resend](https://resend.com) account and an API key. Without a verified domain Resend sends from its test
+   address and only to the address you signed up with, which is enough to start. To also send the person a receipt
+   with their reference, verify a domain and set `RESEND_FROM` to an address on it.
+3. Set the secrets (use a long random value for the webhook secret):
+   `supabase secrets set RESEND_API_KEY=... SUPPORT_INBOX=you@example.com SUPPORT_WEBHOOK_SECRET=...`
+   and, once you have a verified domain, `RESEND_FROM="Regista Support <support@your-domain>"`.
+4. Deploy: `supabase functions deploy notify-support --no-verify-jwt`.
+5. Dashboard > Database > Webhooks > Create: table `support_requests`, event Insert, type Supabase Edge Functions,
+   function `notify-support`, and an HTTP header `x-webhook-secret` with the same secret.
+6. Send a test message from the app. It should arrive in the inbox within seconds.
+
+Messages that never reached the inbox (a failed send, or the webhook was off) stay in the table with no
+`notified_at`; `notify_error` says why. Find them with:
+
+```sql
+select ticket_no, created_at, reply_email, notify_error
+from public.support_requests where notified_at is null order by created_at;
+```
+
+Set `status` to `answered` or `closed` on a row as you work through them. For a real support address, use a shared
+mailbox on your own domain (for example support@your-domain) as `SUPPORT_INBOX` rather than a personal one.
+
 ## 5. Before submitting
 
-- Set `EXPO_PUBLIC_PRIVACY_URL`, `EXPO_PUBLIC_TERMS_URL` and `EXPO_PUBLIC_SUPPORT_EMAIL`. Both stores require a
-  privacy policy and support contact, and Settings shows them once set.
+- The privacy policy and terms open inside the app (`src/features/legal`). Both stores also want a public privacy
+  policy URL for the listing: publish `public/privacy.html`, which carries the same sentences.
+- Set up the support inbox (the "Support inbox" section above).
 - Replace the template icon and splash artwork in `assets/images` (they are still the Expo defaults).
 - Build with `npx eas-cli@latest build --profile development --platform all` to test Apple sign in and purchases,
   then `--profile production`.

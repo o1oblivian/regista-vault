@@ -1,16 +1,42 @@
 import * as Device from 'expo-device';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useSQLiteContext, type SQLiteDatabase } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text } from 'react-native';
 
 import { PrimaryButton } from '@/components/primary-button';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing, useTheme } from '@/core/theme';
+import { dbFirst } from '@/db/query';
 import { FormField } from '@/features/assets/form/components/FormField';
 import { useAuth } from '@/features/auth/AuthContext';
 import { inviteCode, redemptionIsInactive, type InviteRole } from '@/features/household/inviteMessage';
 import { inviteRedemptionStatus, linkJoinedHousehold, redeemInvite, type InviteRedemption } from '@/services/householdInviteService';
+
+/** How many items on this phone have never been synced, and so join the household's shared records on linking. */
+async function unsyncedItemCount(db: SQLiteDatabase): Promise<number> {
+  const row = await dbFirst<{ total: number }>(
+    db,
+    "SELECT COUNT(*) AS total FROM assets WHERE workspace_id IS NULL AND deleted_at IS NULL AND id NOT LIKE 'demo-%' AND id NOT LIKE 'seed-%'"
+  );
+  return row?.total ?? 0;
+}
+
+/** Joining shares records with other people, so say so first when this phone already holds items. */
+function confirmShare(count: number, crew: boolean): Promise<boolean> {
+  const group = crew ? 'crew' : 'household';
+  return new Promise((resolve) => {
+    Alert.alert(
+      `Join this ${group}?`,
+      `The ${count === 1 ? '1 item' : `${count} items`} on this phone, with their photos and receipts, will be added to the ${group}'s shared records. Everyone in it can see them, and anything you add from now on is shared too.`,
+      [
+        { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+        { text: 'Join', onPress: () => resolve(true) },
+      ],
+      { cancelable: true, onDismiss: () => resolve(false) }
+    );
+  });
+}
 
 function first(value: string | string[] | undefined): string {
   return Array.isArray(value) ? (value[0] ?? '') : (value ?? '');
@@ -47,18 +73,22 @@ export default function JoinHouseholdScreen() {
   }, []);
 
   const crew = role === 'technician';
+  const signedIn = status === 'signedIn' && Boolean(user);
   const inactive = redemption === 'inactive' || redemption === 'unconfigured';
   const lede =
     redemption === 'checking'
-      ? 'Checking whether this invite can be redeemed.'
+      ? 'Checking that invites are available…'
       : inactive
-        ? 'This code is ready to confirm. Joining another account is not available yet, because invite lookup is not switched on for the server. Nothing is linked from this screen.'
-        : crew
-          ? 'Confirm the code from the crew invite. Signing in and linking adds this account to that ledger when a seat is free.'
-          : 'Confirm the code from the household invite. Signing in and linking adds this account to that ledger when a seat is free.';
-
+        ? 'Joining a household is not available yet, so nothing can be linked from this screen for now.'
+        : !signedIn
+          ? 'Sign in first, then enter the 6-digit code from your invite.'
+          : crew
+            ? 'Enter the 6-digit code from the crew invite. This account joins that crew if a seat is free.'
+            : 'Enter the 6-digit code from the household invite. This account joins that household if a seat is free.';
   const redeem = async () => {
     if (!user || inactive) return;
+    const unsynced = await unsyncedItemCount(db).catch(() => 0);
+    if (unsynced > 0 && !(await confirmShare(unsynced, crew))) return;
     setBusy(true);
     setNote('');
     try {
@@ -101,7 +131,7 @@ export default function JoinHouseholdScreen() {
           placeholder="000000"
         />
         {note ? <Text style={[styles.note, { color: colors.danger }]}>{note}</Text> : null}
-        {inactive ? null : status === 'signedIn' && user ? (
+        {inactive ? null : signedIn ? (
           <PrimaryButton
             label={crew ? 'Link this account to the crew' : 'Link this account'}
             onPress={() => void redeem()}

@@ -182,6 +182,16 @@ export async function ensureWorkspace(
 const planSignature = (plan: WorkspacePlan) => `${plan.type}:${plan.planTier}:${plan.maxSeats}`;
 
 /**
+ * Whether this device may tell the server which plan it is on. A browser or Expo Go has no store receipt, and its
+ * database starts empty, so "no subscription row" there means "unknown", not "this account is Solo". Publishing
+ * that guess sets the household back to one seat and blocks an invite. A saved subscription, or a store that can
+ * confirm there is none, is safe to publish.
+ */
+export function shouldPublishPlan(hasLocalSubscription: boolean, storeAvailable: boolean): boolean {
+  return hasLocalSubscription || storeAvailable;
+}
+
+/**
  * Tells the server about a plan change (for example Solo to Duo, which opens a second seat). Does nothing when
  * the plan is the one already sent. Failures are returned, not thrown: a stale seat count must not stop syncing.
  */

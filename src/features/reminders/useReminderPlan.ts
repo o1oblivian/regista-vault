@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
-import { useAssets, useMaintenanceItems } from '@/db/hooks';
+import { useAssets, useMaintenanceItems, useReminderOverrides, useReminderSchedule } from '@/db/hooks';
 import type { Asset, MaintenanceItem } from '@/types/asset';
 
 import { buildReminderPlan, type PlannedReminder } from './reminderPlan';
+import { DEFAULT_SCHEDULE } from './reminderSchedule';
 
 const NO_ASSETS: Asset[] = [];
 const NO_MAINTENANCE: MaintenanceItem[] = [];
@@ -21,16 +22,42 @@ function useForegroundTick(): number {
   return tick;
 }
 
-/** The reminders implied by the current collection, rebuilt whenever the data or the day changes. */
-export function useReminderPlan(): PlannedReminder[] {
+export interface ReminderPlanState {
+  plan: PlannedReminder[];
+  /** False until the collection and the schedule have loaded. A plan built before then is not worth applying. */
+  ready: boolean;
+  /** Services still waiting, so settings left over for finished ones can be tidied. */
+  pendingServiceIds: ReadonlySet<string>;
+}
+
+/** The reminders implied by the current collection and the owner's schedule, rebuilt whenever either changes. */
+export function useReminderPlanState(): ReminderPlanState {
   const { data: assets } = useAssets();
   const { data: maintenance } = useMaintenanceItems();
+  const { data: schedule } = useReminderSchedule();
+  const { data: overrides } = useReminderOverrides();
   const tick = useForegroundTick();
+  const ready = assets !== undefined && maintenance !== undefined && schedule !== undefined && overrides !== undefined;
 
   return useMemo(
-    () => buildReminderPlan({ assets: assets ?? NO_ASSETS, maintenance: maintenance ?? NO_MAINTENANCE, now: new Date() }),
+    () => ({
+      ready,
+      plan: buildReminderPlan({
+        assets: assets ?? NO_ASSETS,
+        maintenance: maintenance ?? NO_MAINTENANCE,
+        now: new Date(),
+        schedule: schedule ?? DEFAULT_SCHEDULE,
+        overrides,
+        platform: Platform.OS === 'android' ? 'android' : 'ios',
+      }),
+      pendingServiceIds: new Set((maintenance ?? NO_MAINTENANCE).filter((item) => !item.completedDate).map((item) => item.id)),
+    }),
     // `tick` is read only to refresh `now`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [assets, maintenance, tick]
+    [ready, assets, maintenance, schedule, overrides, tick]
   );
+}
+
+export function useReminderPlan(): PlannedReminder[] {
+  return useReminderPlanState().plan;
 }

@@ -55,6 +55,14 @@ describe('logServiceEntry', () => {
     assert.equal((await listAssetMaintenance(without.db, 'a1')).filter((r) => !r.completedDate).length, 0);
   });
 
+  it('books nothing next when asked to, even on an item with a service interval', async () => {
+    const { db } = await setup(90);
+    await logServiceEntry(db, 'a1', { title: 'Service', date: '2026-10-01', nextDueInDays: null });
+    const records = await listAssetMaintenance(db, 'a1');
+    assert.equal(records.filter((r) => !r.completedDate).length, 0);
+    assert.equal(records.filter((r) => r.completedDate).length, 1);
+  });
+
   it('moves a pending record with the same title instead of duplicating it', async () => {
     const { db } = await setup(null);
     await logServiceEntry(db, 'a1', { title: 'Calibration', date: '2026-01-01', nextDueInDays: 100 });
@@ -62,6 +70,35 @@ describe('logServiceEntry', () => {
     const pending = (await listAssetMaintenance(db, 'a1')).filter((r) => !r.completedDate);
     assert.equal(pending.length, 1);
     assert.equal(pending[0]?.dueDate, '2026-09-09');
+  });
+
+  it('clears the pending reminder for the same work when no next one is booked', async () => {
+    const { db, raw } = await setup(null);
+    await logServiceEntry(db, 'a1', { title: 'Calibration', date: '2026-01-01', nextDueInDays: 30 });
+    await logServiceEntry(db, 'a1', { title: 'Inspection', date: '2026-01-02', nextDueInDays: 60 });
+    await logServiceEntry(db, 'a1', { title: 'Calibration', date: '2026-02-05' });
+    const pending = (await listAssetMaintenance(db, 'a1')).filter((r) => !r.completedDate);
+    // Calibration was done and nothing new was booked, so its reminder is gone. Inspection is untouched.
+    assert.deepEqual(pending.map((r) => r.title), ['Inspection']);
+    const asset = raw.prepare('SELECT next_service_date AS d FROM assets WHERE id = ?').get('a1') as { d: string };
+    assert.equal(asset.d, '2026-03-03');
+  });
+
+  it('treats a logged service as the routine service reminder being done', async () => {
+    const { db, raw } = await setup(null);
+    raw
+      .prepare(`INSERT INTO maintenance_records (id, asset_id, title, due_date, created_at) VALUES ('m1', 'a1', 'Routine service', '2026-02-01', ?)`)
+      .run(NOW);
+    await logServiceEntry(db, 'a1', { title: 'Service', date: '2026-03-01' });
+    assert.equal((await listAssetMaintenance(db, 'a1')).filter((r) => !r.completedDate).length, 0);
+
+    raw
+      .prepare(`INSERT INTO maintenance_records (id, asset_id, title, due_date, created_at) VALUES ('m2', 'a1', 'Routine service', '2026-04-01', ?)`)
+      .run(NOW);
+    await logServiceEntry(db, 'a1', { title: 'Service', date: '2026-04-02', nextDueInDays: 90 });
+    const pending = (await listAssetMaintenance(db, 'a1')).filter((r) => !r.completedDate);
+    assert.equal(pending.length, 1);
+    assert.equal(pending[0]?.dueDate, '2026-07-01');
   });
 
   it('reports the latest completed work per item', async () => {

@@ -11,6 +11,7 @@ import { ROWS_FIRST_PAGE, ROWS_NEXT_PAGE, buildPackHtml, chunkRows } from './pac
 import { receiptFileKind, receiptRefsFor, sortForPack, summarisePack, type PackItem } from './pack/packItems';
 import {
   assetIdsWithReceipt,
+  receiptFileStates,
   matchesRecordFilter,
   parseWorkUse,
   recordClassLabel,
@@ -151,7 +152,31 @@ describe('pack items', () => {
       item({ id: 'a2', purchasePrice: 200.2 }, [{ ...IMAGE_RECEIPT, kind: 'pdf', dataUri: null }]),
       item({ id: 'a3', purchasePrice: 0.5 }),
     ]);
-    assert.deepEqual(summary, { itemCount: 3, withReceipt: 2, withoutReceipt: 1, embeddedReceipts: 1, notEmbedded: 1, total: 300.8 });
+    assert.deepEqual(summary, { itemCount: 3, withReceipt: 2, withoutReceipt: 1, embeddedReceipts: 1, notEmbedded: 1, missingFiles: 0, total: 300.8 });
+  });
+
+  it('tells a receipt that is on the device from one that is only recorded', () => {
+    const items = [asset({ id: 'a1' }), asset({ id: 'a2' }), asset({ id: 'a3', receiptUrl: 'file:///gone.jpg' })];
+    const states = receiptFileStates(
+      items,
+      [doc({ assetId: 'a1', fileUri: 'file:///here.jpg' }), doc({ id: 'd2', assetId: 'a3', fileUri: 'file:///gone.jpg' })],
+      (uri) => uri === 'file:///here.jpg'
+    );
+    assert.equal(states.get('a1'), 'present');
+    assert.equal(states.get('a2'), 'none');
+    assert.equal(states.get('a3'), 'missing');
+  });
+
+  it('does not count a receipt whose file is gone as one on file', () => {
+    const gone = { ...IMAGE_RECEIPT, dataUri: null, missing: true };
+    const summary = summarisePack([item({}, [gone]), item({ id: 'b' }, [IMAGE_RECEIPT, gone])]);
+    assert.equal(summary.withReceipt, 1);
+    assert.equal(summary.missingFiles, 2);
+    assert.equal(summary.embeddedReceipts, 1);
+    assert.equal(summary.notEmbedded, 0);
+    const html = buildPackHtml({ items: [item({}, [gone])], generatedAt: new Date('2026-10-24T09:00:00Z') });
+    assert.match(html, /File missing/);
+    assert.doesNotMatch(html, /1 on file/);
   });
 });
 
@@ -228,5 +253,12 @@ describe('CSV pack', () => {
     assert.equal(rows[0]?.[14], 'Replacement cost');
     assert.match(rows[1]?.[15] ?? '', /^(Owner-stated|Purchase price used|Estimate)$/);
     assert.equal(rows[rows.length - 1]?.[0], PACK_DISCLAIMER);
+  });
+
+  it('does not count a receipt whose file is gone, and says so', () => {
+    const gone = { ...IMAGE_RECEIPT, title: 'Old receipt', dataUri: null, missing: true };
+    const rows = parseCsv(buildPackCsv([item({}, [IMAGE_RECEIPT, gone])]));
+    assert.equal(rows[1]?.[11], '1');
+    assert.equal(rows[1]?.[12], 'Receipt; Old receipt (file missing from the device)');
   });
 });

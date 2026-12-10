@@ -53,7 +53,7 @@ export function HouseholdSection() {
 
   if (status !== 'signedIn' || !user) {
     return (
-      <SettingGroup title="Household">
+      <SettingGroup index={2} title="Household">
         <SettingRow
           icon={{ ios: 'person.2', android: 'group' }}
           title="Sign in to join a household"
@@ -67,12 +67,12 @@ export function HouseholdSection() {
   const open = household ? seatsOpen(household.maxLinked, household.members.length) : 0;
   const isOwner = household?.members.some((member) => member.userId === user.id && member.role === 'owner') ?? false;
   const footer = household
-    ? `${household.members.length} of ${household.maxLinked} accounts linked.${open > 0 ? ' Another signed-in account can enter the code until the plan is full.' : ''}`
+    ? `${household.members.length} of ${household.maxLinked} ${household.maxLinked === 1 ? 'account' : 'accounts'} linked.${open > 0 ? ' Another signed-in account can enter the code until the plan is full.' : ''}`
     : 'Enter a code from the account that owns the household.';
 
   return (
     <>
-      <SettingGroup title="Household" footer={problem ?? footer}>
+      <SettingGroup index={2} title="Household" footer={problem ?? footer}>
         {household?.members.map((member) => {
           const role = memberRoleLabel(member.role);
           const title = member.displayName || member.deviceName || role;

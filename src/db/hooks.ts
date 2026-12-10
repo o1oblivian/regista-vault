@@ -14,6 +14,7 @@ import { getActiveCurrency } from '@/lib/money';
 
 import { getCurrency } from './repositories/currency';
 import { getRatesDate } from './repositories/exchangeRates';
+import { getReminderOverrides, getReminderSchedule } from './repositories/reminderSettings';
 import {
   getAccountType,
   getAutoSync,
@@ -95,6 +96,16 @@ export function useVaultLockRequired() {
 /** Whether reminders are switched on. Defaults to false until the owner opts in. */
 export function useRemindersEnabled() {
   return useLiveQuery(getRemindersEnabled, ['app_meta']);
+}
+
+/** The global reminder cadence and times. `undefined` while it loads. */
+export function useReminderSchedule() {
+  return useLiveQuery(getReminderSchedule, ['app_meta']);
+}
+
+/** Per-service reminder changes, keyed by maintenance record id. `undefined` while they load. */
+export function useReminderOverrides() {
+  return useLiveQuery(getReminderOverrides, ['app_meta']);
 }
 
 /** Whether background sync is switched on. Defaults to true; `undefined` while it loads. */

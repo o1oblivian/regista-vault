@@ -28,6 +28,10 @@ function completeItem(item: MaintenanceItem) {
   router.push({ pathname: '/maintenance/complete/[id]', params: { id: item.id } });
 }
 
+function editReminders(item: MaintenanceItem) {
+  router.push({ pathname: '/reminder/[id]', params: { id: item.id } });
+}
+
 /** Service schedule across every item, live from SQLite. */
 export default function MaintenanceScreen() {
   const colors = useTheme();
@@ -87,7 +91,7 @@ export default function MaintenanceScreen() {
             keyExtractor={(item) => item.id}
             renderItem={({ item }) => (
               <View style={styles.rowWrapper}>
-                <MaintenanceRow item={item} onOpenAsset={openAsset} onComplete={completeItem} />
+                <MaintenanceRow item={item} onOpenAsset={openAsset} onComplete={completeItem} onEditReminders={editReminders} />
               </View>
             )}
             renderSectionHeader={({ section }) => (

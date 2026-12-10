@@ -1,3 +1,4 @@
+import { SymbolView } from 'expo-symbols';
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -14,6 +15,8 @@ interface MaintenanceRowProps {
   item: MaintenanceItem;
   onOpenAsset: (item: MaintenanceItem) => void;
   onComplete: (item: MaintenanceItem) => void;
+  /** Opens this service's own reminder days and times. */
+  onEditReminders?: (item: MaintenanceItem) => void;
 }
 
 function describe(item: MaintenanceItem, currency: string): string {
@@ -25,7 +28,7 @@ function describe(item: MaintenanceItem, currency: string): string {
 }
 
 /** One service: the item it belongs to, what is due and when, with a one-tap completion. */
-function MaintenanceRowComponent({ item, onOpenAsset, onComplete }: MaintenanceRowProps) {
+function MaintenanceRowComponent({ item, onOpenAsset, onComplete, onEditReminders }: MaintenanceRowProps) {
   const colors = useTheme();
   const currency = useActiveCurrency();
   const isPending = !item.completedDate;
@@ -48,6 +51,16 @@ function MaintenanceRowComponent({ item, onOpenAsset, onComplete }: MaintenanceR
           {isPending ? <DueChip nextServiceDate={item.dueDate} /> : null}
         </View>
       </Pressable>
+      {isPending && onEditReminders ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Reminder times for ${item.title} on ${item.assetName}`}
+          hitSlop={8}
+          onPress={() => onEditReminders(item)}
+          style={[styles.bell, { borderColor: colors.border }]}>
+          <SymbolView name={{ ios: 'bell', android: 'notifications' }} tintColor={colors.textSecondary} size={16} />
+        </Pressable>
+      ) : null}
       {isPending ? (
         <Pressable
           accessibilityRole="button"
@@ -81,6 +94,14 @@ const styles = StyleSheet.create({
   text: { flex: 1, gap: 4 },
   asset: { ...Typography.heading, fontSize: 15 },
   detail: { ...Typography.tabular, fontSize: 13 },
+  bell: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+  },
   done: {
     paddingHorizontal: 16,
     paddingVertical: 9,

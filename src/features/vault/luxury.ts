@@ -32,6 +32,23 @@ export function provenanceOf(
   };
 }
 
+/**
+ * Whether a certificate or warranty card is a normal thing to have for this piece. Watches, jewellery and bags
+ * usually come with one; a lounge chair filed as a collectible usually does not, so its absence is not a gap.
+ */
+export function certificateExpected(asset: { category?: AssetCategory }): boolean {
+  return asset.category === undefined || LUXURY_CATEGORIES.includes(asset.category);
+}
+
+/** What is still missing for one piece, in plain words. Empty when nothing is missing. */
+export function provenanceGaps(asset: { category?: AssetCategory }, provenance: Provenance): string[] {
+  const gaps: string[] = [];
+  if (!provenance.serial) gaps.push('No serial');
+  if (!provenance.receipt) gaps.push('No receipt');
+  if (!provenance.certificate && certificateExpected(asset)) gaps.push('No certificate');
+  return gaps;
+}
+
 export interface LuxurySummary {
   count: number;
   /** Sum of the purchase prices the owner recorded. Not an appraisal. */
@@ -39,22 +56,26 @@ export interface LuxurySummary {
   serialsRecorded: number;
   withReceipt: number;
   withCertificate: number;
+  /** Pieces with nothing missing: a serial, a receipt, and a certificate where one is expected. */
+  fullyDocumented: number;
 }
 
 export function summariseLuxury(
-  assets: readonly Pick<Asset, 'id' | 'purchasePrice' | 'serialNumber' | 'receiptUrl'>[],
+  assets: readonly (Pick<Asset, 'id' | 'purchasePrice' | 'serialNumber' | 'receiptUrl'> & { category?: AssetCategory })[],
   documents: readonly Pick<VaultDocument, 'assetId' | 'kind'>[]
 ): LuxurySummary {
   let totalValue = 0;
   let serialsRecorded = 0;
   let withReceipt = 0;
   let withCertificate = 0;
+  let fullyDocumented = 0;
   for (const asset of assets) {
     totalValue += asset.purchasePrice;
     const provenance = provenanceOf(asset, documents);
     if (provenance.serial) serialsRecorded += 1;
     if (provenance.receipt) withReceipt += 1;
     if (provenance.certificate) withCertificate += 1;
+    if (provenanceGaps(asset, provenance).length === 0) fullyDocumented += 1;
   }
-  return { count: assets.length, totalValue: Math.round(totalValue * 100) / 100, serialsRecorded, withReceipt, withCertificate };
+  return { count: assets.length, totalValue: Math.round(totalValue * 100) / 100, serialsRecorded, withReceipt, withCertificate, fullyDocumented };
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { isLuxuryAsset, luxuryAssets, provenanceOf, summariseLuxury } from '@/features/vault/luxury';
+import { isLuxuryAsset, luxuryAssets, provenanceGaps, provenanceOf, summariseLuxury } from '@/features/vault/luxury';
 
 import { summariseWork, workAssets } from './workSummary';
 
@@ -75,6 +75,21 @@ describe('luxury & vault', () => {
       ],
       [{ assetId: 'a', kind: 'receipt' }, { assetId: 'a', kind: 'warranty' }]
     );
-    assert.deepEqual(summary, { count: 2, totalValue: 14000.5, serialsRecorded: 1, withReceipt: 1, withCertificate: 1 });
+    assert.deepEqual(summary, { count: 2, totalValue: 14000.5, serialsRecorded: 1, withReceipt: 1, withCertificate: 1, fullyDocumented: 1 });
+  });
+
+  it('lists only what is missing, and expects a certificate only where one is normal', () => {
+    const none = { serial: false, receipt: false, certificate: false };
+    assert.deepEqual(provenanceGaps({ category: 'watches' }, none), ['No serial', 'No receipt', 'No certificate']);
+    assert.deepEqual(provenanceGaps({ category: 'furniture' }, none), ['No serial', 'No receipt']);
+    assert.deepEqual(provenanceGaps({ category: 'watches' }, { serial: true, receipt: true, certificate: true }), []);
+  });
+
+  it('counts a piece as fully documented when nothing expected is missing', () => {
+    const summary = summariseLuxury(
+      [{ id: 'a', purchasePrice: 1, serialNumber: 'S', receiptUrl: 'r', category: 'furniture' }, { id: 'b', purchasePrice: 1, serialNumber: 'S', receiptUrl: 'r', category: 'watches' }],
+      []
+    );
+    assert.equal(summary.fullyDocumented, 1);
   });
 });

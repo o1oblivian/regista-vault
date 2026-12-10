@@ -3,14 +3,13 @@ import * as DocumentPicker from 'expo-document-picker';
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ENV } from '@/config/env';
 import { SettingGroup, SettingRow } from '@/components/SettingRow';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing, useTheme } from '@/core/theme';
-import { useActiveSubscription, useLibraryCounts } from '@/db/hooks';
+import { useActiveSubscription, useBusinessProfile, useLedger, useLibraryCounts } from '@/db/hooks';
 import { getSchemaVersion } from '@/db/query';
 import { addDemoCollection, removeDemoCollection } from '@/db/demoSeed';
 import { addSampleCollection } from '@/db/seed';
@@ -19,12 +18,15 @@ import { CustomiseGroup } from '@/features/settings/CustomiseGroup';
 import { ProfileHeader } from '@/features/settings/ProfileHeader';
 import { HouseholdSection } from '@/features/household/HouseholdSection';
 import { AccountSection, DeleteAccountSection, SyncBackupSection } from '@/features/settings/AccountSection';
+import { planSubtitle } from '@/features/settings/planSummary';
+import { ReminderScheduleRow } from '@/features/settings/ReminderScheduleRow';
 import { ReminderToggle } from '@/features/settings/ReminderToggle';
 import { VaultLockToggle } from '@/features/settings/VaultLockToggle';
 import { formatShortDate } from '@/lib/dates';
 import { formatBytes } from '@/lib/format';
 import { haptics } from '@/lib/haptics';
 import { confirmOwner } from '@/services/biometricService';
+import { supportAvailable } from '@/services/contactSupport';
 import { shareCollectionCsv } from '@/services/exportService';
 import { importCollectionFromFile } from '@/services/importService';
 import { purchasesAvailable } from '@/services/purchases/purchasesService';
@@ -32,7 +34,7 @@ import { findTier, formatTierPrice } from '@/services/subscriptionService';
 
 /**
  * Settings, in the order people reach for them: who you are, how the app looks, what it tells you, how it is
- * protected, what you pay, your data, then the odds and ends.
+ * protected and backed up, your data, then the odds and ends.
  */
 export default function SettingsScreen() {
   const db = useSQLiteContext();
@@ -41,6 +43,8 @@ export default function SettingsScreen() {
   const { status, user } = useAuth();
   const ownerId = status === 'signedIn' && user ? user.id : '';
   const { data: subscription } = useActiveSubscription();
+  const commercial = useLedger() === 'business';
+  const profile = useBusinessProfile();
   const [schemaVersion, setSchemaVersion] = useState<number | null>(null);
   const [isLoadingSamples, setIsLoadingSamples] = useState(false);
   const [isLoadingDemo, setIsLoadingDemo] = useState(false);
@@ -137,7 +141,9 @@ export default function SettingsScreen() {
     setIsImporting(true);
     try {
       const picked = await DocumentPicker.getDocumentAsync({
-        type: ['text/csv', 'text/comma-separated-values', 'application/csv', 'text/plain'],
+        // Android and Drive often label a .csv as Excel, octet-stream or x-comma-separated, so any file is
+        // offered and the reader decides whether it is a Regista spreadsheet.
+        type: '*/*',
         copyToCacheDirectory: true,
       });
       const file = picked.canceled ? undefined : picked.assets[0];
@@ -173,29 +179,33 @@ export default function SettingsScreen() {
             <SettingRow
               icon={{ ios: 'star.circle', android: 'workspace_premium' }}
               title={subscription ? (purchasesAvailable() ? subscription.name : `${subscription.name} (test)`) : 'Choose a plan'}
-              subtitle={
+              subtitle={planSubtitle(
                 subscription
                   ? purchasesAvailable()
                     ? `Active · renews ${formatShortDate(subscription.renewsAt)}`
                     : `Active · ${formatTierPrice(findTier(subscription.tierId).priceAud)} · renews ${formatShortDate(subscription.renewsAt)}`
-                  : 'See what each plan includes.'
-              }
+                  : null,
+                commercial,
+                profile.trade,
+                profile.crew
+              )}
               onPress={() => router.push('/subscription')}
             />
           </AccountSection>
 
           <HouseholdSection />
 
-          <SettingGroup index={2} title="Security and reminders">
+          <CustomiseGroup />
+
+          <SettingGroup index={4} title="Security and reminders">
             <VaultLockToggle />
             <ReminderToggle />
+            <ReminderScheduleRow />
           </SettingGroup>
 
           <SyncBackupSection />
 
-          <CustomiseGroup />
-
-          <SettingGroup index={5} title="Your data">
+          <SettingGroup index={6} title="Your data">
             <SettingRow
               icon={{ ios: 'square.and.arrow.up', android: 'upload' }}
               title="Export to CSV"
@@ -219,22 +229,20 @@ export default function SettingsScreen() {
             />
           </SettingGroup>
 
-          <SettingGroup index={6} title="Help and legal">
-            {ENV.supportEmail ? (
+          <SettingGroup index={7} title="Help and legal">
+            {supportAvailable() ? (
               <SettingRow
                 icon={{ ios: 'questionmark.circle', android: 'help' }}
                 title="Contact support"
-                subtitle={ENV.supportEmail}
-                onPress={() => void Linking.openURL(`mailto:${ENV.supportEmail}?subject=Regista%20support`)}
+                onPress={() => router.push('/contact')}
               />
             ) : null}
-            {ENV.privacyUrl ? (
-              <SettingRow
-                icon={{ ios: 'hand.raised', android: 'policy' }}
-                title="Privacy policy"
-                onPress={() => void Linking.openURL(ENV.privacyUrl as string)}
-              />
-            ) : null}
+            <SettingRow
+              icon={{ ios: 'hand.raised', android: 'policy' }}
+              title="Privacy policy"
+              subtitle="What stays on your phone and what can leave it."
+              onPress={() => router.push('/privacy')}
+            />
             <SettingRow
               icon={{ ios: 'doc.text', android: 'description' }}
               title="Terms of use"

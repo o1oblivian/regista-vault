@@ -16,8 +16,10 @@ describe('closed form section summaries', () => {
     const values = { ...emptyFormValues(), brand: 'LG', modelNumber: 'C3', serialNumber: 'SN1' };
     assert.equal(identitySummary(values), 'LG · C3 · Serial SN1');
 
+    // The store has its own field beside the purchase date, so the filing line does not repeat it.
     const filing = { ...emptyFormValues(), store: 'JB Hi-Fi', gstPaid: '163.55', recordClass: 'work' as const };
-    assert.match(filingSummary(filing), /^JB Hi-Fi · GST 163\.55 · /);
+    assert.match(filingSummary(filing), /^GST 163\.55 · /);
+    assert.doesNotMatch(filingSummary(filing), /JB Hi-Fi/);
   });
 
   it('state the warranty end and the service rhythm', () => {

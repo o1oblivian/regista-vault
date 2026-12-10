@@ -3,6 +3,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { addDaysIso, todayIso } from '@/lib/dates';
 import { createId } from '@/lib/ids';
 import { toCents } from '@/lib/money';
+import { SERVICE_KINDS, type ServiceKind } from '@/lib/workRecord';
 import type { MaintenanceItem, MaintenanceRecord } from '@/types/asset';
 
 import { assetVisible } from '../accountScope';
@@ -106,9 +107,7 @@ export async function applyScheduledService(
   await syncNextServiceDate(db, assetId);
 }
 
-/** The kinds of work a one-tap log offers. "Calibration" and "Inspection" matter most to trades and studios. */
-export const SERVICE_KINDS = ['Service', 'Calibration', 'Inspection', 'Repair'] as const;
-export type ServiceKind = (typeof SERVICE_KINDS)[number];
+export { SERVICE_KINDS, type ServiceKind };
 
 export interface LogServiceInput {
   /** What was done. Becomes the record's title, for example "Calibration". */
@@ -117,15 +116,16 @@ export interface LogServiceInput {
   date?: string;
   cost?: number;
   notes?: string;
-  /** Days until it is next due. Without it, the item's own service interval (if any) is used. */
-  nextDueInDays?: number;
+  /** Days until it is next due. Left out, the item's own service interval (if any) is used. `null` books nothing next. */
+  nextDueInDays?: number | null;
 }
 
 /**
  * Records work that has already been done, in one step, without needing a scheduled task first. It adds a completed
  * record dated `date`, then books the next one: `nextDueInDays` if given, else the item's service interval, else
  * nothing. A pending record with the same title is moved rather than duplicated, so logging a calibration twice never
- * leaves two "Calibration" reminders. All in one transaction.
+ * leaves two "Calibration" reminders. When no next one is booked, that pending reminder is cleared, because the work it
+ * was waiting for has been done. A routine service reminder counts as the same thing as "Service". All in one transaction.
  */
 export async function logServiceEntry(db: SQLiteDatabase, assetId: string, input: LogServiceInput): Promise<void> {
   const title = input.title.trim();
@@ -157,24 +157,43 @@ export async function logServiceEntry(db: SQLiteDatabase, assetId: string, input
     );
 
     const explicit = input.nextDueInDays;
-    const hasExplicit = explicit !== undefined && Number.isFinite(explicit) && explicit >= 0 && explicit <= 3650;
-    const span = hasExplicit ? Math.round(explicit) : asset.interval_days;
+    const hasExplicit = typeof explicit === 'number' && Number.isFinite(explicit) && explicit >= 0 && explicit <= 3650;
+    // `null` is a choice to book nothing, even when the item has an interval.
+    const span = explicit === null ? null : hasExplicit ? Math.round(explicit) : asset.interval_days;
+    // The reminders this work answers: the same title, and the routine service reminder when this is a service.
+    const answered = title === 'Service' ? [title, ROUTINE_SERVICE_TITLE] : [title];
+    const placeholders = answered.map(() => '?').join(', ');
     // Zero is a real booking: next due today. An empty interval still books nothing.
     if (span !== null && (hasExplicit || span > 0)) {
       const next = addDaysIso(date, span);
       const same = await dbFirst<{ id: string }>(
         db,
-        'SELECT id FROM maintenance_records WHERE asset_id = ? AND title = ? AND completed_date IS NULL LIMIT 1',
-        [assetId, title]
+        `SELECT id FROM maintenance_records WHERE asset_id = ? AND title IN (${placeholders}) AND completed_date IS NULL
+         ORDER BY due_date LIMIT 1`,
+        [assetId, ...answered]
       );
-      if (same) await dbRun(db, 'UPDATE maintenance_records SET due_date = ? WHERE id = ?', [next, same.id]);
-      else {
+      if (same) {
+        await dbRun(db, 'UPDATE maintenance_records SET due_date = ? WHERE id = ?', [next, same.id]);
+        // A service and a routine-service reminder are one thing; keep the moved one only.
+        await dbRun(
+          db,
+          `DELETE FROM maintenance_records WHERE asset_id = ? AND title IN (${placeholders}) AND completed_date IS NULL AND id <> ?`,
+          [assetId, ...answered, same.id]
+        );
+      } else {
         await dbRun(
           db,
           'INSERT INTO maintenance_records (id, asset_id, title, due_date, created_at) VALUES (?, ?, ?, ?, ?)',
           [createId('svc'), assetId, title, next, Date.now()]
         );
       }
+    } else {
+      // Nothing next is booked, so a reminder for this work would only sit there overdue.
+      await dbRun(
+        db,
+        `DELETE FROM maintenance_records WHERE asset_id = ? AND title IN (${placeholders}) AND completed_date IS NULL`,
+        [assetId, ...answered]
+      );
     }
     await syncNextServiceDate(db, assetId);
   });

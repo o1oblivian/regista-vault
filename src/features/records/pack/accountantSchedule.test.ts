@@ -109,3 +109,23 @@ test('the CSV has the exact columns, a row per item and the summary block', () =
   assert.ok(flat.includes('Count of Receipts on file|1'));
   assert.ok(flat.some((line) => line.startsWith('IMPORTANT:')));
 });
+
+test('a receipt whose file is gone is listed as missing and is not counted as on file', () => {
+  const csv = buildAccountantScheduleCsv([
+    { asset: asset({ id: 'a1', purchaseDate: '2026-01-02' }), receipts: [{ fileName: 'gone.png', sha256: null }] },
+    {
+      asset: asset({ id: 'a2', name: 'Hilti hammer' }),
+      receipts: [
+        { fileName: 'here.png', sha256: 'ABC' },
+        { fileName: 'gone2.png', sha256: null },
+      ],
+    },
+  ]);
+  const rows = parseCsv(csv);
+  assert.match(rows[1]?.[11] ?? '', /gone\.png \(file missing from the device, not included\)/);
+  assert.doesNotMatch(rows[1]?.[11] ?? '', /SHA-256/);
+  assert.match(rows[2]?.[11] ?? '', /here\.png \(SHA-256 ABC\); gone2\.png \(file missing/);
+  const flat = rows.map((row) => row.join('|'));
+  assert.ok(flat.includes('Count of Receipts on file|1'));
+  assert.ok(flat.includes('Items with a receipt|1 of 2'));
+});

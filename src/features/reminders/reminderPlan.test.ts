@@ -49,7 +49,7 @@ describe('buildReminderPlan', () => {
     assert.deepEqual(plan, []);
   });
 
-  it('reminds three days before a service and on the day, for pending work only', () => {
+  it('reminds 7 days, 3 days and on the day before a service, for pending work only', () => {
     const plan = buildReminderPlan({
       assets: [],
       maintenance: [
@@ -60,12 +60,121 @@ describe('buildReminderPlan', () => {
     });
     assert.deepEqual(
       plan.map((reminder) => reminder.id),
-      ['service:m1:3', 'service:m1:0']
+      ['service:m1:7', 'service:m1:3', 'service:m1:0']
     );
-    assert.equal(plan[0].title, 'Service due in 3 days');
-    assert.equal(plan[1].title, 'Service due today');
-    assert.ok(plan[1].body.includes('Annual service'));
-    assert.ok(plan[1].body.includes('Watch'));
+    assert.equal(plan[0].title, 'Service due in 7 days');
+    assert.equal(plan[1].title, 'Service due in 3 days');
+    assert.equal(plan[2].title, 'Service due today');
+    assert.ok(plan[2].body.includes('Annual service'));
+    assert.ok(plan[2].body.includes('Watch'));
+  });
+
+  it('gives each stage the buttons for its place in the cadence', () => {
+    const plan = buildReminderPlan({
+      assets: [],
+      maintenance: [makeMaintenanceItem({ id: 'm1', dueDate: '2026-06-10' })],
+      now: NOW,
+    });
+    const [lead, prompt, due] = plan;
+    assert.equal(lead.category?.identifier, 'reminderLead3');
+    assert.deepEqual(
+      lead.category?.actions.map((action) => action.title),
+      ['Remind in 3 days', 'Mark done']
+    );
+    assert.equal(prompt.category?.identifier, 'reminderPromptT0700T0900T1300');
+    assert.deepEqual(
+      prompt.category?.actions.map((action) => action.title),
+      ['7:00 AM', '9:00 AM', '1:00 PM', 'Custom time…']
+    );
+    assert.equal(due.category?.identifier, 'reminderDue');
+    assert.deepEqual(prompt.data, { kind: 'service', itemId: 'm1', stage: 3, next: 0, final: 0 });
+    assert.ok(prompt.body.includes('When should we remind you on the day?'));
+  });
+
+  it('keeps Android to three buttons by showing two quick times next to Custom time', () => {
+    const plan = buildReminderPlan({
+      assets: [],
+      maintenance: [makeMaintenanceItem({ id: 'm1', dueDate: '2026-06-10' })],
+      now: NOW,
+      platform: 'android',
+    });
+    const prompt = plan.find((reminder) => reminder.id === 'service:m1:3');
+    assert.deepEqual(
+      prompt?.category?.actions.map((action) => action.title),
+      ['7:00 AM', '9:00 AM', 'Custom time…']
+    );
+  });
+
+  it('uses the owner schedule: chosen days, default time and a stage time', () => {
+    const plan = buildReminderPlan({
+      assets: [],
+      maintenance: [makeMaintenanceItem({ id: 'm1', dueDate: '2026-06-20' })],
+      now: NOW,
+      schedule: {
+        offsets: [14, 0],
+        defaultTime: '08:30',
+        stageTimes: { '0': '17:45' },
+        quickTimes: ['07:00'],
+      },
+    });
+    assert.deepEqual(
+      plan.map((reminder) => reminder.id),
+      ['service:m1:14', 'service:m1:0']
+    );
+    assert.equal(plan[0].fireAt.getDate(), 6);
+    assert.equal(plan[0].fireAt.getHours(), 8);
+    assert.equal(plan[0].fireAt.getMinutes(), 30);
+    assert.equal(plan[1].fireAt.getDate(), 20);
+    assert.equal(plan[1].fireAt.getHours(), 17);
+    assert.equal(plan[1].fireAt.getMinutes(), 45);
+  });
+
+  it('lets one service override the days and times without touching the others', () => {
+    const plan = buildReminderPlan({
+      assets: [],
+      maintenance: [
+        makeMaintenanceItem({ id: 'a', dueDate: '2026-06-10' }),
+        makeMaintenanceItem({ id: 'b', dueDate: '2026-06-10' }),
+      ],
+      now: NOW,
+      overrides: { b: { offsets: [0], stageTimes: { '0': '13:00' } } },
+    });
+    assert.deepEqual(
+      plan.filter((reminder) => reminder.id.startsWith('service:a')).map((reminder) => reminder.id),
+      ['service:a:7', 'service:a:3', 'service:a:0']
+    );
+    const b = plan.filter((reminder) => reminder.id.startsWith('service:b'));
+    assert.deepEqual(b.map((reminder) => reminder.id), ['service:b:0']);
+    assert.equal(b[0].fireAt.getHours(), 13);
+  });
+
+  it('adds a snooze as one more reminder with the day-of buttons, and drops it once it has passed', () => {
+    const snoozeUntil = new Date(2026, 5, 10, 11, 0, 0).getTime();
+    const input = {
+      assets: [],
+      maintenance: [makeMaintenanceItem({ id: 'm1', dueDate: '2026-06-10' })],
+      overrides: { m1: { snoozeUntil } },
+    };
+    const during = buildReminderPlan({ ...input, now: new Date(2026, 5, 10, 9, 30) });
+    const snooze = during.find((reminder) => reminder.id === 'service:m1:snooze');
+    assert.equal(snooze?.fireAt.getTime(), snoozeUntil);
+    assert.equal(snooze?.category?.identifier, 'reminderDue');
+
+    const after = buildReminderPlan({ ...input, now: new Date(2026, 5, 10, 12, 0) });
+    assert.equal(after.some((reminder) => reminder.id === 'service:m1:snooze'), false);
+  });
+
+  it('changes the signature when only the buttons or the time change', () => {
+    const base = {
+      assets: [],
+      maintenance: [makeMaintenanceItem({ id: 'm1', dueDate: '2026-06-10' })],
+      now: NOW,
+    };
+    const normal = reminderPlanSignature(buildReminderPlan(base));
+    const moved = reminderPlanSignature(buildReminderPlan({ ...base, overrides: { m1: { stageTimes: { '0': '13:00' } } } }));
+    const fewerButtons = reminderPlanSignature(buildReminderPlan({ ...base, platform: 'android' }));
+    assert.notEqual(normal, moved);
+    assert.notEqual(normal, fewerButtons);
   });
 
   it('asks whether a live listing has sold, and stays quiet once it has', () => {

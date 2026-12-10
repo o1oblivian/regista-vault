@@ -5,16 +5,15 @@ import { FlatList, StyleSheet, Text, useWindowDimensions, View } from 'react-nat
 
 import { FactStrip } from '@/components/FactStrip';
 import { ListToolbar, type ViewMode } from '@/components/ListToolbar';
-import { RedRule } from '@/components/RedRule';
 import { StudioEmptyState } from '@/components/StudioEmptyState';
-import { DISPLAY_FONT, LABEL_FONT, Spacing, useTheme } from '@/core/theme';
+import { LABEL_FONT, Spacing, useTheme } from '@/core/theme';
 import { AssetCard } from '@/features/assets/components/AssetCard';
 import { AssetTile } from '@/features/assets/components/AssetTile';
 import { formatMoney } from '@/lib/money';
 import type { Asset, VaultDocument } from '@/types/asset';
 
 import { VaultLockOverlay } from './components/VaultLockOverlay';
-import { luxuryAssets, provenanceOf, summariseLuxury } from './luxury';
+import { luxuryAssets, provenanceGaps, provenanceOf, summariseLuxury } from './luxury';
 import { useVaultGate } from './useVaultGate';
 
 const TILE_GAP = 12;
@@ -30,7 +29,6 @@ function openAsset(asset: Asset) {
  * tab's own setting says; only a device with no screen lock at all is left open.
  */
 export function LuxuryVaultView({ assets, documents }: { assets: readonly Asset[]; documents: readonly VaultDocument[] }) {
-  const colors = useTheme();
   const currency = useActiveCurrency();
   const gate = useVaultGate(true);
   const [viewMode, setViewMode] = useState<ViewMode>('list');
@@ -54,12 +52,6 @@ export function LuxuryVaultView({ assets, documents }: { assets: readonly Asset[
 
   const header = (
     <View style={styles.header}>
-      <View style={styles.titleBlock}>
-        <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">
-          Luxury & Vault
-        </Text>
-        <RedRule />
-      </View>
       <FactStrip
         facts={[
           { label: 'Recorded value', value: formatMoney(summary.totalValue, currency), note: `${summary.count} ${summary.count === 1 ? 'piece' : 'pieces'}` },
@@ -106,30 +98,27 @@ export function LuxuryVaultView({ assets, documents }: { assets: readonly Asset[
 function LuxuryItem({ asset, documents }: { asset: Asset; documents: readonly VaultDocument[] }) {
   const colors = useTheme();
   const provenance = provenanceOf(asset, documents);
-  const marks: { label: string; isOn: boolean }[] = [
-    { label: provenance.serial ? 'Serial recorded' : 'No serial', isOn: provenance.serial },
-    { label: provenance.receipt ? 'Receipt on file' : 'No receipt', isOn: provenance.receipt },
-    { label: provenance.certificate ? 'Certificate on file' : 'No certificate', isOn: provenance.certificate },
-  ];
+  // Only what is missing. A complete piece shows nothing; the header counts those.
+  const gaps = provenanceGaps(asset, provenance);
 
   return (
     <View style={styles.item}>
-      <AssetCard asset={asset} onPress={openAsset} />
-      <View style={styles.marks}>
-        {marks.map((mark) => (
-          <Text key={mark.label} style={[styles.mark, { color: mark.isOn ? colors.text : colors.textMuted }]}>
-            {mark.label}
-          </Text>
-        ))}
-      </View>
+      <AssetCard asset={asset} onPress={openAsset} hideVerified />
+      {gaps.length > 0 ? (
+        <View style={styles.marks}>
+          {gaps.map((gap) => (
+            <Text key={gap} style={[styles.mark, { color: colors.textMuted }]}>
+              {gap}
+            </Text>
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   header: { gap: Spacing.three, paddingHorizontal: Spacing.three, paddingTop: Spacing.three, paddingBottom: Spacing.three },
-  titleBlock: { gap: Spacing.two },
-  title: { fontFamily: DISPLAY_FONT, fontSize: 18, letterSpacing: 2, textTransform: 'uppercase' },
   tileRow: { paddingHorizontal: Spacing.three, gap: TILE_GAP, paddingBottom: Spacing.three },
   content: { paddingBottom: Spacing.six + Spacing.four },
   item: { paddingHorizontal: Spacing.three, paddingBottom: Spacing.three },

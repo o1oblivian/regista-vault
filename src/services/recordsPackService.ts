@@ -16,6 +16,7 @@ import {
   type ReceiptRef,
 } from '@/features/records/pack/packItems';
 import { todayIso } from '@/lib/dates';
+import { isFileOnDevice } from '@/lib/media-storage';
 import { withTimeout } from '@/lib/with-timeout';
 import type { Asset, VaultDocument } from '@/types/asset';
 
@@ -32,16 +33,17 @@ export interface RecordsPack {
   summary: PackSummary;
 }
 
-/** Reads one receipt image at full resolution as a data URI, or null when it is not an image or cannot be read. */
-async function readReceiptImage(ref: ReceiptRef): Promise<string | null> {
-  if (ref.kind !== 'image') return null;
+/** Reads one receipt image at full resolution as a data URI. A non-image gives null; an image that cannot be read gives null and why. */
+async function readReceiptImage(ref: ReceiptRef): Promise<Pick<PackReceipt, 'dataUri' | 'missing' | 'readError'>> {
+  if (!isFileOnDevice(ref.fileUri)) return { dataUri: null, missing: true, readError: 'The file is no longer on this device.' };
+  if (ref.kind !== 'image') return { dataUri: null };
   try {
     const file = new File(ref.fileUri);
     const base64 = await withTimeout(() => file.base64(), 'recordsPack.readReceipt');
-    return `data:${imageMimeType(file.uri)};base64,${base64}`;
+    return { dataUri: `data:${imageMimeType(file.uri)};base64,${base64}` };
   } catch (error) {
     console.warn('Could not read a receipt for the records pack', error);
-    return null;
+    return { dataUri: null, readError: error instanceof Error ? error.message : String(error) };
   }
 }
 
@@ -57,7 +59,7 @@ export async function collectRecordsPack(
   for (const asset of sortForPack(assets.map((a) => ({ asset: a })))) {
     const receipts: PackReceipt[] = [];
     for (const ref of receiptRefsFor(asset.asset, documents)) {
-      receipts.push({ ...ref, dataUri: await readReceiptImage(ref) });
+      receipts.push({ ...ref, ...(await readReceiptImage(ref)) });
     }
     items.push({ asset: asset.asset, receipts });
   }
@@ -127,7 +129,10 @@ export async function shareAccountantSchedule(
   for (const asset of assets) {
     const receipts = [];
     for (const ref of receiptRefsFor(asset, documents)) {
-      receipts.push({ fileName: fileNameOf(ref.fileUri), sha256: await fingerprintFile(ref.fileUri) });
+      receipts.push({
+        fileName: fileNameOf(ref.fileUri),
+        sha256: isFileOnDevice(ref.fileUri) ? await fingerprintFile(ref.fileUri) : null,
+      });
     }
     items.push({ asset, receipts, lastServiceDate: lastService.get(asset.id) });
   }

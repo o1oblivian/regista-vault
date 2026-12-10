@@ -32,7 +32,12 @@ export function SelectionBar({ selectedCount, receiptCount, onSelectWithReceipts
           </Pressable>
         </View>
       </View>
-      <PrimaryButton label="Preview & Export Records Pack" onPress={onCreate} disabled={selectedCount === 0} />
+      {selectedCount === 0 ? (
+        // Nothing picked: an outlined, plainly readable prompt rather than a dimmed red block.
+        <PrimaryButton label="Select items to export" variant="secondary" onPress={onCreate} disabled />
+      ) : (
+        <PrimaryButton label="Preview & Export Records Pack" onPress={onCreate} />
+      )}
     </View>
   );
 }

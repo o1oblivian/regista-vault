@@ -15,6 +15,8 @@ import { InviteLinkListener } from '@/features/household/InviteLinkListener';
 import { OnboardingGuard } from '@/features/onboarding/OnboardingGuard';
 import { SyncRunner } from '@/features/sync/SyncRunner';
 import { PurchasesSync } from '@/features/subscription/PurchasesSync';
+// Defines the reminder button handler as the bundle loads, so a press with the app closed finds it.
+import '@/features/reminders/reminderBackground';
 import { ReminderSync } from '@/features/reminders/ReminderSync';
 // Defines the background recall task as the bundle loads, so a background launch finds it.
 import '@/features/recalls/recallBackground';

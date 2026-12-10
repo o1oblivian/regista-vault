@@ -36,7 +36,7 @@ describe('describeNextMove', () => {
   });
 
   it('turns a missing proof item into a concrete step with the score', () => {
-    const asset = makeAsset({ name: 'Camera' });
+    const asset = makeAsset({ id: 'a1', name: 'Camera' });
     const copy = describeNextMove({
       kind: 'proof',
       asset,
@@ -45,6 +45,20 @@ describe('describeNextMove', () => {
     });
     assert.equal(copy.title, 'Camera: proof of purchase');
     assert.match(copy.body, /Scan the receipt or invoice\. Its record is 35 of 100/);
+    assert.deepEqual(copy.action?.target, { to: 'proof', assetId: 'a1', proof: 'receipt' });
+  });
+
+  it('carries each missing proof type to its card so it can land on the exact upload or field', () => {
+    const asset = makeAsset({ id: 'a1' });
+    for (const key of ['receipt', 'serial', 'warranty', 'photo', 'provider', 'extras'] as const) {
+      const copy = describeNextMove({
+        kind: 'proof',
+        asset,
+        score: 10,
+        step: { key, label: key, hint: 'Do it.', points: 5, isDone: false },
+      });
+      assert.deepEqual(copy.action?.target, { to: 'proof', assetId: 'a1', proof: key });
+    }
   });
 
   it('asks whether a live listing has sold and opens the item', () => {

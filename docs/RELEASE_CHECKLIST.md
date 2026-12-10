@@ -7,7 +7,8 @@ Items marked **name** wait for the final app name.
 - [ ] Final app name and slug
 - [ ] `app.json`: `name`, `slug`, `scheme`, `ios.bundleIdentifier`, `android.package` (`com.regista.vault`)
 - [ ] Real app icon, adaptive icon and splash artwork (the files in `assets/images` are still the Expo template)
-- [ ] Privacy policy, terms and support email (`EXPO_PUBLIC_PRIVACY_URL`, `EXPO_PUBLIC_TERMS_URL`, `EXPO_PUBLIC_SUPPORT_EMAIL`)
+- [ ] Privacy policy: the in-app copy (`src/features/legal/privacyCopy.ts`) and the public page (`public/privacy.html`, the URL for the store listings) carry the same sentences and the same "last updated" date
+- [ ] Support inbox: `supabase/migrations/0014_support_requests.sql` run, and a test message from Settings > Contact support arrives in `support_requests`
 - [ ] Store listing: name, subtitle, description, screenshots
 
 ## Accounts (name)

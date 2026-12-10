@@ -3,16 +3,16 @@ import { useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 
 import { FactStrip } from '@/components/FactStrip';
-import { RedRule } from '@/components/RedRule';
 import { StudioEmptyState } from '@/components/StudioEmptyState';
-import { DISPLAY_FONT, Spacing, useTheme } from '@/core/theme';
+import { Spacing, useTheme } from '@/core/theme';
+import { isFileOnDevice } from '@/lib/media-storage';
 import { formatMoney } from '@/lib/money';
 import type { Asset, VaultDocument } from '@/types/asset';
 
 import { RecordsPackSheet } from './components/RecordsPackSheet';
 import { SelectableAssetRow } from './components/SelectableAssetRow';
 import { SelectionBar } from './components/SelectionBar';
-import { assetIdsWithReceipt } from './recordClass';
+import { receiptFileStates } from './recordClass';
 import { summariseWork, workAssets } from './workSummary';
 
 const NO_SELECTION: ReadonlySet<string> = new Set();
@@ -29,7 +29,10 @@ export function WorkRecordsView({ assets, documents }: { assets: readonly Asset[
   const [packOpen, setPackOpen] = useState(false);
 
   const items = workAssets(assets);
-  const receiptIds = assetIdsWithReceipt(items, documents);
+  // A receipt counts only when its file is really on this device. A record that outlived its file does not.
+  const receiptStates = receiptFileStates(items, documents, isFileOnDevice);
+  const receiptIds = new Set(items.filter((item) => receiptStates.get(item.id) === 'present').map((item) => item.id));
+  const missingCount = items.filter((item) => receiptStates.get(item.id) === 'missing').length;
   const summary = summariseWork(items, receiptIds);
   const picked = items.filter((item) => selectedIds.has(item.id));
 
@@ -42,25 +45,23 @@ export function WorkRecordsView({ assets, documents }: { assets: readonly Asset[
 
   const header = (
     <View style={styles.header}>
-      <View style={styles.titleBlock}>
-        <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">
-          Work records
-        </Text>
-        <RedRule />
-      </View>
       <FactStrip
         facts={[
-          { label: 'Total spend', value: formatMoney(summary.totalSpend, currency, true), note: `${summary.count} ${summary.count === 1 ? 'item' : 'items'}` },
+          { label: 'Total spend', value: formatMoney(summary.totalSpend, currency), note: `${summary.count} ${summary.count === 1 ? 'item' : 'items'}` },
           {
             label: 'GST on receipts',
-            value: formatMoney(summary.gstRecorded, currency, true),
-            note: `As entered · ${summary.gstEntered} of ${summary.count}`,
+            value: formatMoney(summary.gstRecorded, currency),
+            note: `Entered for ${summary.gstEntered} of ${summary.count}`,
           },
-          { label: 'Receipts on file', value: `${summary.withReceipt} of ${summary.count}` },
+          {
+            label: 'Receipts on file',
+            value: `${summary.withReceipt} of ${summary.count}`,
+            note: missingCount > 0 ? `${missingCount} ${missingCount === 1 ? 'file' : 'files'} missing` : undefined,
+          },
         ]}
       />
       <Text style={[styles.caption, { color: colors.textMuted }]}>
-        Totals of the figures you entered. Tap a row to include it, then preview the pack before you export it.
+        Totals of the figures you entered. Tap items to include them in a records pack.
       </Text>
     </View>
   );
@@ -73,7 +74,12 @@ export function WorkRecordsView({ assets, documents }: { assets: readonly Asset[
         extraData={selectedIds}
         keyExtractor={(asset) => asset.id}
         renderItem={({ item }) => (
-          <SelectableAssetRow asset={item} isSelected={selectedIds.has(item.id)} hasReceipt={receiptIds.has(item.id)} onToggle={toggle} />
+          <SelectableAssetRow
+            asset={item}
+            isSelected={selectedIds.has(item.id)}
+            receipt={receiptStates.get(item.id) ?? 'none'}
+            onToggle={toggle}
+          />
         )}
         ListHeaderComponent={header}
         ListEmptyComponent={
@@ -103,8 +109,6 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   list: { flex: 1 },
   header: { gap: Spacing.three, paddingHorizontal: Spacing.three, paddingTop: Spacing.three, paddingBottom: Spacing.three },
-  titleBlock: { gap: Spacing.two },
-  title: { fontFamily: DISPLAY_FONT, fontSize: 18, letterSpacing: 2, textTransform: 'uppercase' },
   caption: { fontSize: 12, lineHeight: 17 },
   content: { paddingBottom: Spacing.three },
 });

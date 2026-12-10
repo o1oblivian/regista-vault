@@ -48,7 +48,7 @@ export function financialYear(iso: string): string {
   return `${start}-${String((start + 1) % 100).padStart(2, '0')}`;
 }
 
-/** A receipt file on record, with its name and the SHA-256 of its bytes (null when the file cannot be read). */
+/** A receipt file on record, with its name and the SHA-256 of its bytes (null when the file is missing or cannot be read). */
 export interface ScheduleReceipt {
   fileName: string;
   sha256: string | null;
@@ -100,7 +100,13 @@ export function ddmmyyyy(iso: string): string {
 
 export function receiptReference(receipts: readonly ScheduleReceipt[]): string {
   if (receipts.length === 0) return 'No receipt on file';
-  return receipts.map((receipt) => `${receipt.fileName} (SHA-256 ${receipt.sha256 ?? 'unreadable'})`).join('; ');
+  return receipts
+    .map((receipt) =>
+      receipt.sha256 === null
+        ? `${receipt.fileName} (file missing from the device, not included)`
+        : `${receipt.fileName} (SHA-256 ${receipt.sha256})`
+    )
+    .join('; ');
 }
 
 export interface ScheduleTotals {
@@ -118,8 +124,10 @@ export function scheduleTotals(items: readonly ScheduleItem[]): ScheduleTotals {
     totals.grossCents += figures.grossCents;
     totals.gstCreditCents += figures.gstCreditCents;
     totals.basisCents += figures.basisCents;
-    totals.receiptFiles += receipts.length;
-    if (receipts.length > 0) totals.itemsWithReceipt += 1;
+    // Only files that could be read count as on file.
+    const readable = receipts.filter((receipt) => receipt.sha256 !== null).length;
+    totals.receiptFiles += readable;
+    if (readable > 0) totals.itemsWithReceipt += 1;
   }
   return totals;
 }

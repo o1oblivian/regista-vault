@@ -43,7 +43,7 @@ export function ReminderToggle() {
 
   const caption = isOn
     ? `${plan.length} ${plan.length === 1 ? 'reminder' : 'reminders'} scheduled on this device.`
-    : 'A nudge 2 weeks and 3 days before a warranty ends, and before each service is due. Nothing leaves this device.';
+    : 'A nudge before a warranty ends, and 7 days, 3 days and on the day a service is due. Nothing leaves this device.';
 
   return (
     <SettingRow

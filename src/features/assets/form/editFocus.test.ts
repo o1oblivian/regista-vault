@@ -32,8 +32,9 @@ describe('edit focus targets', () => {
     assert.equal(focusesText('category'), false);
   });
 
-  it('sends the warranty prompt to notes and the serial prompt to the serial field', () => {
-    assert.equal(focusForProofPrompt('provider'), 'notes');
+  it('sends the warranty prompt to the provider field and the serial prompt to the serial field', () => {
+    assert.equal(focusForProofPrompt('provider'), 'warrantyProvider');
+    assert.equal(editFocusOpens(focusForProofPrompt('provider')).service, false);
     assert.equal(focusForProofPrompt('serial'), 'serialNumber');
   });
 

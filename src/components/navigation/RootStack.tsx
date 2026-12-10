@@ -58,8 +58,11 @@ export function RootStack() {
         }}
       />
       <Stack.Screen name="maintenance/complete/[id]" options={{ ...MODAL_WITH_HEADER, title: 'Complete service' }} />
+      <Stack.Screen name="reminder/[id]" options={{ ...MODAL_WITH_HEADER, title: 'Reminder times' }} />
       <Stack.Screen name="document/new" options={{ ...MODAL_WITH_HEADER, title: 'Add document' }} />
       <Stack.Screen name="verify" options={{ ...MODAL_WITH_HEADER, title: 'Verify dossier' }} />
+      <Stack.Screen name="contact" options={{ ...MODAL_WITH_HEADER, title: 'Contact support' }} />
+      <Stack.Screen name="privacy" options={{ ...MODAL_WITH_HEADER, title: 'Privacy policy' }} />
       <Stack.Screen name="terms" options={{ ...MODAL_WITH_HEADER, title: 'Terms of use' }} />
       <Stack.Screen
         name="scan-test"

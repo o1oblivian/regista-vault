@@ -69,6 +69,28 @@ describe('parseCollectionCsv', () => {
     assert.equal(items[1].store, undefined);
   });
 
+  it('keeps the second name through an export and import', () => {
+    const { items } = parseCollectionCsv(
+      buildCollectionCsv([makeAsset({ name: 'Laptop', secondName: 'Work MacBook' }), makeAsset({ name: 'Drill' })])
+    );
+    assert.equal(items[0].secondName, 'Work MacBook');
+    assert.equal(items[1].secondName, undefined);
+  });
+
+  it('reads a spreadsheet saved by Excel, with a BOM and semicolon-free quoted cells', () => {
+    const csv = '\uFEFF"Name","Category","Purchase price","Purchase date"\r\n"Camera","Tech","$1,299.00","2026-02-01"\r\n';
+    const { items, problems } = parseCollectionCsv(csv);
+    assert.deepEqual(problems, []);
+    assert.equal(items[0].name, 'Camera');
+    assert.equal(items[0].purchasePrice, 1299);
+  });
+
+  it('reports a file that is not a spreadsheet at all (such as a PDF) instead of importing nothing silently', () => {
+    const { items, problems } = parseCollectionCsv('%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>');
+    assert.equal(items.length, 0);
+    assert.match(problems[0].message, /column is missing/);
+  });
+
   it('reports each bad row with its spreadsheet row number and still imports the good ones', () => {
     const csv = [
       'Name,Category,Purchase price,Purchase date',

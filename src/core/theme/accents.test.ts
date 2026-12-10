@@ -1,7 +1,16 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { ACCENT_IDS, ACCENTS, applyAccent, DEFAULT_ACCENT, isAccentId, subtleAccent } from './accents';
+import {
+  ACCENT_IDS,
+  ACCENTS,
+  accentSwitchTrack,
+  applyAccent,
+  DEFAULT_ACCENT,
+  isAccentId,
+  resolveAccentId,
+  subtleAccent,
+} from './accents';
 import { darkPalette, lightPalette } from './palettes';
 
 /** WCAG relative luminance contrast between two #rrggbb colors. */
@@ -24,24 +33,47 @@ describe('accents', () => {
 
   it('matches the palette accents to the default accent', () => {
     assert.equal(lightPalette.accent, ACCENTS[DEFAULT_ACCENT].light.color);
+    assert.equal(lightPalette.brand, ACCENTS[DEFAULT_ACCENT].light.fill);
+    assert.equal(lightPalette.onBrand, ACCENTS[DEFAULT_ACCENT].light.on);
     assert.equal(darkPalette.accent, ACCENTS[DEFAULT_ACCENT].dark.color);
+    assert.equal(darkPalette.brand, ACCENTS[DEFAULT_ACCENT].dark.fill);
+    assert.equal(darkPalette.onBrand, ACCENTS[DEFAULT_ACCENT].dark.on);
   });
 
-  it('swaps only the accent colors', () => {
-    const themed = applyAccent(lightPalette, 'light', 'signal');
-    assert.equal(themed.accent, ACCENTS.signal.light.color);
-    assert.equal(themed.brand, themed.accent);
-    assert.equal(themed.onBrand, ACCENTS.signal.light.on);
-    assert.equal(themed.danger, lightPalette.danger);
-    assert.equal(themed.background, lightPalette.background);
-    assert.deepEqual(themed.categories, lightPalette.categories);
+  it('offers the eleven editorial swatches in order', () => {
+    assert.deepEqual(
+      ACCENT_IDS.map((id) => ACCENTS[id].label),
+      [
+        'Ink',
+        'Signal red',
+        'Oxblood',
+        'Rust',
+        'Mustard',
+        'Bottle green',
+        'Verdigris',
+        'Prussian blue',
+        'Aubergine',
+        'Dusty rose',
+        'Sepia',
+      ]
+    );
+  });
+
+  it('swaps the luminous accent and the button fill separately', () => {
+    const themed = applyAccent(darkPalette, 'dark', 'signal');
+    assert.equal(themed.accent, ACCENTS.signal.dark.color);
+    assert.equal(themed.brand, ACCENTS.signal.dark.fill);
+    assert.equal(themed.onBrand, ACCENTS.signal.dark.on);
+    assert.equal(themed.danger, darkPalette.danger);
+    assert.equal(themed.background, darkPalette.background);
+    assert.deepEqual(themed.categories, darkPalette.categories);
   });
 
   it('keeps button text readable on every accent in both schemes', () => {
     for (const id of ACCENT_IDS) {
       for (const scheme of ['dark', 'light'] as const) {
-        const { color, on } = ACCENTS[id][scheme];
-        assert.ok(contrast(color, on) >= 4.5, `${id} ${scheme} button text is ${contrast(color, on).toFixed(2)}:1`);
+        const { fill, on } = ACCENTS[id][scheme];
+        assert.ok(contrast(fill, on) >= 4.5, `${id} ${scheme} button text is ${contrast(fill, on).toFixed(2)}:1`);
       }
     }
   });
@@ -69,7 +101,25 @@ describe('accents', () => {
 
   it('recognises stored ids and rejects anything else', () => {
     assert.equal(isAccentId('signal'), true);
+    assert.equal(isAccentId('oxblood'), true);
+    assert.equal(isAccentId('cobalt'), false);
     assert.equal(isAccentId('neon'), false);
     assert.equal(isAccentId(null), false);
+  });
+
+  it('maps a swatch from the short-lived eight-colour palette onto the nearest editorial one', () => {
+    assert.equal(resolveAccentId('cobalt'), 'prussian');
+    assert.equal(resolveAccentId('amber'), 'mustard');
+    assert.equal(resolveAccentId('orange'), 'rust');
+    assert.equal(resolveAccentId('emerald'), 'bottle');
+    assert.equal(resolveAccentId('titanium'), 'ink');
+    assert.equal(resolveAccentId('neon'), DEFAULT_ACCENT);
+    assert.equal(resolveAccentId('oxblood'), 'oxblood');
+  });
+
+  it('tints an on switch with 28% of the accent over black', () => {
+    assert.equal(accentSwitchTrack('#FFFFFF'), '#474747');
+    assert.equal(accentSwitchTrack('#FF5A5F'), '#47191b');
+    assert.notEqual(accentSwitchTrack('#8DB4E8'), '#8DB4E8');
   });
 });

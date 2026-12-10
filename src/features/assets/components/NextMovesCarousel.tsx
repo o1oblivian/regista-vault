@@ -7,7 +7,9 @@ import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
 import { HEADING_FONT, Radius, Spacing, Typography, useTheme } from '@/core/theme';
 import { haptics } from '@/lib/haptics';
 
+import { openProofEntry } from '../detail/openProofEntry';
 import type { NextMove } from '../logic/nextBestMove';
+import { entryForProof } from '../logic/proofDestination';
 import { describeNextMove, type NextMoveTarget } from '../logic/nextMoveCopy';
 
 const GAP = 8;
@@ -16,6 +18,7 @@ const PEEK = 24;
 
 function open(target: NextMoveTarget) {
   if (target.to === 'add') router.push('/add');
+  else if (target.to === 'proof') openProofEntry(target.assetId, entryForProof(target.proof));
   else router.push({ pathname: '/asset/[id]', params: { id: target.assetId } });
 }
 

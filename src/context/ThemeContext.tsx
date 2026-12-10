@@ -2,7 +2,7 @@ import Storage from 'expo-sqlite/kv-store';
 import { createContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Appearance, useColorScheme } from 'react-native';
 
-import { applyAccent, DEFAULT_ACCENT, isAccentId, type AccentId } from '@/core/theme/accents';
+import { applyAccent, resolveAccentId, type AccentId } from '@/core/theme/accents';
 import { Colors, type ThemePalette, type ThemeScheme } from '@/core/theme/tokens';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
@@ -46,10 +46,9 @@ function readStoredPreference(): ThemePreference {
 
 function readStoredAccent(): AccentId {
   try {
-    const stored = Storage.getItemSync(ACCENT_KEY);
-    return isAccentId(stored) ? stored : DEFAULT_ACCENT;
+    return resolveAccentId(Storage.getItemSync(ACCENT_KEY));
   } catch {
-    return DEFAULT_ACCENT;
+    return resolveAccentId(null);
   }
 }
 
@@ -68,6 +67,14 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       Appearance.setColorScheme(preference === 'system' ? 'unspecified' : preference);
     }
   }, [preference]);
+
+  useEffect(() => {
+    try {
+      if (Storage.getItemSync(ACCENT_KEY) !== accent) Storage.setItemSync(ACCENT_KEY, accent);
+    } catch {
+      // A retired swatch still resolves for this session if the rewrite fails.
+    }
+  }, [accent]);
 
   const setPreference = (next: ThemePreference) => {
     setPreferenceState(next);

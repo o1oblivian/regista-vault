@@ -51,7 +51,7 @@ export function SyncBackupSection() {
   const { status, user } = useAuth();
   const signedIn = status === 'signedIn' && user;
   return (
-    <SettingGroup index={3} title="Sync and backup">
+    <SettingGroup index={5} title="Sync and backup">
       {signedIn ? <SyncControls user={user} /> : null}
       <BackupControls userId={signedIn ? user.id : null} />
     </SettingGroup>

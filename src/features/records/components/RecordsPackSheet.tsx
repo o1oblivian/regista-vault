@@ -30,6 +30,8 @@ import {
 import type { Asset, VaultDocument } from '@/types/asset';
 
 import { EXPORT_NOTICE } from '../disclaimers';
+import { isFileOnDevice } from '@/lib/media-storage';
+
 import { receiptRefsFor } from '../pack/packItems';
 
 interface RecordsPackSheetProps {
@@ -46,6 +48,31 @@ function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }
 
+/** What an export does with a receipt it cannot find, for the confirmation below. */
+const MISSING_OUTCOME = {
+  pdf: 'will be missing from the PDF',
+  schedule: 'will be listed in the schedule as missing and left out of its receipt counts',
+  csv: 'will be listed in the CSV as missing and left out of its receipt count',
+} as const;
+
+/** Asks before exporting a pack that lacks receipt files the owner expects. Resolves true to carry on. */
+function confirmMissingReceipts(failed: readonly { readError?: string }[], outcome: keyof typeof MISSING_OUTCOME): Promise<boolean> {
+  const reason = failed.find((receipt) => receipt.readError)?.readError;
+  return new Promise((resolve) => {
+    Alert.alert(
+      'Some receipts could not be added',
+      `${plural(failed.length, 'receipt file', 'receipt files')} could not be found or read on this device, so ${
+        failed.length === 1 ? 'it' : 'they'
+      } ${MISSING_OUTCOME[outcome]}.${reason ? `\n\n${reason}` : ''}`,
+      [
+        { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+        { text: 'Export anyway', onPress: () => resolve(true) },
+      ],
+      { cancelable: true, onDismiss: () => resolve(false) }
+    );
+  });
+}
+
 /**
  * The export sheet. It says what is in the pack, then hands the file to the system share sheet so the owner
  * decides where it goes. The notice under the buttons is the mandatory record-keeping disclaimer.
@@ -59,21 +86,32 @@ export function RecordsPackSheet({ visible, onClose, assets, documents }: Record
   const [busy, setBusy] = useState<Busy>(null);
 
   const refs = assets.map((asset) => receiptRefsFor(asset, documents));
-  const withReceipt = refs.filter((list) => list.length > 0).length;
+  // A receipt counts only when its file is really on this device, not just recorded.
+  const hereRefs = refs.map((list) => list.filter((ref) => isFileOnDevice(ref.fileUri)));
+  const withReceipt = hereRefs.filter((list) => list.length > 0).length;
   const withoutReceipt = assets.length - withReceipt;
-  const unembeddable = refs.reduce((sum, list) => sum + list.filter((ref) => ref.kind !== 'image').length, 0);
+  const missingFiles = refs.reduce((sum, list, index) => sum + list.length - (hereRefs[index]?.length ?? 0), 0);
+  const withMissingOnly = refs.filter((list, index) => list.length > 0 && (hereRefs[index]?.length ?? 0) === 0).length;
+  const unembeddable = hereRefs.reduce((sum, list) => sum + list.filter((ref) => ref.kind !== 'image').length, 0);
   const total = assets.reduce((sum, asset) => sum + asset.purchasePrice, 0);
 
   const run = async (kind: Exclude<Busy, null>) => {
     setBusy(kind);
     try {
       if (kind === 'schedule') {
+        if (missingFiles > 0 && !(await confirmMissingReceipts(new Array(missingFiles).fill({}), 'schedule'))) return;
         await shareAccountantSchedule(assets, documents, db);
         return;
       }
       const pack = await collectRecordsPack(assets, documents);
-      if (kind === 'preview') await previewRecordsPackPdf(pack, preparedFor);
-      else await shareRecordsPackCsv(pack);
+      if (kind === 'preview') {
+        const failed = pack.items.flatMap((item) => item.receipts).filter((receipt) => receipt.missing || (receipt.kind === 'image' && !receipt.dataUri));
+        if (failed.length > 0 && !(await confirmMissingReceipts(failed, 'pdf'))) return;
+        await previewRecordsPackPdf(pack, preparedFor);
+      } else {
+        if (pack.summary.missingFiles > 0 && !(await confirmMissingReceipts(new Array(pack.summary.missingFiles).fill({}), 'csv'))) return;
+        await shareRecordsPackCsv(pack);
+      }
     } catch (error) {
       Alert.alert('Could not create the pack', error instanceof Error ? error.message : String(error));
     } finally {
@@ -112,10 +150,17 @@ export function RecordsPackSheet({ visible, onClose, assets, documents }: Record
             ]}
           />
 
-          {withoutReceipt > 0 ? (
+          {withoutReceipt - withMissingOnly > 0 ? (
             <Text style={[styles.note, { color: colors.textSecondary }]}>
-              {plural(withoutReceipt, 'picked item has', 'picked items have')} no receipt on file. They are listed in the
-              schedule without one.
+              {plural(withoutReceipt - withMissingOnly, 'picked item has', 'picked items have')} no receipt on file. They are
+              listed in the schedule without one.
+            </Text>
+          ) : null}
+          {missingFiles > 0 ? (
+            <Text style={[styles.note, { color: colors.danger }]}>
+              {plural(missingFiles, 'receipt file is', 'receipt files are')} recorded but no longer on this device, so{' '}
+              {missingFiles === 1 ? 'it' : 'they'} cannot go in the pack. Attach {missingFiles === 1 ? 'it' : 'them'} again
+              from the item, then export.
             </Text>
           ) : null}
           {unembeddable > 0 ? (

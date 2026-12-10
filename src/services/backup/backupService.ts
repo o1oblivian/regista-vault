@@ -54,6 +54,8 @@ export interface BackupInfo {
 export interface BackupResult {
   items: number;
   filesUploaded: number;
+  /** Files that were already in the backup from an earlier run, so nothing was sent for them. */
+  filesAlreadySaved: number;
   filesFailed: number;
   /** Files named in the backup that are not in this phone's media folder. */
   filesMissing: number;
@@ -191,6 +193,7 @@ function discardTemp(temp: File, original: File): void {
 
 interface PaperUpload {
   uploaded: number;
+  already: number;
   failed: number;
   missing: number;
   error: string | null;
@@ -203,6 +206,7 @@ async function uploadPapers(userId: string, snapshot: Snapshot): Promise<PaperUp
   const uploaded = new Map<MediaFolder, Set<string>>();
   const names = new Map<string, string>();
   let filesUploaded = 0;
+  let filesAlready = 0;
   let filesFailed = 0;
   let filesMissing = 0;
   let fileError: string | null = null;
@@ -216,6 +220,7 @@ async function uploadPapers(userId: string, snapshot: Snapshot): Promise<PaperUp
       const cloudName = cloudMediaName(parsed.file);
       if (uploaded.get(folder)?.has(cloudName)) {
         names.set(ref, `media://${folder}/${cloudName}`);
+        filesAlready += 1;
         return;
       }
       const local = mediaFile(folder, parsed.file);
@@ -248,7 +253,7 @@ async function uploadPapers(userId: string, snapshot: Snapshot): Promise<PaperUp
     await Promise.all(refs.slice(start, start + UPLOAD_BATCH).map((ref) => one(ref)));
   }
 
-  return { uploaded: filesUploaded, failed: filesFailed, missing: filesMissing, error: fileError, names };
+  return { uploaded: filesUploaded, already: filesAlready, failed: filesFailed, missing: filesMissing, error: fileError, names };
 }
 
 export async function getBackupInfo(userId: string): Promise<BackupInfo> {
@@ -288,6 +293,7 @@ export async function backupNow(db: SQLiteDatabase, userId: string): Promise<Bac
   return {
     items: snapshot.tables.assets.length,
     filesUploaded: papers.uploaded,
+    filesAlreadySaved: papers.already,
     filesFailed: papers.failed,
     filesMissing: papers.missing,
     fileError: papers.error,

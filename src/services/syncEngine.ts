@@ -2,6 +2,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { ENV } from '@/config/env';
+import { dbFirst, dbRun } from '@/db/query';
 import { getSupabase } from '@/services/supabase/client';
 
 import {
@@ -22,6 +23,8 @@ import {
   type SyncChanges,
   type SyncResult,
 } from './syncChanges';
+import { downloadSharedFiles, shareOutgoingFiles } from './syncMedia';
+import { planDownloads, mergeBackfill } from './syncMediaPlan';
 
 export { SYNCED_TABLES } from './syncChanges';
 export type { PullResult, SyncChanges, SyncResult, SyncedTable, TableChanges } from './syncChanges';
@@ -36,8 +39,8 @@ export type { PullResult, SyncChanges, SyncResult, SyncedTable, TableChanges } f
  *
  * Both calls go to the Supabase RPC functions `pull_workspace_changes` and `push_workspace_changes`, defined in
  * `supabase/migrations/0003_workspaces_sync.sql`. Until that migration is run on the project the call fails and
- * `syncWorkspace` reports it, with no change made on this device. Files (photos, receipts) are not part of this
- * exchange; only the record rows are.
+ * `syncWorkspace` reports it, with no change made on this device. Photos, receipts and other documents are
+ * uploaded to the household's shared folder and fetched onto the other phones in the same sync.
  *
  * The project URL and key default to `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` (read in
  * `src/config/env.ts`) when they are not passed in.
@@ -96,6 +99,13 @@ async function pushAllowingForOldServer(client: SupabaseClient, workspaceId: str
 const count = (changes: SyncChanges) =>
   SYNCED_TABLES.reduce((sum, table) => sum + changes[table].created.length + changes[table].updated.length + changes[table].deleted.length, 0);
 
+/** True once migration 0013 has added the item photo and receipt path columns. Until then the pass keeps retrying. */
+async function photoColumnReady(client: SupabaseClient): Promise<boolean> {
+  const { error } = await client.from('assets').select('photo_storage_path').limit(1);
+  if (!error) return true;
+  return !/photo_storage_path/i.test(error.message);
+}
+
 /** Network trouble, as opposed to the server answering with an error. */
 export function isOfflineError(error: unknown): boolean {
   const text = `${(error as { message?: string } | null)?.message ?? error}`.toLowerCase();
@@ -131,15 +141,43 @@ export async function syncWorkspace(
       );
     }
 
+    // The first sync after file sharing is switched on also sends the files already on this phone.
+    // Later syncs only send what changed.
+    const mediaKey = `sync.media_shared.${workspaceId}`;
+    const mediaShared = await dbFirst<{ value: string }>(db, 'SELECT value FROM app_meta WHERE key = ?', [mediaKey]);
+    let toShare = outgoing;
+    if (!mediaShared) {
+      const { changes: everything } = normalizeOutgoingCategories(await collectLocalChanges(db, workspaceId, 0));
+      toShare = mergeBackfill(outgoing, everything);
+    }
+
+    // Files go up before the rows that name them, and come down after the rows exist to point at them.
+    // A file that fails leaves the records to sync on their own.
+    let outgoingWithFiles = toShare;
+    try {
+      outgoingWithFiles = await shareOutgoingFiles(db, workspaceId, toShare);
+    } catch (error) {
+      console.warn('Could not share files with the household', error);
+    }
     const pulled = await pullChanges(client, workspaceId, lastPulledAt);
     const applied = await applyPulledChanges(db, workspaceId, pulled.changes);
-    const heldBack = await pushAllowingForOldServer(client, workspaceId, outgoing);
+    if (planDownloads(pulled.changes).length > 0) {
+      try {
+        await downloadSharedFiles(db, pulled.changes);
+      } catch (error) {
+        console.warn('Could not fetch shared files', error);
+      }
+    }
+    const heldBack = await pushAllowingForOldServer(client, workspaceId, outgoingWithFiles);
 
     await writeCursor(db, workspaceId, pulled.timestamp);
     // Anything edited while this sync was in flight is newer than `startedAt` and goes out next time. Held-back
     // items stay ahead of the cursor too, so they are sent as soon as the server accepts their category.
     if (heldBack === 0) await writePushCursor(db, workspaceId, startedAt - PUSH_OVERLAP_MS);
-    return { status: 'synced', pulled: applied, pushed: count(outgoing), at: pulled.timestamp };
+    if (!mediaShared && heldBack === 0 && (await photoColumnReady(client))) {
+      await dbRun(db, 'INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)', [mediaKey, '1']);
+    }
+    return { status: 'synced', pulled: applied, pushed: count(outgoingWithFiles), at: pulled.timestamp };
   } catch (error) {
     if (isOfflineError(error)) return { status: 'offline' };
     const message = error instanceof Error ? error.message : String((error as { message?: string })?.message ?? error);

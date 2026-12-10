@@ -53,7 +53,7 @@ export function PriceTaxFields({
         <View style={styles.block}>
           <Text style={[styles.title, { color: colors.text }]}>{tax} on the receipt</Text>
           <Text style={[styles.hint, { color: colors.textSecondary }]}>
-            Say whether the price includes {tax}, or the receipt adds it on top. Leave the amount blank if it is not printed. Regista does not work it out.
+            Does the price include {tax}, or does the receipt add it on top? Leave the amount blank if it is not printed.
           </Text>
           <ChoiceChips
             options={[

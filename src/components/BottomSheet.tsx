@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RedRule } from '@/components/RedRule';
@@ -19,7 +19,9 @@ export function BottomSheet({ visible, title, onClose, children }: BottomSheetPr
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      {/* Padding on Android too: a modal with a translucent status bar is not resized by the keyboard, so without it the
+          keyboard covers the lower fields and the button. Where the window does resize, no extra padding is added. */}
+      <KeyboardAvoidingView style={styles.root} behavior="padding">
         <Pressable accessibilityLabel={`Close ${title}`} style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]} onPress={onClose} />
         <View style={[styles.sheet, { backgroundColor: colors.backgroundSheet, paddingBottom: Math.max(insets.bottom, Spacing.three) }]}>
           <Text style={[styles.heading, { color: colors.text }]} accessibilityRole="header">

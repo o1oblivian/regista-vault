@@ -4,10 +4,12 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { InfoRow } from '@/components/InfoRow';
 import { LABEL_FONT, useTheme } from '@/core/theme';
-import { useAssetMaintenance } from '@/db/hooks';
+import { useAssetDocuments, useAssetMaintenance } from '@/db/hooks';
+import { openDocument } from '@/features/vault/openDocument';
 import { formatShortDate } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
-import type { Asset, MaintenanceRecord } from '@/types/asset';
+import { attachmentsForWork } from '@/lib/workRecord';
+import type { Asset, MaintenanceRecord, VaultDocument } from '@/types/asset';
 
 import { editItemParams } from '../form/editFocus';
 import { DueChip } from '../components/DueChip';
@@ -15,6 +17,7 @@ import { LogServiceSheet } from './LogServiceSheet';
 import { Section } from './Section';
 
 const NO_RECORDS: MaintenanceRecord[] = [];
+const NO_DOCUMENTS: VaultDocument[] = [];
 
 function describeCompleted(record: MaintenanceRecord, currency: string): string {
   return record.cost === undefined ? record.title : `${record.title} · ${formatMoney(record.cost, currency, true)}`;
@@ -25,6 +28,8 @@ export function ServiceSection({ asset }: { asset: Asset }) {
   const colors = useTheme();
   const [logging, setLogging] = useState(false);
   const { data } = useAssetMaintenance(asset.id);
+  const { data: documentData } = useAssetDocuments(asset.id);
+  const documents = documentData ?? NO_DOCUMENTS;
   const records = data ?? NO_RECORDS;
   const pending = records.find((record) => !record.completedDate);
   const history = records.filter((record) => record.completedDate);
@@ -52,8 +57,8 @@ export function ServiceSection({ asset }: { asset: Asset }) {
       ) : (
         <Text style={[styles.empty, { color: colors.textSecondary }]}>Nothing scheduled.</Text>
       )}
-      <Pressable accessibilityRole="button" accessibilityLabel="Log service, calibration or inspection" hitSlop={8} onPress={() => setLogging(true)}>
-        <Text style={[styles.log, { color: colors.accent }]}>LOG SERVICE OR CALIBRATION</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel="Log service, calibration, inspection or repair" hitSlop={8} onPress={() => setLogging(true)}>
+        <Text style={[styles.log, { color: colors.accent }]}>LOG WORK</Text>
       </Pressable>
       {logging ? <LogServiceSheet asset={asset} visible onClose={() => setLogging(false)} /> : null}
       {asset.serviceNotes ? (
@@ -61,13 +66,21 @@ export function ServiceSection({ asset }: { asset: Asset }) {
           <InfoRow label="Notes" value={asset.serviceNotes} />
         </Pressable>
       ) : null}
-      {history.map((record) => (
-        <InfoRow
-          key={record.id}
-          label={formatShortDate(record.completedDate ?? record.dueDate)}
-          value={describeCompleted(record, asset.currency)}
-        />
-      ))}
+      {history.map((record) => {
+        const doneOn = record.completedDate ?? record.dueDate;
+        const files = attachmentsForWork(documents, record.title, doneOn);
+        const value = describeCompleted(record, asset.currency);
+        if (files.length === 0) return <InfoRow key={record.id} label={formatShortDate(doneOn)} value={value} />;
+        return (
+          <Pressable
+            key={record.id}
+            accessibilityRole="button"
+            accessibilityLabel={`${record.title}, ${formatShortDate(doneOn)}. ${files.length} ${files.length === 1 ? 'file' : 'files'} attached. Opens the ${files.length === 1 ? 'file' : 'first file'}.`}
+            onPress={() => openDocument(files[0])}>
+            <InfoRow label={formatShortDate(doneOn)} value={`${value} · ${files.length} ${files.length === 1 ? 'file' : 'files'}`} />
+          </Pressable>
+        );
+      })}
     </Section>
   );
 }

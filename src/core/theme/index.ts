@@ -16,5 +16,5 @@ export {
 } from './tokens';
 export type { ThemeColor, ThemePalette, ThemeScheme, ToneName, ToneStyle } from './tokens';
 export { SIGNAL_RED } from './palettes';
-export { ACCENT_IDS, ACCENTS, subtleAccent, type AccentId } from './accents';
+export { ACCENT_IDS, ACCENTS, accentSwitchTrack, resolveAccentId, subtleAccent, type AccentId } from './accents';
 export { useAccent, useTheme, useThemePreference, useThemeScheme } from './useTheme';

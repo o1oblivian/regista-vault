@@ -80,6 +80,21 @@ export function deleteMedia(uri: string | undefined): void {
   }
 }
 
+/**
+ * Whether the file behind a stored address is really on this device. A remote address, and anything this check
+ * cannot answer, counts as present so a failed check never hides a good file. A record can outlive its file after a
+ * reinstall, a restore or a sync from another phone, so counts of "receipt on file" should ask this.
+ */
+export function isFileOnDevice(uri: string | undefined): boolean {
+  if (!uri) return false;
+  if (Platform.OS === 'web' || !uri.startsWith('file://')) return true;
+  try {
+    return new File(uri).exists;
+  } catch {
+    return true;
+  }
+}
+
 /** Total bytes used by everything Regista has stored, or 0 when nothing has been saved yet. */
 export function getMediaStorageBytes(): number {
   if (Platform.OS === 'web') return 0;

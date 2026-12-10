@@ -47,11 +47,11 @@ export function focusesText(focus: EditFocus): boolean {
 
 /**
  * Proof lines that open Edit item.
- * "Note who provides the warranty." lands on Service notes.
- * "Record the serial number." lands on the serial field.
+ * "Note who provides the warranty." opens Warranty and lands on its Provider field.
+ * "Record the serial number." opens Brand, model & serial and lands on the serial field.
  */
 export function focusForProofPrompt(key: 'serial' | 'provider'): EditFocus {
-  return key === 'serial' ? 'serialNumber' : 'notes';
+  return key === 'serial' ? 'serialNumber' : 'warrantyProvider';
 }
 
 export function editItemParams(id: string, focus?: EditFocus): { id: string; focus?: EditFocus } {

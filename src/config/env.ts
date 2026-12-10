@@ -20,10 +20,6 @@ export const ENV = {
   /** RevenueCat public SDK keys, one per store. */
   revenueCatIosKey: clean(process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY),
   revenueCatAndroidKey: clean(process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY),
-  /** Shown in Settings; the stores require a privacy policy and a way to reach support. */
-  privacyUrl: clean(process.env.EXPO_PUBLIC_PRIVACY_URL),
-  termsUrl: clean(process.env.EXPO_PUBLIC_TERMS_URL),
-  supportEmail: clean(process.env.EXPO_PUBLIC_SUPPORT_EMAIL),
   /** Numeric App Store id. When it is set, household invites link to that listing. */
   appStoreId: clean(process.env.EXPO_PUBLIC_APP_STORE_ID),
   /** https origin that serves public/invite.html. Crew invites use https://regista.app when this is empty. */

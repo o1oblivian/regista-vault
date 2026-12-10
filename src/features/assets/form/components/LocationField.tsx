@@ -53,7 +53,7 @@ export function LocationField({
       <ChoiceChips options={options} selected={selected} onSelect={onChange} />
       <FormField
         inputRef={inputRef}
-        label="Somewhere else"
+        label="Other place"
         value={selected ? '' : value}
         onChangeText={onChange}
         placeholder="Attic, van 2, site shed"

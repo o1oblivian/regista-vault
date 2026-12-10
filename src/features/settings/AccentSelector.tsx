@@ -1,11 +1,12 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { SETTING_ROW_INDENT } from '@/components/SettingRow';
 import { ACCENT_IDS, ACCENTS, Spacing, Typography, useAccent, useTheme, useThemeScheme } from '@/core/theme';
 import { haptics } from '@/lib/haptics';
 
 const SWATCH = 40;
 
-/** A palette of old-school accent colours to make the app yours. Only the accent changes; status colors keep their meaning. */
+/** Eleven editorial accents in rows of four. Only the accent changes; status colors keep their meaning. */
 export function AccentSelector() {
   const colors = useTheme();
   const scheme = useThemeScheme();
@@ -47,8 +48,14 @@ export function AccentSelector() {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', flexWrap: 'wrap', rowGap: Spacing.three, paddingTop: Spacing.one },
-  option: { alignItems: 'center', gap: Spacing.two, width: '25%' },
+  row: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    rowGap: Spacing.three,
+    paddingTop: Spacing.one,
+    marginLeft: -SETTING_ROW_INDENT,
+  },
+  option: { alignItems: 'center', gap: Spacing.two, width: '25%', paddingHorizontal: Spacing.one },
   ring: {
     width: SWATCH + 10,
     height: SWATCH + 10,
@@ -58,5 +65,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   swatch: { width: SWATCH, height: SWATCH, borderRadius: SWATCH / 2 },
-  label: { ...Typography.label, fontSize: 9, textAlign: 'center' },
+  label: {
+    ...Typography.label,
+    fontSize: 10,
+    letterSpacing: 0,
+    lineHeight: 13,
+    textAlign: 'center',
+    textTransform: 'none',
+  },
 });

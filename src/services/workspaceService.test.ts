@@ -15,6 +15,7 @@ import {
   deactivateWorkspace,
   ensureWorkspace,
   planFromSubscription,
+  shouldPublishPlan,
   syncWorkspacePlan,
   type WorkspacePlan,
   type WorkspaceRemote,
@@ -222,6 +223,12 @@ describe('finding or creating the workspace', () => {
       { tier: (d.created[0] as WorkspacePlan).planTier, seats: (d.created[0] as WorkspacePlan).maxSeats },
       { tier: 'duo', seats: 2 }
     );
+  });
+
+  it('does not publish a plan the device cannot know', () => {
+    assert.equal(shouldPublishPlan(false, false), false);
+    assert.equal(shouldPublishPlan(true, false), true);
+    assert.equal(shouldPublishPlan(false, true), true);
   });
 
   it('maps every plan to a tier and seat count', () => {

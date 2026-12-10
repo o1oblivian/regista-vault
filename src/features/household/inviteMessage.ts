@@ -98,3 +98,43 @@ export function memberRoleLabel(role: string): string {
   if (role === 'technician') return 'Technician';
   return 'Partner';
 }
+
+/** The words the screen adds for the signed-in phone. They are never stored on the member. */
+const THIS_DEVICE = 'this device';
+
+/**
+ * A device name worth keeping. The placeholder "This device" is not one: the screen adds that itself for the
+ * signed-in account, so saving it would show the same words on every phone.
+ */
+export function savedDeviceName(value: string | null | undefined): string {
+  const trimmed = (value ?? '').trim();
+  if (trimmed === '' || trimmed.toLowerCase() === THIS_DEVICE) return '';
+  return trimmed.slice(0, 80);
+}
+
+export interface MemberLine {
+  userId: string;
+  role: string;
+  displayName: string;
+  deviceName: string;
+  email: string;
+}
+
+/**
+ * How one member is named in Settings. A saved name is the title and the role sits underneath. With no name,
+ * the title is the role and the account email, such as "Owner · path102@yahoo.com". "This device" is added
+ * only on the row for the account that is signed in on this phone.
+ */
+export function memberLine(member: MemberLine, currentUserId: string): { title: string; subtitle?: string } {
+  const role = memberRoleLabel(member.role);
+  const name = member.displayName.trim();
+  const email = member.email.trim();
+  const device = savedDeviceName(member.deviceName);
+  const here = member.userId === currentUserId ? 'This device' : '';
+  if (name === '') {
+    const subtitle = [device, here].filter((part) => part !== '').join(' · ');
+    return { title: email ? `${role} · ${email}` : role, subtitle: subtitle || undefined };
+  }
+  const subtitle = [role, device, here].filter((part) => part !== '').join(' · ');
+  return { title: name, subtitle: subtitle || undefined };
+}

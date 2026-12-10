@@ -17,6 +17,7 @@ import { useAuth } from '@/features/auth/AuthContext';
 import { CustomiseGroup } from '@/features/settings/CustomiseGroup';
 import { ProfileHeader } from '@/features/settings/ProfileHeader';
 import { HouseholdSection } from '@/features/household/HouseholdSection';
+import { useHousehold } from '@/features/household/useHousehold';
 import { AccountSection, DeleteAccountSection, SyncBackupSection } from '@/features/settings/AccountSection';
 import { planSubtitle } from '@/features/settings/planSummary';
 import { ReminderScheduleRow } from '@/features/settings/ReminderScheduleRow';
@@ -43,6 +44,7 @@ export default function SettingsScreen() {
   const { status, user } = useAuth();
   const ownerId = status === 'signedIn' && user ? user.id : '';
   const { data: subscription } = useActiveSubscription();
+  const householdSource = useHousehold();
   const commercial = useLedger() === 'business';
   const profile = useBusinessProfile();
   const [schemaVersion, setSchemaVersion] = useState<number | null>(null);
@@ -168,6 +170,8 @@ export default function SettingsScreen() {
 
   const version = Constants.expoConfig?.version ?? '1.0.0';
   const storage = `${counts?.assets ?? 0} items · ${counts?.documents ?? 0} documents · ${formatBytes(counts?.storageBytes ?? 0)}`;
+  const sharedPlan = householdSource.coveringPlan;
+  const planLoading = householdSource.loading && !subscription && !sharedPlan;
 
   return (
     <ThemedView style={styles.screen}>
@@ -178,22 +182,35 @@ export default function SettingsScreen() {
           <AccountSection>
             <SettingRow
               icon={{ ios: 'star.circle', android: 'workspace_premium' }}
-              title={subscription ? (purchasesAvailable() ? subscription.name : `${subscription.name} (test)`) : 'Choose a plan'}
-              subtitle={planSubtitle(
-                subscription
-                  ? purchasesAvailable()
-                    ? `Active · renews ${formatShortDate(subscription.renewsAt)}`
-                    : `Active · ${formatTierPrice(findTier(subscription.tierId).priceAud)} · renews ${formatShortDate(subscription.renewsAt)}`
-                  : null,
-                commercial,
-                profile.trade,
-                profile.crew
-              )}
-              onPress={() => router.push('/subscription')}
+              title={
+                sharedPlan
+                  ? sharedPlan.title
+                  : subscription
+                    ? purchasesAvailable()
+                      ? subscription.name
+                      : `${subscription.name} (test)`
+                    : 'Choose a plan'
+              }
+              subtitle={
+                sharedPlan
+                  ? sharedPlan.subtitle
+                  : planSubtitle(
+                      subscription
+                        ? purchasesAvailable()
+                          ? `Active · renews ${formatShortDate(subscription.renewsAt)}`
+                          : `Active · ${formatTierPrice(findTier(subscription.tierId).priceAud)} · renews ${formatShortDate(subscription.renewsAt)}`
+                        : null,
+                      commercial,
+                      profile.trade,
+                      profile.crew
+                    )
+              }
+              onPress={sharedPlan || planLoading ? undefined : () => router.push('/subscription')}
+              loading={planLoading}
             />
           </AccountSection>
 
-          <HouseholdSection />
+          <HouseholdSection source={householdSource} />
 
           <CustomiseGroup />
 

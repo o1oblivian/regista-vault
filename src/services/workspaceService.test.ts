@@ -14,6 +14,7 @@ import {
   currentPlan,
   deactivateWorkspace,
   ensureWorkspace,
+  preferredWorkspaceId,
   planFromSubscription,
   shouldPublishPlan,
   syncWorkspacePlan,
@@ -146,7 +147,7 @@ describe('workspace assignment', () => {
 describe('finding or creating the workspace', () => {
   const user = { id: 'u1', email: 'sam@example.com' };
 
-  it('creates one on first sign-in, then remembers it without asking the server again', async () => {
+  it('creates one on first sign-in, then keeps it when the account has not joined another household', async () => {
     const t = await setup();
     t.asset('a1');
     const remote = fakeRemote();
@@ -157,7 +158,7 @@ describe('finding or creating the workspace', () => {
 
     const again = fakeRemote();
     assert.equal(await ensureWorkspace(t.db, again, user), 'ws-new');
-    assert.deepEqual(again.calls, []);
+    assert.deepEqual(again.calls, ['memberships']);
   });
 
   it('switches a phone that already has its own workspace onto the household it joined', async () => {
@@ -173,17 +174,37 @@ describe('finding or creating the workspace', () => {
 
     const remote = fakeRemote([{ workspaceId: 'ws-new', role: 'owner' }]);
     assert.equal(await ensureWorkspace(t.db, remote, user), 'household-ws');
-    assert.deepEqual(remote.calls, []);
+    assert.deepEqual(remote.calls, ['memberships']);
   });
 
-  it('reuses the workspace the account already owns, such as on a new phone', async () => {
+  it('follows the household a partner or technician joined, not the personal workspace they also own', async () => {
     const t = await setup();
     const remote = fakeRemote([
-      { workspaceId: 'partner-ws', role: 'partner' },
       { workspaceId: 'own-ws', role: 'owner' },
+      { workspaceId: 'fleet-ws', role: 'technician' },
     ]);
-    assert.equal(await ensureWorkspace(t.db, remote, user), 'own-ws');
+    assert.equal(await ensureWorkspace(t.db, remote, user), 'fleet-ws');
     assert.ok(!remote.calls.includes('create'));
+
+    const remembered = fakeRemote([
+      { workspaceId: 'own-ws', role: 'owner' },
+      { workspaceId: 'fleet-ws', role: 'technician' },
+    ]);
+    assert.equal(await ensureWorkspace(t.db, remembered, user), 'fleet-ws');
+  });
+
+  it('reuses the workspace the account already owns when it has not joined another', async () => {
+    const t = await setup();
+    const remote = fakeRemote([{ workspaceId: 'own-ws', role: 'owner' }]);
+    assert.equal(await ensureWorkspace(t.db, remote, user), 'own-ws');
+    assert.equal(preferredWorkspaceId(null, [{ workspaceId: 'own-ws', role: 'owner' }]), 'own-ws');
+    assert.equal(
+      preferredWorkspaceId('personal', [
+        { workspaceId: 'personal', role: 'owner' },
+        { workspaceId: 'fleet-ws', role: 'technician' },
+      ]),
+      'fleet-ws',
+    );
   });
 
   it('creates a residential workspace unless the plan is commercial', async () => {

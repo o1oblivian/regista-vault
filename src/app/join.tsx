@@ -10,7 +10,8 @@ import { Spacing, useTheme } from '@/core/theme';
 import { dbFirst } from '@/db/query';
 import { FormField } from '@/features/assets/form/components/FormField';
 import { useAuth } from '@/features/auth/AuthContext';
-import { inviteCode, redemptionIsInactive, type InviteRole } from '@/features/household/inviteMessage';
+import { inviteCode, redemptionIsInactive, savedDeviceName, type InviteRole } from '@/features/household/inviteMessage';
+import { refreshHouseholdEntitlement } from '@/features/subscription/householdEntitlementStore';
 import { inviteRedemptionStatus, linkJoinedHousehold, redeemInvite, type InviteRedemption } from '@/services/householdInviteService';
 
 /** How many items on this phone have never been synced, and so join the household's shared records on linking. */
@@ -92,10 +93,11 @@ export default function JoinHouseholdScreen() {
     setBusy(true);
     setNote('');
     try {
-      const deviceName = Device.deviceName || Device.modelName || 'This device';
+      const deviceName = savedDeviceName(Device.deviceName || Device.modelName);
       const displayName = user.name?.trim() || user.email?.split('@')[0] || '';
       const joined = await redeemInvite(code, deviceName, displayName);
       await linkJoinedHousehold(db, user.id, joined.workspaceId);
+      await refreshHouseholdEntitlement(user.id);
       const name = joined.workspaceName || (crew ? 'that crew' : 'that household');
       Alert.alert(
         joined.alreadyMember ? 'Already linked' : crew ? 'Crew linked' : 'Household linked',

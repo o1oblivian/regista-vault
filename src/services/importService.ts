@@ -4,6 +4,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { createAssetWithStoredPhoto, listAssets } from '@/db/repositories/assets';
 import { getActiveSubscription } from '@/db/repositories/subscriptions';
 import { categoryAllowed, ledgerForTier } from '@/features/account/accountType';
+import { readHouseholdTier } from '@/features/subscription/householdEntitlementStore';
 import { importKey, parseCollectionCsv, type ImportProblem } from '@/features/settings/collectionImport';
 import { withTimeout } from '@/lib/with-timeout';
 
@@ -23,7 +24,7 @@ export async function importCollectionFromFile(
   const text = await withTimeout(() => new File(fileUri).text(), 'import.read');
   const { items, problems } = parseCollectionCsv(text);
 
-  const ledger = ledgerForTier((await getActiveSubscription(db, ownerId))?.tierId);
+  const ledger = ledgerForTier(readHouseholdTier(ownerId) ?? (await getActiveSubscription(db, ownerId))?.tierId);
   const known = new Set((await listAssets(db)).map(importKey));
   let imported = 0;
   let duplicates = 0;

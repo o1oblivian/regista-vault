@@ -7,9 +7,11 @@ import {
   appStoreUrl,
   inviteShareMessage,
   inviteWebUrl,
+  memberLine,
   parseInviteLink,
   redemptionIsInactive,
   resolveInviteOrigin,
+  savedDeviceName,
   seatsOpen,
 } from './inviteMessage';
 
@@ -90,5 +92,65 @@ describe('appStoreUrl', () => {
     assert.equal(appStoreUrl(undefined), APP_STORE_SEARCH_URL);
     assert.equal(appStoreUrl('regista'), APP_STORE_SEARCH_URL);
     assert.equal(appStoreUrl('42'), 'https://apps.apple.com/app/id42');
+  });
+});
+
+describe('savedDeviceName', () => {
+  it('drops the placeholder that the screen adds itself', () => {
+    assert.equal(savedDeviceName('This device'), '');
+    assert.equal(savedDeviceName('  THIS DEVICE  '), '');
+    assert.equal(savedDeviceName(''), '');
+    assert.equal(savedDeviceName(null), '');
+  });
+
+  it('keeps a real device name', () => {
+    assert.equal(savedDeviceName('Pixel 8'), 'Pixel 8');
+  });
+});
+
+describe('memberLine', () => {
+  const owner = {
+    userId: 'owner-1',
+    role: 'owner',
+    displayName: '',
+    deviceName: '',
+    email: 'path102@yahoo.com',
+  };
+
+  it('uses the role and email when no name was saved', () => {
+    assert.deepEqual(memberLine(owner, 'someone-else'), { title: 'Owner · path102@yahoo.com', subtitle: undefined });
+  });
+
+  it('adds This device only on the signed-in account, and ignores a stored placeholder', () => {
+    assert.deepEqual(memberLine({ ...owner, deviceName: 'This device' }, 'owner-1'), {
+      title: 'Owner · path102@yahoo.com',
+      subtitle: 'This device',
+    });
+    assert.deepEqual(memberLine({ ...owner, deviceName: 'This device' }, 'partner-1'), {
+      title: 'Owner · path102@yahoo.com',
+      subtitle: undefined,
+    });
+  });
+
+  it('keeps a saved name as the title and marks a partner on their own phone', () => {
+    const partner = {
+      userId: 'partner-1',
+      role: 'partner',
+      displayName: 'Path',
+      deviceName: 'This device',
+      email: 'path@example.com',
+    };
+    assert.deepEqual(memberLine(partner, 'partner-1'), { title: 'Path', subtitle: 'Partner · This device' });
+    assert.deepEqual(memberLine(partner, 'owner-1'), { title: 'Path', subtitle: 'Partner' });
+  });
+
+  it('keeps a real device name and still marks only this phone', () => {
+    assert.deepEqual(
+      memberLine(
+        { userId: 'tech-1', role: 'technician', displayName: 'Sam', deviceName: 'Pixel 8', email: 'sam@example.com' },
+        'tech-1',
+      ),
+      { title: 'Sam', subtitle: 'Technician · Pixel 8 · This device' },
+    );
   });
 });

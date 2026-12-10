@@ -1,55 +1,27 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 
+import { PrimaryButton } from '@/components/primary-button';
 import { SettingGroup, SettingRow } from '@/components/SettingRow';
 import { useAuth } from '@/features/auth/AuthContext';
 import { InviteModal, type InviteKind } from '@/features/subscription/components/InviteModal';
-import { memberRoleLabel, seatsOpen } from '@/features/household/inviteMessage';
-import { loadHousehold, type HouseholdSnapshot } from '@/services/householdInviteService';
-import { activeWorkspaceId } from '@/services/workspaceService';
+import { memberLine, seatsOpen } from '@/features/household/inviteMessage';
+import { useHousehold } from '@/features/household/useHousehold';
+import { leaveHousehold } from '@/services/householdInviteService';
 
 /**
- * Who is linked to this household, and a way for another signed-in account to enter a code.
- * The plan's seat count is the limit: Duo is the owner plus one partner.
+ * Who is linked to this household. Someone who already owns a household, or who already joined one as a
+ * partner or technician, does not redeem another code. A partner or technician of this ledger can leave, and
+ * the owner shares a code when a seat is open. The plan's seat count is the limit.
  */
-export function HouseholdSection() {
+export function HouseholdSection({ source }: { source: ReturnType<typeof useHousehold> }) {
   const db = useSQLiteContext();
   const { status, user } = useAuth();
-  const [household, setHousehold] = useState<HouseholdSnapshot | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const { household, hasMembership, problem, setProblem, loading, reload } = source;
   const [invite, setInvite] = useState<InviteKind | null>(null);
-
-  useFocusEffect(
-    useCallback(() => {
-      if (status !== 'signedIn' || !user) {
-        setHousehold(null);
-        setProblem(null);
-        return;
-      }
-      let active = true;
-      setLoading(true);
-      void activeWorkspaceId(db)
-        .then((workspaceId) => (workspaceId ? loadHousehold(workspaceId) : null))
-        .then((snapshot) => {
-          if (!active) return;
-          setHousehold(snapshot);
-          setProblem(null);
-        })
-        .catch((error: unknown) => {
-          if (!active) return;
-          setHousehold(null);
-          setProblem(error instanceof Error ? error.message : String(error));
-        })
-        .finally(() => {
-          if (active) setLoading(false);
-        });
-      return () => {
-        active = false;
-      };
-    }, [db, status, user])
-  );
+  const [leaveOpen, setLeaveOpen] = useState(true);
+  const [leaving, setLeaving] = useState(false);
 
   if (status !== 'signedIn' || !user) {
     return (
@@ -65,35 +37,61 @@ export function HouseholdSection() {
   }
 
   const open = household ? seatsOpen(household.maxLinked, household.members.length) : 0;
-  const isOwner = household?.members.some((member) => member.userId === user.id && member.role === 'owner') ?? false;
+  const me = household?.members.find((member) => member.userId === user.id);
+  const isOwner = me?.role === 'owner';
+  const linkedGuest = me != null && me.role !== 'owner';
   const footer = household
     ? `${household.members.length} of ${household.maxLinked} ${household.maxLinked === 1 ? 'account' : 'accounts'} linked.${open > 0 ? ' Another signed-in account can enter the code until the plan is full.' : ''}`
     : 'Enter a code from the account that owns the household.';
+
+  const leave = () => {
+    if (!household || leaving) return;
+    setLeaving(true);
+    setProblem(null);
+    void leaveHousehold(db, user, household.workspaceId)
+      .then(() => {
+        setLeaveOpen(false);
+        reload();
+      })
+      .catch((error: unknown) => {
+        setProblem(error instanceof Error ? error.message : String(error));
+      })
+      .finally(() => setLeaving(false));
+  };
 
   return (
     <>
       <SettingGroup index={2} title="Household" footer={problem ?? footer}>
         {household?.members.map((member) => {
-          const role = memberRoleLabel(member.role);
-          const title = member.displayName || member.deviceName || role;
-          const detail = member.displayName ? member.deviceName : '';
-          const subtitle = title === role && detail === '' ? undefined : [role, detail].filter((part) => part !== '').join(' · ');
+          const line = memberLine(member, user.id);
           return (
             <SettingRow
               key={member.userId}
               icon={{ ios: 'person', android: 'person' }}
-              title={title}
-              subtitle={subtitle}
+              title={line.title}
+              subtitle={line.subtitle}
             />
           );
         })}
-        <SettingRow
-          icon={{ ios: 'number', android: 'pin' }}
-          title="Enter invite code"
-          subtitle="Link this account to a household ledger."
-          onPress={() => router.push('/join')}
-          loading={loading && !household}
-        />
+        {linkedGuest ? (
+          <SettingRow
+            icon={{ ios: 'link', android: 'link' }}
+            title="Linked household"
+            subtitle="This account is on this shared ledger."
+            expanded={leaveOpen}
+            onPress={() => setLeaveOpen((openRow) => !openRow)}
+            loading={leaving && !leaveOpen}
+          >
+            <PrimaryButton label="Leave household" variant="danger" onPress={leave} loading={leaving} />
+          </SettingRow>
+        ) : isOwner || hasMembership || (loading && !household) ? null : (
+          <SettingRow
+            icon={{ ios: 'number', android: 'pin' }}
+            title="Enter invite code"
+            subtitle="Link this account to a household ledger."
+            onPress={() => router.push('/join')}
+          />
+        )}
         {isOwner && open > 0 ? (
           <SettingRow
             icon={{ ios: 'square.and.arrow.up', android: 'share' }}

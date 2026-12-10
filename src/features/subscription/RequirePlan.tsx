@@ -5,7 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { HeaderTextButton } from '@/components/HeaderTextButton';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing, useTheme } from '@/core/theme';
-import { useActiveSubscription, useAssets, useBusinessProfile } from '@/db/hooks';
+import { useAssets, useBusinessProfile, useEffectiveTierId } from '@/db/hooks';
 import { useAuth } from '@/features/auth/AuthContext';
 
 import { SubscriptionModal } from './components/SubscriptionModal';
@@ -14,13 +14,15 @@ import { planChoiceMode } from './useChoosePlan';
 
 /**
  * Wraps a screen that adds an item. A signed-in account with no plan can add until its own starter allowance is
- * used (the sample collection and another account's items do not count). After that, the plan chooser takes the
- * place of the form until a plan is active. Looking around, editing and exporting never need a plan.
+ * used (the sample collection and another account's items do not count). A partner or technician covered by the
+ * owner's paid household plan is already entitled, so the chooser stays closed. After the free items are used
+ * with no plan, the plan chooser takes the place of the form. Looking around, editing and exporting never need a plan.
  */
 export function RequirePlan({ children }: { children: ReactNode }) {
   const colors = useTheme();
   const { status } = useAuth();
-  const { data: plan } = useActiveSubscription();
+  const tierId = useEffectiveTierId();
+  const plan = tierId === undefined ? undefined : tierId === null ? null : { tierId };
   const { trade } = useBusinessProfile();
   const [opened, setOpened] = useState(false);
   const { data: items } = useAssets();

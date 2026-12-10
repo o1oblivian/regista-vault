@@ -3,7 +3,8 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { redemptionIsInactive, type InviteRole } from '@/features/household/inviteMessage';
 import { getSupabase } from '@/services/supabase/client';
 import { syncWorkspace } from '@/services/syncEngine';
-import { adoptWorkspace } from '@/services/workspaceService';
+import { runSync } from '@/services/syncService';
+import { adoptWorkspace, forgetWorkspace } from '@/services/workspaceService';
 
 export type { InviteRole };
 
@@ -25,12 +26,18 @@ export interface HouseholdMember {
   role: string;
   deviceName: string;
   displayName: string;
+  /** Account email, used when this member has no display name. Empty when the server did not return one. */
+  email: string;
 }
 
 export interface HouseholdSnapshot {
   workspaceId: string;
   name: string;
   maxLinked: number;
+  /** `residential` or `industrial`, as stored on the workspace. */
+  planType: string;
+  /** `solo`, `duo` or `fleet`, as stored on the workspace. */
+  planTier: string;
   members: HouseholdMember[];
 }
 
@@ -124,42 +131,110 @@ interface MemberRow {
   role: string;
   device_name: string | null;
   display_name?: string | null;
+  email?: string | null;
+}
+
+export interface MemberPlan {
+  workspaceId: string;
+  role: string;
+  planType: string;
+  planTier: string;
+  maxLinked: number;
+}
+
+/** Every household this account belongs to, with the plan stored on that household. */
+export async function loadMemberPlans(userId: string): Promise<MemberPlan[]> {
+  const client = requireClient();
+  const { data, error } = await client
+    .from('workspace_members')
+    .select('workspace_id, role, workspaces(type, plan_tier, max_seats)')
+    .eq('user_id', userId);
+  if (error) throw new Error(failureMessage(error));
+  return (data ?? []).flatMap((row) => {
+    const workspace = Array.isArray(row.workspaces) ? row.workspaces[0] : row.workspaces;
+    if (!workspace || !row.workspace_id) return [];
+    return [{
+      workspaceId: String(row.workspace_id),
+      role: String(row.role),
+      planType: String(workspace.type ?? ''),
+      planTier: String(workspace.plan_tier ?? ''),
+      maxLinked: Number(workspace.max_seats ?? 1),
+    }];
+  });
 }
 
 /** Members and the seat limit for the workspace this phone is syncing. */
 export async function loadHousehold(workspaceId: string): Promise<HouseholdSnapshot> {
   const client = requireClient();
-  const workspace = await client.from('workspaces').select('name, max_seats').eq('id', workspaceId).maybeSingle();
+  const workspace = await client.from('workspaces').select('name, max_seats, type, plan_tier').eq('id', workspaceId).maybeSingle();
   if (workspace.error) throw new Error(failureMessage(workspace.error));
 
-  const named = await client
-    .from('workspace_members')
-    .select('user_id, role, device_name, display_name, joined_at')
-    .eq('workspace_id', workspaceId)
-    .order('joined_at', { ascending: true });
-  let rows = (named.data ?? []) as MemberRow[];
-  if (named.error) {
-    if (!/display_name/i.test(failureMessage(named.error))) throw new Error(failureMessage(named.error));
-    const plain = await client
+  const roster = await client.rpc('list_household_members', { p_workspace_id: workspaceId });
+  let rows = (Array.isArray(roster.data) ? roster.data : []) as MemberRow[];
+  if (roster.error || rows.length === 0) {
+    const named = await client
       .from('workspace_members')
-      .select('user_id, role, device_name, joined_at')
+      .select('user_id, role, device_name, display_name, joined_at')
       .eq('workspace_id', workspaceId)
       .order('joined_at', { ascending: true });
-    if (plain.error) throw new Error(failureMessage(plain.error));
-    rows = (plain.data ?? []) as MemberRow[];
+    rows = (named.data ?? []) as MemberRow[];
+    if (named.error) {
+      if (!/display_name/i.test(failureMessage(named.error))) throw new Error(failureMessage(named.error));
+      const plain = await client
+        .from('workspace_members')
+        .select('user_id, role, device_name, joined_at')
+        .eq('workspace_id', workspaceId)
+        .order('joined_at', { ascending: true });
+      if (plain.error) throw new Error(failureMessage(plain.error));
+      rows = (plain.data ?? []) as MemberRow[];
+    }
   }
+
+  const { data: sessionData } = await client.auth.getSession();
+  const sessionUser = sessionData.session?.user;
 
   return {
     workspaceId,
     name: String(workspace.data?.name ?? 'Household'),
     maxLinked: Number(workspace.data?.max_seats ?? 1),
+    planType: String(workspace.data?.type ?? 'residential'),
+    planTier: String(workspace.data?.plan_tier ?? 'solo'),
     members: rows.map((row) => ({
       userId: String(row.user_id),
       role: String(row.role),
       deviceName: String(row.device_name ?? ''),
       displayName: String(row.display_name ?? ''),
+      email: String(row.email ?? (row.user_id === sessionUser?.id ? sessionUser.email ?? '' : '')),
     })),
   };
+}
+
+/**
+ * Removes this account from a household it joined. The owner cannot leave this way. The phone then syncs
+ * whichever workspace the account still belongs to.
+ */
+export async function leaveHousehold(
+  db: SQLiteDatabase,
+  user: { id: string; email?: string; name?: string },
+  workspaceId: string,
+): Promise<void> {
+  const client = requireClient();
+  const household = await loadHousehold(workspaceId);
+  const me = household.members.find((member) => member.userId === user.id);
+  if (!me) throw new Error('This account is not in that household.');
+  if (me.role === 'owner') throw new Error('The owner stays with the household.');
+
+  const removed = await client
+    .from('workspace_members')
+    .delete()
+    .eq('workspace_id', workspaceId)
+    .eq('user_id', user.id)
+    .select('user_id');
+  if (removed.error) throw new Error(failureMessage(removed.error));
+  if (!removed.data?.length) throw new Error('This account could not leave the household.');
+
+  await forgetWorkspace(db, user.id);
+  await runSync(db, user);
 }
 
 /**

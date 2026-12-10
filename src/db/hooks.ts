@@ -27,6 +27,8 @@ import {
 import { getLibraryCounts } from './repositories/stats';
 import { getActiveSubscription } from './repositories/subscriptions';
 import { ledgerForTier, type AccountType } from '@/features/account/accountType';
+import { entitlementForAccount } from '@/features/subscription/householdEntitlement';
+import { useHouseholdTier } from '@/features/subscription/householdEntitlementStore';
 import { getPublishedPlan, subscribePublishedPlan } from '@/features/subscription/planRefresh';
 import { useLiveQuery } from './useLiveQuery';
 
@@ -166,10 +168,22 @@ export function useActiveSubscription() {
   return live;
 }
 
+/**
+ * The tier that unlocks the ledger and removes the free-item limit. A partner or technician inherits the
+ * owner's paid household plan. Undefined while that lookup is still in flight.
+ */
+export function useEffectiveTierId() {
+  const { data, isLoading } = useActiveSubscription();
+  const householdTierId = useHouseholdTier();
+  return entitlementForAccount({
+    localTierId: isLoading ? undefined : (data?.tierId ?? null),
+    householdTierId,
+  });
+}
+
 /** The ledger the active plan allows. No plan, and every Residential plan, is the household list. */
 export function useLedger(): AccountType {
-  const { data } = useActiveSubscription();
-  return ledgerForTier(data?.tierId);
+  return ledgerForTier(useEffectiveTierId() ?? undefined);
 }
 
 /** The dossier this device issued under `id`, or null when there is none. */

@@ -155,19 +155,40 @@ export async function adoptWorkspace(db: SQLiteDatabase, userId: string, workspa
 }
 
 /**
- * The workspace to sync for this signed-in account, switched on and ready. Order: the one remembered on this
- * phone, then one the account already belongs to on the server (a second phone, or a reinstall), then a new one.
+ * Which workspace this phone should use. A partner or technician follows the household they joined, even when
+ * this phone also created a personal workspace and remembers that one. An owner with no linked seat keeps the
+ * workspace they already use, or the one they own on a new phone.
+ */
+export function preferredWorkspaceId(
+  remembered: string | null,
+  memberships: readonly { workspaceId: string; role: string }[],
+): string | null {
+  const guests = memberships.filter((member) => member.role === 'partner' || member.role === 'technician');
+  if (guests.length > 0) {
+    if (remembered && guests.some((member) => member.workspaceId === remembered)) return remembered;
+    return guests[guests.length - 1].workspaceId;
+  }
+  if (remembered) return remembered;
+  return (memberships.find((member) => member.role === 'owner') ?? memberships[0])?.workspaceId ?? null;
+}
+
+/**
+ * The workspace to sync for this signed-in account, switched on and ready. A linked partner or technician is
+ * put on that household. Otherwise: the one remembered on this phone, then one the account already owns, then a new one.
  */
 export async function ensureWorkspace(
   db: SQLiteDatabase,
   remote: WorkspaceRemote,
   user: { id: string; email?: string; name?: string }
 ): Promise<string> {
-  let workspaceId = await getMeta(db, accountKey(user.id));
-  if (!workspaceId) {
-    const memberships = await remote.memberships(user.id);
-    workspaceId = (memberships.find((m) => m.role === 'owner') ?? memberships[0])?.workspaceId ?? null;
+  const remembered = await getMeta(db, accountKey(user.id));
+  let memberships: { workspaceId: string; role: string }[] = [];
+  try {
+    memberships = await remote.memberships(user.id);
+  } catch (error) {
+    if (!remembered) throw error;
   }
+  let workspaceId = preferredWorkspaceId(remembered, memberships);
   if (!workspaceId) {
     const plan = await currentPlan(db, user.id);
     const who = user.name?.trim() || user.email?.split('@')[0] || 'My';

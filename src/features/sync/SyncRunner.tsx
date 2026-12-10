@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 
 import { useAutoSync } from '@/db/hooks';
 import { useAuth } from '@/features/auth/AuthContext';
+import { clearHouseholdEntitlement, refreshHouseholdEntitlement } from '@/features/subscription/householdEntitlementStore';
 import { SYNCED_TABLES } from '@/services/syncChanges';
 import { consecutiveSyncFailures, isSyncRunning, lastSyncFinishedAt, runSync } from '@/services/syncService';
 import {
@@ -36,6 +37,15 @@ export function SyncRunner() {
   const userId = user?.id ?? null;
   const email = user?.email;
   const name = user?.name;
+
+  useEffect(() => {
+    if (status === 'loading') return;
+    if (status !== 'signedIn' || !userId) {
+      clearHouseholdEntitlement();
+      return;
+    }
+    void refreshHouseholdEntitlement(userId);
+  }, [status, userId]);
 
   useEffect(() => {
     if (status === 'loading') return;

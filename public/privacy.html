@@ -46,7 +46,6 @@
     a { color: var(--text); }
     ul { padding-left: 1.1em; }
     li { margin: 6px 0; }
-    code { color: var(--text); font-size: 0.92em; }
     footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--faint); font-size: 13px; }
   </style>
 </head>
@@ -58,30 +57,35 @@
     <p class="lede">Your gear, on record. The record lives on your phone.</p>
 
     <h2>Offline first</h2>
-    <p>Regista is an offline-first application. Your assets, the prices you enter, maintenance logs and the files you keep are stored on the device. The database is a local SQLite file named <code>gear-os.db</code>. Photos, receipts and other documents are copied into the app’s local document directory. The app does not need an account, and it does not wait on a network, to record an item.</p>
+    <p>Regista is an offline-first app. Your items, the prices you enter, service logs and the files you keep are stored on your phone, in a local database and in the app’s own document folder. You do not need an account, and the app does not wait on a network, to record an item.</p>
 
-    <h2>What stays on the device</h2>
-    <ul>
-      <li>Item photos. They are not included in a cloud backup.</li>
-      <li>The collection itself: names, prices, serials, warranty dates and service logs, in <code>gear-os.db</code>.</li>
-      <li>Receipts, warranty cards and insurance documents, until you choose to back those document types up.</li>
-    </ul>
-    <p>Regista does not sell personal data. It does not run advertising, and it does not send your photos or your collection to a data broker.</p>
+    <h2>What stays on your phone</h2>
+    <p>Your collection, and your photos, receipts, warranty cards, insurance papers and manuals, are kept on the phone. None of what is listed in the next section happens unless you use that feature.</p>
 
-    <h2>What can leave the device</h2>
-    <p>Nothing below happens unless you use that feature.</p>
+    <h2>What can leave your phone</h2>
     <ul>
-      <li><strong>An account.</strong> If you create one or sign in, your email and sign-in are handled by Supabase. Sign in with Apple or Google sends you to that provider.</li>
-      <li><strong>Backup.</strong> If you are signed in and you back up, receipts, warranty cards and insurance documents, plus the records needed to restore them, are stored in your private Supabase folder. Item photos and manuals are left on the phone.</li>
-      <li><strong>Product search.</strong> A search or a barcode is sent to Wikipedia and to a product-barcode service so the app can suggest a name and a photo. That request is the search text, not your collection.</li>
-      <li><strong>A subscription.</strong> A purchase is billed by Apple or Google. RevenueCat records which plan the store says you hold. Regista does not receive your card number.</li>
-      <li><strong>Exchange rates.</strong> When you are online the app requests a public table of currency rates. That request does not include your items.</li>
+      <li>Your account. If you create one or sign in, your email and name are handled by Supabase. Signing in with Apple or Google takes you to that provider.</li>
+      <li>A household or crew. If you link to one, your items, service logs, photos, receipts and documents are copied to that shared space, and every account linked to it can see them.</li>
+      <li>Backup. If you are signed in and back up, a copy of your records and compressed receipts, warranty cards and insurance papers is stored in a private cloud folder that only your account can reach. Item photos and manuals are not part of the backup.</li>
+      <li>Support messages. If you write to support, we store your message, the email you gave to reply to, your app version, platform, OS version and account ID. Resend delivers that message to our inbox. We keep it so we can reply.</li>
+      <li>Product search. A search or a barcode is sent to Wikipedia and to product databases (Open Food Facts, UPCitemdb and Icecat) so the app can suggest a name and a photo. That request is the search text, not your collection.</li>
+      <li>Recall watch. The app downloads public product-safety recall lists from government agencies and compares them with your items on the phone. Your items are not sent.</li>
+      <li>Subscriptions. A purchase is billed by Apple or Google. RevenueCat records which plan the store says you hold. Regista never receives your card number.</li>
+      <li>Exchange rates. When you are online the app asks a public service for currency rates. That request does not include your items.</li>
+      <li>Viewing a PDF. The viewer loads a standard PDF library from a public content network. Your file stays on the phone.</li>
+      <li>Things you start. A records pack, a spreadsheet or a listing goes only where you send it, through the share sheet or the marketplace you open. A resale search opens a marketplace in your browser with the item’s name.</li>
     </ul>
+
+    <h2>What we do not do</h2>
+    <p>Regista does not sell personal data, does not show advertising, and has no analytics or tracking tools. Your photos and your collection are not sent to a data broker.</p>
 
     <h2>Deleting your data</h2>
-    <p>You can remove items on the phone, delete an account and its backup, or uninstall the app. The steps are on the <a href="delete-account.html">account and data deletion</a> page.</p>
+    <p>Delete an item from its own screen and it goes to the Bin; Delete forever there removes it, with its receipts and service logs, from the phone. In Settings, Delete my account removes your account, your cloud backup and, if you own a household or crew, the shared records that belong to it. A household you only joined keeps the items other people added. What is still on this phone is kept. A support message already sent is kept so we can reply, without your account attached. Uninstalling Regista removes everything stored on the phone. The steps are also on the <a href="delete-account.html">account and data deletion</a> page.</p>
 
-    <footer>Regista · Last updated 1 December 2026 · Package on this build: com.regista.vault</footer>
+    <h2>Questions</h2>
+    <p>For anything about your privacy, use Contact support in Settings.</p>
+
+    <footer>Regista · Last updated 10 December 2026</footer>
   </main>
 </body>
 </html>

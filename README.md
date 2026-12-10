@@ -42,4 +42,4 @@ More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Data and privacy
 
-Nothing leaves the device. Collections can be exported to CSV from Settings and imported back. The database is already shaped for a later sync (every table has `updated_at`, deletions leave tombstones); no cloud service is connected.
+The collection lives on the phone, and it works with no account. Signing in can sync a household or crew and store a backup, through Supabase. A support message is stored and delivered by Resend. The privacy policy, which is the same text as in the app, is published at <https://o1oblivian.github.io/regista-vault/public/privacy.html>.

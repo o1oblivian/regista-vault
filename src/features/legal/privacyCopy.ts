@@ -1,0 +1,47 @@
+import type { LegalSection } from './LegalDocument';
+
+/** When the policy last changed. Update it with the sentences, here and on the public page. */
+export const PRIVACY_UPDATED = '10 December 2026';
+
+export const PRIVACY_LEDE = 'Your gear, on record. The record lives on your phone.';
+
+export const PRIVACY_FOOTER = `Regista · Last updated ${PRIVACY_UPDATED}`;
+
+/** The privacy policy shown in the app. `public/privacy.html` carries the same sentences for the store listings. */
+export const PRIVACY_SECTIONS: readonly LegalSection[] = [
+  {
+    title: 'Offline first',
+    body: 'Regista is an offline-first app. Your items, the prices you enter, service logs and the files you keep are stored on your phone, in a local database and in the app’s own document folder. You do not need an account, and the app does not wait on a network, to record an item.',
+  },
+  {
+    title: 'What stays on your phone',
+    body: 'Your collection, and your photos, receipts, warranty cards, insurance papers and manuals, are kept on the phone. None of what is listed in the next section happens unless you use that feature.',
+  },
+  {
+    title: 'What can leave your phone',
+    points: [
+      'Your account. If you create one or sign in, your email and name are handled by Supabase. Signing in with Apple or Google takes you to that provider.',
+      'A household or crew. If you link to one, your items, service logs, photos, receipts and documents are copied to that shared space, and every account linked to it can see them.',
+      'Backup. If you are signed in and back up, a copy of your records and compressed receipts, warranty cards and insurance papers is stored in a private cloud folder that only your account can reach. Item photos and manuals are not part of the backup.',
+      'Support messages. If you write to support, we store your message, the email you gave to reply to, your app version, platform, OS version and account ID. Resend delivers that message to our inbox. We keep it so we can reply.',
+      'Product search. A search or a barcode is sent to Wikipedia and to product databases (Open Food Facts, UPCitemdb and Icecat) so the app can suggest a name and a photo. That request is the search text, not your collection.',
+      'Recall watch. The app downloads public product-safety recall lists from government agencies and compares them with your items on the phone. Your items are not sent.',
+      'Subscriptions. A purchase is billed by Apple or Google. RevenueCat records which plan the store says you hold. Regista never receives your card number.',
+      'Exchange rates. When you are online the app asks a public service for currency rates. That request does not include your items.',
+      'Viewing a PDF. The viewer loads a standard PDF library from a public content network. Your file stays on the phone.',
+      'Things you start. A records pack, a spreadsheet or a listing goes only where you send it, through the share sheet or the marketplace you open. A resale search opens a marketplace in your browser with the item’s name.',
+    ],
+  },
+  {
+    title: 'What we do not do',
+    body: 'Regista does not sell personal data, does not show advertising, and has no analytics or tracking tools. Your photos and your collection are not sent to a data broker.',
+  },
+  {
+    title: 'Deleting your data',
+    body: 'Delete an item from its own screen and it goes to the Bin; Delete forever there removes it, with its receipts and service logs, from the phone. In Settings, Delete my account removes your account, your cloud backup and, if you own a household or crew, the shared records that belong to it. A household you only joined keeps the items other people added. What is still on this phone is kept. A support message already sent is kept so we can reply, without your account attached. Uninstalling Regista removes everything stored on the phone.',
+  },
+  {
+    title: 'Questions',
+    body: 'For anything about your privacy, use Contact support in Settings.',
+  },
+];

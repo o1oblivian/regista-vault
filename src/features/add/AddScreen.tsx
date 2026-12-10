@@ -66,7 +66,7 @@ export function AddScreen() {
   const search = useProductSearch(query);
   const needle = query.trim();
 
-  const lookUp = (scanned: string, label?: string) => {
+  const lookUp = (scanned: string, label?: string, labelProblem?: string) => {
     const text = scanned.trim();
     // An empty frame is not a result. Leave the camera up until a real code, or a readable label, arrives.
     if (text === '' && !label?.trim()) return;
@@ -74,7 +74,7 @@ export function AddScreen() {
     scanGeneration.current = generation;
     setNotice(null);
     setIsScanning(false);
-    routeScannedCode(text, ownedItems, () => scanGeneration.current === generation, label);
+    routeScannedCode(text, ownedItems, () => scanGeneration.current === generation, label, labelProblem);
   };
 
   const closeScanner = () => {

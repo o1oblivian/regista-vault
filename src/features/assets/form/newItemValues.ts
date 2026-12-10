@@ -1,0 +1,46 @@
+import { applyDraft, categoryFromDraft, type AddDraft } from '@/features/add/draft';
+import { applyRegistryType } from '@/features/registry/applyType';
+import { findType } from '@/features/registry/registry';
+
+import { emptyFormValues, type AssetFormValues } from './formValues';
+
+/** Everything `/asset/new` can be opened with. Route params are strings, or lists of them. */
+export type NewAssetParams = AddDraft & {
+  serialNumber?: string;
+  receiptUri?: string;
+  warrantyCardUri?: string;
+  /** Registry type id, when a type of item was chosen on the Add screen. */
+  type?: string;
+  /** The raw barcode, QR or label text. The form looks it up after opening. */
+  scanSource?: string | string[];
+  /** Text read from the product's printed label in the same scan. Looked up together with `scanSource`. */
+  labelText?: string | string[];
+  /** Why the label gave nothing usable, when it did not. Shown on the first step so a blank name is explained. */
+  labelProblem?: string | string[];
+};
+
+/** Starts the form blank, from a registry type, or from a product chosen on the Add screen or a scan. */
+export function buildInitialValues({
+  serialNumber,
+  receiptUri,
+  warrantyCardUri,
+  type,
+  scanSource: _scanSource,
+  labelText: _labelText,
+  labelProblem: _labelProblem,
+  ...draft
+}: NewAssetParams): AssetFormValues {
+  const base = emptyFormValues();
+  const registered = findType(type);
+  const start = applyDraft(registered ? applyRegistryType(base, registered) : base, draft);
+  // A scan or a chosen type can name the category. Otherwise it stays unselected, rather than Tech.
+  const pinned = Boolean(registered || categoryFromDraft(draft.category));
+  return {
+    ...start,
+    category: pinned ? start.category : '',
+    location: pinned ? start.location : '',
+    serialNumber: serialNumber ?? start.serialNumber,
+    receiptUri: receiptUri ?? start.receiptUri,
+    warrantyCardUri: warrantyCardUri ?? start.warrantyCardUri,
+  };
+}

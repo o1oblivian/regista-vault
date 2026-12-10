@@ -67,6 +67,8 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
   const [isSaving, setIsSaving] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
   const [isFetching, setIsFetching] = useState(false);
+  /** Why the last scan's label gave nothing usable, so a field the scan did not fill is explained. */
+  const [scanProblem, setScanProblem] = useState<string | null>(null);
   const fetchGeneration = useRef(0);
   const keptCategory = categoryAllowed(account, initialValues.category, '') ? initialValues.category : '';
   const hasErrors = Object.values(errors).some(Boolean);
@@ -167,6 +169,7 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
           {hadSerial ? null : (
             <>
               <PrimaryButton label="Scan barcode or QR" variant="secondary" onPress={() => setIsScanning(true)} />
+              {scanProblem ? <Text style={[styles.hint, { color: colors.tones.danger.foreground }]}>{scanProblem}</Text> : null}
               <ReadLabelButton onPhoto={extraction.readLabel} />
             </>
           )}
@@ -351,11 +354,12 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
           setIsScanning(false);
         }}
         readLabel
-        onScan={(raw, label) => {
+        onScan={(raw, label, problem) => {
           const text = raw.trim();
           if (text === '' && !label?.trim()) return;
           const generation = fetchGeneration.current + 1;
           fetchGeneration.current = generation;
+          setScanProblem(problem ?? null);
           setIsFetching(true);
           void resolveScan(text, scanDeps(db), label)
             .then((resolved) => withStoredScanPhoto(resolved))

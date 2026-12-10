@@ -12,7 +12,13 @@ import { labelHasIdentity, parseLabelText, trimLabelText } from '@/features/cata
 import { deviceRecognizer } from '@/features/capture/extract/extractFromImage';
 import { deviceLabeler, labelImage } from '@/features/capture/vision/labelImage';
 import { suggestItemName } from '@/features/capture/vision/suggestCategory';
-import { LABEL_READ_MS, readLabelText } from '@/features/intake/readLabel';
+import {
+  describeLabelRead,
+  LABEL_UNAVAILABLE_NOTE,
+  labelScanProblem,
+  OCR_LIMIT_MS,
+  readLabelText,
+} from '@/features/intake/readLabel';
 import { nextZoomStep, STALL_MS, stallHint, ZOOM_STEPS } from '@/features/intake/scannerHelp';
 import { withTimeout } from '@/lib/with-timeout';
 
@@ -35,8 +41,10 @@ interface SerialScannerProps {
   /**
    * Called once. `code` is the trimmed barcode or QR text, or empty when only the printed label could be read.
    * `label` is the text read from the label in the same scan, when `withLabel` is set and the device can read text.
+   * `labelProblem` is a plain sentence for the person when `withLabel` is set and the label gave nothing usable:
+   * why, and what to try. It is absent when the label was read.
    */
-  onScan: (code: string, label?: string) => void;
+  onScan: (code: string, label?: string, labelProblem?: string) => void;
   /** Opens the item form so the details can be typed. A name already read from the camera is passed through. */
   onManual: (suggestedName?: string) => void;
   /** Closes the scanner. Drawn over the camera so it stays readable on a bright feed. */
@@ -95,11 +103,11 @@ export function SerialScanner({ onScan, onManual, onCancel, busy = false, withLa
   const help = stallHint(readsLabel);
 
   /** Closes out the scan exactly once: stops the camera callback and tells the caller. */
-  const finish = useCallback((code: string, label: string) => {
+  const finish = useCallback((code: string, label: string, labelProblem?: string) => {
     if (hasScanned.current) return;
     hasScanned.current = true;
     setLocked(true);
-    onScanRef.current(code, label === '' ? undefined : label);
+    onScanRef.current(code, label === '' ? undefined : label, labelProblem);
   }, []);
 
   // A person who has held a code in view for a while without a read is told how to hold it. Changing the zoom
@@ -126,9 +134,12 @@ export function SerialScanner({ onScan, onManual, onCancel, busy = false, withLa
         if (stopped || !shot?.uri || hasScanned.current) return;
         const uri = shot.uri;
         if (recognize) {
-          const text = await withTimeout(() => recognize(uri), 'scan.stall.ocr', LABEL_READ_MS)
+          const text = await withTimeout(() => recognize(uri), 'scan.stall.ocr', OCR_LIMIT_MS)
             .then(trimLabelText)
-            .catch(() => '');
+            .catch((error: unknown) => {
+              console.log('[scan] label stall read failed', error instanceof Error ? error.message : String(error));
+              return '';
+            });
           if (stopped || hasScanned.current) return;
           if (text !== '' && labelHasIdentity(parseLabelText(text))) {
             finish('', text);
@@ -157,8 +168,14 @@ export function SerialScanner({ onScan, onManual, onCancel, busy = false, withLa
     // The camera repeats the same code across frames. The ref stops the second call
     // before React re-renders; clearing the callback then stops the camera itself.
     if (hasScanned.current || code === '') return;
-    if (!recognize || !withLabel) {
+    if (!withLabel) {
       finish(code, '');
+      return;
+    }
+    if (!recognize) {
+      // No text reader in this build (Expo Go). Say so, so a blank name is not a mystery.
+      console.log('[scan] label skipped: no on-device text reader in this build');
+      finish(code, '', LABEL_UNAVAILABLE_NOTE);
       return;
     }
     // The code is read. The frame in front of the camera is the label it belongs to, so read that too before
@@ -166,10 +183,11 @@ export function SerialScanner({ onScan, onManual, onCancel, busy = false, withLa
     hasScanned.current = true;
     setLocked(true);
     setReading(true);
-    void readLabelText(() => cameraRef.current?.takePictureAsync(LABEL_STILL) ?? Promise.resolve(null), recognize).then((label) => {
+    void readLabelText(() => cameraRef.current?.takePictureAsync(LABEL_STILL) ?? Promise.resolve(null), recognize).then((read) => {
+      console.log(describeLabelRead(read));
       if (!open.current) return;
       setReading(false);
-      onScanRef.current(code, label === '' ? undefined : label);
+      onScanRef.current(code, read.text === '' ? undefined : read.text, labelScanProblem(read));
     });
   };
 
@@ -190,7 +208,10 @@ export function SerialScanner({ onScan, onManual, onCancel, busy = false, withLa
           enableTorch={torch}
           zoom={ZOOM_STEPS[zoomStep].value}
           barcodeScannerSettings={{ barcodeTypes: withLabel ? [...LINEAR_TYPES, ...QR_TYPES, ...PLATE_TYPES] : [...LINEAR_TYPES, ...QR_TYPES] }}
-          onBarcodeScanned={locked ? undefined : handleScan}
+          // Dropping this callback turns barcode scanning off, and on Android that rebuilds the whole camera session.
+          // A photo of the label taken at that moment is cancelled with it, so while a label is being read the
+          // callback stays. `handleScan` ignores every code after the first.
+          onBarcodeScanned={locked && !readsLabel ? undefined : handleScan}
         />
       ) : (
         <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000000' }]} />

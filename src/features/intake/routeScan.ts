@@ -11,13 +11,15 @@ import type { Asset } from '@/types/asset';
  *
  * `label` is the text read from the product's printed label in the same scan. It travels to Add item with the
  * code, so a code the catalogs do not know still fills the brand, model and serial the label printed. A scan
- * with only a label (no code could be read) opens Add item the same way.
+ * with only a label (no code could be read) opens Add item the same way. `labelProblem` is why the label gave
+ * nothing usable, when it did not; Add item shows it so a blank field is explained.
  */
 export function routeScannedCode(
   code: string,
   assets: readonly Asset[],
   stillCurrent: () => boolean = () => true,
-  label?: string
+  label?: string,
+  labelProblem?: string
 ): void {
   const text = code.trim();
   const printed = label?.trim() ?? '';
@@ -32,6 +34,8 @@ export function routeScannedCode(
   void resolveScan(text, LOCAL_SCAN_DEPS, printed).then((resolved) => {
     if (!stillCurrent()) return;
     haptics.success();
-    router.push({ pathname: '/asset/new', params: paramsForNewItem(resolved, text, printed) });
+    const params = paramsForNewItem(resolved, text, printed);
+    if (labelProblem) params.labelProblem = labelProblem;
+    router.push({ pathname: '/asset/new', params });
   });
 }

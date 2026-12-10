@@ -47,6 +47,8 @@ interface AssetWizardProps {
   scanSource?: string;
   /** Text read from the product's printed label in the same scan. Looked up together with `scanSource`. */
   labelText?: string;
+  /** Why the scanned label gave nothing usable, when it did not. Shown so a blank field is explained. */
+  labelProblem?: string;
   submitLabel: string;
   onSubmit: (input: NewAssetInput) => Promise<void>;
 }
@@ -55,7 +57,7 @@ interface AssetWizardProps {
  * Add-item flow, one step at a time. Scan values stay in the form while the owner moves
  * back and forward. Save runs only on the last step.
  */
-export function AssetWizard({ initialValues, scanSource, labelText, submitLabel, onSubmit }: AssetWizardProps) {
+export function AssetWizard({ initialValues, scanSource, labelText, labelProblem, submitLabel, onSubmit }: AssetWizardProps) {
   const colors = useTheme();
   const db = useSQLiteContext();
   const account = useLedger();
@@ -74,6 +76,8 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
   const [isScanning, setIsScanning] = useState(false);
   const [isFetching, setIsFetching] = useState(false);
   const [resolvedScan, setResolvedScan] = useState<string | null>(null);
+  /** Why the last scan's label gave nothing usable. Replaced by each later scan, and gone once a label reads. */
+  const [scanProblem, setScanProblem] = useState<string | null>(labelProblem?.trim() || null);
   const printedLabel = labelText?.trim() ?? '';
   const scanKey = `${scanSource?.trim() ?? ''}\n${printedLabel}`.trim();
   const isResolving = scanKey !== '' && resolvedScan !== scanKey;
@@ -102,6 +106,9 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
       cancelled = true;
     };
   }, [scanSource, scanKey, printedLabel, db, account, keptCategory]);
+  // What the scan has put in the form. Brand, model and serial live on a later step, so without this the first
+  // step shows only a name and looks as if the rest was lost.
+  const fromScan = scanKey === '' ? '' : [values.brand, values.modelNumber, values.serialNumber].map((part) => part.trim()).filter(Boolean).join(' · ');
   const proof = computeFormProof(values);
   const last = step === WIZARD_STEP_COUNT - 1;
   const warrantyMonths = WARRANTY_OPTIONS.find(
@@ -202,6 +209,12 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
               error={errors.name}
             />
             {assist.nameNote ? <Text style={[styles.hint, { color: colors.textSecondary }]}>{assist.nameNote}</Text> : null}
+            {scanProblem ? <Text style={[styles.hint, { color: colors.tones.danger.foreground }]}>{scanProblem}</Text> : null}
+            {fromScan ? (
+              <Text style={[styles.hint, { color: colors.textSecondary }]}>
+                Brand, model & serial so far: {fromScan}. Review them under Brand, model & source.
+              </Text>
+            ) : null}
           </View>
         ) : null}
         {step === 1 ? (
@@ -280,6 +293,7 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
               autoCorrect={false}
             />
             <PrimaryButton label="Scan barcode or QR" variant="secondary" onPress={() => setIsScanning(true)} />
+            {scanProblem ? <Text style={[styles.hint, { color: colors.tones.danger.foreground }]}>{scanProblem}</Text> : null}
             <ReadLabelButton onPhoto={extraction.readLabel} />
             <FormExtractionNotice extraction={extraction} kind="label" />
             <Text style={[styles.hint, { color: colors.textSecondary }]}>
@@ -399,11 +413,12 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
           setIsScanning(false);
         }}
         readLabel
-        onScan={(raw, label) => {
+        onScan={(raw, label, problem) => {
           const text = raw.trim();
           if (text === '' && !label?.trim()) return;
           const generation = fetchGeneration.current + 1;
           fetchGeneration.current = generation;
+          setScanProblem(problem ?? null);
           setIsFetching(true);
           void resolveScan(text, scanDeps(db), label)
             .then((resolved) => withStoredScanPhoto(resolved))

@@ -6,9 +6,10 @@ interface SerialScanModalProps {
   visible: boolean;
   /**
    * A code was read. With `readLabel`, `label` is the text read from the printed label in the same scan, when
-   * the device can read text. A caller that ignores `label` gets the same code it always did.
+   * the device can read text, and `labelProblem` says in plain words why a label gave nothing usable. A caller
+   * that ignores both gets the same code it always did.
    */
-  onScan: (code: string, label?: string) => void;
+  onScan: (code: string, label?: string, labelProblem?: string) => void;
   /** Dismisses the camera and stays on the current screen. */
   onClose: () => void;
   /** Types the item instead of scanning. Defaults to closing the camera. */

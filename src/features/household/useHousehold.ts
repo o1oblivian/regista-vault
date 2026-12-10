@@ -4,7 +4,9 @@ import { useCallback, useState } from 'react';
 
 import { useAuth } from '@/features/auth/AuthContext';
 import { coveringPlanRow, hasHouseholdMembership, sharedHouseholdId } from '@/features/subscription/householdEntitlement';
-import { publishHouseholdMemberships } from '@/features/subscription/householdEntitlementStore';
+import { publishHouseholdMemberships, useHouseholdTier } from '@/features/subscription/householdEntitlementStore';
+import { inheritedPlanLabel, readInheritedTier } from '@/features/subscription/inheritedPlan';
+import { cacheHousehold, readCachedHousehold } from '@/services/householdCache';
 import { loadHousehold, loadMemberPlans, type HouseholdSnapshot, type MemberPlan } from '@/services/householdInviteService';
 import { syncWorkspace } from '@/services/syncEngine';
 import { activeWorkspaceId, adoptWorkspace } from '@/services/workspaceService';
@@ -15,6 +17,7 @@ export function useHousehold() {
   const { status, user } = useAuth();
   const [household, setHousehold] = useState<HouseholdSnapshot | null>(null);
   const [coveringPlan, setCoveringPlan] = useState<{ title: string; subtitle: string } | null>(null);
+  const inheritedTier = useHouseholdTier();
   const [hasMembership, setHasMembership] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -33,6 +36,11 @@ export function useHousehold() {
       let active = true;
       setLoading(true);
       const userId = user.id;
+      void readInheritedTier(db, userId).then((tierId) => {
+        if (!active) return;
+        const label = inheritedPlanLabel(tierId);
+        if (label) setCoveringPlan(label);
+      });
       void Promise.all([
         activeWorkspaceId(db),
         loadMemberPlans(userId).then(
@@ -56,7 +64,24 @@ export function useHousehold() {
             });
           }
           if (!active) return;
-          setHousehold(workspaceId ? await loadHousehold(workspaceId) : null);
+          if (!workspaceId) {
+            setHousehold(null);
+            setProblem(membership.error);
+            return;
+          }
+          try {
+            const snapshot = await loadHousehold(workspaceId);
+            if (!active) return;
+            setHousehold(snapshot);
+            void cacheHousehold(db, snapshot).catch((error: unknown) => {
+              console.warn('Could not store the household roster', error);
+            });
+          } catch (error) {
+            if (!active) return;
+            setHousehold(await readCachedHousehold(db, workspaceId));
+            setProblem(membership.error ?? (error instanceof Error ? error.message : String(error)));
+            return;
+          }
           setProblem(membership.error);
         })
         .catch((error: unknown) => {
@@ -73,5 +98,6 @@ export function useHousehold() {
     }, [db, status, user, tick])
   );
 
-  return { household, coveringPlan, hasMembership, problem, setProblem, loading, reload };
+  const sharedPlan = coveringPlan ?? inheritedPlanLabel(inheritedTier ?? null);
+  return { household, coveringPlan: sharedPlan, hasMembership, problem, setProblem, loading, reload };
 }

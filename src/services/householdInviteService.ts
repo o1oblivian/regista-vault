@@ -1,9 +1,12 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { redemptionIsInactive, type InviteRole } from '@/features/household/inviteMessage';
+import { inviteRpcArgs } from '@/services/inviteTarget';
+import { coveringTierId } from '@/features/subscription/householdEntitlement';
+import { syncInheritedSubscription } from '@/features/subscription/inheritedPlan';
+import { cacheHousehold } from '@/services/householdCache';
 import { getSupabase } from '@/services/supabase/client';
 import { syncWorkspace } from '@/services/syncEngine';
-import { runSync } from '@/services/syncService';
 import { adoptWorkspace, forgetWorkspace } from '@/services/workspaceService';
 
 export type { InviteRole };
@@ -28,6 +31,8 @@ export interface HouseholdMember {
   displayName: string;
   /** Account email, used when this member has no display name. Empty when the server did not return one. */
   email: string;
+  /** When this member joined, as returned by the server. */
+  joinedAt?: string;
 }
 
 export interface HouseholdSnapshot {
@@ -91,16 +96,25 @@ function asInvite(row: InviteRpcRow | undefined): StoredInvite {
   };
 }
 
+export { inviteRpcArgs } from '@/services/inviteTarget';
+
 /**
- * Saves `code` against the owner's household. An open code for the same role is reused, so sharing again does
- * not discard a code someone already has. Tries a fresh code when the first one collides.
+ * Saves `code` against the owner's active household. An open code for the same role on that household is reused,
+ * so sharing again does not discard a code someone already has. Tries a fresh code when the first one collides.
  */
-export async function publishInvite(role: InviteRole, nextCode: () => string): Promise<StoredInvite> {
+export async function publishInvite(
+  role: InviteRole,
+  nextCode: () => string,
+  workspaceId: string,
+): Promise<StoredInvite> {
+  if (!workspaceId) {
+    throw new Error('Open Regista while signed in once so your household exists, then share the code.');
+  }
   const client = requireClient();
   let last: unknown;
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const code = nextCode();
-    const { data, error } = await client.rpc('create_household_invite', { p_code: code, p_role: role });
+    const { data, error } = await client.rpc('create_household_invite', inviteRpcArgs(code, role, workspaceId));
     if (!error) return asInvite((Array.isArray(data) ? data[0] : data) as InviteRpcRow | undefined);
     last = error;
     if (!/already in use/i.test(failureMessage(error))) throw new Error(failureMessage(error));
@@ -132,6 +146,7 @@ interface MemberRow {
   device_name: string | null;
   display_name?: string | null;
   email?: string | null;
+  joined_at?: string | null;
 }
 
 export interface MemberPlan {
@@ -205,6 +220,7 @@ export async function loadHousehold(workspaceId: string): Promise<HouseholdSnaps
       deviceName: String(row.device_name ?? ''),
       displayName: String(row.display_name ?? ''),
       email: String(row.email ?? (row.user_id === sessionUser?.id ? sessionUser.email ?? '' : '')),
+      joinedAt: row.joined_at ? String(row.joined_at) : undefined,
     })),
   };
 }
@@ -234,14 +250,23 @@ export async function leaveHousehold(
   if (!removed.data?.length) throw new Error('This account could not leave the household.');
 
   await forgetWorkspace(db, user.id);
+  const { runSync } = await import('@/services/syncService');
   await runSync(db, user);
 }
 
 /**
- * Makes this phone sync the household the account just joined. Membership is already stored; a sync failure
- * here does not undo the link.
+ * Makes this phone sync the household the invite was issued for. Redeeming already stored the membership on
+ * that workspace; a sync failure here does not undo the link. The owner's plan is stored locally so Settings
+ * shows it before the next full sync.
  */
 export async function linkJoinedHousehold(db: SQLiteDatabase, userId: string, workspaceId: string): Promise<void> {
   await adoptWorkspace(db, userId, workspaceId);
   await syncWorkspace(db, workspaceId);
+  try {
+    const seats = await loadMemberPlans(userId);
+    await syncInheritedSubscription(db, userId, coveringTierId(seats));
+    await cacheHousehold(db, await loadHousehold(workspaceId));
+  } catch (error) {
+    console.warn('Could not store the linked household', error);
+  }
 }

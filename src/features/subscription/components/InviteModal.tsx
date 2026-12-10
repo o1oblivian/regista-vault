@@ -13,6 +13,7 @@ import { useAuth } from '@/features/auth/AuthContext';
 import { inviteShareMessage, redemptionIsInactive, seatsOpen, type InviteRole } from '@/features/household/inviteMessage';
 import { publishInvite, type StoredInvite } from '@/services/householdInviteService';
 import { runSync } from '@/services/syncService';
+import { activeWorkspaceId } from '@/services/workspaceService';
 
 export type InviteKind = InviteRole;
 
@@ -76,7 +77,13 @@ export function InviteModal({ kind, onClose }: { kind: InviteKind | null; onClos
     let active = true;
     void runSync(db, user)
       .catch(() => undefined)
-      .then(() => publishInvite(kind, newInviteCode))
+      .then(async () => {
+        const workspaceId = await activeWorkspaceId(db);
+        if (!workspaceId) {
+          throw new Error('Open Regista while signed in once so your household exists, then share the code.');
+        }
+        return publishInvite(kind, newInviteCode, workspaceId);
+      })
       .then((invite) => {
         if (!active) return;
         setStored(invite);

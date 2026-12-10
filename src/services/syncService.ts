@@ -1,14 +1,22 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { getActiveSubscription } from '@/db/repositories/subscriptions';
+import { coveringTierId } from '@/features/subscription/householdEntitlement';
+import { publishHouseholdMemberships } from '@/features/subscription/householdEntitlementStore';
+import { readInheritedTier, syncInheritedSubscription } from '@/features/subscription/inheritedPlan';
+import { cacheHousehold } from '@/services/householdCache';
+import { loadHousehold } from '@/services/householdInviteService';
 import { purchasesAvailable } from '@/services/purchases/purchasesService';
 import { getSupabase } from '@/services/supabase/client';
 import { isOfflineError, syncWorkspace, type SyncResult } from '@/services/syncEngine';
 import { setSyncState } from '@/services/syncStatus';
 import {
-  ensureWorkspace,
   forgetWorkspace,
+  membershipPlansKnown,
+  resolveWorkspace,
+  seatsFromMemberships,
   shouldPublishPlan,
+  shouldSyncWorkspacePlan,
   supabaseWorkspaceRemote,
   syncWorkspacePlan,
 } from '@/services/workspaceService';
@@ -37,6 +45,15 @@ export const lastSyncFinishedAt = (): number => finishedAt;
 
 const warn = (error: unknown) => console.warn('Could not update the workspace plan', error);
 
+/** Pulls the household roster into the local database. A failure here does not fail the item sync. */
+async function rememberRoster(db: SQLiteDatabase, workspaceId: string): Promise<void> {
+  try {
+    await cacheHousehold(db, await loadHousehold(workspaceId));
+  } catch (error) {
+    console.warn('Could not store the household roster', error);
+  }
+}
+
 async function run(db: SQLiteDatabase, user: SyncUser): Promise<SyncResult> {
   const client = getSupabase();
   if (!client) {
@@ -46,13 +63,25 @@ async function run(db: SQLiteDatabase, user: SyncUser): Promise<SyncResult> {
   setSyncState({ phase: 'syncing', message: null });
   try {
     const remote = supabaseWorkspaceRemote(client);
-    const workspaceId = await ensureWorkspace(db, remote, user);
-    if (shouldPublishPlan((await getActiveSubscription(db, user.id)) !== null, purchasesAvailable())) {
-      await syncWorkspacePlan(db, remote, workspaceId, user.id).catch(warn);
+    const { workspaceId, memberships, membershipsKnown } = await resolveWorkspace(db, remote, user);
+    if (membershipsKnown && membershipPlansKnown(memberships)) {
+      const seats = seatsFromMemberships(memberships);
+      publishHouseholdMemberships(user.id, seats);
+      await syncInheritedSubscription(db, user.id, coveringTierId(seats));
     }
+    const inherited = (await readInheritedTier(db, user.id)) !== null;
+    const listed = memberships.find((member) => member.workspaceId === workspaceId);
+    const role = listed?.role ?? (membershipsKnown ? 'owner' : undefined);
+    const hasLocalSubscription = (await getActiveSubscription(db, user.id)) !== null;
+    const storeAvailable = purchasesAvailable();
+    const publish = membershipsKnown
+      ? shouldSyncWorkspacePlan({ role, inherited, hasLocalSubscription, storeAvailable })
+      : !inherited && shouldPublishPlan(hasLocalSubscription, storeAvailable);
+    if (publish) await syncWorkspacePlan(db, remote, workspaceId, user.id).catch(warn);
     const result = await syncWorkspace(db, workspaceId);
     // The account was removed from that workspace: forget it so the next run looks it up again.
     if (result.status === 'error' && /not a member/i.test(result.message)) await forgetWorkspace(db, user.id);
+    else if (result.status === 'synced') await rememberRoster(db, workspaceId);
     return result;
   } catch (error) {
     if (isOfflineError(error)) return { status: 'offline' };

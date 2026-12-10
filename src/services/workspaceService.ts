@@ -3,6 +3,8 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { getActiveSubscription } from '@/db/repositories/subscriptions';
 import { dbFirst, dbRun, dbTransaction } from '@/db/query';
+import { sharedHouseholdId, type LinkedSeat } from '@/features/subscription/householdEntitlement';
+import { readInheritedTier } from '@/features/subscription/inheritedPlan';
 import { findTier } from '@/services/subscriptionService';
 import { UNLIMITED_SCREENS, type PlanGroup, type SubscriptionTierId } from '@/types/subscription';
 
@@ -26,12 +28,28 @@ export interface WorkspacePlan {
   maxSeats: number;
 }
 
+/** One workspace this account belongs to. Plan fields come from that workspace when the server returned them. */
+export interface WorkspaceMembership {
+  workspaceId: string;
+  role: string;
+  planType?: string;
+  planTier?: string;
+  maxLinked?: number;
+}
+
 /** The server side of workspace lookup, kept narrow so it can be replaced in tests. */
 export interface WorkspaceRemote {
   /** Workspaces this user belongs to, oldest first. */
-  memberships(userId: string): Promise<{ workspaceId: string; role: string }[]>;
+  memberships(userId: string): Promise<WorkspaceMembership[]>;
   createWorkspace(input: { name: string; ownerId: string } & WorkspacePlan): Promise<string>;
   updatePlan(workspaceId: string, plan: WorkspacePlan): Promise<void>;
+}
+
+export interface ResolvedWorkspace {
+  workspaceId: string;
+  memberships: WorkspaceMembership[];
+  /** False when the membership query failed and the workspace already on this phone was kept. */
+  membershipsKnown: boolean;
 }
 
 export function supabaseWorkspaceRemote(client: SupabaseClient): WorkspaceRemote {
@@ -39,11 +57,21 @@ export function supabaseWorkspaceRemote(client: SupabaseClient): WorkspaceRemote
     async memberships(userId) {
       const { data, error } = await client
         .from('workspace_members')
-        .select('workspace_id, role')
+        .select('workspace_id, role, workspaces(type, plan_tier, max_seats)')
         .eq('user_id', userId)
         .order('joined_at', { ascending: true });
       if (error) throw error;
-      return (data ?? []).map((row) => ({ workspaceId: String(row.workspace_id), role: String(row.role) }));
+      return (data ?? []).flatMap((row) => {
+        if (!row.workspace_id) return [];
+        const workspace = Array.isArray(row.workspaces) ? row.workspaces[0] : row.workspaces;
+        return [{
+          workspaceId: String(row.workspace_id),
+          role: String(row.role),
+          planType: workspace ? String(workspace.type ?? '') : undefined,
+          planTier: workspace ? String(workspace.plan_tier ?? '') : undefined,
+          maxLinked: workspace && workspace.max_seats != null ? Number(workspace.max_seats) : undefined,
+        }];
+      });
     },
     async createWorkspace({ name, ownerId, type, planTier, maxSeats }) {
       const { data, error } = await client
@@ -156,13 +184,28 @@ export async function adoptWorkspace(db: SQLiteDatabase, userId: string, workspa
 
 /**
  * Which workspace this phone should use. A partner or technician follows the household they joined, even when
- * this phone also created a personal workspace and remembers that one. An owner with no linked seat keeps the
- * workspace they already use, or the one they own on a new phone.
+ * this phone also created a personal workspace and remembers that one. When the server sent each workspace's
+ * plan, the highest linked plan wins (Fleet over Duo). An owner with no linked seat keeps the workspace they
+ * already use, or the one they own on a new phone.
  */
 export function preferredWorkspaceId(
   remembered: string | null,
-  memberships: readonly { workspaceId: string; role: string }[],
+  memberships: readonly WorkspaceMembership[],
 ): string | null {
+  const ranked = sharedHouseholdId(
+    memberships.flatMap((member) =>
+      member.planType && member.planTier && member.maxLinked != null
+        ? [{
+            workspaceId: member.workspaceId,
+            role: member.role,
+            planType: member.planType,
+            planTier: member.planTier,
+            maxLinked: member.maxLinked,
+          }]
+        : [],
+    ),
+  );
+  if (ranked) return ranked;
   const guests = memberships.filter((member) => member.role === 'partner' || member.role === 'technician');
   if (guests.length > 0) {
     if (remembered && guests.some((member) => member.workspaceId === remembered)) return remembered;
@@ -172,20 +215,46 @@ export function preferredWorkspaceId(
   return (memberships.find((member) => member.role === 'owner') ?? memberships[0])?.workspaceId ?? null;
 }
 
+/** Memberships that included a workspace plan, in the shape the household entitlement uses. */
+export function seatsFromMemberships(memberships: readonly WorkspaceMembership[]): LinkedSeat[] {
+  return memberships.flatMap((member) =>
+    member.planType && member.planTier && member.maxLinked != null
+      ? [{
+          workspaceId: member.workspaceId,
+          role: member.role,
+          planType: member.planType,
+          planTier: member.planTier,
+          maxLinked: member.maxLinked,
+        }]
+      : [],
+  );
+}
+
 /**
- * The workspace to sync for this signed-in account, switched on and ready. A linked partner or technician is
- * put on that household. Otherwise: the one remembered on this phone, then one the account already owns, then a new one.
+ * True when this list can decide an inherited plan. An empty list means the account is in no household.
+ * A list whose plans were not returned is not enough, and must not clear a plan already stored on this phone.
  */
-export async function ensureWorkspace(
+export function membershipPlansKnown(memberships: readonly WorkspaceMembership[]): boolean {
+  return memberships.length === 0 || seatsFromMemberships(memberships).length > 0;
+}
+
+/**
+ * The workspace to sync for this signed-in account, switched on and ready. Memberships are read on every call,
+ * including when this phone already remembers a workspace, so a linked partner or technician leaves an empty
+ * personal ledger. Otherwise: the one remembered on this phone, then one the account already owns, then a new one.
+ */
+export async function resolveWorkspace(
   db: SQLiteDatabase,
   remote: WorkspaceRemote,
-  user: { id: string; email?: string; name?: string }
-): Promise<string> {
+  user: { id: string; email?: string; name?: string },
+): Promise<ResolvedWorkspace> {
   const remembered = await getMeta(db, accountKey(user.id));
-  let memberships: { workspaceId: string; role: string }[] = [];
+  let memberships: WorkspaceMembership[] = [];
+  let membershipsKnown = true;
   try {
     memberships = await remote.memberships(user.id);
   } catch (error) {
+    membershipsKnown = false;
     if (!remembered) throw error;
   }
   let workspaceId = preferredWorkspaceId(remembered, memberships);
@@ -197,7 +266,16 @@ export async function ensureWorkspace(
   }
   await setMeta(db, accountKey(user.id), workspaceId);
   await assignWorkspace(db, workspaceId, user.id);
-  return workspaceId;
+  return { workspaceId, memberships, membershipsKnown };
+}
+
+/** The workspace id from `resolveWorkspace`, for callers that only need where to sync. */
+export async function ensureWorkspace(
+  db: SQLiteDatabase,
+  remote: WorkspaceRemote,
+  user: { id: string; email?: string; name?: string },
+): Promise<string> {
+  return (await resolveWorkspace(db, remote, user)).workspaceId;
 }
 
 const planSignature = (plan: WorkspacePlan) => `${plan.type}:${plan.planTier}:${plan.maxSeats}`;
@@ -213,6 +291,21 @@ export function shouldPublishPlan(hasLocalSubscription: boolean, storeAvailable:
 }
 
 /**
+ * A linked partner or technician must not publish the plan they inherited. That would rewrite the owner's
+ * ledger, or turn their empty personal ledger into a paid one. Only the owner of the workspace being synced,
+ * with a plan this phone actually holds, may update it.
+ */
+export function shouldSyncWorkspacePlan(input: {
+  role: string | undefined;
+  inherited: boolean;
+  hasLocalSubscription: boolean;
+  storeAvailable: boolean;
+}): boolean {
+  if (input.role !== 'owner' || input.inherited) return false;
+  return shouldPublishPlan(input.hasLocalSubscription, input.storeAvailable);
+}
+
+/**
  * Tells the server about a plan change (for example Solo to Duo, which opens a second seat). Does nothing when
  * the plan is the one already sent. Failures are returned, not thrown: a stale seat count must not stop syncing.
  */
@@ -222,6 +315,9 @@ export async function syncWorkspacePlan(
   workspaceId: string,
   ownerId: string
 ): Promise<void> {
+  // An inherited plan belongs to the household owner. Publishing it from this phone would raise an empty
+  // personal ledger to that paid tier.
+  if (await readInheritedTier(db, ownerId)) return;
   const plan = await currentPlan(db, ownerId);
   const signature = planSignature(plan);
   if ((await getMeta(db, planKey(workspaceId))) === signature) return;

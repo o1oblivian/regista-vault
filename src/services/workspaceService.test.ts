@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 
 import { runMigrations } from '@/db/connection';
 import { MIGRATIONS } from '@/db/migrations';
+import { dbRun } from '@/db/query';
 import { setAccountType } from '@/db/repositories/preferences';
 import { activateSubscription, claimUnownedPlan, getActiveSubscription } from '@/db/repositories/subscriptions';
 import { createTestDb } from '@/test/sqliteTestDb';
@@ -17,7 +18,9 @@ import {
   preferredWorkspaceId,
   planFromSubscription,
   shouldPublishPlan,
+  shouldSyncWorkspacePlan,
   syncWorkspacePlan,
+  type WorkspaceMembership,
   type WorkspacePlan,
   type WorkspaceRemote,
 } from './workspaceService';
@@ -51,7 +54,7 @@ interface FakeRemote extends WorkspaceRemote {
   created: unknown[];
 }
 
-function fakeRemote(existing: { workspaceId: string; role: string }[] = []): FakeRemote {
+function fakeRemote(existing: WorkspaceMembership[] = []): FakeRemote {
   const remote: FakeRemote = {
     calls: [],
     created: [],
@@ -207,6 +210,33 @@ describe('finding or creating the workspace', () => {
     );
   });
 
+  it('leaves a remembered personal workspace when memberships include a linked Duo', async () => {
+    const t = await setup();
+    const remote = fakeRemote([
+      { workspaceId: 'personal', role: 'owner', planType: 'residential', planTier: 'solo', maxLinked: 1 },
+    ]);
+    assert.equal(await ensureWorkspace(t.db, remote, user), 'personal');
+
+    const linked = fakeRemote([
+      { workspaceId: 'personal', role: 'owner', planType: 'residential', planTier: 'solo', maxLinked: 1 },
+      { workspaceId: 'duo-ws', role: 'partner', planType: 'residential', planTier: 'duo', maxLinked: 2 },
+    ]);
+    assert.equal(await ensureWorkspace(t.db, linked, user), 'duo-ws');
+    assert.deepEqual(linked.calls, ['memberships']);
+    assert.equal(await activeWorkspaceId(t.db), 'duo-ws');
+  });
+
+  it('prefers a Commercial Fleet seat over a later Residential Duo seat', () => {
+    assert.equal(
+      preferredWorkspaceId('personal', [
+        { workspaceId: 'personal', role: 'owner', planType: 'residential', planTier: 'solo', maxLinked: 1 },
+        { workspaceId: 'fleet-ws', role: 'technician', planType: 'industrial', planTier: 'fleet', maxLinked: 999 },
+        { workspaceId: 'duo-ws', role: 'partner', planType: 'residential', planTier: 'duo', maxLinked: 2 },
+      ]),
+      'fleet-ws',
+    );
+  });
+
   it('creates a residential workspace unless the plan is commercial', async () => {
     const business = await setup();
     await setAccountType(business.db, 'business');
@@ -250,6 +280,13 @@ describe('finding or creating the workspace', () => {
     assert.equal(shouldPublishPlan(false, false), false);
     assert.equal(shouldPublishPlan(true, false), true);
     assert.equal(shouldPublishPlan(false, true), true);
+  });
+
+  it('does not publish an inherited plan, or any plan from a linked seat', () => {
+    assert.equal(shouldSyncWorkspacePlan({ role: 'partner', inherited: true, hasLocalSubscription: true, storeAvailable: true }), false);
+    assert.equal(shouldSyncWorkspacePlan({ role: 'technician', inherited: true, hasLocalSubscription: true, storeAvailable: true }), false);
+    assert.equal(shouldSyncWorkspacePlan({ role: 'owner', inherited: false, hasLocalSubscription: true, storeAvailable: false }), true);
+    assert.equal(shouldSyncWorkspacePlan({ role: 'owner', inherited: true, hasLocalSubscription: true, storeAvailable: true }), false);
   });
 
   it('maps every plan to a tier and seat count', () => {
@@ -302,5 +339,22 @@ describe('finding or creating the workspace', () => {
     assert.equal((later.created[0] as WorkspacePlan).maxSeats, 1);
     assert.equal((await getActiveSubscription(t.db, 'later'))?.tierId, undefined);
     assert.equal((await getActiveSubscription(t.db, 'original'))?.tierId, 'RESIDENTIAL_DUO');
+  });
+
+  it('does not publish a plan this phone inherited onto its workspace', async () => {
+    const t = await setup();
+    await activateSubscription(t.db, {
+      ownerId: 'u1',
+      tierId: 'RESIDENTIAL_DUO',
+      name: 'Residential Duo',
+      priceAud: 6.99,
+      maxScreens: 2,
+      startedAt: '2026-11-02',
+      renewsAt: '2026-12-02',
+    });
+    await dbRun(t.db, 'INSERT INTO app_meta (key, value) VALUES (?, ?)', ['sync.inherited_plan.u1', 'RESIDENTIAL_DUO']);
+    const remote = fakeRemote();
+    await syncWorkspacePlan(t.db, remote, 'personal', 'u1');
+    assert.deepEqual(remote.calls, []);
   });
 });

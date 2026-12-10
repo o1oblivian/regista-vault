@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ThemedView } from '@/components/themed-view';
@@ -9,8 +9,8 @@ import { useAssets, useLedger } from '@/db/hooks';
 import { categoryAllowed } from '@/features/account/accountType';
 import { modelDisplayName } from '@/data/modelCatalog';
 import { AssetSearchBar } from '@/features/assets/components/AssetSearchBar';
-import { searchCatalog } from '@/features/catalog/logic/fuzzySearch';
 import { findKnownWarranty } from '@/features/catalog/online/knownWarranties';
+import { standInPhoto } from '@/features/catalog/online/onlineProductToSpec';
 import { routeScannedCode } from '@/features/intake/routeScan';
 import { describeOnlineFailure, type OnlineProduct } from '@/features/catalog/online/upcItemDb';
 import { SerialScanModal } from '@/features/intake/components/SerialScanModal';
@@ -20,9 +20,9 @@ import { haptics } from '@/lib/haptics';
 import { ActionRow } from './components/ActionRow';
 import { ResultRow } from './components/ResultRow';
 import { draftFromProduct, draftFromSpec, draftFromTypedName } from './draft';
+import { productMatches } from './productMatches';
 import { MIN_SEARCH_LENGTH, useProductSearch } from './useProductSearch';
 
-const MAX_FALLBACK_MODELS = 6;
 const MAX_TYPES = 4;
 const SCAN_SIZE = 48;
 
@@ -45,7 +45,8 @@ function openGuided(product: OnlineProduct, serialNumber?: string) {
   });
 }
 
-type Row = { id: string; title: string; subtitle?: string; imageUrl?: string; open: () => void };
+type Row = { id: string; title: string; subtitle?: string; imageUrl?: string; standInUrl?: string; open: () => void };
+const NO_PRODUCTS: OnlineProduct[] = [];
 
 /**
  * The one place everything is added from. Type a name or model and real products appear as you type; scan
@@ -65,15 +66,15 @@ export function AddScreen() {
   const search = useProductSearch(query);
   const needle = query.trim();
 
-  const lookUp = (scanned: string) => {
+  const lookUp = (scanned: string, label?: string) => {
     const text = scanned.trim();
-    // An empty frame is not a result. Leave the camera up until a real code arrives.
-    if (text === '') return;
+    // An empty frame is not a result. Leave the camera up until a real code, or a readable label, arrives.
+    if (text === '' && !label?.trim()) return;
     const generation = scanGeneration.current + 1;
     scanGeneration.current = generation;
     setNotice(null);
     setIsScanning(false);
-    routeScannedCode(text, ownedItems, () => scanGeneration.current === generation);
+    routeScannedCode(text, ownedItems, () => scanGeneration.current === generation, label);
   };
 
   const closeScanner = () => {
@@ -98,44 +99,39 @@ export function AddScreen() {
     subtitle: 'Not listed? Regista works out the category and warranty, then asks for the receipt',
     open: () => openGuidedByName(needle),
   };
-  let rows: Row[] = [];
-  let status: string | null = null;
-  if (search.status === 'done') {
-    rows = search.products.map((product) => ({
+  const found = search.status === 'done' ? search.products : NO_PRODUCTS;
+  // Worked out once per answer, not per keystroke: a result with no photo of its own shows its kind of product.
+  const standIns = useMemo(() => new Map(found.map((product) => [product.id, standInPhoto(product)])), [found]);
+  const rows: Row[] = productMatches(needle, found).map((match) => {
+    if ('local' in match) {
+      const model = match.local;
+      return {
+        id: model.id, title: modelDisplayName(model), subtitle: 'Built-in suggestion', imageUrl: model.imageUrl,
+        open: () => router.push({ pathname: '/add-product', params: { ...draftFromSpec(model) } }),
+      };
+    }
+    const product = match.live;
+    return {
       id: product.id,
       title: product.title,
       subtitle: [product.brand, product.model].filter(Boolean).join(' · '),
       imageUrl: product.imageUrl,
+      standInUrl: standIns.get(product.id),
       open: () => openGuided(product),
-    }));
-    if (rows.length === 0) {
-      status = `No product matched “${needle}”. Add it by name and Regista will work out the category and warranty.`;
-      rows = [byName, ...typeRows];
-    } else {
-      rows = [...rows, byName];
-    }
-  } else if (search.status === 'failed') {
-    // The live lookup is unavailable, so offer the built-in list rather than an empty screen.
-    status = describeOnlineFailure(search.reason);
-    const models: Row[] = searchCatalog(needle, 'all')
-      .slice(0, MAX_FALLBACK_MODELS)
-      .map((model) => ({
-        id: model.id,
-        title: modelDisplayName(model),
-        subtitle: 'Built-in suggestion',
-        imageUrl: model.imageUrl,
-        open: () =>
-          router.push({
-            pathname: '/add-product',
-            params: { ...draftFromSpec(model) },
-          }),
-      }));
-    rows = [byName, ...models, ...typeRows];
+    };
+  });
+  let status: string | null = null;
+  if (search.status === 'done' || search.status === 'failed') {
+    if (!rows.length) {
+      status = search.status === 'failed' ? describeOnlineFailure(search.reason)
+        : `No product matched “${needle}”. Add it by name and Regista will work out the category and warranty.`;
+      rows.push(byName, ...typeRows);
+    } else rows.push(byName);
   }
 
-  const isBusy = search.status === 'loading';
+  const isBusy = search.status === 'loading' && !rows.length;
   const hint =
-    needle.length < MIN_SEARCH_LENGTH ? 'Type a product name or model, or scan a barcode or QR code.' : null;
+    !rows.length && needle.length < MIN_SEARCH_LENGTH ? 'Type a product name or model, or scan a barcode or QR code.' : null;
 
   return (
     <ThemedView style={styles.screen}>
@@ -170,7 +166,7 @@ export function AddScreen() {
         data={rows}
         keyExtractor={(row) => row.id}
         renderItem={({ item }) => (
-          <ResultRow title={item.title} subtitle={item.subtitle} imageUrl={item.imageUrl} onPress={item.open} />
+          <ResultRow title={item.title} subtitle={item.subtitle} imageUrl={item.imageUrl} standInUrl={item.standInUrl} onPress={item.open} />
         )}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
@@ -210,6 +206,7 @@ export function AddScreen() {
       <SerialScanModal
         visible={isScanning}
         onScan={lookUp}
+        readLabel
         onClose={closeScanner}
         onManual={(name) => {
           closeScanner();

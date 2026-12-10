@@ -117,6 +117,7 @@ export default function PlanStep() {
             isBusy={picker.busyTier === tier.id}
             isDisabled={busy && picker.busyTier !== tier.id}
             fits={fitTier === tier.id}
+            quiet={tier.id !== (fitTier ?? (commercial ? null : 'RESIDENTIAL_DUO'))}
             onChoose={(picked) => void choose(picked)}
             {...pricing.forTier(tier.id)}
           />

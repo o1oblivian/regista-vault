@@ -20,7 +20,7 @@ export function HouseholdSection({ source }: { source: ReturnType<typeof useHous
   const { status, user } = useAuth();
   const { household, hasMembership, problem, setProblem, loading, reload } = source;
   const [invite, setInvite] = useState<InviteKind | null>(null);
-  const [leaveOpen, setLeaveOpen] = useState(true);
+  const [leaveOpen, setLeaveOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
 
   if (status !== 'signedIn' || !user) {
@@ -40,8 +40,13 @@ export function HouseholdSection({ source }: { source: ReturnType<typeof useHous
   const me = household?.members.find((member) => member.userId === user.id);
   const isOwner = me?.role === 'owner';
   const linkedGuest = me != null && me.role !== 'owner';
+  const count = household
+    ? `${household.members.length} of ${household.maxLinked} ${household.maxLinked === 1 ? 'account' : 'accounts'} linked.`
+    : '';
   const footer = household
-    ? `${household.members.length} of ${household.maxLinked} ${household.maxLinked === 1 ? 'account' : 'accounts'} linked.${open > 0 ? ' Another signed-in account can enter the code until the plan is full.' : ''}`
+    ? isOwner && open > 0
+      ? `${count} Another signed-in account can enter the code until the plan is full.`
+      : count
     : 'Enter a code from the account that owns the household.';
 
   const leave = () => {
@@ -75,9 +80,9 @@ export function HouseholdSection({ source }: { source: ReturnType<typeof useHous
         })}
         {linkedGuest ? (
           <SettingRow
-            icon={{ ios: 'link', android: 'link' }}
-            title="Linked household"
-            subtitle="This account is on this shared ledger."
+            icon={{ ios: 'rectangle.portrait.and.arrow.right', android: 'logout' }}
+            title="Leave household"
+            subtitle="Shared items stay with the household. This account keeps its own sign-in."
             expanded={leaveOpen}
             onPress={() => setLeaveOpen((openRow) => !openRow)}
             loading={leaving && !leaveOpen}

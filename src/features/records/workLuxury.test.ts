@@ -40,6 +40,7 @@ describe('luxury & vault', () => {
     assert.ok(isLuxuryAsset({ category: 'tech', recordClass: 'collectible' }));
     assert.ok(isLuxuryAsset({ category: 'watches' }));
     assert.ok(isLuxuryAsset({ category: 'bags', recordClass: 'work' }));
+    assert.ok(isLuxuryAsset({ category: 'collectibles' }), 'Art & Collectibles belongs in the vault by category');
     assert.ok(!isLuxuryAsset({ category: 'tech', recordClass: 'work' }));
     assert.ok(!isLuxuryAsset({ category: 'appliances' }));
   });

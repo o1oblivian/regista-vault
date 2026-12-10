@@ -8,7 +8,7 @@ import { detectCategoryFromText } from './specHeuristics';
 describe('fragrance category', () => {
   it('is on the personal grid the wizard uses', () => {
     const chips = categoriesInDeck('personal').map((entry) => CATEGORY_SHORT_LABELS[entry.id]);
-    for (const label of ['Fragrance', 'Luxury apparel', 'Art & collectibles', 'Wine & spirits']) {
+    for (const label of ['Fragrance', 'Luxury Apparel', 'Art & Collectibles', 'Wine & Spirits']) {
       assert.ok(chips.includes(label), label);
     }
   });

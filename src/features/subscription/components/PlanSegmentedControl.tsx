@@ -7,7 +7,8 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { Radius, Spacing, useTheme } from '@/core/theme';
+import { Radius, Spacing, useTheme, useThemeScheme } from '@/core/theme';
+import { planTone } from '@/features/subscription/planAccents';
 import { haptics } from '@/lib/haptics';
 import type { PlanGroup } from '@/types/subscription';
 
@@ -27,6 +28,7 @@ interface PlanSegmentedControlProps {
 /** Residential | Commercial switch: a high-contrast pill that slides between the two labels. */
 export function PlanSegmentedControl({ selected, onSelect }: PlanSegmentedControlProps) {
   const colors = useTheme();
+  const tone = planTone(selected, useThemeScheme());
   const selectedIndex = OPTIONS.findIndex((option) => option.id === selected);
   const position = useSharedValue(selectedIndex);
   const trackWidth = useSharedValue(0);
@@ -46,7 +48,7 @@ export function PlanSegmentedControl({ selected, onSelect }: PlanSegmentedContro
     <View
       accessibilityRole="tablist"
       onLayout={(event) => trackWidth.set(event.nativeEvent.layout.width)}
-      style={[styles.track, { backgroundColor: colors.backgroundElement, borderColor: colors.border }]}>
+      style={[styles.track, { backgroundColor: colors.backgroundElement, borderColor: tone.edge }]}>
       <Animated.View
         pointerEvents="none"
         style={[styles.pill, { backgroundColor: colors.inverse }, pillStyle]}

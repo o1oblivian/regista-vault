@@ -13,6 +13,10 @@ export interface Product {
   imageUrl?: string;
   /** A short description from the catalog, when it sent one. */
   description?: string;
+  /** Regista category id, when the free catalogs could infer one. */
+  category?: string;
+  /** Usual warranty for that category, in months. */
+  warrantyMonths?: number;
 }
 
 export const MAX_PRODUCTS = 12;
@@ -106,6 +110,8 @@ export function parseUpcItems(body: unknown): Product[] {
 function fillInto(target: Product, extra: Product): Product {
   const imageUrl = bestHttpsImage([target.imageUrl, extra.imageUrl]);
   const description = target.description || extra.description;
+  const category = target.category || extra.category;
+  const warrantyMonths = target.warrantyMonths ?? extra.warrantyMonths;
   return {
     id: target.id || extra.id,
     title: target.title || extra.title,
@@ -114,6 +120,8 @@ function fillInto(target: Product, extra: Product): Product {
     categoryPath: target.categoryPath || extra.categoryPath,
     ...(imageUrl ? { imageUrl } : {}),
     ...(description ? { description } : {}),
+    ...(category ? { category } : {}),
+    ...(warrantyMonths != null ? { warrantyMonths } : {}),
   };
 }
 

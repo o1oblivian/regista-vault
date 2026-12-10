@@ -350,13 +350,14 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
           setIsFetching(false);
           setIsScanning(false);
         }}
-        onScan={(raw) => {
+        readLabel
+        onScan={(raw, label) => {
           const text = raw.trim();
-          if (text === '') return;
+          if (text === '' && !label?.trim()) return;
           const generation = fetchGeneration.current + 1;
           fetchGeneration.current = generation;
           setIsFetching(true);
-          void resolveScan(text, scanDeps(db))
+          void resolveScan(text, scanDeps(db), label)
             .then((resolved) => withStoredScanPhoto(resolved))
             .then((resolved) => {
               if (fetchGeneration.current !== generation) return;

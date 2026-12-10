@@ -1,20 +1,21 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 
 import { isSupabaseConfigured } from '@/config/env';
+import { CatalogSearchError, createClientCatalogSearch, createClientPhotoSearch } from '@/services/productCatalogSearch';
 import { getSupabase } from '@/services/supabase/client';
 
-import { createProductSource, type ProductRequest, type ServiceResult } from './productSource';
-import { createCombinedSearch } from './combinedSearch';
+import { createProductSource, parsePhotoReply, parseServiceProducts, type ProductRequest, type ServiceResult } from './productSource';
 import { lookupOpenFacts } from './openFacts';
-import { lookupBarcode, searchProductsOnline } from './upcItemDb';
-import { searchWikipedia } from './wikipediaSearch';
+import { lookupBarcode, OnlineSearchError, searchProductsOnline } from './upcItemDb';
 
-/** Calls the `product-lookup` Edge Function with the person's session (or the anon key when signed out). */
-async function callService(request: ProductRequest): Promise<ServiceResult> {
+/** Calls the lookup function with the person's session (or the anon key when signed out). */
+async function callService(request: ProductRequest, signal?: AbortSignal): Promise<ServiceResult> {
   const supabase = getSupabase();
   if (!supabase) return { ok: false, status: null };
 
-  const { data, error } = await supabase.functions.invoke('product-lookup', { body: request });
+  // A typed name uses the key-free catalogs. A barcode stays on the cached lookup, which already knows UPCitemdb.
+  const name = request.barcode ? 'product-lookup' : 'lookup-product';
+  const { data, error } = await supabase.functions.invoke(name, { body: request, signal });
   if (!error) return { ok: true, body: data };
   return { ok: false, status: error instanceof FunctionsHttpError ? error.context.status : null };
 }
@@ -25,7 +26,42 @@ const source = createProductSource({
   fillBarcode: (barcode) => lookupOpenFacts(barcode).catch(() => null),
 });
 
-/** Live product search for the Add screen. Rejects with an `OnlineSearchError` when nothing could answer. */
-export const searchProducts = createCombinedSearch({ barcodes: source.search, wikipedia: searchWikipedia });
+const searchCatalog = createClientCatalogSearch({
+  lookup: isSupabaseConfigured ? async (query, signal) => {
+    const result = await callService({ query }, signal);
+    return result.ok ? parseServiceProducts(result.body) : null;
+  } : undefined,
+});
+
+/**
+ * A photo of exactly one product, found and checked, or undefined. It asks the lookup function first and the public
+ * image sources directly when that has nothing; any failure is "no photo", never an error.
+ */
+export const findProductPhotoOnline = createClientPhotoSearch({
+  lookup: isSupabaseConfigured ? async (title, signal) => {
+    const result = await callService({ photoOf: title }, signal);
+    return result.ok ? parsePhotoReply(result.body) : null;
+  } : undefined,
+});
+
+/** Search UPC listings only as a last resort; a slow or rate-limited trial API cannot delay a catalog hit. */
+let retryUpcAfter = 0;
+export async function searchProducts(query: string) {
+  try {
+    const found = await searchCatalog(query);
+    if (found.length || Date.now() < retryUpcAfter) return found;
+    return await searchProductsOnline(query);
+  } catch (error) {
+    if (error instanceof CatalogSearchError && error.reason === 'offline') {
+      throw new OnlineSearchError('offline', error.message);
+    }
+    if (error instanceof OnlineSearchError) {
+      if (error.reason === 'offline') throw error;
+      if (error.reason === 'rate_limited') retryUpcAfter = Date.now() + 60_000;
+    }
+    return [];
+  }
+}
+
 /** Looks a scanned barcode up. Resolves to null when no provider knows it. */
 export const lookupProduct = source.lookup;

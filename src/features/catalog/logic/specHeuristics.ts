@@ -252,7 +252,7 @@ const CATEGORY_KEYWORDS: Readonly<Record<PersonalCategory, readonly string[]>> =
   footwear: ['sneaker', 'sneakers', 'shoe', 'shoes', 'boot', 'boots', 'loafer', 'loafers', 'trainer', 'trainers', 'sandal', 'sandals', 'heel', 'heels', 'jordan', 'jordans'],
   bags: ['bag', 'handbag', 'tote', 'purse', 'clutch', 'backpack', 'satchel', 'wallet', 'briefcase', 'luggage', 'suitcase'],
   watches: ['watch', 'chronograph', 'chronometer', 'timepiece', 'diver', 'gmt', 'wristwatch'],
-  jewellery: ['jewellery', 'jewelry', 'necklace', 'bracelet', 'earring', 'earrings', 'pendant', 'ring', 'diamond', 'painting', 'sculpture', 'artwork'],
+  jewellery: ['jewellery', 'jewelry', 'necklace', 'bracelet', 'earring', 'earrings', 'pendant', 'ring', 'diamond'],
   cameras: ['camera', 'mirrorless', 'dslr', 'lens', 'gopro', 'drone', 'binoculars', 'telescope', 'tripod'],
   gaming: ['console', 'playstation', 'xbox', 'nintendo', 'vr', 'oculus', 'quest', 'controller', 'gaming'],
   audio: ['headphones', 'earbuds', 'airpods', 'speaker', 'soundbar', 'amplifier', 'turntable', 'hifi', 'subwoofer', 'receiver', 'microphone'],
@@ -281,16 +281,17 @@ const CATEGORY_KEYWORDS: Readonly<Record<PersonalCategory, readonly string[]>> =
     'sofa', 'couch', 'lounge', 'armchair', 'recliner', 'ottoman', 'sectional', 'sideboard', 'bookshelf',
     'wardrobe', 'dresser', 'desk', 'table', 'chair', 'stool', 'bed', 'mattress', 'bedframe', 'cabinet',
   ],
-  apparel: [],
-  collectibles: [],
-  wine: [],
+  // Last, so "wine fridge" is an appliance, "dress shoes" are footwear and "dress watch" is a watch.
+  apparel: ['jacket', 'coat', 'overcoat', 'blazer', 'suit', 'dress', 'jumper', 'sweater', 'hoodie', 'jeans', 'trousers', 'knitwear', 'cashmere'],
+  collectibles: ['painting', 'sculpture', 'artwork', 'lithograph', 'figurine', 'memorabilia', 'collectible', 'collectable', 'trading card'],
+  wine: ['wine', 'champagne', 'prosecco', 'whisky', 'whiskey', 'bourbon', 'cognac', 'brandy', 'vodka', 'gin', 'rum', 'tequila', 'liqueur'],
 };
 
 const CATEGORY_NAMES: Readonly<Record<AssetCategory, string>> = {
   footwear: 'footwear',
   bags: 'bags and leather goods',
   watches: 'watches',
-  jewellery: 'jewelry and valuables',
+  jewellery: 'jewellery and valuables',
   tech: 'tech and computing',
   cameras: 'cameras and optics',
   audio: 'audio and hi-fi',
@@ -438,6 +439,8 @@ export function inferSpec(query: string, categoryOverride?: AssetCategory): Infe
       warrantyMonths,
       maintenanceSchedule,
       imageUrl: defaults.imageUrl,
+      // The category's picture, not this product's: callers that can find the real photo replace it.
+      ...(defaults.imageUrl ? { imageIsStandIn: true } : {}),
     },
     basis: `${reason}; ${brandNote}.`,
   };

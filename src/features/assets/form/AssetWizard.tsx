@@ -45,6 +45,8 @@ interface AssetWizardProps {
   initialValues: AssetFormValues;
   /** Raw scan text. Looked up once after the form opens, without blocking the steps. */
   scanSource?: string;
+  /** Text read from the product's printed label in the same scan. Looked up together with `scanSource`. */
+  labelText?: string;
   submitLabel: string;
   onSubmit: (input: NewAssetInput) => Promise<void>;
 }
@@ -53,7 +55,7 @@ interface AssetWizardProps {
  * Add-item flow, one step at a time. Scan values stay in the form while the owner moves
  * back and forward. Save runs only on the last step.
  */
-export function AssetWizard({ initialValues, scanSource, submitLabel, onSubmit }: AssetWizardProps) {
+export function AssetWizard({ initialValues, scanSource, labelText, submitLabel, onSubmit }: AssetWizardProps) {
   const colors = useTheme();
   const db = useSQLiteContext();
   const account = useLedger();
@@ -72,7 +74,8 @@ export function AssetWizard({ initialValues, scanSource, submitLabel, onSubmit }
   const [isScanning, setIsScanning] = useState(false);
   const [isFetching, setIsFetching] = useState(false);
   const [resolvedScan, setResolvedScan] = useState<string | null>(null);
-  const scanKey = scanSource?.trim() ?? '';
+  const printedLabel = labelText?.trim() ?? '';
+  const scanKey = `${scanSource?.trim() ?? ''}\n${printedLabel}`.trim();
   const isResolving = scanKey !== '' && resolvedScan !== scanKey;
   const fetchGeneration = useRef(0);
   const formRef = useRef(form);
@@ -84,21 +87,21 @@ export function AssetWizard({ initialValues, scanSource, submitLabel, onSubmit }
 
   useEffect(() => {
     const raw = scanSource?.trim() ?? '';
-    if (raw === '') return;
+    if (scanKey === '') return;
     let cancelled = false;
-    // The code's own fields are already in the form. This only fills what a lookup can add.
-    void resolveScan(raw, scanDeps(db))
+    // The code's own fields, and what the label printed, are already in the form. This only fills what a lookup can add.
+    void resolveScan(raw, scanDeps(db), printedLabel)
       .then((resolved) => withStoredScanPhoto(resolved))
       .then((resolved) => {
         if (!cancelled) applyScanToForm(formRef.current, resolved, account, keptCategory);
       })
       .finally(() => {
-        if (!cancelled) setResolvedScan(raw);
+        if (!cancelled) setResolvedScan(scanKey);
       });
     return () => {
       cancelled = true;
     };
-  }, [scanSource, db, account, keptCategory]);
+  }, [scanSource, scanKey, printedLabel, db, account, keptCategory]);
   const proof = computeFormProof(values);
   const last = step === WIZARD_STEP_COUNT - 1;
   const warrantyMonths = WARRANTY_OPTIONS.find(
@@ -395,13 +398,14 @@ export function AssetWizard({ initialValues, scanSource, submitLabel, onSubmit }
           setIsFetching(false);
           setIsScanning(false);
         }}
-        onScan={(raw) => {
+        readLabel
+        onScan={(raw, label) => {
           const text = raw.trim();
-          if (text === '') return;
+          if (text === '' && !label?.trim()) return;
           const generation = fetchGeneration.current + 1;
           fetchGeneration.current = generation;
           setIsFetching(true);
-          void resolveScan(text, scanDeps(db))
+          void resolveScan(text, scanDeps(db), label)
             .then((resolved) => withStoredScanPhoto(resolved))
             .then((resolved) => {
               if (fetchGeneration.current !== generation) return;

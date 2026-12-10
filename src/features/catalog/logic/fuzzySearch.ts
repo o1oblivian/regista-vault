@@ -40,7 +40,7 @@ interface IndexedModel {
 }
 
 const INDEX: readonly IndexedModel[] = MODEL_CATALOG.map((model, order) => {
-  const text = normalizeText(`${model.brand} ${model.modelName} ${model.defaultRefNumber}`);
+  const text = normalizeText(`${model.brand} ${model.modelName} ${model.defaultRefNumber} ${model.searchTerms ?? ''}`);
   const words = text.split(' ');
   return {
     model,

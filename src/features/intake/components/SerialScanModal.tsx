@@ -1,10 +1,14 @@
 import { Modal, StyleSheet, View } from 'react-native';
 
-import { SerialScanner, type ScanMode } from './SerialScanner';
+import { SerialScanner } from './SerialScanner';
 
 interface SerialScanModalProps {
   visible: boolean;
-  onScan: (serialNumber: string) => void;
+  /**
+   * A code was read. With `readLabel`, `label` is the text read from the printed label in the same scan, when
+   * the device can read text. A caller that ignores `label` gets the same code it always did.
+   */
+  onScan: (code: string, label?: string) => void;
   /** Dismisses the camera and stays on the current screen. */
   onClose: () => void;
   /** Types the item instead of scanning. Defaults to closing the camera. */
@@ -12,18 +16,28 @@ interface SerialScanModalProps {
   hint?: string;
   /** True while the lookup after a scan is still running. */
   busy?: boolean;
-  /** Which reader opens first. Omitted, it reads a serial label (barcodes and QR together). */
-  mode?: ScanMode;
+  /**
+   * Reads the printed label in the same scan as the code, for callers that fill an item from it. Where the
+   * device cannot read text, or nothing readable is on the label, the code alone is returned at once.
+   */
+  readLabel?: boolean;
 }
 
-/** Full-screen serial scanner that returns the code to the caller without leaving that screen. */
-export function SerialScanModal({ visible, onScan, onClose, onManual, hint, busy = false, mode }: SerialScanModalProps) {
+/** Full-screen scanner that returns the code, and optionally the label text, without leaving that screen. */
+export function SerialScanModal({ visible, onScan, onClose, onManual, hint, busy = false, readLabel = false }: SerialScanModalProps) {
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
       <View style={styles.fill}>
         {/* Mounted only while visible so the camera is released as soon as the modal closes. */}
         {visible ? (
-          <SerialScanner onScan={onScan} onManual={onManual ?? onClose} onCancel={onClose} hint={hint} busy={busy} mode={mode} />
+          <SerialScanner
+            onScan={onScan}
+            onManual={onManual ?? onClose}
+            onCancel={onClose}
+            hint={hint}
+            busy={busy}
+            withLabel={readLabel}
+          />
         ) : null}
       </View>
     </Modal>

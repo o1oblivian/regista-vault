@@ -1,6 +1,6 @@
 import { CameraView, useCameraPermissions, type BarcodeScanningResult, type BarcodeType } from 'expo-camera';
 import { SymbolView } from 'expo-symbols';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -8,41 +8,35 @@ import { PrimaryButton } from '@/components/primary-button';
 import { ScanSweep } from '@/components/ScanSweep';
 import { ViewfinderCorners } from '@/components/ViewfinderCorners';
 import { LABEL_FONT, Spacing } from '@/core/theme';
-import { ocrLabelIsUseful } from '@/features/catalog/online/qrPayload';
+import { labelHasIdentity, parseLabelText, trimLabelText } from '@/features/catalog/online/labelText';
 import { deviceRecognizer } from '@/features/capture/extract/extractFromImage';
-import { labelImage } from '@/features/capture/vision/labelImage';
+import { deviceLabeler, labelImage } from '@/features/capture/vision/labelImage';
 import { suggestItemName } from '@/features/capture/vision/suggestCategory';
+import { LABEL_READ_MS, readLabelText } from '@/features/intake/readLabel';
+import { nextZoomStep, STALL_MS, stallHint, ZOOM_STEPS } from '@/features/intake/scannerHelp';
+import { withTimeout } from '@/lib/with-timeout';
 
 const LINEAR_TYPES: BarcodeType[] = ['codabar', 'code128', 'code39', 'code93', 'ean13', 'ean8', 'itf14', 'upc_a', 'upc_e'];
 const QR_TYPES: BarcodeType[] = ['qr'];
+/** Dense 2D marks on serial plates and shipping labels. Read where the scan also reads the label. */
+const PLATE_TYPES: BarcodeType[] = ['aztec', 'datamatrix', 'pdf417'];
 const MASK = 'rgba(0,0,0,0.46)';
 const PILL = 'rgba(28,28,30,0.88)';
 const ON_CAMERA = '#FFFFFF';
 const RED = '#FF3B3F';
 /** A thin glowing line, as a share of the frame height. */
 const SCAN_BEAM = 0.07;
-
-export type ScanMode = 'barcode' | 'qr' | 'label';
-
-type Reader = 'barcode' | 'ocr';
-
-const READERS: readonly { id: Reader; label: string; ios: 'barcode' | 'text.viewfinder'; android: 'barcode' | 'text_fields' }[] = [
-  { id: 'barcode', label: 'Barcode', ios: 'barcode', android: 'barcode' },
-  { id: 'ocr', label: 'OCR', ios: 'text.viewfinder', android: 'text_fields' },
-];
-
-function readerFor(mode?: ScanMode): Reader {
-  return mode === 'label' ? 'ocr' : 'barcode';
-}
-
-function typesFor(reader: Reader): BarcodeType[] {
-  if (reader === 'ocr') return [...LINEAR_TYPES, ...QR_TYPES, 'aztec', 'datamatrix', 'pdf417'];
-  return [...LINEAR_TYPES, ...QR_TYPES];
-}
+/** Text on a label is small and fine. A heavily compressed still smears it, so this stays well above a thumbnail. */
+const LABEL_STILL = { quality: 0.7, shutterSound: false } as const;
+/** Gap between photo attempts while no code has been read. A photo interrupts the camera's focus, so it is rare. */
+const LOOK_EVERY_MS = 5000;
 
 interface SerialScannerProps {
-  /** Called once with the trimmed barcode text. */
-  onScan: (serialNumber: string) => void;
+  /**
+   * Called once. `code` is the trimmed barcode or QR text, or empty when only the printed label could be read.
+   * `label` is the text read from the label in the same scan, when `withLabel` is set and the device can read text.
+   */
+  onScan: (code: string, label?: string) => void;
   /** Opens the item form so the details can be typed. A name already read from the camera is passed through. */
   onManual: (suggestedName?: string) => void;
   /** Closes the scanner. Drawn over the camera so it stays readable on a bright feed. */
@@ -51,79 +45,138 @@ interface SerialScannerProps {
   hint?: string;
   /** True while product details are being fetched. The beam pauses; no status line is shown. */
   busy?: boolean;
-  /** Which reader opens first. `label` opens on OCR. Anything else opens on Barcode, which also reads QR. */
-  mode?: ScanMode;
+  /**
+   * Reads the printed label together with the code. The moment a code is read, the same frame is photographed
+   * and its text read, so one scan returns both. A phone that cannot read text, or a label with no readable text,
+   * returns the code alone with no delay worth noticing.
+   */
+  withLabel?: boolean;
 }
 
-/** Live camera with a thin viewfinder. A code is read in the background, and a recognised item is named under it. */
-export function SerialScanner({ onScan, onManual, onCancel, mode: initialMode = 'barcode', busy = false }: SerialScannerProps) {
+/**
+ * Live camera with a thin viewfinder, a zoom step for small codes and a plain hint if nothing is read for a
+ * while. With `withLabel`, a code read also reads the label around it, and a label that carries a model, serial
+ * or batch number is returned even when the code itself never reads.
+ */
+export function SerialScanner({ onScan, onManual, onCancel, busy = false, withLabel = false }: SerialScannerProps) {
   const insets = useSafeAreaInsets();
   const { width: screenWidth } = useWindowDimensions();
   const cameraRef = useRef<CameraView>(null);
-  const recognize = useRef(deviceRecognizer());
+  const [recognize] = useState(() => deviceRecognizer());
+  const [labeler] = useState(() => deviceLabeler());
   const onScanRef = useRef(onScan);
   useEffect(() => {
     onScanRef.current = onScan;
   }, [onScan]);
+  /** False once the scanner is closed or abandoned, so a label that finishes reading late changes nothing. */
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
   const [permission, requestPermission] = useCameraPermissions();
-  const [reader, setReader] = useState<Reader>(readerFor(initialMode));
   const [torch, setTorch] = useState(false);
+  const [zoomStep, setZoomStep] = useState(0);
   const [itemName, setItemName] = useState<string | null>(null);
+  /** True once nothing has been read for `STALL_MS`. */
+  const [stalled, setStalled] = useState(false);
   const hasScanned = useRef(false);
   const [locked, setLocked] = useState(false);
+  /** A code is in hand and its label is being read. */
+  const [reading, setReading] = useState(false);
   const torchAvailable = Platform.OS === 'ios' || Platform.OS === 'android';
   const frame = Math.round(Math.min(screenWidth * 0.72, 320));
+  const readsLabel = withLabel && recognize !== null;
+  /** Photos are only worth taking when something on this device can use them. */
+  const canLook = withLabel && (recognize !== null || labeler !== null);
+  const showHelp = stalled && !locked && !busy;
+  const help = stallHint(readsLabel);
 
+  /** Closes out the scan exactly once: stops the camera callback and tells the caller. */
+  const finish = useCallback((code: string, label: string) => {
+    if (hasScanned.current) return;
+    hasScanned.current = true;
+    setLocked(true);
+    onScanRef.current(code, label === '' ? undefined : label);
+  }, []);
+
+  // A person who has held a code in view for a while without a read is told how to hold it. Changing the zoom
+  // starts the wait again.
   useEffect(() => {
     if (!permission?.granted || locked || busy) return;
+    const timer = setTimeout(() => setStalled(true), STALL_MS);
+    return () => clearTimeout(timer);
+  }, [permission?.granted, locked, busy, zoomStep]);
+
+  // The camera gets the frames to itself until it has gone quiet: a full-size photo every few seconds interrupts
+  // focus and takes time from the frames that carry the code. Once it has, a photo can still find the answer. A
+  // label that states a model, serial or batch number is a result on its own, so a code that will not read does
+  // not cost the item its details. A photo with no such number only names the item for Enter manually.
+  useEffect(() => {
+    if (!stalled || !canLook || !permission?.granted || locked || busy) return;
     let stopped = false;
     let running = false;
     const look = async () => {
-      if (stopped || running) return;
+      if (stopped || running || hasScanned.current) return;
       running = true;
       try {
-        // A quiet, small frame. Failure here must leave the barcode reader running.
-        const shot = await cameraRef.current?.takePictureAsync({ quality: 0.2, shutterSound: false, skipProcessing: true });
+        const shot = await cameraRef.current?.takePictureAsync(LABEL_STILL);
         if (stopped || !shot?.uri || hasScanned.current) return;
-        if (reader === 'ocr' && recognize.current) {
-          try {
-            const text = (await recognize.current(shot.uri)).trim();
-            if (!stopped && !hasScanned.current && ocrLabelIsUseful(text)) {
-              hasScanned.current = true;
-              setLocked(true);
-              onScanRef.current(text);
-              return;
-            }
-          } catch {
-            // A frame the reader cannot parse still leaves the barcode path running.
+        const uri = shot.uri;
+        if (recognize) {
+          const text = await withTimeout(() => recognize(uri), 'scan.stall.ocr', LABEL_READ_MS)
+            .then(trimLabelText)
+            .catch(() => '');
+          if (stopped || hasScanned.current) return;
+          if (text !== '' && labelHasIdentity(parseLabelText(text))) {
+            finish('', text);
+            return;
           }
         }
-        if (stopped || hasScanned.current) return;
-        const name = suggestItemName(await labelImage(shot.uri));
-        if (!stopped && name) setItemName(name);
+        const name = suggestItemName(await labelImage(uri, labeler));
+        if (!stopped && !hasScanned.current && name) setItemName(name);
       } catch {
         // The preview can refuse a still while it is scanning. The next pass tries again.
       } finally {
         running = false;
       }
     };
-    const kick = setTimeout(() => void look(), 1200);
-    const timer = setInterval(() => void look(), 4000);
+    const kick = setTimeout(() => void look(), 300);
+    const timer = setInterval(() => void look(), LOOK_EVERY_MS);
     return () => {
       stopped = true;
       clearTimeout(kick);
       clearInterval(timer);
     };
-  }, [permission?.granted, locked, busy, reader]);
+  }, [stalled, canLook, permission?.granted, locked, busy, recognize, labeler, finish]);
 
   const handleScan = ({ data }: BarcodeScanningResult) => {
-    const serialNumber = data.trim();
+    const code = data.trim();
     // The camera repeats the same code across frames. The ref stops the second call
     // before React re-renders; clearing the callback then stops the camera itself.
-    if (hasScanned.current || serialNumber === '') return;
+    if (hasScanned.current || code === '') return;
+    if (!recognize || !withLabel) {
+      finish(code, '');
+      return;
+    }
+    // The code is read. The frame in front of the camera is the label it belongs to, so read that too before
+    // handing both over. The reading is bounded, and a failed one still delivers the code.
     hasScanned.current = true;
     setLocked(true);
-    onScanRef.current(serialNumber);
+    setReading(true);
+    void readLabelText(() => cameraRef.current?.takePictureAsync(LABEL_STILL) ?? Promise.resolve(null), recognize).then((label) => {
+      if (!open.current) return;
+      setReading(false);
+      onScanRef.current(code, label === '' ? undefined : label);
+    });
+  };
+
+  const leave = (action: () => void) => {
+    // A label still being read must not reopen the form after the person has walked away from the scanner.
+    open.current = false;
+    action();
   };
 
   return (
@@ -135,7 +188,8 @@ export function SerialScanner({ onScan, onManual, onCancel, mode: initialMode = 
           facing="back"
           animateShutter={false}
           enableTorch={torch}
-          barcodeScannerSettings={{ barcodeTypes: typesFor(reader) }}
+          zoom={ZOOM_STEPS[zoomStep].value}
+          barcodeScannerSettings={{ barcodeTypes: withLabel ? [...LINEAR_TYPES, ...QR_TYPES, ...PLATE_TYPES] : [...LINEAR_TYPES, ...QR_TYPES] }}
           onBarcodeScanned={locked ? undefined : handleScan}
         />
       ) : (
@@ -158,43 +212,39 @@ export function SerialScanner({ onScan, onManual, onCancel, mode: initialMode = 
             <View style={styles.maskSide} />
           </View>
           <View pointerEvents="box-none" style={[styles.maskFlex, styles.dock, { paddingBottom: Math.max(insets.bottom, Spacing.three) }]}>
-            <View accessibilityRole="tablist" style={styles.modes}>
-              {READERS.map((option, index) => {
-                const selected = option.id === reader;
-                return (
-                  <View key={option.id} style={styles.modeSlot}>
-                    {index > 0 ? <View style={styles.modeRule} /> : null}
-                    <Pressable
-                      accessibilityRole="tab"
-                      accessibilityState={{ selected }}
-                      accessibilityLabel={option.id === 'ocr' ? 'Read the item' : 'Barcode'}
-                      onPress={() => setReader(option.id)}
-                      style={styles.mode}>
-                      <SymbolView
-                        name={{ ios: option.ios, android: option.android }}
-                        tintColor={ON_CAMERA}
-                        size={15}
-                        style={{ opacity: selected ? 1 : 0.55 }}
-                      />
-                      <Text style={[styles.modeLabel, { opacity: selected ? 1 : 0.55 }]}>{option.label}</Text>
-                    </Pressable>
-                  </View>
-                );
-              })}
-            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Zoom, now ${ZOOM_STEPS[zoomStep].label}. Tap to change.`}
+              hitSlop={6}
+              disabled={locked}
+              onPress={() => {
+                setZoomStep(nextZoomStep(zoomStep));
+                setStalled(false);
+              }}
+              style={styles.zoom}>
+              <Text style={styles.zoomLabel}>{ZOOM_STEPS[zoomStep].label}</Text>
+            </Pressable>
             <View style={styles.dockGap} />
-            {itemName ? (
+            {reading ? (
+              <View accessibilityLiveRegion="polite" style={styles.helpPill}>
+                <Text style={styles.helpText}>Reading label…</Text>
+              </View>
+            ) : itemName ? (
               <View accessibilityLiveRegion="polite" style={styles.namePill}>
                 <Text numberOfLines={1} style={styles.nameText}>
                   {itemName}
                 </Text>
+              </View>
+            ) : showHelp ? (
+              <View accessibilityLiveRegion="polite" style={styles.helpPill}>
+                <Text style={styles.helpText}>{help}</Text>
               </View>
             ) : null}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Enter manually"
               hitSlop={12}
-              onPress={() => onManual(itemName ?? undefined)}
+              onPress={() => leave(() => onManual(itemName ?? undefined))}
               style={styles.manual}>
               <Text style={styles.manualLabel}>Enter manually</Text>
             </Pressable>
@@ -210,7 +260,7 @@ export function SerialScanner({ onScan, onManual, onCancel, mode: initialMode = 
         pointerEvents="box-none"
         style={permission?.granted ? styles.topChrome : styles.fill}>
         <View style={styles.topBar} pointerEvents="box-none">
-          <Pressable accessibilityRole="button" accessibilityLabel="Cancel" hitSlop={10} onPress={onCancel} style={styles.chromeButton}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Cancel" hitSlop={10} onPress={() => leave(onCancel)} style={styles.chromeButton}>
             <Text style={styles.chromeLabel}>Cancel</Text>
           </Pressable>
           {torchAvailable && permission?.granted ? (
@@ -243,7 +293,7 @@ export function SerialScanner({ onScan, onManual, onCancel, mode: initialMode = 
               label={permission.canAskAgain ? 'Allow camera' : 'Open Settings'}
               onPress={permission.canAskAgain ? () => void requestPermission() : () => void Linking.openSettings()}
             />
-            <Pressable accessibilityRole="button" accessibilityLabel="Enter manually" onPress={() => onManual()} style={styles.manualOutline}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Enter manually" onPress={() => leave(() => onManual())} style={styles.manualOutline}>
               <Text style={styles.chromeLabel}>Enter manually</Text>
             </Pressable>
           </View>
@@ -306,23 +356,26 @@ const styles = StyleSheet.create({
   markAcross: { position: 'absolute', width: 12, height: 1, backgroundColor: ON_CAMERA },
   markDown: { position: 'absolute', width: 1, height: 12, backgroundColor: ON_CAMERA },
   dock: { alignItems: 'center', paddingTop: Spacing.four },
-  modes: {
-    flexDirection: 'row',
+  zoom: {
+    minWidth: 48,
+    height: 40,
+    paddingHorizontal: Spacing.two,
     alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: PILL,
     borderRadius: 24,
-    paddingHorizontal: Spacing.one,
   },
-  modeSlot: { flexDirection: 'row', alignItems: 'center' },
-  modeRule: { width: StyleSheet.hairlineWidth, alignSelf: 'stretch', marginVertical: 10, backgroundColor: 'rgba(255,255,255,0.35)' },
-  mode: {
-    flexDirection: 'row',
+  zoomLabel: { color: ON_CAMERA, fontSize: 15, fontWeight: '600' },
+  helpPill: {
+    maxWidth: '86%',
+    backgroundColor: PILL,
+    borderRadius: 22,
+    paddingHorizontal: Spacing.four,
+    paddingVertical: Spacing.two,
+    marginBottom: Spacing.two,
     alignItems: 'center',
-    gap: 6,
-    minHeight: 40,
-    paddingHorizontal: Spacing.three,
   },
-  modeLabel: { color: ON_CAMERA, fontSize: 15, fontWeight: '600' },
+  helpText: { color: ON_CAMERA, fontSize: 14, lineHeight: 19, textAlign: 'center' },
   dockGap: { flex: 1 },
   namePill: {
     maxWidth: '86%',

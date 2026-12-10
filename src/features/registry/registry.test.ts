@@ -129,6 +129,15 @@ describe('registry decks', () => {
     }
   });
 
+  it('files art under Art & Collectibles, with its own type distinct from other collectibles', () => {
+    assert.equal(findType('art')?.category, 'collectibles');
+    assert.equal(findType('collectible')?.category, 'collectibles');
+    assert.notEqual(findType('art')?.label, findType('collectible')?.label);
+    assert.ok(searchTypes('painting', 'home').some((type) => type.id === 'art'));
+    assert.ok(!searchTypes('painting', 'home').some((type) => type.id === 'collectible'));
+    assert.ok(searchTypes('memorabilia', 'home').some((type) => type.id === 'collectible'));
+  });
+
   it('gives every category in both decks at least one registered type', () => {
     const used = new Set(REGISTRY_TYPES.map((type) => type.category));
     for (const category of ASSET_CATEGORIES) assert.ok(used.has(category), `${category} has a type to add`);

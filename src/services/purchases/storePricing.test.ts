@@ -8,7 +8,10 @@ import {
   auditPricing,
   billingNote,
   parsePeriod,
+  offeringCurrency,
   periodShort,
+  planPriceLabel,
+  priceContextLine,
   priceDisplay,
   storePricesFrom,
   type PricedPackage,
@@ -61,16 +64,32 @@ describe('storePricesFrom and priceDisplay', () => {
   it("shows the store's own price string and interval", () => {
     const shown = priceDisplay(solo, prices.RESIDENTIAL_SINGLE, formatTierAmount);
     assert.equal(shown.amount, 'A$7.49');
-    assert.equal(shown.interval, '/ mo');
+    assert.equal(shown.interval, 'AUD / mo');
     assert.equal(shown.source, 'store');
-    assert.match(shown.spoken, /billed monthly/);
+    assert.match(shown.spoken, /A\$7\.49 AUD, billed monthly/);
+    assert.equal(planPriceLabel(solo, prices.RESIDENTIAL_SINGLE, formatTierAmount, 'USD'), 'A$7.49 AUD / mo');
   });
 
   it('falls back to the built-in figure, labelled, when the store has no price', () => {
     const shown = priceDisplay(duo, prices.RESIDENTIAL_DUO, formatTierAmount);
     assert.equal(shown.source, 'fallback');
     assert.equal(shown.amount, '$6.99');
+    assert.equal(shown.interval, 'USD / mo');
     assert.match(shown.spoken, /final price shown by the store/);
+  });
+
+  it('labels a missing store price with the currency chosen in Settings', () => {
+    const shown = priceDisplay(duo, undefined, formatTierAmount, 'AUD');
+    assert.equal(shown.interval, 'AUD / mo');
+    assert.equal(planPriceLabel(duo, undefined, formatTierAmount, 'AUD'), '$6.99 AUD / mo');
+    assert.match(shown.spoken, /AUD per month/);
+  });
+
+  it('names the currency and whether it came from the store or from Settings', () => {
+    assert.equal(priceContextLine('AUD', true), 'Prices shown in AUD via store');
+    assert.equal(priceContextLine('aud', false), 'Prices shown in AUD · Selected in Settings');
+    assert.equal(offeringCurrency(prices), 'AUD');
+    assert.equal(offeringCurrency({}), null);
   });
 
   it('claims no interval when the store did not report one', () => {

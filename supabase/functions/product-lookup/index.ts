@@ -6,8 +6,9 @@
 //  - Provider keys stay here. Nothing in the app bundle can be used to run up a bill.
 //  - Providers can be swapped or added without shipping a new app.
 //
-// Providers today: UPCitemdb, then Open Food Facts, Open Beauty Facts and Open Products Facts when a barcode
-// needs a second catalog. Set UPCITEMDB_USER_KEY for the paid plan's higher limits.
+// Providers today: UPCitemdb for barcodes, plus Open Food Facts, Open Beauty Facts and Open Products Facts.
+// A typed name also asks the live search-suggestion feeds and Open Products Facts. None of those need a key.
+// Set UPCITEMDB_USER_KEY for the paid plan's higher limits.
 // Add another by writing a function that returns Product[] and putting it in the lists below.
 //
 // Deploy:  supabase functions deploy product-lookup
@@ -16,6 +17,7 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
+import { CatalogSearchError, searchProductCatalog } from '../../../src/services/productCatalogSearch.ts';
 import { clientKey, createRateLimiter, declaresTooLarge } from '../_shared/rateLimit.ts';
 
 import {
@@ -67,6 +69,27 @@ const searchUpc = async (query: string): Promise<Product[]> =>
   parseUpcItems(
     await getJson(`${upcBase()}/search?s=${encodeURIComponent(query)}&match_mode=0&type=product&offset=0`, upcHeaders())
   );
+
+/** Free name search. A busy barcode catalog must not erase a television these sources already found. */
+const searchCatalog = async (query: string): Promise<Product[]> => {
+  try {
+    const found = await searchProductCatalog(query);
+    return found.map((item) => ({
+      id: item.id,
+      title: item.title,
+      brand: item.brand,
+      model: item.model,
+      categoryPath: item.categoryPath,
+      ...(item.imageUrl ? { imageUrl: item.imageUrl } : {}),
+      ...(item.description ? { description: item.description } : {}),
+      ...(item.category ? { category: item.category } : {}),
+      ...(item.warrantyMonths != null ? { warrantyMonths: item.warrantyMonths } : {}),
+    }));
+  } catch (error) {
+    if (error instanceof CatalogSearchError) return [];
+    throw error;
+  }
+};
 
 const lookupUpc = async (barcode: string): Promise<Product[]> =>
   parseUpcItems(await getJson(`${upcBase()}/lookup?upc=${encodeURIComponent(barcode)}`, upcHeaders()));
@@ -170,7 +193,9 @@ Deno.serve(async (request) => {
   }
 
   try {
-    const products = await ask(barcode !== null ? [lookupUpc(barcode), lookupOpenFacts(barcode)] : [searchUpc(query)]);
+    const products = await ask(
+      barcode !== null ? [lookupUpc(barcode), lookupOpenFacts(barcode)] : [searchUpc(query), searchCatalog(query)]
+    );
     if (products.length === 0 && cachedProducts && cachedProducts.length > 0) {
       return json({ products: cachedProducts, cached: true, stale: true });
     }

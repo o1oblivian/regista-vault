@@ -1,10 +1,18 @@
 import { cleanProductTitle } from './textClean';
 import { fillProduct, type OnlineProduct } from './upcItemDb';
 
-/** What the app asks the lookup service. Exactly one of the two is set. */
+/** What the app asks the lookup service. Exactly one of the three is set. */
 export interface ProductRequest {
   query?: string;
   barcode?: string;
+  /** The brand and model name of a product to find a verified photo of. */
+  photoOf?: string;
+}
+
+/** The service's `{ photo }` answer: an https address, or null when it found none or sent something else. */
+export function parsePhotoReply(body: unknown): string | null {
+  const photo = (body as { photo?: unknown } | null)?.photo;
+  return typeof photo === 'string' && /^https:\/\//i.test(photo) ? photo : null;
 }
 
 /** How a call to the service ended: an answer, or a failure that says whether it was HTTP or the network. */
@@ -43,6 +51,10 @@ export function parseServiceProducts(body: unknown): OnlineProduct[] | null {
       categoryPath: text(raw.categoryPath),
       imageUrl: /^https:\/\//i.test(text(raw.imageUrl)) ? text(raw.imageUrl) : undefined,
       ...(text(raw.description) ? { description: text(raw.description) } : {}),
+      ...(text(raw.category) ? { category: text(raw.category) } : {}),
+      ...(typeof raw.warrantyMonths === 'number' && Number.isFinite(raw.warrantyMonths)
+        ? { warrantyMonths: raw.warrantyMonths }
+        : {}),
     }))
     .filter((item) => item.title !== '');
 }

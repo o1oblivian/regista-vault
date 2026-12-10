@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { createProductSource, parseServiceProducts, type ProductSourceDeps } from './productSource';
+import { createProductSource, parsePhotoReply, parseServiceProducts, type ProductSourceDeps } from './productSource';
 import { OnlineSearchError, type OnlineProduct } from './upcItemDb';
 
 const direct = (title: string): OnlineProduct => ({ id: 'direct', title, brand: '', model: '', categoryPath: '' });
@@ -39,9 +39,28 @@ describe('parseServiceProducts', () => {
     assert.equal(products?.[1]?.imageUrl, undefined);
   });
 
+  it('keeps a category and warranty from the catalog', () => {
+    const products = parseServiceProducts({
+      products: [{ id: '1', title: 'LG C1', brand: 'LG', category: 'tech', warrantyMonths: 12 }],
+    });
+    assert.equal(products?.[0]?.category, 'tech');
+    assert.equal(products?.[0]?.warrantyMonths, 12);
+  });
+
   it('is null when the body is not a product list', () => {
     assert.equal(parseServiceProducts({ error: 'rate_limited' }), null);
     assert.equal(parseServiceProducts(null), null);
+  });
+});
+
+describe('parsePhotoReply', () => {
+  it('reads an https photo address, and nothing else', () => {
+    assert.equal(parsePhotoReply({ photo: 'https://www.denon.com/perl-pro.png' }), 'https://www.denon.com/perl-pro.png');
+    assert.equal(parsePhotoReply({ photo: null }), null);
+    assert.equal(parsePhotoReply({ photo: 'http://www.denon.com/perl-pro.png' }), null);
+    assert.equal(parsePhotoReply({ photo: 42 }), null);
+    assert.equal(parsePhotoReply({ products: [] }), null);
+    assert.equal(parsePhotoReply(null), null);
   });
 });
 

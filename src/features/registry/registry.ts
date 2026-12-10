@@ -152,10 +152,10 @@ const TYPES: readonly RegistryType[] = [
     { id: 'watch', label: 'Watch', category: 'watches', warrantyMonths: 24, service: { everyDays: 1825, task: 'Full service' }, specs: ['Reference', 'Movement'] },
     { id: 'handbag', label: 'Handbag', category: 'bags', warrantyMonths: 12, specs: ['Material', 'Colour'], keywords: 'bag purse' },
     { id: 'jewellery', label: 'Jewellery', category: 'jewellery', warrantyMonths: 12, specs: ['Metal', 'Stone'], keywords: 'ring necklace' },
-    { id: 'art', label: 'Art & collectables', category: 'jewellery', warrantyMonths: 0, specs: ['Artist', 'Edition'], keywords: 'painting' },
+    { id: 'art', label: 'Art & prints', category: 'collectibles', warrantyMonths: 0, specs: ['Artist', 'Edition'], keywords: 'painting print sculpture lithograph artwork' },
     { id: 'perfume', label: 'Perfume or cologne', category: 'fragrance', warrantyMonths: 0, specs: ['Size'], keywords: 'fragrance eau de parfum cologne scent' },
     { id: 'apparel', label: 'Coat or tailored clothing', category: 'apparel', warrantyMonths: 0, specs: ['Size'], keywords: 'jacket suit dress' },
-    { id: 'collectible', label: 'Collectible', category: 'collectibles', warrantyMonths: 0, specs: ['Artist', 'Edition'], keywords: 'art print sculpture' },
+    { id: 'collectible', label: 'Other collectible', category: 'collectibles', warrantyMonths: 0, specs: ['Edition', 'Certificate number'], keywords: 'collectable memorabilia figurine trading card limited edition' },
     { id: 'wine', label: 'Wine or spirits', category: 'wine', warrantyMonths: 0, specs: ['Vintage', 'Producer'], keywords: 'bottle cellar whisky' },
   ]),
 

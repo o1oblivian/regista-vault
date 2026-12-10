@@ -2,9 +2,11 @@ import { SymbolView } from 'expo-symbols';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { PrimaryButton } from '@/components/primary-button';
-import { Radius, Spacing, Typography, useTheme } from '@/core/theme';
+import { Radius, Spacing, Typography, useTheme, useThemeScheme } from '@/core/theme';
+import { planTone } from '@/features/subscription/planAccents';
+import { useActiveCurrency } from '@/db/hooks';
 import { priceDisplay, type StorePrice } from '@/services/purchases/storePricing';
-import { formatScreens, formatTierAmount } from '@/services/subscriptionService';
+import { formatAccounts, formatTierAmount } from '@/services/subscriptionService';
 import type { SubscriptionTier } from '@/types/subscription';
 
 interface PlanCardProps {
@@ -13,8 +15,8 @@ interface PlanCardProps {
   isBusy: boolean;
   isDisabled: boolean;
   onChoose: (tier: SubscriptionTier) => void;
-  /** Called for the plan's extra button (Invite Partner, Add Technician). */
-  onAction?: (tier: SubscriptionTier) => void;
+  /** A quieter button, for a plan that is not the one this screen is recommending. */
+  quiet?: boolean;
   /** The commercial plan that matches the crew size they just chose. */
   fits?: boolean;
   /** What the store charges for this plan. Absent until it loads (or when purchases are unavailable). */
@@ -27,10 +29,12 @@ interface PlanCardProps {
 }
 
 /** One plan: micro-badge, name, price, feature checklist and a single call to action. */
-export function PlanCard({ tier, isCurrent, isBusy, isDisabled, onChoose, onAction, fits = false, storePrice, priceState }: PlanCardProps) {
+export function PlanCard({ tier, isCurrent, isBusy, isDisabled, onChoose, quiet = false, fits = false, storePrice, priceState }: PlanCardProps) {
   const colors = useTheme();
+  const tone = planTone(tier.group, useThemeScheme());
+  const currency = useActiveCurrency();
   const accentBorder = tier.isHighlighted || isCurrent || fits;
-  const known = priceDisplay(tier, storePrice, formatTierAmount);
+  const known = priceDisplay(tier, storePrice, formatTierAmount, currency);
   const price =
     priceState === 'loading'
       ? { amount: '…', interval: 'getting the store price', spoken: `${tier.name}, getting the store price` }
@@ -47,12 +51,14 @@ export function PlanCard({ tier, isCurrent, isBusy, isDisabled, onChoose, onActi
         {
           backgroundColor: colors.backgroundElement,
           borderColor: accentBorder ? colors.accent : colors.border,
+          borderTopColor: tone.edge,
           borderWidth: accentBorder ? 1.5 : StyleSheet.hairlineWidth,
+          borderTopWidth: 2,
         },
       ]}>
       <View style={styles.badgeRow}>
         <Text
-          style={[Typography.micro, { color: tier.isHighlighted ? colors.accent : colors.textMuted }, styles.badge]}
+          style={[Typography.micro, { color: tone.label }, styles.badge]}
           numberOfLines={1}>
           {tier.badge.toUpperCase()}
         </Text>
@@ -70,14 +76,14 @@ export function PlanCard({ tier, isCurrent, isBusy, isDisabled, onChoose, onActi
         </Text>
         <Text style={[styles.interval, { color: colors.textSecondary }]}>{price.interval}</Text>
       </View>
-      <Text style={[styles.screens, { color: colors.textMuted }]}>{formatScreens(tier.maxScreens)}</Text>
+      <Text style={[styles.screens, { color: colors.textMuted }]}>{formatAccounts(tier.maxScreens)}</Text>
 
       <View style={[styles.features, { borderTopColor: colors.border }]}>
         {tier.features.map((feature) => (
           <View key={feature} accessible accessibilityLabel={feature} style={styles.feature}>
             <SymbolView
               name={{ ios: 'checkmark', android: 'check' }}
-              tintColor={colors.tones.success.foreground}
+              tintColor={tone.mark}
               size={14}
               style={styles.check}
             />
@@ -88,18 +94,11 @@ export function PlanCard({ tier, isCurrent, isBusy, isDisabled, onChoose, onActi
 
       <PrimaryButton
         label={isCurrent ? 'Current plan' : tier.callToAction}
-        variant={isCurrent ? 'secondary' : 'primary'}
+        variant={isCurrent || quiet ? 'secondary' : 'primary'}
         disabled={isCurrent || isDisabled || priceState === 'unavailable'}
         loading={isBusy}
         onPress={() => onChoose(tier)}
       />
-      {tier.action && onAction ? (
-        <PrimaryButton
-          label={tier.action === 'invite-partner' ? 'Invite Partner' : 'Add Technician'}
-          variant="secondary"
-          onPress={() => onAction(tier)}
-        />
-      ) : null}
     </View>
   );
 }

@@ -19,6 +19,8 @@ export interface ModelSpec {
   id: string;
   brand: string;
   modelName: string;
+  /** Common names people type that aren't on the model label, e.g. "LG television". */
+  searchTerms?: string;
   category: AssetCategory;
   /** Manufacturer reference or model code, shown as `Ref. …`. */
   defaultRefNumber: string;
@@ -28,6 +30,11 @@ export interface ModelSpec {
   maintenanceSchedule: MaintenanceSchedule;
   /** Representative studio photo (Unsplash, 800px wide). */
   imageUrl: string;
+  /**
+   * Set when `imageUrl` shows the kind of product (a speaker, a laptop) and not this model, so the screen that
+   * shows it can say so. Left out when the photo is of the product itself.
+   */
+  imageIsStandIn?: boolean;
 }
 
 /** Flagship models across watches, tech, appliances, luxury bags and tools, plus everyday home items. */

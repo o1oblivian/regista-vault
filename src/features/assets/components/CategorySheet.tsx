@@ -58,7 +58,7 @@ function Row({ label, count, icon, isSelected, onPress }: RowProps) {
   );
 }
 
-/** "Select category": All categories first with the total, then the sixteen as rows. Picking one closes the sheet. */
+/** "Select category": All categories and Sold first, then the ledger's own categories as rows. Picking one closes the sheet. */
 export function CategorySheet({ visible, onClose, value, onSelect, counts, total, soldCount, accountType }: CategorySheetProps) {
   const colors = useTheme();
   const insets = useSafeAreaInsets();

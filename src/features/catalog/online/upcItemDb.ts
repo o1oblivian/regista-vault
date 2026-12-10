@@ -25,6 +25,10 @@ export interface OnlineProduct {
   imageUrl?: string;
   /** A short description from the catalog, when it sent one. */
   description?: string;
+  /** Regista category id inferred from the name, when one was found. */
+  category?: string;
+  /** Usual warranty for that category, in months. */
+  warrantyMonths?: number;
 }
 
 export type OnlineSearchFailure = 'offline' | 'rate_limited' | 'timeout' | 'unavailable';

@@ -29,6 +29,7 @@ export function RootStack() {
       <Stack.Screen name="account" options={{ ...MODAL_WITH_HEADER, title: 'Account' }} />
       <Stack.Screen name="new-password" options={{ ...MODAL_WITH_HEADER, title: 'New password' }} />
       <Stack.Screen name="subscription" options={{ ...MODAL_WITH_HEADER, title: 'Plans' }} />
+      <Stack.Screen name="plans-features" options={{ ...MODAL_WITH_HEADER, title: 'Plans & features' }} />
       <Stack.Screen name="invite" options={{ headerShown: false }} />
       <Stack.Screen name="join" options={{ ...MODAL_WITH_HEADER, title: 'Join' }} />
       <Stack.Screen name="add-product" options={{ ...MODAL_WITH_HEADER, title: 'Add a product' }} />

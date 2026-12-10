@@ -21,6 +21,8 @@ export type AddDraft = {
   category?: string;
   /** An https image URL; it is downloaded when the item is saved. */
   photo?: string;
+  /** `'1'` when `photo` is the category's picture and not this product's. The confirm screen says so. */
+  photoIsStandIn?: string;
   warrantyMonths?: string;
   serviceDays?: string;
   serviceTask?: string;
@@ -49,7 +51,8 @@ export function draftFromSpec(spec: ModelSpec): AddDraft {
     brand: spec.brand,
     modelNumber: spec.defaultRefNumber === NOT_SPECIFIED ? '' : spec.defaultRefNumber,
     category: spec.category,
-    photo: spec.imageUrl,
+    photo: spec.imageUrl || undefined,
+    ...(spec.imageUrl && spec.imageIsStandIn ? { photoIsStandIn: '1' } : {}),
     warrantyMonths: String(spec.warrantyMonths),
     serviceDays: String(spec.maintenanceSchedule.intervalDays),
     serviceTask: spec.maintenanceSchedule.taskName,
@@ -65,7 +68,7 @@ export function draftFromTypedName(text: string): { draft: AddDraft; warrantyNot
   const spec = inferSpec(name).spec;
   const known = findKnownWarranty({ title: name, brand: spec.brand, model: '' });
   return {
-    draft: { ...draftFromSpec(spec), name, modelNumber: '', photo: undefined, ...(known ? { warrantyMonths: String(known.months) } : {}) },
+    draft: { ...draftFromSpec(spec), name, modelNumber: '', photo: undefined, photoIsStandIn: undefined, ...(known ? { warrantyMonths: String(known.months) } : {}) },
     warrantyNote: known?.note ?? '',
   };
 }

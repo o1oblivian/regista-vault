@@ -15,6 +15,8 @@ interface AssetPhotoProps {
   iconSize?: number;
   /** `contain` shows the whole crop. Lists keep the default cover fill. */
   contentFit?: 'cover' | 'contain';
+  /** Called once when the photo could not be loaded, so the caller can show another picture in its place. */
+  onError?: () => void;
 }
 
 const PHOTO_ICON: SymbolViewProps['name'] = { ios: 'photo', android: 'image' };
@@ -24,7 +26,7 @@ const PHOTO_ICON: SymbolViewProps['name'] = { ios: 'photo', android: 'image' };
  * if the file is missing or broken, so a recycled row never flashes an empty or torn image. Cached files
  * appear at once; only a first load fades in.
  */
-function AssetPhotoComponent({ uri, style, accessibilityLabel, icon = PHOTO_ICON, iconSize = 18, contentFit = 'cover' }: AssetPhotoProps) {
+function AssetPhotoComponent({ uri, style, accessibilityLabel, icon = PHOTO_ICON, iconSize = 18, contentFit = 'cover', onError }: AssetPhotoProps) {
   const colors = useTheme();
   const source = uri?.trim() ?? '';
   const [brokenUri, setBrokenUri] = useState<string | null>(null);
@@ -43,7 +45,10 @@ function AssetPhotoComponent({ uri, style, accessibilityLabel, icon = PHOTO_ICON
           cachePolicy="memory-disk"
           recyclingKey={source}
           transition={{ duration: 120, skipOnCacheHit: 'all' }}
-          onError={() => setBrokenUri(source)}
+          onError={() => {
+            setBrokenUri(source);
+            onError?.();
+          }}
           accessibilityLabel={accessibilityLabel}
         />
       ) : null}

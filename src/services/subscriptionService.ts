@@ -38,11 +38,11 @@ export const SUBSCRIPTION_TIERS: readonly SubscriptionTier[] = [
     group: 'residential',
     name: 'Residential Duo',
     badge: 'Household // Best Value',
-    audience: 'Two linked household devices',
+    audience: 'Two linked accounts',
     priceAud: 6.99,
     maxScreens: 2,
     features: [
-      '2 linked household devices with shared ledger',
+      '2 linked accounts on one ledger',
       'Unified household appliance, luxury & electronics vault',
       'Shared warranty expiration & service alerts',
       'Joint proof-of-purchase & insurance claim filing',
@@ -61,7 +61,7 @@ export const SUBSCRIPTION_TIERS: readonly SubscriptionTier[] = [
     maxScreens: 1,
     features: [
       'Commercial categories, separate from the household list',
-      '1 commercial seat',
+      '1 commercial account',
       'Service logs and the accountant export pack',
       'GST recorded as printed on the receipt',
     ],
@@ -73,12 +73,12 @@ export const SUBSCRIPTION_TIERS: readonly SubscriptionTier[] = [
     group: 'industrial',
     name: 'Commercial Fleet',
     badge: 'Crew & fleet',
-    audience: 'Crew devices and the commercial ledger',
+    audience: 'Crew accounts on one ledger',
     priceAud: 19.99,
     maxScreens: UNLIMITED_SCREENS,
     features: [
       'Commercial categories, separate from the household list',
-      'Crew devices on one commercial ledger',
+      'Crew accounts on one commercial ledger',
       'Shared service logs and the accountant export pack',
       'Company equipment records in one place',
     ],
@@ -111,10 +111,11 @@ export function formatTierPrice(priceAud: number): string {
   return `${formatUsd(priceAud)} USD / mo`;
 }
 
-/** "1 screen", "2 screens", "Unlimited screens" */
-export function formatScreens(maxScreens: number): string {
-  if (maxScreens === UNLIMITED_SCREENS) return 'Unlimited screens';
-  return `${maxScreens} ${maxScreens === 1 ? 'screen' : 'screens'}`;
+/** "1 account", "2 accounts", "Unlimited accounts". */
+export function formatAccounts(maxScreens: number): string {
+  if (maxScreens === UNLIMITED_SCREENS) return 'Unlimited accounts';
+  const count = Math.max(0, maxScreens);
+  return `${count} ${count === 1 ? 'account' : 'accounts'}`;
 }
 
 /**

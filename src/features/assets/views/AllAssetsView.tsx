@@ -232,9 +232,10 @@ export function AllAssetsView({ assets, documents, error }: AllAssetsViewProps) 
       />
       <SerialScanModal
         visible={scanning}
-        onScan={(code) => {
+        readLabel
+        onScan={(code, label) => {
           setScanning(false);
-          routeScannedCode(code, assets);
+          routeScannedCode(code, assets, undefined, label);
         }}
         onClose={() => setScanning(false)}
         onManual={(name) => {

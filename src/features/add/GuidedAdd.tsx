@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { AssetPhoto } from '@/components/AssetPhoto';
@@ -22,6 +22,9 @@ import { WARRANTY_LEAD_DAYS } from '@/features/reminders/reminderPlan';
 import { requestReminderPermission } from '@/features/reminders/scheduler';
 import { addMonthsIso, formatShortDate, todayIso } from '@/lib/dates';
 import { haptics } from '@/lib/haptics';
+import { findProductPhotoOnline } from '@/features/catalog/online/products';
+import { inferSpec } from '@/features/catalog/logic/specHeuristics';
+import { productPhotoQuery } from '@/services/productCatalogSearch';
 
 import { CATEGORY_LABELS } from '@/features/assets/categories';
 import type { AssetCategory } from '@/types/asset';
@@ -32,6 +35,7 @@ import type { ExtractedFields } from '@/features/capture/extract/parseDocumentTe
 import { useExtraction } from '@/features/capture/extract/useExtraction';
 
 import type { AddDraft } from './draft';
+import { choosePhoto } from './photoChoice';
 import { paramsFromReading } from './readingParams';
 
 /** What the scan or search found, passed along as route params (so every value is a string). */
@@ -85,6 +89,29 @@ export function GuidedAdd({ params }: GuidedAddProps) {
     categoryOptions.find((option) => option.value === params.category)?.value ?? categoryOptions[0].value
   );
   const [isChangingCategory, setIsChangingCategory] = useState(false);
+
+  // The photo is the search result's own when it has one. Otherwise one lookup by brand and model finds a picture whose
+  // title is about this product and that has been fetched and checked. A picture that will not load is dropped. When
+  // nothing is left, the stand-in for the chosen category is shown with a label, so the card is never blank or wrong.
+  const resultPhoto = params.photoIsStandIn === '1' ? undefined : params.photo;
+  const [failedPhotos, setFailedPhotos] = useState<readonly string[]>([]);
+  const resultPhotoWorks = Boolean(resultPhoto) && !failedPhotos.includes(resultPhoto as string);
+  const photoQuery = productPhotoQuery(params.name ?? '', params.brand, params.modelNumber);
+  const [foundPhoto, setFoundPhoto] = useState('');
+  useEffect(() => {
+    if (resultPhotoWorks || photoQuery === '') return undefined;
+    let current = true;
+    void findProductPhotoOnline(photoQuery).then((uri) => {
+      if (current && uri) setFoundPhoto(uri);
+    });
+    return () => {
+      current = false;
+    };
+  }, [resultPhotoWorks, photoQuery]);
+  const standIn = useMemo(() => inferSpec(params.name ?? '', category).spec.imageUrl || undefined, [params.name, category]);
+  const chosenPhoto = choosePhoto({ own: [foundPhoto, resultPhoto], standIn, failed: failedPhotos });
+  const photo = chosenPhoto?.uri;
+  const photoIsStandIn = chosenPhoto?.isStandIn ?? false;
 
   const suggestedMonths = Number(params.warrantyMonths) > 0 ? Number(params.warrantyMonths) : 12;
   const [warrantyMonths, setWarrantyMonths] = useState(suggestedMonths);
@@ -147,7 +174,8 @@ export function GuidedAdd({ params }: GuidedAddProps) {
       // Reminders are a convenience: a failure here must not stop the item from being added.
     }
 
-    const { barcode: _barcode, warrantyNote: _note, ...draft } = params;
+    // The photo saved is the one on screen, whatever the search first said: it may have been replaced or failed to load.
+    const { barcode: _barcode, warrantyNote: _note, photoIsStandIn: _standIn, photo: _shown, ...draft } = params;
     if (serviceOn && serviceDateIsPast) {
       Alert.alert('Pick a future date', 'The first service date has already passed, so no reminder could fire. Choose a date from today onward.');
       setIsFinishing(false);
@@ -158,6 +186,7 @@ export function GuidedAdd({ params }: GuidedAddProps) {
       pathname: '/asset/new',
       params: {
         ...draft,
+        ...(photo ? { photo } : {}),
         category,
         warrantyMonths: String(warrantyMonths),
         serviceDays: service ? String(Math.round((serviceMonths * 365) / 12)) : '0',
@@ -200,13 +229,19 @@ export function GuidedAdd({ params }: GuidedAddProps) {
         {step === 0 ? (
           <>
             <Text style={[styles.title, { color: colors.text }]}>Is this your product?</Text>
-            {params.photo ? (
-              <Image
-                source={{ uri: params.photo }}
-                style={[styles.hero, { backgroundColor: colors.backgroundElement }]}
-                contentFit="contain"
-                accessibilityLabel={`Photo of ${params.name ?? 'the product'}`}
-              />
+            {photo ? (
+              <View style={styles.heroFrame}>
+                <Image
+                  source={{ uri: photo }}
+                  style={[styles.hero, { backgroundColor: colors.backgroundElement }]}
+                  contentFit="contain"
+                  accessibilityLabel={photoIsStandIn ? `Stand-in image for ${params.name ?? 'the product'}` : `Photo of ${params.name ?? 'the product'}`}
+                  onError={() => setFailedPhotos((earlier) => (earlier.includes(photo) ? earlier : [...earlier, photo]))}
+                />
+                {photoIsStandIn ? (
+                  <Text style={[styles.standIn, { color: colors.textMuted }]}>Stand-in image, not your exact model</Text>
+                ) : null}
+              </View>
             ) : null}
             <Text style={[styles.name, { color: colors.text }]}>{params.name}</Text>
             <View style={styles.facts}>
@@ -383,7 +418,9 @@ const styles = StyleSheet.create({
   title: { fontFamily: HEADING_FONT, fontSize: 24, lineHeight: 30, marginTop: Spacing.two },
   heading: { fontSize: 16, fontWeight: '600' },
   why: { fontFamily: SERIF_FONT, fontSize: 17, lineHeight: 25 },
+  heroFrame: { gap: 6 },
   hero: { width: '100%', height: 220 },
+  standIn: { fontFamily: LABEL_FONT, fontSize: 10, letterSpacing: 1.2, textTransform: 'uppercase' },
   name: { fontSize: 18, fontWeight: '600', lineHeight: 24 },
   facts: { gap: 10 },
   note: { fontSize: 13, lineHeight: 18 },

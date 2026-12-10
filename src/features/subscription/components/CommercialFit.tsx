@@ -1,56 +1,42 @@
 import { StyleSheet, Text, View } from 'react-native';
 
+import { PrimaryButton } from '@/components/primary-button';
 import { Spacing, Typography, useTheme } from '@/core/theme';
-import {
-  BUSINESS_TRADES,
-  CREW_LABELS,
-  CREW_SIZES,
-  TRADE_LABELS,
-  planForCrew,
-  type BusinessTrade,
-  type CrewSize,
-} from '@/features/account/businessProfile';
+import { BUSINESS_TRADES, TRADE_LABELS, type BusinessTrade } from '@/features/account/businessProfile';
 import { ChoiceChips } from '@/features/assets/form/components/ChoiceChips';
-import { findTier } from '@/services/subscriptionService';
 
-interface CommercialFitProps {
+interface TradePromptProps {
+  planName: string;
   trade: BusinessTrade | null;
-  crew: CrewSize | null;
   onTrade: (trade: BusinessTrade) => void;
-  onCrew: (crew: CrewSize) => void;
+  onContinue: () => void;
+  onSkip: () => void;
+  busy?: boolean;
 }
 
-/** Asked before a Commercial plan can be chosen: the trade, and whether it is one person or a crew. */
-export function CommercialFit({ trade, crew, onTrade, onCrew }: CommercialFitProps) {
+/** Optional, after a Commercial plan is chosen. The plan already says whether it is one account or a fleet. */
+export function TradePrompt({ planName, trade, onTrade, onContinue, onSkip, busy = false }: TradePromptProps) {
   const colors = useTheme();
-  const fit = crew ? findTier(planForCrew(crew)).name : null;
 
   return (
     <View style={styles.block}>
+      <Text style={[styles.kicker, { color: colors.textMuted }]}>{planName}</Text>
       <Text style={[styles.question, { color: colors.text }]}>What trade is this for?</Text>
+      <Text style={[styles.note, { color: colors.textSecondary }]}>Optional. The plan is already chosen.</Text>
       <ChoiceChips
         options={BUSINESS_TRADES.map((id) => ({ value: id, label: TRADE_LABELS[id] }))}
         selected={trade ?? undefined}
         onSelect={onTrade}
       />
-
-      <Text style={[styles.question, { color: colors.text }]}>Who will use it?</Text>
-      <ChoiceChips
-        options={CREW_SIZES.map((id) => ({ value: id, label: CREW_LABELS[id] }))}
-        selected={crew ?? undefined}
-        onSelect={onCrew}
-      />
-      <Text style={[styles.note, { color: colors.textSecondary }]}>
-        {fit
-          ? `${crew === 'individual' ? 'One person' : 'A bigger crew'} fits ${fit}.`
-          : 'Just me is one person. A bigger crew is anyone else who will open Regista for the business.'}
-      </Text>
+      <PrimaryButton label="Continue" onPress={onContinue} disabled={!trade || busy} loading={busy && trade !== null} />
+      <PrimaryButton label="Skip" variant="secondary" onPress={onSkip} disabled={busy} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   block: { gap: Spacing.two },
-  question: { ...Typography.micro, marginTop: Spacing.one },
-  note: { fontSize: 13, lineHeight: 18, textAlign: 'center' },
+  kicker: { ...Typography.micro },
+  question: { ...Typography.display, fontSize: 28, lineHeight: 32 },
+  note: { fontSize: 14, lineHeight: 20 },
 });

@@ -28,6 +28,24 @@ describe('draftFromProduct', () => {
   it('leaves the model blank rather than writing "Not specified" into the form', () => {
     assert.equal(draftFromProduct({ ...PRODUCT, model: '' }).modelNumber, '');
   });
+
+  it('carries the product\u2019s own photo without the stand-in mark', () => {
+    assert.equal(draftFromProduct(PRODUCT).photoIsStandIn, undefined);
+  });
+
+  it('carries the category picture marked as a stand-in when the product has no photo', () => {
+    const draft = draftFromProduct({ ...PRODUCT, imageUrl: undefined });
+    assert.ok(draft.photo?.startsWith('https://'));
+    assert.equal(draft.photoIsStandIn, '1');
+  });
+
+  it('carries no photo at all for a category with no suitable picture', () => {
+    const draft = draftFromProduct({ ...PRODUCT, title: 'Acme Leather Sneakers', brand: 'Acme', categoryPath: '', imageUrl: undefined });
+    assert.equal(draft.category, 'footwear');
+    assert.equal(draft.photo, undefined);
+    assert.equal(draft.photoIsStandIn, undefined);
+    assert.equal(applyDraft(emptyFormValues(), draft).photoUri, emptyFormValues().photoUri);
+  });
 });
 
 describe('applyDraft', () => {
@@ -81,6 +99,7 @@ describe('draftFromTypedName', () => {
     const { draft, warrantyNote } = draftFromTypedName('Ninja blendboss');
     assert.equal(draft.name, 'Ninja blendboss');
     assert.equal(draft.photo, undefined);
+    assert.equal(draft.photoIsStandIn, undefined);
     assert.equal(draft.warrantyMonths, '12');
     assert.match(warrantyNote, /SharkNinja/);
     assert.ok(Number(draft.serviceDays) > 0);

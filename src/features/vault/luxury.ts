@@ -1,7 +1,10 @@
 import type { Asset, AssetCategory, VaultDocument } from '@/types/asset';
 
-/** Categories that always belong in the Luxury & Vault view, whatever record class the owner chose. */
-export const LUXURY_CATEGORIES: readonly AssetCategory[] = ['watches', 'jewellery', 'bags'];
+/**
+ * Categories that always belong in the Luxury & Vault view, whatever record class the owner chose. Art & Collectibles
+ * is here because the vault is for high-value collectibles, and a certificate of authenticity is expected for them.
+ */
+export const LUXURY_CATEGORIES: readonly AssetCategory[] = ['watches', 'jewellery', 'bags', 'collectibles'];
 
 /** High-value collectibles, horology and luxury goods: anything filed as Collectible, or in a luxury category. */
 export function isLuxuryAsset(asset: Pick<Asset, 'recordClass' | 'category'>): boolean {
@@ -33,8 +36,8 @@ export function provenanceOf(
 }
 
 /**
- * Whether a certificate or warranty card is a normal thing to have for this piece. Watches, jewellery and bags
- * usually come with one; a lounge chair filed as a collectible usually does not, so its absence is not a gap.
+ * Whether a certificate or warranty card is a normal thing to have for this piece. Watches, jewellery, bags and
+ * art usually come with one; a lounge chair filed as a collectible usually does not, so its absence is not a gap.
  */
 export function certificateExpected(asset: { category?: AssetCategory }): boolean {
   return asset.category === undefined || LUXURY_CATEGORIES.includes(asset.category);

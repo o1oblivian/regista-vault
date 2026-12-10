@@ -6,7 +6,7 @@ import { OnlineSearchError, type OnlineProduct, type OnlineSearchFailure } from 
 /** Fewer characters than this match far too much to be worth a request. */
 export const MIN_SEARCH_LENGTH = 3;
 /** Wait for a pause in typing, so one word costs one request and not one per letter. */
-const DEBOUNCE_MS = 600;
+const DEBOUNCE_MS = 300;
 const MAX_CACHED_QUERIES = 60;
 
 /** Answers kept for the session. The free service allows about a hundred searches a day, so repeats must be free. */
@@ -45,7 +45,7 @@ export function useProductSearch(query: string): ProductSearch {
     const timer = setTimeout(() => {
       searchProducts(needle).then(
         (products) => {
-          remember(key, products);
+          if (products.length) remember(key, products);
           if (isCurrent) setSettled({ query: key, result: { status: 'done', products } });
         },
         (error: unknown) => {

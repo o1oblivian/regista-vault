@@ -92,7 +92,7 @@ export function storePricesFrom(offerings: Parameters<typeof packageForTier<Pric
 export interface PriceDisplay {
   /** The big figure: the store's own string when known, else the built-in fallback. */
   amount: string;
-  /** What follows the figure: "/ mo", "USD / mo", or just the currency when the interval is unknown. */
+  /** What follows the figure: "AUD / mo", or just the currency code when the interval is unknown. */
   interval: string;
   source: 'store' | 'fallback';
   /** One sentence for screen readers. */
@@ -100,31 +100,60 @@ export interface PriceDisplay {
 }
 
 /**
- * What a plan card shows. With a store price it is that price exactly as the store formats it, with the interval the
- * store reports; the built-in dollar figure is only a fallback when the store has not answered, and then it is
- * labelled as such.
+ * What a plan card shows. A store price keeps the store's own formatting, and the ISO code is always written beside
+ * it so AUD and USD cannot be mistaken. With no store price, the built-in figure is labelled with the currency
+ * chosen in Settings.
  */
 export function priceDisplay(
   tier: Pick<SubscriptionTier, 'name' | 'priceAud'>,
   store: StorePrice | undefined,
-  formatFallback: (amount: number) => string
+  formatFallback: (amount: number) => string,
+  settingsCurrency = 'USD',
 ): PriceDisplay {
   if (store) {
+    const code = (store.currency || settingsCurrency).toUpperCase();
     const short = periodShort(store.period);
     const words = periodWords(store.period);
     return {
       amount: store.priceString,
-      interval: short === '' ? store.currency : `/ ${short}`,
+      interval: short === '' ? code : `${code} / ${short}`,
       source: 'store',
-      spoken: `${tier.name}, ${store.priceString}${words ? `, billed ${words}` : ''}`,
+      spoken: `${tier.name}, ${store.priceString} ${code}${words ? `, billed ${words}` : ''}`,
     };
   }
+  const code = settingsCurrency.toUpperCase();
+  const amount = formatFallback(tier.priceAud);
   return {
-    amount: formatFallback(tier.priceAud),
-    interval: 'USD / mo',
+    amount,
+    interval: `${code} / mo`,
     source: 'fallback',
-    spoken: `${tier.name}, about ${formatFallback(tier.priceAud)} US dollars per month, final price shown by the store`,
+    spoken: `${tier.name}, about ${amount} ${code} per month, final price shown by the store`,
   };
+}
+
+/** "$7.49 AUD / mo": the figure and the code as one price tag. */
+export function planPriceLabel(
+  tier: Pick<SubscriptionTier, 'name' | 'priceAud'>,
+  store: StorePrice | undefined,
+  formatFallback: (amount: number) => string,
+  settingsCurrency: string,
+): string {
+  const shown = priceDisplay(tier, store, formatFallback, settingsCurrency);
+  return `${shown.amount} ${shown.interval}`;
+}
+
+/** One line under a Plans header naming which currency the figures use, and where that code came from. */
+export function priceContextLine(currency: string, viaStore: boolean): string {
+  const code = currency.toUpperCase();
+  return viaStore ? `Prices shown in ${code} via store` : `Prices shown in ${code} · Selected in Settings`;
+}
+
+/** The currency code of the first live store price, when the store has answered. */
+export function offeringCurrency(prices: StorePrices): string | null {
+  for (const price of Object.values(prices)) {
+    if (price?.currency) return price.currency.toUpperCase();
+  }
+  return null;
 }
 
 export type PricingDrift =

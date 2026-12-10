@@ -12,6 +12,7 @@ export interface PlanPricing {
   /** Props to spread on a plan card: the store price, or the state to show instead of a possibly wrong figure. */
   forTier: (tierId: SubscriptionTierId) => { storePrice?: StorePrice; priceState?: 'loading' | 'unavailable' };
   prices: StorePrices;
+  status: Status;
 }
 
 /**
@@ -49,5 +50,5 @@ export function useStorePrices(): PlanPricing {
     [prices, status]
   );
 
-  return { forTier, prices };
+  return { forTier, prices, status };
 }

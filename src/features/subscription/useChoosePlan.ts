@@ -50,19 +50,12 @@ export function useChoosePlan() {
       Alert.alert('Plans are not available yet', 'Purchases are not switched on in this build. Nothing was charged.');
       return false;
     }
-    if (tier.group === 'industrial' && (!business?.trade || !business.crew)) {
-      Alert.alert(
-        'Tell us about the business',
-        'Choose the trade, and whether it is just you or a bigger crew. Then pick the plan.'
-      );
-      return false;
-    }
-
     setBusyTier(tier.id);
     try {
-      if (tier.group === 'industrial' && business?.trade && business.crew) {
-        await setBusinessTrade(db, preferenceTradeFor(business.trade));
-        await setCrewSize(db, business.crew);
+      if (tier.group === 'industrial') {
+        const crew = business?.crew ?? (tier.id === 'INDUSTRIAL_FLEET' ? 'crew' : 'individual');
+        await setCrewSize(db, crew);
+        if (business?.trade) await setBusinessTrade(db, preferenceTradeFor(business.trade));
       }
       if (isStoreBilling) {
         const result = await purchaseTier(tier.id);

@@ -7,6 +7,7 @@ const FIRMWARE_CHECK: MaintenanceSchedule = { intervalDays: 365, taskName: 'Firm
 const EAR_PAD_SWAP: MaintenanceSchedule = { intervalDays: 365, taskName: 'Ear pad and firmware check', estimatedCost: 40 };
 
 export const ELECTRONIC_MODELS: readonly ModelSpec[] = [
+  { id: 'samsung-galaxy-s24', brand: 'Samsung', modelName: 'Galaxy S24', searchTerms: 'Android smartphone phone', category: 'tech', defaultRefNumber: 'SM-S921B', estimatedPrice: 1399, warrantyMonths: 12, maintenanceSchedule: BATTERY_CHECK, imageUrl: IMG.phone },
   { id: 'apple-iphone-16-pro-max', brand: 'Apple', modelName: 'iPhone 16 Pro Max', category: 'tech', defaultRefNumber: 'A3084', estimatedPrice: 2399, warrantyMonths: 12, maintenanceSchedule: BATTERY_CHECK, imageUrl: IMG.phone },
   { id: 'apple-iphone-16-pro', brand: 'Apple', modelName: 'iPhone 16 Pro', category: 'tech', defaultRefNumber: 'A3101', estimatedPrice: 1799, warrantyMonths: 12, maintenanceSchedule: BATTERY_CHECK, imageUrl: IMG.phone },
   { id: 'apple-macbook-pro-14-m3-max', brand: 'Apple', modelName: 'MacBook Pro 14" M3 Max', category: 'tech', defaultRefNumber: 'A2992', estimatedPrice: 5000, warrantyMonths: 12, maintenanceSchedule: BATTERY_CHECK, imageUrl: IMG.laptopDark },
@@ -23,5 +24,6 @@ export const ELECTRONIC_MODELS: readonly ModelSpec[] = [
   { id: 'fujifilm-x100vi', brand: 'Fujifilm', modelName: 'X100VI', category: 'cameras', defaultRefNumber: 'X100VI', estimatedPrice: 2400, warrantyMonths: 24, maintenanceSchedule: CAMERA_CLEAN, imageUrl: IMG.filmCamera },
   { id: 'sony-wh-1000xm5', brand: 'Sony', modelName: 'WH-1000XM5 Headphones', category: 'audio', defaultRefNumber: 'WH-1000XM5', estimatedPrice: 599, warrantyMonths: 24, maintenanceSchedule: EAR_PAD_SWAP, imageUrl: IMG.headphones },
   { id: 'sony-playstation-5-pro', brand: 'Sony', modelName: 'PlayStation 5 Pro', category: 'gaming', defaultRefNumber: 'CFI-7021', estimatedPrice: 1200, warrantyMonths: 12, maintenanceSchedule: FIRMWARE_CHECK, imageUrl: IMG.console },
-  { id: 'lg-c3-oled65c3', brand: 'LG', modelName: 'C3 65" OLED evo', category: 'tech', defaultRefNumber: 'OLED65C3PUA', estimatedPrice: 2799, warrantyMonths: 24, maintenanceSchedule: FIRMWARE_CHECK, imageUrl: IMG.television },
+  { id: 'lg-c3-oled65c3', brand: 'LG', modelName: 'C3 65" OLED evo', searchTerms: 'television smart TV 4K', category: 'tech', defaultRefNumber: 'OLED65C3PUA', estimatedPrice: 2799, warrantyMonths: 24, maintenanceSchedule: FIRMWARE_CHECK, imageUrl: IMG.television },
+  { id: 'lg-c1-oled55c1', brand: 'LG', modelName: 'C1 55" OLED', searchTerms: 'television smart TV 4K', category: 'tech', defaultRefNumber: 'OLED55C1PUB', estimatedPrice: 1800, warrantyMonths: 12, maintenanceSchedule: FIRMWARE_CHECK, imageUrl: IMG.television },
 ];

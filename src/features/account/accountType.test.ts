@@ -71,8 +71,8 @@ describe('category decks', () => {
   it('offers fragrance, apparel, art and wine on the personal category grid', () => {
     const labels = Object.fromEntries(PERSONAL_CATEGORIES.map((entry) => [entry.id, entry.label]));
     assert.equal(labels.fragrance, 'Fragrance & Beauty');
-    assert.equal(labels.apparel, 'Luxury apparel');
-    assert.equal(labels.collectibles, 'Art & collectibles');
-    assert.equal(labels.wine, 'Wine & spirits');
+    assert.equal(labels.apparel, 'Luxury Apparel');
+    assert.equal(labels.collectibles, 'Art & Collectibles');
+    assert.equal(labels.wine, 'Wine & Spirits');
   });
 });

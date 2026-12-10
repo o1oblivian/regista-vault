@@ -8,20 +8,30 @@ import type { Asset } from '@/types/asset';
 /**
  * One path for every barcode and QR button. A code this account already has opens that item.
  * Anything else opens Add item, which runs the same product lookup and saves the product photo.
+ *
+ * `label` is the text read from the product's printed label in the same scan. It travels to Add item with the
+ * code, so a code the catalogs do not know still fills the brand, model and serial the label printed. A scan
+ * with only a label (no code could be read) opens Add item the same way.
  */
-export function routeScannedCode(code: string, assets: readonly Asset[], stillCurrent: () => boolean = () => true): void {
+export function routeScannedCode(
+  code: string,
+  assets: readonly Asset[],
+  stillCurrent: () => boolean = () => true,
+  label?: string
+): void {
   const text = code.trim();
-  if (text === '' || !stillCurrent()) return;
-  const exact = singleConfidentMatch(findAssets(assets, text));
+  const printed = label?.trim() ?? '';
+  if ((text === '' && printed === '') || !stillCurrent()) return;
+  const exact = text === '' ? null : singleConfidentMatch(findAssets(assets, text));
   if (exact) {
     if (!stillCurrent()) return;
     haptics.success();
     router.push({ pathname: '/asset/[id]', params: { id: exact.id } });
     return;
   }
-  void resolveScan(text, LOCAL_SCAN_DEPS).then((resolved) => {
+  void resolveScan(text, LOCAL_SCAN_DEPS, printed).then((resolved) => {
     if (!stillCurrent()) return;
     haptics.success();
-    router.push({ pathname: '/asset/new', params: paramsForNewItem(resolved, text) });
+    router.push({ pathname: '/asset/new', params: paramsForNewItem(resolved, text, printed) });
   });
 }

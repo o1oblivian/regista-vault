@@ -182,15 +182,7 @@ export default function SettingsScreen() {
           <AccountSection>
             <SettingRow
               icon={{ ios: 'star.circle', android: 'workspace_premium' }}
-              title={
-                sharedPlan
-                  ? sharedPlan.title
-                  : subscription
-                    ? purchasesAvailable()
-                      ? subscription.name
-                      : `${subscription.name} (test)`
-                    : 'Choose a plan'
-              }
+              title={sharedPlan ? sharedPlan.title : subscription ? subscription.name : 'Choose a plan'}
               subtitle={
                 sharedPlan
                   ? sharedPlan.subtitle
@@ -205,8 +197,14 @@ export default function SettingsScreen() {
                       profile.crew
                     )
               }
-              onPress={sharedPlan || planLoading ? undefined : () => router.push('/subscription')}
+              onPress={planLoading ? undefined : () => router.push('/subscription')}
               loading={planLoading}
+            />
+            <SettingRow
+              icon={{ ios: 'list.bullet.rectangle', android: 'view_list' }}
+              title="Plans & features"
+              subtitle="Compare Residential & Commercial tiers, seats, and privacy"
+              onPress={() => router.push('/plans-features')}
             />
           </AccountSection>
 

@@ -1,11 +1,13 @@
 import { applyDraft, type AddDraft } from '@/features/add/draft';
 import type { AssetFormValues } from '@/features/assets/form/formValues';
 import { detectCategoryFromText } from '@/features/catalog/logic/specHeuristics';
+import { withTimeout } from '@/lib/with-timeout';
 import type { AssetCategory } from '@/types/asset';
 
 import { fetchPageText } from './fetchPage';
 import { lookupIcecat, type CatalogQuery, type CatalogSheet } from './icecat';
 import { findKnownWarranty } from './knownWarranties';
+import { brandFromSearch, labelHasIdentity, parseLabelText, type LabelReading } from './labelText';
 import { parsePageFacts } from './pageFacts';
 import { bestHttpsImage } from './productImage';
 import { parseQrAssetPayload, type QrAssetPayload } from './qrPayload';
@@ -62,6 +64,11 @@ export interface ResolvedScan {
   price?: string;
   photo?: string;
   specs: { key: string; value: string }[];
+  /**
+   * Names that came from the printed label alone, with no catalog behind them. A name still equal to one of these
+   * is a placeholder, so a later lookup that finds the real product title may replace it.
+   */
+  labelNames?: string[];
 }
 
 export interface ScanDeps {
@@ -145,21 +152,54 @@ function canAskCatalog(query: CatalogQuery): boolean {
   return Boolean(query.gtin || (query.brand && query.model));
 }
 
+/** The longest a scan waits for searches to vouch for a brand read off a logo. */
+const BRAND_SEARCH_MS = 7000;
+
+/** A name with its brand in front, unless it already starts with it. */
+function withBrand(brand: string | undefined, name: string): string {
+  if (!brand || name.toLowerCase().startsWith(brand.toLowerCase())) return name;
+  return `${brand} ${name}`;
+}
+
+/**
+ * The brand behind a logo on the label. A logo is only text, so a word counts when product listings for the same
+ * name or model put it in front. With no search, or no agreement, there is no brand rather than a guess.
+ */
+async function brandFromLogo(
+  reading: LabelReading,
+  search: ((query: string) => Promise<OnlineProduct[]>) | undefined
+): Promise<string | undefined> {
+  if (!search || reading.brandCandidates.length === 0) return undefined;
+  // The scanner is waiting on this. A slow search costs the brand, not the scan.
+  return withTimeout(() => brandFromSearch(reading, search), 'scan.brand', BRAND_SEARCH_MS).catch(() => undefined);
+}
+
 /**
  * Stage 1 reads identifiers off the code. Stage 2 asks Open Icecat and the page on this device's
  * connection, and keeps only fields they actually return. A miss still opens the form.
+ *
+ * `labelText` is what an OCR pass read from the product's printed label in the same scan. The code names the
+ * product in a catalog; the label names this unit. The catalog wins for the product's name, brand, photo and
+ * category. The label wins for the model or style number, and it is the only source of a serial or batch. When
+ * the catalog does not know the code, the label alone fills the brand (once listings agree on it), name, model
+ * and serial, so a miss loses nothing the label said.
  */
-export async function resolveScan(raw: string, deps: ScanDeps): Promise<ResolvedScan> {
+export async function resolveScan(raw: string, deps: ScanDeps, labelText?: string): Promise<ResolvedScan> {
   const text = raw.trim();
+  // Words with no model, serial or batch number among them could be anything the camera happened to see: a shelf
+  // sign, a page, a table. Such a label is ignored rather than allowed to name the item.
+  const parsedLabel = labelText && labelText.trim() !== '' ? parseLabelText(labelText) : undefined;
+  const reading = parsedLabel && labelHasIdentity(parsedLabel) ? parsedLabel : undefined;
   const payload = parseQrAssetPayload(text);
   const code = productCodeFromScan(text);
   const url = pageUrl(text, payload);
   const fetchPage = deps.fetchPage ?? fetchPageText;
   const lookupCatalog = deps.lookupCatalog ?? lookupIcecat;
   const site = siteHint(url);
-  const earlyModel = clean(payload.model);
+  const earlyModel = clean(payload.model) ?? clean(reading?.modelNumber);
   const earlyName = clean(payload.name);
-  const earlyBrand = clean(payload.brand) ?? site?.brand ?? (earlyName && /^ninja\b/i.test(earlyName) ? 'Ninja' : undefined);
+  const earlyBrand =
+    clean(payload.brand) ?? site?.brand ?? (earlyName && /^ninja\b/i.test(earlyName) ? 'Ninja' : undefined) ?? clean(reading?.brand);
   const earlyQuery: CatalogQuery = { gtin: code ?? undefined, brand: earlyBrand, model: earlyModel };
   const searchQuery = [earlyBrand, earlyModel].filter(Boolean).join(' ').trim();
   const searchNeedle = earlyModel || (earlyName && earlyName !== earlyModel ? earlyName : '');
@@ -192,7 +232,8 @@ export async function resolveScan(raw: string, deps: ScanDeps): Promise<Resolved
   const sheet = earlySheet ?? (gainedModel ? await lookupCatalog(followUp).catch(() => null) : null);
 
   const modelNumber = earlyModel ?? clean(sheet?.model) ?? learnedModel;
-  const brand = clean(payload.brand) ?? clean(sheet?.brand) ?? learnedBrand ?? earlyBrand;
+  const statedBrand = clean(payload.brand) ?? clean(sheet?.brand) ?? learnedBrand ?? earlyBrand;
+  const brand = statedBrand ?? (reading ? await brandFromLogo(reading, deps.searchProducts) : undefined);
   // A bare model code is not a product title. The catalog name wins, then "Brand MODEL", then the code itself
   // so the name step is not left blank.
   const explicitName = earlyName && earlyName.toLowerCase() !== earlyModel?.toLowerCase() ? earlyName : undefined;
@@ -202,8 +243,16 @@ export async function resolveScan(raw: string, deps: ScanDeps): Promise<Resolved
     ) ?? {};
   const named = chosen.title;
   const hintedBrand = brand ?? (named && /^ninja\b/i.test(named) ? 'Ninja' : undefined);
-  const name = named ?? (hintedBrand && modelNumber ? `${hintedBrand} ${modelNumber}` : modelNumber);
-  const serialNumber = clean(payload.serialNumber) ?? (usePage ? clean(page?.serialNumber) : undefined);
+  // The label's own name is the last resort: a catalog title is better, and "Brand MODEL" is better than a bare code.
+  const printedName = reading?.name ? withBrand(hintedBrand, reading.name) : undefined;
+  const name = named ?? printedName ?? (hintedBrand && modelNumber ? `${hintedBrand} ${modelNumber}` : modelNumber);
+  // A real serial from the code, then the label. A batch or purchase-order number stands in only when there is none.
+  const serialNumber =
+    clean(payload.serialNumber) ??
+    clean(reading?.serialNumber) ??
+    (usePage ? clean(page?.serialNumber) : undefined) ??
+    clean(reading?.batch);
+  const labelNames = reading?.name ? [reading.name, ...(reading.brand ? [withBrand(reading.brand, reading.name)] : [])] : undefined;
   const photo = bestHttpsImage([
     sheet?.imageUrl,
     listed?.imageUrl,
@@ -228,6 +277,7 @@ export async function resolveScan(raw: string, deps: ScanDeps): Promise<Resolved
   if (described && described.toLowerCase() !== name?.toLowerCase()) addSpec(specs, 'Description', described);
   if (chosen.size) addSpec(specs, 'Size', chosen.size);
   if (code) addSpec(specs, 'Barcode', code);
+  if (reading?.batch) addSpec(specs, 'Batch / PO', reading.batch);
   if (url) addSpec(specs, 'Source', url);
   const manual = sheet?.manualUrl ?? (usePage ? page?.manualUrl : undefined);
   if (manual) addSpec(specs, 'Manual', manual);
@@ -248,6 +298,7 @@ export async function resolveScan(raw: string, deps: ScanDeps): Promise<Resolved
     price: payload.price ?? (usePage ? page?.price : undefined),
     photo,
     specs,
+    ...(labelNames ? { labelNames } : {}),
   };
 }
 
@@ -260,12 +311,18 @@ export const LOCAL_SCAN_DEPS: ScanDeps = {
 };
 
 const MAX_SCAN_SOURCE = 2000;
+const MAX_LABEL_PARAM = 1500;
 
-/** Route params for a new item, including the raw scan so a lookup can finish after the form is open. */
-export function paramsForNewItem(scan: ResolvedScan, source: string): Record<string, string> {
+/**
+ * Route params for a new item, including the raw scan, and the label text read in the same scan, so a lookup can
+ * finish after the form is open.
+ */
+export function paramsForNewItem(scan: ResolvedScan, source: string, labelText?: string): Record<string, string> {
   const params = scanFormParams(scan);
   const raw = source.trim();
   if (raw) params.scanSource = raw.slice(0, MAX_SCAN_SOURCE);
+  const label = labelText?.trim() ?? '';
+  if (label) params.labelText = label.slice(0, MAX_LABEL_PARAM);
   return params;
 }
 
@@ -316,9 +373,13 @@ function photoDraft(current: string, incoming: string | undefined): string | und
  */
 export function applyResolvedScan(base: AssetFormValues, scan: ResolvedScan): AssetFormValues {
   const composed = [scan.brand, scan.modelNumber].filter(Boolean).join(' ');
-  // The model code is only a stand-in. A real product name may replace it; a name the person typed stays.
+  // The model code, or a name read off the label before any catalog agreed with it, is only a stand-in. A real
+  // product name may replace it; a name the person typed stays.
   const nameIsSeed =
-    !base.name.trim() || sameText(base.name, scan.modelNumber) || sameText(base.name, composed);
+    !base.name.trim() ||
+    sameText(base.name, scan.modelNumber) ||
+    sameText(base.name, composed) ||
+    Boolean(scan.labelNames?.some((labelName) => sameText(base.name, labelName)));
   const next = applyDraft(base, {
     ...draftFromScan(scan),
     name: nameIsSeed ? scan.name : undefined,

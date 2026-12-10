@@ -173,7 +173,22 @@ describe('onlineProductToSpec', () => {
     );
     assert.equal(spec.category, 'furniture');
     assert.equal(spec.defaultRefNumber, 'Not specified');
-    assert.ok(spec.imageUrl.length > 0);
+  });
+
+  it('uses the category picture for a product with no photo, and marks it as a stand-in', () => {
+    const without = onlineProductToSpec(product({ title: 'Acme 3 Seater Fabric Sofa', brand: 'Acme', imageUrl: undefined }));
+    assert.ok(without.imageUrl.startsWith('https://'));
+    assert.equal(without.imageIsStandIn, true);
+    const withPhoto = onlineProductToSpec(product({ title: 'Acme 3 Seater Fabric Sofa', brand: 'Acme', imageUrl: 'https://images.example.com/sofa.jpg' }));
+    assert.equal(withPhoto.imageUrl, 'https://images.example.com/sofa.jpg');
+    assert.equal(withPhoto.imageIsStandIn, undefined);
+  });
+
+  it('has no photo and no stand-in flag for a category with no suitable picture', () => {
+    const spec = onlineProductToSpec(product({ title: 'Acme Leather Sneakers', brand: 'Acme', categoryPath: '', imageUrl: undefined }));
+    assert.equal(spec.category, 'footwear');
+    assert.equal(spec.imageUrl, '');
+    assert.notEqual(spec.imageIsStandIn, true);
   });
 
   it('falls back to the category trail when the title has no cue', () => {
@@ -181,6 +196,19 @@ describe('onlineProductToSpec', () => {
       product({ title: 'Acme Aura 9', brand: 'Acme', categoryPath: 'Home > Kitchen > Blenders' })
     );
     assert.equal(spec.category, 'appliances');
+  });
+
+  it('uses the live search category when the title has no cue, and ignores one that is not a category', () => {
+    const named = onlineProductToSpec(
+      product({ title: 'Northwind Unit 4', brand: 'Northwind', categoryPath: '', category: 'appliances', warrantyMonths: 24 })
+    );
+    assert.equal(named.category, 'appliances');
+    assert.equal(named.warrantyMonths, 24);
+
+    const invalid = onlineProductToSpec(
+      product({ title: 'Northwind Unit 4', brand: 'Northwind', categoryPath: '', category: 'not-a-category' })
+    );
+    assert.ok(invalid.maintenanceSchedule.intervalDays > 0);
   });
 
   it('works without a brand', () => {

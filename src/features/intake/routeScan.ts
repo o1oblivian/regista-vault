@@ -1,26 +1,34 @@
 import { router } from 'expo-router';
 
-import { LOCAL_SCAN_DEPS, paramsForNewItem, resolveScan } from '@/features/catalog/online/scanResolution';
+import { withQrDisplayName } from '@/features/catalog/online/qrPayload';
+import { webCaptureForScan } from '@/features/catalog/online/scanWebFallback';
+import { LOCAL_SCAN_DEPS, paramsForNewItem, resolveScan, type ResolvedScan, type ScanDeps } from '@/features/catalog/online/scanResolution';
+import { scanRouteKind, type ScanRouteKind } from '@/features/catalog/online/scannedCode';
 import { findAssets, singleConfidentMatch } from '@/features/find/findAssets';
+import { labelOcrAvailable } from '@/features/intake/sampleLabel';
 import { haptics } from '@/lib/haptics';
 import type { Asset } from '@/types/asset';
 
 /**
  * One path for every barcode and QR button. A code this account already has opens that item.
- * Anything else opens Add item, which runs the same product lookup and saves the product photo.
+ * A 1D barcode is looked up first. Find it online opens when that lookup misses, or the name or the photo
+ * is still missing, and the search is the barcode. A QR code is parsed into the form and stays in the app.
+ * Its product page opens only when a photo is still missing. The raw QR text is never sent to a web search.
  *
- * `label` is the text read from the product's printed label in the same scan. It travels to Add item with the
- * code, so a code the catalogs do not know still fills the brand, model and serial the label printed. A scan
- * with only a label (no code could be read) opens Add item the same way. `labelProblem` is why the label gave
- * nothing usable, when it did not; Add item shows it so a blank field is explained.
+ * `label` is the text read from the product's printed label in the same scan. It travels with the code, so a
+ * code the catalogs do not know still fills the brand, model and serial the label printed. `labelProblem` is
+ * why the label gave nothing usable, when it did not. Pass `scanDeps` so a product filed here before, and
+ * the catalogs, are asked before the browser step. Without them only the code itself is known.
  */
-export function routeScannedCode(
+export async function routeScannedCode(
   code: string,
   assets: readonly Asset[],
   stillCurrent: () => boolean = () => true,
   label?: string,
-  labelProblem?: string
-): void {
+  labelProblem?: string,
+  deps: ScanDeps = LOCAL_SCAN_DEPS,
+  symbol?: ScanRouteKind
+): Promise<void> {
   const text = code.trim();
   const printed = label?.trim() ?? '';
   if ((text === '' && printed === '') || !stillCurrent()) return;
@@ -31,11 +39,20 @@ export function routeScannedCode(
     router.push({ pathname: '/asset/[id]', params: { id: exact.id } });
     return;
   }
-  void resolveScan(text, LOCAL_SCAN_DEPS, printed).then((resolved) => {
-    if (!stillCurrent()) return;
-    haptics.success();
-    const params = paramsForNewItem(resolved, text, printed);
-    if (labelProblem) params.labelProblem = labelProblem;
-    router.push({ pathname: '/asset/new', params });
-  });
+  const resolved = await resolveScan(text, deps, printed).catch((): ResolvedScan => ({ specs: [] }));
+  if (!stillCurrent()) return;
+  haptics.success();
+  const kind = symbol ?? scanRouteKind(undefined, text);
+  const named = kind === 'qr' && text !== '' ? withQrDisplayName(text, resolved) : resolved;
+  const params = paramsForNewItem(named, text, printed);
+  if (labelProblem) params.labelProblem = labelProblem;
+  const capture = webCaptureForScan({ ...named, ocrAvailable: labelOcrAvailable() || printed !== '' }, text, kind);
+  if (capture) {
+    router.push({
+      pathname: '/find-online',
+      params: { q: capture.address, photoQuery: capture.query, ...params },
+    });
+    return;
+  }
+  router.push({ pathname: '/asset/new', params });
 }

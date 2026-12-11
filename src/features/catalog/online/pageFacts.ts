@@ -1,3 +1,5 @@
+import { cleanText } from '@/lib/htmlText';
+
 import { bestHttpsImage } from './productImage';
 import { looksLikeLocator, productTitleParts, tidy } from './textClean';
 
@@ -27,7 +29,7 @@ const MAX_STEPS = 8;
 const WEAK_TITLE = /^(home|welcome|login|log in|sign in|cart|search|untitled|register|registration|support)$/i;
 
 function text(value: unknown): string {
-  return typeof value === 'string' ? tidy(value) : '';
+  return typeof value === 'string' ? tidy(cleanText(value)) : '';
 }
 
 function money(value: unknown): string | undefined {
@@ -145,14 +147,19 @@ function absorb(facts: PageFacts, node: unknown): void {
   }
 }
 
+/**
+ * The content of a meta tag. The value runs to the quote that opened it, so an apostrophe inside a double-quoted
+ * title ("Men's Progrid") is part of the title and does not cut it short. Entities are decoded.
+ */
 function metaContent(html: string, key: string): string | undefined {
-  const pattern = new RegExp(
-    `<meta[^>]+(?:property|name)=["']${key}["'][^>]+content=["']([^"']+)["']|<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']${key}["']`,
-    'i'
-  );
-  const match = html.match(pattern);
-  const value = (match?.[1] ?? match?.[2] ?? '').replace(/&amp;/g, '&').replace(/&#39;/g, "'").trim();
-  return value === '' ? undefined : value;
+  const wanted = key.toLowerCase();
+  for (const tag of html.match(/<meta\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi) ?? []) {
+    const named = /\b(?:property|name)\s*=\s*(["'])(.*?)\1/i.exec(tag);
+    if (named?.[2]?.toLowerCase() !== wanted) continue;
+    const value = cleanText(/\bcontent\s*=\s*(["'])([\s\S]*?)\1/i.exec(tag)?.[2] ?? '');
+    if (value !== '') return value;
+  }
+  return undefined;
 }
 
 /**

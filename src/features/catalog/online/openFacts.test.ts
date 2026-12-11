@@ -24,7 +24,7 @@ describe('open facts', () => {
     assert.equal(parseOpenFactsBody({ status: 0 }), null);
   });
 
-  it('asks the next catalog when the first has no photo, and skips codes that are not barcodes', async () => {
+  it('asks every catalog at once when the first has no photo, and skips codes that are not barcodes', async () => {
     const urls: string[] = [];
     const product = await lookupOpenFacts('3017620422003', async (url) => {
       urls.push(url);
@@ -50,7 +50,7 @@ describe('open facts', () => {
     });
     assert.equal(product?.brand, 'Ferrero');
     assert.equal(product?.imageUrl, 'https://images.openfoodfacts.org/images/products/x/front_en.jpg');
-    assert.equal(urls.length, 2);
+    assert.equal(urls.length, 3);
 
     let calls = 0;
     const skipped = await lookupOpenFacts('not-a-code', async () => {

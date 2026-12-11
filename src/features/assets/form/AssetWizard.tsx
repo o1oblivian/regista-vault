@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,18 +10,29 @@ import { addMonthsIso } from '@/lib/dates';
 import { useLedger } from '@/db/hooks';
 import { categoryAllowed, categoryChoices, recordChoices } from '@/features/account/accountType';
 import { findType } from '@/features/registry/registry';
+import { takePendingFormPhoto } from '@/features/add/itemPhoto';
+import { categoryStandInImage } from '@/features/add/photoChoice';
 import { scanDeps } from '@/features/catalog/online/scanDeps';
-import { FETCHING_PRODUCT_DETAILS, resolveScan } from '@/features/catalog/online/scanResolution';
+import { resolveScan, type CodeLookup, type ResolvedScan } from '@/features/catalog/online/scanResolution';
+import { productPageUrl, searchHint } from '@/features/catalog/online/scanWebFallback';
 import { DEFAULT_LOCATIONS } from '@/features/catalog/logic/defaultLocations';
-import { SerialScanModal } from '@/features/intake/components/SerialScanModal';
+import { scanNotice } from '@/features/intake/readLabel';
+import { labelOcrAvailable } from '@/features/intake/sampleLabel';
 import { photoStatusBadges } from '@/features/capture/vision/photoStatus';
 import { usePhotoAssist } from '@/features/capture/vision/usePhotoAssist';
 import { FormExtractionNotice } from '@/features/capture/extract/FormExtractionNotice';
 import { ReadLabelButton } from '@/features/capture/extract/ReadLabelButton';
 import { useFormExtraction } from '@/features/capture/extract/useFormExtraction';
 import type { AssetCategory, NewAssetInput } from '@/types/asset';
+import { categoryFieldsFor, mergeSpecRows, otherSpecRows, withSpecValue } from '@/features/assets/categoryFields';
+import { AddItemPreview } from './components/AddItemPreview';
+import { CategoryDetails } from './components/CategoryDetails';
+import { LabelCodeChips, type LabelCodeField } from './components/LabelCodeChips';
+import { CategoryPicker } from './components/CategoryPicker';
 import { ChoiceChips } from './components/ChoiceChips';
+import { ClaimFields } from './components/ClaimFields';
 import { DateField } from './components/DateField';
+import { FilingField } from './components/FilingField';
 import { FormField } from './components/FormField';
 import { LocationField } from './components/LocationField';
 import { FormProofMeter } from './components/FormProofMeter';
@@ -29,9 +41,11 @@ import { PriceTaxFields } from './components/PriceTaxFields';
 import { ReceiptField } from './components/ReceiptField';
 import { SpecsEditor } from './components/SpecsEditor';
 import { computeFormProof } from './formProof';
+import { formTaxCode, purchasedFromInfo } from './fieldInfo';
 import { applyScanToForm, withStoredScanPhoto } from './applyScanToForm';
-import { formErrors, type AssetFormValues, type PriceTaxMode } from './formValues';
+import { formErrors, newSpecRow, type AssetFormValues, type PriceTaxMode } from './formValues';
 import { useAssetForm } from './useAssetForm';
+import { useCategorySuggestions } from './useCategorySuggestions';
 import { WIZARD_STEP_COUNT, WIZARD_TITLES, errorsOnStep, firstStepWithErrors } from './wizardSteps';
 
 const WRONG_CATEGORY = 'That category belongs to the other plan. A Residential plan files household gear. A Commercial plan files business gear.';
@@ -47,8 +61,6 @@ interface AssetWizardProps {
   scanSource?: string;
   /** Text read from the product's printed label in the same scan. Looked up together with `scanSource`. */
   labelText?: string;
-  /** Why the scanned label gave nothing usable, when it did not. Shown so a blank field is explained. */
-  labelProblem?: string;
   submitLabel: string;
   onSubmit: (input: NewAssetInput) => Promise<void>;
 }
@@ -57,7 +69,7 @@ interface AssetWizardProps {
  * Add-item flow, one step at a time. Scan values stay in the form while the owner moves
  * back and forward. Save runs only on the last step.
  */
-export function AssetWizard({ initialValues, scanSource, labelText, labelProblem, submitLabel, onSubmit }: AssetWizardProps) {
+export function AssetWizard({ initialValues, scanSource, labelText, submitLabel, onSubmit }: AssetWizardProps) {
   const colors = useTheme();
   const db = useSQLiteContext();
   const account = useLedger();
@@ -65,29 +77,34 @@ export function AssetWizard({ initialValues, scanSource, labelText, labelProblem
   const keptCategory = categoryAllowed(account, initialValues.category, '') ? initialValues.category : '';
   const form = useAssetForm(initialValues);
   const { values, errors, setValue, setErrors, validate } = form;
-  const extraction = useFormExtraction(form, commercial);
-  const assist = usePhotoAssist(
-    form,
-    categoryChoices(account, keptCategory).map((choice) => choice.value)
-  );
+  const extraction = useFormExtraction(form);
+  /** What the filing chips show. A Commercial plan has one choice, Work, which stands until the owner leaves the step. */
+  const filedAs = values.recordClass === '' && commercial ? 'work' : values.recordClass;
+  const categoryOptions = categoryChoices(account, keptCategory);
+  const allowedCategories = categoryOptions.map((choice) => choice.value);
+  const assist = usePhotoAssist(form, allowedCategories);
   const photoRef = useRef<PhotoFieldHandle>(null);
   const [step, setStep] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
-  const [isScanning, setIsScanning] = useState(false);
-  const [isFetching, setIsFetching] = useState(false);
   const [resolvedScan, setResolvedScan] = useState<string | null>(null);
-  /** Why the last scan's label gave nothing usable. Replaced by each later scan, and gone once a label reads. */
-  const [scanProblem, setScanProblem] = useState<string | null>(labelProblem?.trim() || null);
+  /** What the catalogs said about the code the form was opened with, once its lookup has finished. */
+  const [routeLookup, setRouteLookup] = useState<{ key: string; lookup?: CodeLookup; hint?: ResolvedScan['categoryHint'] } | null>(null);
   const printedLabel = labelText?.trim() ?? '';
   const scanKey = `${scanSource?.trim() ?? ''}\n${printedLabel}`.trim();
   const isResolving = scanKey !== '' && resolvedScan !== scanKey;
-  const fetchGeneration = useRef(0);
   const formRef = useRef(form);
   const insets = useSafeAreaInsets();
 
   useEffect(() => {
     formRef.current = form;
   });
+
+  useFocusEffect(
+    useCallback(() => {
+      const uri = takePendingFormPhoto();
+      if (uri) formRef.current.setValue('photoUri', uri);
+    }, [])
+  );
 
   useEffect(() => {
     const raw = scanSource?.trim() ?? '';
@@ -97,7 +114,12 @@ export function AssetWizard({ initialValues, scanSource, labelText, labelProblem
     void resolveScan(raw, scanDeps(db), printedLabel)
       .then((resolved) => withStoredScanPhoto(resolved))
       .then((resolved) => {
-        if (!cancelled) applyScanToForm(formRef.current, resolved, account, keptCategory);
+        if (cancelled) return;
+        const local = formRef.current.current().photoUri.trim();
+        applyScanToForm(formRef.current, resolved, account, keptCategory);
+        // A photo the person cropped is already on the phone. The lookup must not swap it for a catalog image or clear it.
+        if (/^(file|content|ph|assets-library):/i.test(local)) formRef.current.setValue('photoUri', local);
+        setRouteLookup({ key: scanKey, lookup: resolved.lookup, hint: resolved.categoryHint });
       })
       .finally(() => {
         if (!cancelled) setResolvedScan(scanKey);
@@ -106,10 +128,41 @@ export function AssetWizard({ initialValues, scanSource, labelText, labelProblem
       cancelled = true;
     };
   }, [scanSource, scanKey, printedLabel, db, account, keptCategory]);
-  // What the scan has put in the form. Brand, model and serial live on a later step, so without this the first
-  // step shows only a name and looks as if the rest was lost.
-  const fromScan = scanKey === '' ? '' : [values.brand, values.modelNumber, values.serialNumber].map((part) => part.trim()).filter(Boolean).join(' · ');
+  // Named only after the lookup, and only for fields that are still empty. A filled name or serial is never described as unread.
+  const scanned =
+    scanKey !== '' && !isResolving
+      ? { code: scanSource ?? '', label: printedLabel, lookup: routeLookup?.key === scanKey ? routeLookup.lookup : undefined }
+      : null;
+  const scanHint = routeLookup?.key === scanKey ? routeLookup.hint : undefined;
+  const suggestions = useCategorySuggestions({
+    name: values.name,
+    brand: values.brand,
+    modelNumber: values.modelNumber,
+    itemType: values.itemType,
+    listing: scanHint?.listing,
+    label: scanned?.label,
+    remembered: scanHint?.remembered,
+    allowed: allowedCategories,
+  });
+  const scanWarning = scanned
+      ? scanNotice(
+          {
+            name: values.name,
+            brand: values.brand,
+            modelNumber: values.modelNumber,
+            serialNumber: values.serialNumber,
+            barcode: scanned.code,
+          },
+          { labelText: scanned.label, ocrAvailable: labelOcrAvailable(), lookup: scanned.lookup }
+        )
+      : null;
+  const placeLabelCode = (field: LabelCodeField, code: string) => {
+    if (field === 'batch') setValue('specs', withSpecValue(values.specs, 'Batch / PO', code, newSpecRow));
+    else setValue(field, code);
+  };
   const proof = computeFormProof(values);
+  // The category's own fields (an IMEI, a size) are edited above; the free-form list holds only the rest.
+  const detailFields = categoryFieldsFor(values.category, values.itemType);
   const last = step === WIZARD_STEP_COUNT - 1;
   const warrantyMonths = WARRANTY_OPTIONS.find(
     (option) => addMonthsIso(values.purchaseDate, option.value) === values.warrantyEndDate
@@ -126,9 +179,46 @@ export function AssetWizard({ initialValues, scanSource, labelText, labelProblem
     if (mode === 'hidden') setValue('gstPaid', '');
   };
 
+  const photoQuery = searchHint(
+    { name: values.name, brand: values.brand, modelNumber: values.modelNumber },
+    scanSource ?? ''
+  );
+  const findPhotoOnline = () => {
+    const sourceLink = values.specs.find((row) => row.key.trim().toLowerCase() === 'source')?.value ?? '';
+    const address = productPageUrl(sourceLink) ?? productPageUrl(scanSource ?? '') ?? photoQuery;
+    if (!address) return;
+    const params: Record<string, string> = { q: address, photoQuery: photoQuery || address, fromForm: '1' };
+    const put = (key: string, value: string | undefined) => {
+      const text = value?.trim() ?? '';
+      if (text) params[key] = text;
+    };
+    put('name', values.name);
+    put('brand', values.brand);
+    put('modelNumber', values.modelNumber);
+    put('serialNumber', values.serialNumber);
+    put('category', values.category);
+    put('scanSource', scanSource);
+    put('labelText', labelText);
+    const specs = values.specs
+      .filter((row) => row.key.trim() !== '' && row.value.trim() !== '')
+      .map((row) => ({ key: row.key, value: row.value }));
+    if (specs.length > 0) params.specsJson = JSON.stringify(specs);
+    router.push({ pathname: '/find-online', params });
+  };
+
   const goNext = () => {
-    if (step === 0) photoRef.current?.commitPending();
-    const stepErrors = errorsOnStep(formErrors(values), step);
+    if (step === 0) {
+      photoRef.current?.commitPending();
+      // Leaving the name step is when the name, scan and the owner's history have all had their say. A clear answer is
+      // filled in; a category the owner chose, or the scan chose, is left alone.
+      const top = suggestions[0];
+      if (top?.best && top.category !== values.category && (values.category === '' || assist.categoryNote !== null)) {
+        assist.adoptCategory(top.category);
+      }
+    }
+    // A Commercial plan files into Work only, so that one choice is made for the owner when they leave this step.
+    if (step === 2 && values.recordClass === '' && filedAs === 'work') setValue('recordClass', 'work');
+    const stepErrors = errorsOnStep(formErrors({ ...values, recordClass: filedAs }), step);
     if (Object.keys(stepErrors).length > 0) {
       setErrors(stepErrors);
       return;
@@ -147,15 +237,15 @@ export function AssetWizard({ initialValues, scanSource, labelText, labelProblem
     }
     const input = validate();
     if (!input) return;
+    if (input.photoUrl.trim() === '') {
+      const standIn = categoryStandInImage(input.name, input.category);
+      if (standIn) input.photoUrl = standIn;
+    }
     const chosenType = findType(input.itemType);
     if (chosenType && !categoryAllowed(account, chosenType.category, keptCategory)) input.itemType = undefined;
     if (!categoryAllowed(account, input.category, keptCategory)) {
       Alert.alert('Category stays on this plan', WRONG_CATEGORY);
       return;
-    }
-    if (!commercial) {
-      input.priceTax = undefined;
-      input.gstPaid = undefined;
     }
     setIsSaving(true);
     try {
@@ -185,12 +275,13 @@ export function AssetWizard({ initialValues, scanSource, labelText, labelProblem
             <PhotoField
               ref={photoRef}
               uri={values.photoUri}
+              standInUri={values.photoUri.trim() === '' ? categoryStandInImage(values.name, values.category) : undefined}
               onChange={(uri) => {
                 setValue('photoUri', uri);
                 assist.readPhoto(uri);
               }}
               error={errors.photoUri}
-              loading={isResolving || isFetching || assist.reading}
+              loading={isResolving || assist.reading}
               badges={photoStatusBadges({
                 reading: assist.reading,
                 categorySuggested: assist.categoryNote !== null,
@@ -198,8 +289,12 @@ export function AssetWizard({ initialValues, scanSource, labelText, labelProblem
                 ocr: assist.ocrNote,
               })}
             />
+            {values.photoUri.trim() === '' && photoQuery !== '' ? (
+              <PrimaryButton label="Find photo online" variant="secondary" onPress={findPhotoOnline} />
+            ) : null}
             <FormField
               label="Name"
+              wrap
               value={values.name}
               onChangeText={(text) => {
                 assist.lockName();
@@ -209,27 +304,25 @@ export function AssetWizard({ initialValues, scanSource, labelText, labelProblem
               error={errors.name}
             />
             {assist.nameNote ? <Text style={[styles.hint, { color: colors.textSecondary }]}>{assist.nameNote}</Text> : null}
-            {scanProblem ? <Text style={[styles.hint, { color: colors.tones.danger.foreground }]}>{scanProblem}</Text> : null}
-            {fromScan ? (
-              <Text style={[styles.hint, { color: colors.textSecondary }]}>
-                Brand, model & serial so far: {fromScan}. Review them under Brand, model & source.
-              </Text>
-            ) : null}
           </View>
         ) : null}
         {step === 1 ? (
           <View style={styles.block}>
-            {assist.categoryNote ? (
-              <Text style={[styles.hint, { color: colors.accent }]}>{assist.categoryNote}</Text>
-            ) : assist.reading ? (
+            {!assist.categoryNote && assist.reading ? (
               <Text style={[styles.hint, { color: colors.textSecondary }]}>Checking the photo. Pick a category if you already know it.</Text>
-            ) : (
-              <Text style={[styles.hint, { color: colors.textSecondary }]}>Choose the one that fits. You can change it any time.</Text>
-            )}
-            <ChoiceChips
-              options={categoryChoices(account, keptCategory)}
+            ) : null}
+            {!assist.categoryNote && !assist.reading ? (
+              <Text style={[styles.hint, { color: colors.textSecondary }]}>
+                {suggestions.length > 0
+                  ? 'Likely matches are first, with the reason. Choose any other below. You can change it any time.'
+                  : 'Choose the one that fits. You can change it any time.'}
+              </Text>
+            ) : null}
+            <CategoryPicker
+              options={categoryOptions}
               selected={values.category === '' ? undefined : values.category}
               onSelect={chooseCategory}
+              suggestions={suggestions}
             />
             {errors.category ? <Text style={[styles.error, { color: colors.tones.danger.foreground }]}>{errors.category}</Text> : null}
           </View>
@@ -241,32 +334,43 @@ export function AssetWizard({ initialValues, scanSource, labelText, labelProblem
               price={values.purchasePrice}
               onPrice={(text) => setValue('purchasePrice', text)}
               priceError={errors.purchasePrice}
+              taxRegion={values.taxRegion}
+              onTaxRegion={(code) => setValue('taxRegion', code)}
               gstPaid={values.gstPaid}
               onGst={(text) => setValue('gstPaid', text)}
               gstError={errors.gstPaid}
               priceTax={values.priceTax}
-              showTax={commercial}
               onTaxMode={chooseTax}
+              allowRegionChange={false}
             />
             <FormField
-              label="Purchased from (optional)"
+              label="Purchased from"
+              info={purchasedFromInfo(formTaxCode(values.currency, values.taxRegion))}
               value={values.store}
               onChangeText={(text) => setValue('store', text)}
               autoCapitalize="words"
             />
-            <ChoiceChips options={recordChoices(account, initialValues.recordClass)} selected={values.recordClass} onSelect={(record) => setValue('recordClass', record)} />
-            {values.recordClass === 'work' ? (
-              <FormField
-                label="Work use (%)"
-                value={values.workUsePct}
-                onChangeText={(text) => setValue('workUsePct', text)}
-                error={errors.workUsePct}
-                keyboardType="number-pad"
+            <FilingField
+              regionCode={formTaxCode(values.currency, values.taxRegion)}
+              options={recordChoices(account, initialValues.recordClass)}
+              selected={filedAs === '' ? undefined : filedAs}
+              onSelect={(record) => {
+                setValue('recordClass', record);
+                if (record !== 'work') setValue('taxClaimable', false);
+              }}
+              error={errors.recordClass}
+            />
+            {filedAs === 'work' ? (
+              <ClaimFields
+                regionCode={formTaxCode(values.currency, values.taxRegion)}
+                claimable={values.taxClaimable}
+                onClaimable={(on) => setValue('taxClaimable', on)}
+                usePct={values.workUsePct}
+                onUsePct={(text) => setValue('workUsePct', text)}
+                usePctError={errors.workUsePct}
+                askUse
               />
             ) : null}
-            <Text style={[styles.hint, { color: colors.textSecondary }]}>
-              Your own label for filing this record. Regista does not assess tax treatment; confirm with your accountant.
-            </Text>
           </View>
         ) : null}
         {step === 3 ? (
@@ -292,14 +396,31 @@ export function AssetWizard({ initialValues, scanSource, labelText, labelProblem
               autoCapitalize="characters"
               autoCorrect={false}
             />
-            <PrimaryButton label="Scan barcode or QR" variant="secondary" onPress={() => setIsScanning(true)} />
-            {scanProblem ? <Text style={[styles.hint, { color: colors.tones.danger.foreground }]}>{scanProblem}</Text> : null}
+            <CategoryDetails
+              category={values.category}
+              itemType={values.itemType}
+              rows={values.specs}
+              onChange={(rows) => setValue('specs', rows)}
+            />
+            {scanWarning ? <Text style={[styles.hint, { color: colors.tones.danger.foreground }]}>{scanWarning}</Text> : null}
+            {scanned && scanned.label !== '' ? (
+              <LabelCodeChips
+                labelText={scanned.label}
+                taken={[values.modelNumber, values.serialNumber, scanned.code, ...values.specs.map((row) => row.value)]}
+                onUse={placeLabelCode}
+              />
+            ) : null}
             <ReadLabelButton onPhoto={extraction.readLabel} />
             <FormExtractionNotice extraction={extraction} kind="label" />
-            <Text style={[styles.hint, { color: colors.textSecondary }]}>
-              Specs and setup steps appear here only when the code or the page listed them. Add any the scan missed.
-            </Text>
-            <SpecsEditor rows={values.specs} onChange={(rows) => setValue('specs', rows)} />
+            {scanned ? (
+              <Text style={[styles.hint, { color: colors.textSecondary }]}>
+                Specs and setup steps appear here only when the code or the page listed them. Add any the scan missed.
+              </Text>
+            ) : null}
+            <SpecsEditor
+              rows={otherSpecRows(values.specs, detailFields)}
+              onChange={(rows) => setValue('specs', mergeSpecRows(values.specs, detailFields, rows))}
+            />
             <FormField
               label="Setup guide (optional)"
               value={values.serviceNotes}
@@ -365,9 +486,10 @@ export function AssetWizard({ initialValues, scanSource, labelText, labelProblem
         ) : null}
         {step === 6 ? (
           <View style={styles.block}>
+            <AddItemPreview values={values} />
             <FormProofMeter proof={proof} />
             <Text style={[styles.hint, { color: colors.textSecondary }]}>
-              Photograph the receipt and the warranty card, or skip them and add both later.
+              This is the item that will be saved. Add the receipt and the warranty card, or skip them and add both later.
             </Text>
             <ReceiptField
               uri={values.receiptUri}
@@ -403,38 +525,6 @@ export function AssetWizard({ initialValues, scanSource, labelText, labelProblem
           style={styles.footerButton}
         />
       </View>
-      <SerialScanModal
-        visible={isScanning}
-        busy={isFetching}
-        hint={isFetching ? FETCHING_PRODUCT_DETAILS : 'Point at the barcode or QR code'}
-        onClose={() => {
-          fetchGeneration.current += 1;
-          setIsFetching(false);
-          setIsScanning(false);
-        }}
-        readLabel
-        onScan={(raw, label, problem) => {
-          const text = raw.trim();
-          if (text === '' && !label?.trim()) return;
-          const generation = fetchGeneration.current + 1;
-          fetchGeneration.current = generation;
-          setScanProblem(problem ?? null);
-          setIsFetching(true);
-          void resolveScan(text, scanDeps(db), label)
-            .then((resolved) => withStoredScanPhoto(resolved))
-            .then((resolved) => {
-              if (fetchGeneration.current !== generation) return;
-              setIsFetching(false);
-              applyScanToForm(form, resolved, account, keptCategory);
-              setIsScanning(false);
-            })
-            .catch(() => {
-              if (fetchGeneration.current !== generation) return;
-              setIsFetching(false);
-              setIsScanning(false);
-            });
-        }}
-      />
     </KeyboardAvoidingView>
   );
 }

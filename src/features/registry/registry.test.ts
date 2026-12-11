@@ -162,6 +162,8 @@ describe('applyRegistryType', () => {
       brand: 'Samsung',
       modelNumber: 'SRF',
       purchasePrice: '1800',
+      // A record is always filed somewhere, so the owner picks one before it can save.
+      recordClass: 'personal',
     });
     assert.ok(result.ok);
     if (result.ok) {

@@ -1,5 +1,10 @@
+import { itemTaxRegion, taxTitle } from '@/features/tax/taxRegions';
 import { DOCUMENT_KIND_LABELS } from '@/features/vault/documentKinds';
+import { formatMoney, getActiveCurrency } from '@/lib/money';
 import type { Asset, VaultDocument } from '@/types/asset';
+
+/** The parts of an item that say how its tax is recorded. */
+type TaxFields = Pick<Asset, 'taxRegion' | 'originalCurrency' | 'currency' | 'gstPaid' | 'taxClaimable'>;
 
 /** Where a stored document ends up. It follows the item it belongs to; a document has no class of its own. */
 export type FilingDestination = 'work' | 'personal' | 'school' | 'collectible' | 'unclassified' | 'unlinked';
@@ -88,10 +93,30 @@ export function fileDocument(
  */
 export function documentStatusLine(
   document: Pick<VaultDocument, 'kind' | 'fileUri'>,
-  asset: Pick<Asset, 'name' | 'recordClass'> | undefined
+  asset: (Pick<Asset, 'name' | 'recordClass'> & Partial<TaxFields>) | undefined
 ): string {
   const kind = DOCUMENT_KIND_LABELS[document.kind];
   if ((document.fileUri ?? '').trim() === '') return `${kind} · Not filed`;
   const tag = fileDocument(document, asset).tag;
-  return tag === kind ? kind : `${kind} · ${tag}`;
+  const line = tag === kind ? kind : `${kind} · ${tag}`;
+  const tax = documentTaxNote(document, asset);
+  return tax === '' ? line : `${line} · ${tax}`;
+}
+
+/**
+ * What the item's tax status adds to its receipt and warranty: a claimable mark, and on a receipt the tax amount
+ * the owner entered. Blank when nothing was recorded, which is normal and never an error.
+ */
+export function documentTaxNote(
+  document: Pick<VaultDocument, 'kind'>,
+  asset: Partial<TaxFields> | undefined
+): string {
+  if (!asset || (document.kind !== 'receipt' && document.kind !== 'warranty')) return '';
+  const parts: string[] = [];
+  if (asset.taxClaimable === true) parts.push('Claimable');
+  if (document.kind === 'receipt' && asset.gstPaid !== undefined && asset.gstPaid > 0) {
+    const currency = asset.originalCurrency ?? asset.currency ?? getActiveCurrency();
+    parts.push(`${taxTitle(itemTaxRegion({ ...asset, currency }).name)} ${formatMoney(asset.gstPaid, currency, true)}`);
+  }
+  return parts.join(' · ');
 }

@@ -1,3 +1,4 @@
+import { isTaxRegionCode } from '@/features/tax/taxRegions';
 import { convertAmount } from '@/lib/exchange';
 import { fromCents, getActiveCurrency } from '@/lib/money';
 import type {
@@ -60,6 +61,8 @@ export function rowToAsset(row: AssetRow): Asset {
     ...(row.price_tax === 'included' || row.price_tax === 'extra' || row.price_tax === 'hidden'
       ? { priceTax: row.price_tax }
       : {}),
+    ...(row.tax_claimable === 1 ? { taxClaimable: true as const } : {}),
+    ...(isTaxRegionCode(row.tax_region ?? undefined) ? { taxRegion: row.tax_region as string } : {}),
     serialNumber: orUndefined(row.serial_number),
     purchasePrice: convertAmount(paid, row.currency, home),
     currency: home,

@@ -3,6 +3,7 @@ import { ASSET_CATEGORIES } from '@/types/asset';
 
 import { detectCategoryFromText, inferSpec } from '../logic/specHeuristics';
 import { findKnownWarranty } from './knownWarranties';
+import { clipAtWord } from './textClean';
 import type { OnlineProduct } from './upcItemDb';
 
 const MAX_MODEL_NAME = 90;
@@ -18,7 +19,7 @@ function stripBrand(title: string, brand: string): string {
 }
 
 function clip(text: string): string {
-  return text.length <= MAX_MODEL_NAME ? text : `${text.slice(0, MAX_MODEL_NAME - 1).trimEnd()}…`;
+  return clipAtWord(text, MAX_MODEL_NAME, '…');
 }
 
 /** The category's picture for a product, or undefined when the category has none. It is never a photo of this model. */

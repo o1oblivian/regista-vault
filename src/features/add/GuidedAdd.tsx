@@ -14,7 +14,10 @@ import { HEADING_FONT, LABEL_FONT, SERIF_FONT, Spacing, useTheme } from '@/core/
 import { useLedger } from '@/db/hooks';
 import { categoryChoices } from '@/features/account/accountType';
 import { setRemindersEnabled } from '@/db/repositories/preferences';
+import { confidentCategory } from '@/features/assets/categorySuggestions';
+import { CategoryPicker } from '@/features/assets/form/components/CategoryPicker';
 import { ChoiceChips } from '@/features/assets/form/components/ChoiceChips';
+import { useCategorySuggestions } from '@/features/assets/form/useCategorySuggestions';
 import { DateField } from '@/features/assets/form/components/DateField';
 import { acquireImage } from '@/features/media/acquireImage';
 import { areRemindersSupported } from '@/features/reminders/notificationsModule';
@@ -85,9 +88,21 @@ export function GuidedAdd({ params }: GuidedAddProps) {
   const [isFinishing, setIsFinishing] = useState(false);
   const ledger = useLedger();
   const categoryOptions = categoryChoices(ledger, '');
+  const allowedCategories = categoryOptions.map((option) => option.value);
+  // The search result's own category, else a clear one read from its name, else the first on the list. The owner can
+  // change it with suggestions shown, so the first on the list is only the last resort.
   const [category, setCategory] = useState<AssetCategory>(
-    categoryOptions.find((option) => option.value === params.category)?.value ?? categoryOptions[0].value
+    () =>
+      categoryOptions.find((option) => option.value === params.category)?.value ??
+      confidentCategory({ name: params.name ?? '', brand: params.brand, modelNumber: params.modelNumber }, allowedCategories)?.category ??
+      categoryOptions[0].value
   );
+  const suggestions = useCategorySuggestions({
+    name: params.name ?? '',
+    brand: params.brand ?? '',
+    modelNumber: params.modelNumber ?? '',
+    allowed: allowedCategories,
+  });
   const [isChangingCategory, setIsChangingCategory] = useState(false);
 
   // The photo is the search result's own when it has one. Otherwise one lookup by brand and model finds a picture whose
@@ -257,10 +272,11 @@ export function GuidedAdd({ params }: GuidedAddProps) {
               </Text>
             </Pressable>
             {isChangingCategory ? (
-              <ChoiceChips
+              <CategoryPicker
                 options={categoryOptions}
                 selected={category}
                 onSelect={setCategory}
+                suggestions={suggestions}
               />
             ) : null}
             <Text style={[styles.note, { color: colors.textMuted }]}>

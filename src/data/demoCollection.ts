@@ -32,6 +32,8 @@ export interface DemoItem {
   docs: string;
   /** Service interval and the next service, in days from today (negative is overdue). */
   service?: { title: string; every: number; dueIn: number; lastAgo: number; cost: number };
+  /** The category's own details, such as an IMEI or a size. */
+  specs?: Readonly<Record<string, string>>;
 }
 
 export const DEMO_DOC_KINDS: Record<string, { kind: DocumentKind; label: string }> = {
@@ -56,6 +58,8 @@ export const DEMO_ITEMS: readonly DemoItem[] = [
   { id: 'demo-bags-1', category: 'bags', name: 'Rimowa Original Cabin cabin suitcase, Silver', brand: 'Rimowa', model: 'Original Cabin 92552004', serial: 'RW-92552004-884107', price: 1150, bought: '2025-09-12', warrantyMonths: 60, store: 'Rimowa Sydney', location: 'Wardrobe', recordClass: 'work', workUse: 60, gst: true, docs: 'rw' },
   { id: 'demo-watches-1', category: 'watches', name: 'Omega Speedmaster Professional Moonwatch', brand: 'Omega', model: '310.30.42.50.01.001', serial: '88112043', price: 9500, bought: '2025-10-03', warrantyMonths: 60, store: 'Hardy Brothers', location: 'Safe', recordClass: 'personal', docs: 'rwi', service: svc('Movement service and pressure test', 1825, 700, 30, 0) },
   { id: 'demo-jewellery-1', category: 'jewellery', name: 'Cartier Love bracelet, 18k yellow gold', brand: 'Cartier', model: 'CRB6035617', serial: 'CRB6035617-17-A3F2', price: 10400, bought: '2024-02-14', warrantyMonths: 24, store: 'Cartier Sydney', location: 'Safe', recordClass: 'collectible', docs: 'ri' },
+  { id: 'demo-electronics-1', category: 'electronics', name: 'Apple iPhone 16 Pro Max 256GB, Natural Titanium', brand: 'Apple', model: 'A3295', serial: 'F2LXK1V9QH', price: 2199, bought: '2025-09-20', warrantyMonths: 12, store: 'Apple Store Sydney', location: 'Pocket', recordClass: 'work', workUse: 70, gst: true, docs: 'rw', specs: { IMEI: '490154203237518', Storage: '256 GB', Colour: 'Natural Titanium' } },
+  { id: 'demo-accessories-1', category: 'accessories', name: 'Anker 737 power bank, 24,000 mAh 140W', brand: 'Anker', model: 'A1289', serial: 'AK737-0814452', price: 249, bought: '2026-03-02', warrantyMonths: 24, store: 'Amazon AU', location: 'Bag', recordClass: 'personal', docs: 'r', specs: { Colour: 'Black', 'Compatible with': 'USB-C laptops and phones' } },
   { id: 'demo-tech-1', category: 'tech', name: 'Apple MacBook Pro 16" M3 Max', brand: 'Apple', model: 'MUW73X/A', serial: 'C02ZK3M3MD6T', price: 6999, bought: '2025-08-12', warrantyMonths: 36, store: 'Apple Store Sydney', location: 'Home office', recordClass: 'work', workUse: 100, gst: true, docs: 'rwm' },
   { id: 'demo-cameras-1', category: 'cameras', name: 'Sony A7R V body with FE 24-70mm f/2.8 GM II', brand: 'Sony', model: 'ILCE-7RM5 + SEL2470GM2', serial: '3012456 / 1840112', price: 9898, bought: '2025-11-28', warrantyMonths: 24, store: 'Digidirect', location: 'Studio shelf', recordClass: 'work', workUse: 100, gst: true, docs: 'rw', service: svc('Sensor clean and firmware', 180, 20, 160, 120) },
   { id: 'demo-audio-1', category: 'audio', name: 'Sennheiser HD 800 S headphones', brand: 'Sennheiser', model: 'HD 800 S', serial: 'HD800S-0432119', price: 2199, bought: '2026-01-24', warrantyMonths: 24, store: 'Addicted to Audio', location: 'Lounge', recordClass: 'personal', docs: 'rwm' },

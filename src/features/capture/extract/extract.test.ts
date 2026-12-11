@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import { emptyFormValues } from '@/features/assets/form/formValues';
 
 import { applyExtraction, listLabels } from './applyExtraction';
-import { extractFromImage } from './extractFromImage';
+import { deviceRecognizer, extractFromImage, recognizerFrom } from './extractFromImage';
 import { findDate, findMerchant, findSerial, findTotal, parseDocumentText } from './parseDocumentText';
 
 const TODAY = '2026-12-08';
@@ -119,23 +119,32 @@ describe('applyExtraction', () => {
     assert.equal(applied.patch.purchaseDate, '2026-03-12');
     assert.equal(applied.patch.warrantyEndDate, '2027-03-12');
     assert.equal(applied.patch.serialNumber, 'ABC123');
-    assert.equal(applied.patch.gstPaid, undefined);
-    assert.deepEqual(applied.filled, ['store', 'price', 'purchase date', 'serial number']);
+    assert.equal(applied.patch.gstPaid, '49.91');
+    assert.deepEqual(applied.filled, ['store', 'price', 'tax', 'purchase date', 'serial number']);
   });
 
   it('never replaces what the owner already typed', () => {
-    const values = { ...emptyFormValues(), store: 'Corner shop', purchasePrice: '500', purchaseDate: '2026-01-02', serialNumber: 'MINE' };
+    const values = { ...emptyFormValues(), store: 'Corner shop', purchasePrice: '500', purchaseDate: '2026-01-02', serialNumber: 'MINE', gstPaid: '45' };
     const applied = applyExtraction(values, found, { today: TODAY });
     assert.deepEqual(applied.patch, {});
     assert.deepEqual(applied.filled, []);
   });
 
-  it('records GST only when asked, and can undo everything it filled', () => {
+  it('records the receipt tax on any plan, names it for the country, and can undo everything it filled', () => {
     const values = { ...emptyFormValues(), purchaseDate: TODAY };
-    const applied = applyExtraction(values, found, { today: TODAY, includeGst: true });
+    const applied = applyExtraction(values, found, { today: TODAY, taxName: 'GST' });
     assert.equal(applied.patch.gstPaid, '49.91');
+    assert.ok(applied.filled.includes('GST'));
     assert.equal(applied.undo.store, '');
     assert.equal(applied.undo.purchaseDate, TODAY);
+    assert.equal(applied.undo.gstPaid, '');
+  });
+
+  it('never replaces a tax amount the owner already typed', () => {
+    const values = { ...emptyFormValues(), purchaseDate: TODAY, gstPaid: '12' };
+    const applied = applyExtraction(values, found, { today: TODAY, taxName: 'VAT' });
+    assert.equal(applied.patch.gstPaid, undefined);
+    assert.equal(applied.filled.includes('VAT'), false);
   });
 });
 
@@ -143,6 +152,32 @@ describe('listLabels', () => {
   it('joins a list in words', () => {
     assert.equal(listLabels(['store']), 'store');
     assert.equal(listLabels(['store', 'price', 'date']), 'store, price and date');
+  });
+});
+
+describe('recognizerFrom', () => {
+  const mlKit = {
+    default: {
+      recognize: async (uri: string) => ({ text: `read ${uri}`, blocks: [] }),
+    },
+  } as unknown as Parameters<typeof recognizerFrom>[0];
+
+  it('has no reader in Expo Go, where the package loads but its native half is missing', () => {
+    assert.equal(recognizerFrom(mlKit, false), null);
+  });
+
+  it('has no reader when the package itself did not load', () => {
+    assert.equal(recognizerFrom(null, true), null);
+  });
+
+  it('reads through the package once the native half is there', async () => {
+    const recognize = recognizerFrom(mlKit, true);
+    assert.equal(typeof recognize, 'function');
+    assert.equal(await recognize?.('file:///label.jpg'), 'read file:///label.jpg');
+  });
+
+  it('is unavailable under plain Node, as in the web preview', () => {
+    assert.equal(deviceRecognizer(), null);
   });
 });
 

@@ -181,6 +181,12 @@ export interface ProductTypeRule {
 export const PRODUCT_TYPE_RULES: readonly ProductTypeRule[] = [
   { category: 'fragrance', warrantyMonths: 12, words: ['perfume', 'fragrance', 'cologne', 'parfum'] },
   { category: 'footwear', warrantyMonths: 12, words: ['sneaker', 'shoe', 'boot', 'loafer', 'trainer', 'sandal'] },
+  // Before the thing they hold, so a phone case, a watch band and a camera strap are not filed as the device.
+  {
+    category: 'accessories',
+    warrantyMonths: 12,
+    words: ['case', 'cover', 'sleeve', 'charger', 'cable', 'adapter', 'powerbank', 'belt', 'wallet', 'scarf', 'beanie', 'glove', 'strap', 'band', 'cufflink', 'keyring', 'lanyard'],
+  },
   { category: 'watches', warrantyMonths: 24, words: ['watch', 'chronograph', 'timepiece', 'wristwatch'] },
   {
     category: 'cameras',
@@ -202,13 +208,15 @@ export const PRODUCT_TYPE_RULES: readonly ProductTypeRule[] = [
   { category: 'mobility', warrantyMonths: 24, words: ['bike', 'bicycle', 'ebike', 'scooter', 'skateboard', 'hoverboard'] },
   { category: 'fitness', warrantyMonths: 24, words: ['treadmill', 'dumbbell', 'kettlebell', 'barbell', 'rower', 'elliptical'] },
   {
+    category: 'electronics',
+    warrantyMonths: 12,
+    words: ['smartphone', 'tablet', 'television', 'tv', 'oled', 'qled', 'projector', 'smartwatch', 'ereader', 'kindle'],
+    suffixes: ['phone'],
+  },
+  {
     category: 'tech',
     warrantyMonths: 12,
-    words: [
-      'smartphone', 'tablet', 'laptop', 'notebook', 'chromebook', 'desktop', 'monitor', 'television', 'tv', 'oled',
-      'qled', 'projector', 'router', 'printer', 'scanner', 'smartwatch', 'computer',
-    ],
-    suffixes: ['phone'],
+    words: ['laptop', 'notebook', 'chromebook', 'desktop', 'monitor', 'router', 'printer', 'scanner', 'computer'],
   },
   {
     category: 'appliances',

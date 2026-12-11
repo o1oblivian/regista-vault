@@ -190,8 +190,8 @@ describe('correctSpelling', () => {
 
 describe('inferCatalogCategory', () => {
   it('reads the kind of product from the title', () => {
-    assert.deepEqual(inferCatalogCategory('lg television 55 inch'), { category: 'tech', warrantyMonths: 12 });
-    assert.deepEqual(inferCatalogCategory('55 inch oled tv'), { category: 'tech', warrantyMonths: 12 });
+    assert.deepEqual(inferCatalogCategory('lg television 55 inch'), { category: 'electronics', warrantyMonths: 12 });
+    assert.deepEqual(inferCatalogCategory('55 inch oled tv'), { category: 'electronics', warrantyMonths: 12 });
     assert.deepEqual(inferCatalogCategory('cordless stick vacuum'), { category: 'appliances', warrantyMonths: 24 });
     assert.deepEqual(inferCatalogCategory('brushless drill driver'), { category: 'machinery', warrantyMonths: 36 });
     assert.deepEqual(inferCatalogCategory('wireless headphones'), { category: 'audio', warrantyMonths: 24 });
@@ -203,9 +203,22 @@ describe('inferCatalogCategory', () => {
     assert.deepEqual(inferCatalogCategory('casio solar watch'), { category: 'watches', warrantyMonths: 24 });
   });
 
+  it('files cases, chargers, cables, belts and wallets under Accessories, not the thing they go with', () => {
+    for (const title of ['iphone 16 pro silicone case', 'usb c charger 65w', 'braided usb cable', 'leather belt', 'slim card wallet', 'laptop sleeve 14 inch']) {
+      assert.equal(inferCatalogCategory(title)?.category, 'accessories', title);
+    }
+  });
+
+  it('keeps laptops and monitors under Tech, and phones, tablets and TVs under Electronics', () => {
+    assert.equal(inferCatalogCategory('macbook air laptop')?.category, 'tech');
+    assert.equal(inferCatalogCategory('27 inch monitor')?.category, 'tech');
+    assert.equal(inferCatalogCategory('ipad tablet')?.category, 'electronics');
+    assert.equal(inferCatalogCategory('samsung smartwatch')?.category, 'electronics');
+  });
+
   it('reads any word ending in "phone" as a phone, and headphones as audio', () => {
-    assert.equal(inferCatalogCategory('iphone 17')?.category, 'tech');
-    assert.equal(inferCatalogCategory('android smartphones')?.category, 'tech');
+    assert.equal(inferCatalogCategory('iphone 17')?.category, 'electronics');
+    assert.equal(inferCatalogCategory('android smartphones')?.category, 'electronics');
     assert.equal(inferCatalogCategory('studio headphones')?.category, 'audio');
   });
 
@@ -240,7 +253,7 @@ describe('parseOpenProducts', () => {
     assert.equal(phone?.title, 'iPhone 11');
     assert.equal(phone?.brand, 'Apple');
     assert.equal(phone?.imageUrl, 'https://images.example.com/a.jpg');
-    assert.equal(phone?.category, 'tech');
+    assert.equal(phone?.category, 'electronics');
     assert.equal(phone?.warrantyMonths, 12);
   });
 
@@ -285,7 +298,7 @@ describe('rankSuggestions', () => {
 describe('buildCatalogResults', () => {
   it('names products, reads brand from the catalog, and borrows its capitalisation', () => {
     const catalog: CatalogProduct[] = [
-      { id: '0190199222984', title: 'iPhone 11', brand: 'Apple', model: '11', categoryPath: 'Mobile Phones', category: 'tech', warrantyMonths: 12 },
+      { id: '0190199222984', title: 'iPhone 11', brand: 'Apple', model: '11', categoryPath: 'Mobile Phones', category: 'electronics', warrantyMonths: 12 },
     ];
     const results = buildCatalogResults({
       query: 'apple iphone',
@@ -295,7 +308,7 @@ describe('buildCatalogResults', () => {
     assert.equal(results[0]?.title, 'Apple iPhone 17 Pro');
     assert.equal(results[0]?.brand, 'Apple');
     assert.equal(results[0]?.model, 'iPhone 17 Pro');
-    assert.equal(results[0]?.category, 'tech');
+    assert.equal(results[0]?.category, 'electronics');
     assert.equal(results[0]?.warrantyMonths, 12);
     const catalogued = results.find((product) => product.id === '0190199222984');
     assert.equal(catalogued?.brand, 'Apple');
@@ -865,7 +878,7 @@ describe('dedupeCatalogProducts', () => {
   it('keeps the barcode row when the same title appears twice', () => {
     const merged = dedupeCatalogProducts([
       { id: 'suggest:lg-c1', title: 'LG C1', brand: '', model: '', categoryPath: '' },
-      { id: '8806091234567', title: 'LG C1', brand: 'LG', model: 'C1', categoryPath: '', category: 'tech' },
+      { id: '8806091234567', title: 'LG C1', brand: 'LG', model: 'C1', categoryPath: '', category: 'electronics' },
     ]);
     assert.equal(merged.length, 1);
     assert.equal(merged[0]?.id, '8806091234567');
@@ -880,7 +893,7 @@ describe('searchProductCatalog', () => {
     });
     const products = await searchProductCatalog('lg television', fetchImpl);
     assert.deepEqual(products.map((product) => product.title), ['LG Television 55 Inch', 'LG Television 55 Inch Smart TV']);
-    assert.equal(products[0]?.category, 'tech');
+    assert.equal(products[0]?.category, 'electronics');
     assert.equal(products[0]?.warrantyMonths, 12);
 
     assert.equal(calls.length, 4);

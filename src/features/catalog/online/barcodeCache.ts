@@ -2,6 +2,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { dbFirst, dbRun } from '@/db/query';
 
+import { cleanListing } from './productSource';
 import { fillProduct, type OnlineProduct } from './upcItemDb';
 
 const key = (barcode: string) => `barcode:${barcode.trim()}`;
@@ -26,7 +27,9 @@ function parseProduct(raw: string | undefined): OnlineProduct | null {
 
 export async function getCachedProduct(db: SQLiteDatabase, barcode: string): Promise<OnlineProduct | null> {
   const row = await dbFirst<{ value: string }>(db, 'SELECT value FROM app_meta WHERE key = ?', [key(barcode)]);
-  return parseProduct(row?.value);
+  // A product saved before entities were decoded still holds `&amp;` and a shop's search text. Clean it on the way out.
+  const saved = parseProduct(row?.value);
+  return saved ? cleanListing(saved) : null;
 }
 
 export async function cacheProduct(db: SQLiteDatabase, barcode: string, product: OnlineProduct): Promise<void> {

@@ -3,6 +3,7 @@ import { optionalModule } from '@/lib/optionalModule';
 import { withTimeout } from '@/lib/with-timeout';
 
 import { isEmptyExtraction, parseDocumentText, type DocumentKindHint, type ExtractedFields } from './parseDocumentText';
+import { textByRows } from './textByRows';
 
 /** Reading is a convenience, so it is cut off well before it could feel like the app is stuck. */
 export const OCR_TIMEOUT_MS = 12_000;
@@ -28,11 +29,38 @@ const getMlKit = optionalModule(
   () => require('@react-native-ml-kit/text-recognition') as MlKit
 );
 
-/** The phone's own text reader, or null where there is none. */
-export function deviceRecognizer(): RecognizeText | null {
-  const recognizer = getMlKit()?.default;
+/**
+ * Whether this binary contains the native half of the text reader. The JavaScript package always loads and always
+ * has a `recognize` function; with no native module behind it, it throws only when that function is called. So
+ * its own check is repeated here: look for the module it would call. Expo Go and the web preview have none.
+ */
+const hasNativeReader = optionalModule(() =>
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  Boolean((require('react-native') as typeof import('react-native')).NativeModules?.TextRecognition)
+);
+
+/**
+ * Builds the reader from the loaded package and whether its native half exists. The package alone is not proof:
+ * in Expo Go it loads fine and `recognize` is a function that throws when called.
+ */
+export function recognizerFrom(
+  mlKit: Pick<MlKit, 'default'> | null,
+  nativePresent: boolean
+): RecognizeText | null {
+  if (!nativePresent) return null;
+  const recognizer = mlKit?.default;
   if (!recognizer || typeof recognizer.recognize !== 'function') return null;
-  return async (uri) => (await recognizer.recognize(uri)).text;
+  // Cells that sit side by side on a label ("SERIAL NO." and its number) come back as separate lines. Their positions
+  // join them again; with no positions the reader's own text is used as it is.
+  return async (uri) => {
+    const result = await recognizer.recognize(uri);
+    return textByRows(result.blocks) ?? result.text;
+  };
+}
+
+/** The phone's own text reader, or null where there is none (Expo Go, the web preview, a build without it). */
+export function deviceRecognizer(): RecognizeText | null {
+  return recognizerFrom(getMlKit(), Boolean(hasNativeReader()));
 }
 
 /**

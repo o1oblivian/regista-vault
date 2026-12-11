@@ -1,16 +1,20 @@
 import { router } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
 import { SymbolView } from 'expo-symbols';
 import { useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ThemedView } from '@/components/themed-view';
-import { LABEL_FONT, SERIF_FONT, Spacing, useTheme } from '@/core/theme';
+import { SERIF_FONT, Spacing, useTheme } from '@/core/theme';
 import { useAssets, useLedger } from '@/db/hooks';
 import { categoryAllowed } from '@/features/account/accountType';
 import { modelDisplayName } from '@/data/modelCatalog';
 import { AssetSearchBar } from '@/features/assets/components/AssetSearchBar';
 import { findKnownWarranty } from '@/features/catalog/online/knownWarranties';
 import { standInPhoto } from '@/features/catalog/online/onlineProductToSpec';
+import { scanDeps } from '@/features/catalog/online/scanDeps';
+import { FETCHING_PRODUCT_DETAILS } from '@/features/catalog/online/scanResolution';
+import type { ScanRouteKind } from '@/features/catalog/online/scannedCode';
 import { routeScannedCode } from '@/features/intake/routeScan';
 import { describeOnlineFailure, type OnlineProduct } from '@/features/catalog/online/upcItemDb';
 import { SerialScanModal } from '@/features/intake/components/SerialScanModal';
@@ -49,32 +53,40 @@ type Row = { id: string; title: string; subtitle?: string; imageUrl?: string; st
 const NO_PRODUCTS: OnlineProduct[] = [];
 
 /**
- * The one place everything is added from. Type a name or model and real products appear as you type; scan
- * a barcode or a QR code to look one up; or skip all that and enter it yourself. A receipt or document opens
- * Add document, where it is scanned or chosen and then saved to the Vault. Choosing a product opens the one
- * item form with the details already in it.
+ * The one place everything is added from. Type a name or model and real products appear as you type, or scan a
+ * barcode or QR code from the icon. The scan reads the label, looks the product up, and when that has no photo
+ * opens the product page so one can be taken from it. Under the search: enter the details yourself, or add a
+ * receipt or document. Choosing a product opens the item form with the details already in it.
  */
 export function AddScreen() {
+  const db = useSQLiteContext();
   const ledger = useLedger();
   const { data: owned } = useAssets();
   const ownedItems = owned ?? [];
   const colors = useTheme();
   const [query, setQuery] = useState('');
   const [isScanning, setIsScanning] = useState(false);
+  const [resolving, setResolving] = useState(false);
   const scanGeneration = useRef(0);
   const [notice, setNotice] = useState<string | null>(null);
   const search = useProductSearch(query);
   const needle = query.trim();
 
-  const lookUp = (scanned: string, label?: string, labelProblem?: string) => {
+  /** Looks the code up. A 1D miss opens Find it online. A QR code opens Add item with what the code itself said. */
+  const lookUp = (scanned: string, label?: string, labelProblem?: string, symbol?: ScanRouteKind) => {
     const text = scanned.trim();
     // An empty frame is not a result. Leave the camera up until a real code, or a readable label, arrives.
     if (text === '' && !label?.trim()) return;
     const generation = scanGeneration.current + 1;
     scanGeneration.current = generation;
-    setNotice(null);
+    setNotice(FETCHING_PRODUCT_DETAILS);
     setIsScanning(false);
-    routeScannedCode(text, ownedItems, () => scanGeneration.current === generation, label, labelProblem);
+    setResolving(true);
+    void routeScannedCode(text, ownedItems, () => scanGeneration.current === generation, label, labelProblem, scanDeps(db), symbol).finally(() => {
+      if (scanGeneration.current !== generation) return;
+      setResolving(false);
+      setNotice((current) => (current === FETCHING_PRODUCT_DETAILS ? null : current));
+    });
   };
 
   const closeScanner = () => {
@@ -129,7 +141,7 @@ export function AddScreen() {
     } else rows.push(byName);
   }
 
-  const isBusy = search.status === 'loading' && !rows.length;
+  const isBusy = resolving || (search.status === 'loading' && !rows.length);
   const hint =
     !rows.length && needle.length < MIN_SEARCH_LENGTH ? 'Type a product name or model, or scan a barcode or QR code.' : null;
 
@@ -181,7 +193,6 @@ export function AddScreen() {
         }
         ListFooterComponent={
           <View style={styles.actions}>
-            <Text style={[styles.heading, { color: colors.textMuted }]}>Or</Text>
             <ActionRow
               icon={{ ios: 'square.and.pencil', android: 'edit' }}
               title={needle === '' ? 'Enter the details yourself' : `Add “${needle}” yourself`}
@@ -235,5 +246,4 @@ const styles = StyleSheet.create({
   status: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.three, gap: Spacing.two, minHeight: 56 },
   statusText: { fontFamily: SERIF_FONT, fontSize: 16, lineHeight: 23 },
   actions: { paddingTop: Spacing.four, gap: Spacing.two },
-  heading: { paddingHorizontal: Spacing.three, fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.6, textTransform: 'uppercase' },
 });

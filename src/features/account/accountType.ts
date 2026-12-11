@@ -19,7 +19,7 @@ export const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
 
 export const ACCOUNT_TYPE_DESCRIPTIONS: Record<AccountType, string> = {
   personal: 'Your home and household gear. Plans: Residential Solo or Residential Duo.',
-  business: 'A trade or business, with GST and the accountant pack. Plans: Commercial Solo or Commercial Fleet.',
+  business: 'A trade or business, with the accountant pack and a tax summary. Plans: Commercial Solo or Commercial Fleet.',
   dual: 'A saved Both stays on the household list. Business categories need a Commercial plan.',
 };
 
@@ -64,15 +64,13 @@ export function categoryAllowed(accountType: AccountType, category: AssetCategor
 }
 
 /**
- * Filing labels. A Commercial plan files into Work. A Residential plan can still flag an item as Work, which is
- * what puts it on the Work tab; GST and the accountant pack stay on the Commercial plan.
+ * Filing labels. Every record is filed under one of them, so there is no "Not set" choice. A Commercial plan
+ * files into Work. A Residential plan can still flag an item as Work, which is what puts it on the Work tab; the
+ * accountant pack stays on the Commercial plan.
  */
-export function recordChoices(accountType: AccountType, current: string): { value: '' | RecordClass; label: string }[] {
+export function recordChoices(accountType: AccountType, current: string): { value: RecordClass; label: string }[] {
   const ids: readonly RecordClass[] = accountType === 'business' ? ['work'] : ['personal', 'work', 'school', 'collectible'];
-  const options: { value: '' | RecordClass; label: string }[] = [
-    { value: '', label: 'Not set' },
-    ...ids.map((value) => ({ value, label: RECORD_CLASS_LABELS[value] })),
-  ];
+  const options = ids.map((value) => ({ value, label: RECORD_CLASS_LABELS[value] }));
   if ((RECORD_CLASSES as readonly string[]).includes(current) && !ids.includes(current as RecordClass)) {
     options.push({ value: current as RecordClass, label: RECORD_CLASS_LABELS[current as RecordClass] });
   }

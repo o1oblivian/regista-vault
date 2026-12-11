@@ -42,6 +42,7 @@ const GROUPS: readonly RegistryGroup[] = [
   { id: 'home-living', segment: 'home', label: 'Furniture & living', blurb: 'Sofas, beds, tables and desks', defaultLocation: 'Living room' },
   { id: 'home-outdoor', segment: 'home', label: 'Garage & outdoor', blurb: 'Tools, mowers, bikes and barbecues', defaultLocation: 'Garage' },
   { id: 'home-style', segment: 'home', label: 'Footwear & eyewear', blurb: 'Sneakers, boots, luggage and glasses', defaultLocation: 'Home' },
+  { id: 'home-accessories', segment: 'home', label: 'Accessories', blurb: 'Belts, wallets, hats, cases, chargers and cables', defaultLocation: 'Home' },
   { id: 'home-active', segment: 'home', label: 'Fitness, sport & music', blurb: 'Gym gear, camping, scooters and instruments', defaultLocation: 'Garage' },
   { id: 'home-valuables', segment: 'home', label: 'Watches & valuables', blurb: 'Watches, bags, jewellery and art', defaultLocation: 'Safe' },
 
@@ -95,20 +96,20 @@ const TYPES: readonly RegistryType[] = [
   ...typesFor('home-computing', [
     { id: 'laptop', label: 'Laptop', category: 'tech', warrantyMonths: 12, specs: ['Processor', 'Memory', 'Storage'], keywords: 'notebook macbook' },
     { id: 'desktop', label: 'Desktop computer', category: 'tech', warrantyMonths: 12, specs: ['Processor', 'Memory', 'Storage'], keywords: 'pc imac' },
-    { id: 'phone', label: 'Phone', category: 'tech', warrantyMonths: 12, specs: ['Storage', 'IMEI'], keywords: 'mobile iphone android smartphone' },
-    { id: 'tablet', label: 'Tablet', category: 'tech', warrantyMonths: 12, specs: ['Storage'], keywords: 'ipad' },
+    { id: 'phone', label: 'Phone', category: 'electronics', warrantyMonths: 12, specs: ['Storage', 'IMEI'], keywords: 'mobile iphone android smartphone' },
+    { id: 'tablet', label: 'Tablet', category: 'electronics', warrantyMonths: 12, specs: ['Storage'], keywords: 'ipad' },
     { id: 'monitor', label: 'Monitor', category: 'tech', warrantyMonths: 36, specs: ['Size', 'Resolution'], keywords: 'screen display' },
     { id: 'printer', label: 'Printer', category: 'tech', warrantyMonths: 12 },
     { id: 'router', label: 'Wi-Fi router', category: 'tech', warrantyMonths: 24, keywords: 'modem network' },
-    { id: 'smartwatch', label: 'Smartwatch', category: 'tech', warrantyMonths: 12 },
+    { id: 'smartwatch', label: 'Smartwatch', category: 'electronics', warrantyMonths: 12 },
   ]),
   ...typesFor('home-entertainment', [
-    { id: 'tv', label: 'TV', category: 'tech', warrantyMonths: 24, specs: ['Screen size', 'Panel type'], keywords: 'television oled' },
+    { id: 'tv', label: 'TV', category: 'electronics', warrantyMonths: 24, specs: ['Screen size', 'Panel type'], keywords: 'television oled' },
     { id: 'audio', label: 'Soundbar & speakers', category: 'audio', warrantyMonths: 12, keywords: 'hifi sonos' },
     { id: 'console', label: 'Games console', category: 'gaming', warrantyMonths: 12, keywords: 'playstation xbox nintendo' },
     { id: 'camera', label: 'Camera', category: 'cameras', warrantyMonths: 12, specs: ['Shutter count'], keywords: 'dslr mirrorless gopro' },
     { id: 'headphones', label: 'Headphones', category: 'audio', warrantyMonths: 12, keywords: 'earbuds airpods' },
-    { id: 'projector', label: 'Projector', category: 'tech', warrantyMonths: 24, specs: ['Lamp hours'] },
+    { id: 'projector', label: 'Projector', category: 'electronics', warrantyMonths: 24, specs: ['Lamp hours'] },
   ]),
   ...typesFor('home-climate', [
     { id: 'aircon', label: 'Air conditioner', category: 'appliances', warrantyMonths: 60, service: { everyDays: 180, task: 'Clean the filters' }, specs: ['Capacity (kW)'], keywords: 'split system heat pump' },
@@ -138,6 +139,13 @@ const TYPES: readonly RegistryType[] = [
     { id: 'luggage', label: 'Luggage & travel bag', category: 'bags', warrantyMonths: 24, keywords: 'suitcase carry-on rimowa' },
     { id: 'sunglasses', label: 'Sunglasses', category: 'eyewear', warrantyMonths: 12, keywords: 'ray-ban oakley' },
     { id: 'glasses', label: 'Prescription glasses', category: 'eyewear', warrantyMonths: 12, keywords: 'frames optical' },
+  ]),
+  ...typesFor('home-accessories', [
+    { id: 'belt', label: 'Belt', category: 'accessories', warrantyMonths: 12, specs: ['Size', 'Material', 'Colour'], keywords: 'leather buckle' },
+    { id: 'wallet', label: 'Wallet & cardholder', category: 'accessories', warrantyMonths: 12, specs: ['Material', 'Colour'], keywords: 'purse card holder' },
+    { id: 'hat-scarf', label: 'Hat, scarf & gloves', category: 'accessories', warrantyMonths: 0, specs: ['Size', 'Material', 'Colour'], keywords: 'cap beanie glove' },
+    { id: 'charger', label: 'Charger, cable & power bank', category: 'accessories', warrantyMonths: 12, specs: ['Compatible with', 'Power (W)'], keywords: 'cable adapter powerbank' },
+    { id: 'case', label: 'Case, cover & sleeve', category: 'accessories', warrantyMonths: 0, specs: ['Compatible with', 'Colour'], keywords: 'phone case laptop sleeve protector' },
   ]),
   ...typesFor('home-active', [
     { id: 'treadmill', label: 'Treadmill & cardio machine', category: 'fitness', warrantyMonths: 24, service: { everyDays: 180, task: 'Lubricate the belt and check the motor' }, keywords: 'rower exercise bike elliptical' },

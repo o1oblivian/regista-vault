@@ -10,9 +10,11 @@ import type { Asset, AssetCategory } from '@/types/asset';
 export const USEFUL_LIFE_YEARS: Readonly<Record<AssetCategory, number | null>> = {
   footwear: 3,
   bags: 8,
+  accessories: 4,
   watches: null,
   jewellery: null,
   tech: 4,
+  electronics: 4,
   cameras: 6,
   audio: 7,
   machinery: 10,

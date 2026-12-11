@@ -1,4 +1,5 @@
-import type { AssetFormValues } from '@/features/assets/form/formValues';
+import { specValue, withSpecValue } from '@/features/assets/categoryFields';
+import { newSpecRow, type AssetFormValues } from '@/features/assets/form/formValues';
 import { addMonthsIso, isValidIsoDate } from '@/lib/dates';
 
 import type { ExtractedFields } from './parseDocumentText';
@@ -14,8 +15,8 @@ export interface AppliedExtraction {
 
 export interface ApplyOptions {
   today: string;
-  /** GST is only recorded on a commercial ledger. */
-  includeGst?: boolean;
+  /** What the tax on this item is called, for the "filled in" notice: GST, VAT, sales tax. Defaults to "tax". */
+  taxName?: string;
 }
 
 const WARRANTY_MONTHS = [12, 24, 36, 60];
@@ -57,8 +58,8 @@ export function applyExtraction(values: AssetFormValues, found: ExtractedFields,
   if (found.price !== undefined && found.price > 0 && isBlank(values.purchasePrice)) {
     set('purchasePrice', formatPrice(found.price), 'price');
   }
-  if (options.includeGst && found.gst !== undefined && isBlank(values.gstPaid)) {
-    set('gstPaid', formatPrice(found.gst), 'GST');
+  if (found.gst !== undefined && isBlank(values.gstPaid)) {
+    set('gstPaid', formatPrice(found.gst), options.taxName ?? 'tax');
   }
   if (found.purchaseDate && values.purchaseDate === options.today && found.purchaseDate !== values.purchaseDate) {
     set('purchaseDate', found.purchaseDate, 'purchase date');
@@ -69,7 +70,20 @@ export function applyExtraction(values: AssetFormValues, found: ExtractedFields,
   if (found.modelNumber && isBlank(values.modelNumber)) set('modelNumber', found.modelNumber, 'model');
   if (found.serialNumber && isBlank(values.serialNumber)) set('serialNumber', found.serialNumber, 'serial number');
 
+  // The category's own details (IMEI, size, colour, rating, date) go into the spec rows, only where still empty.
+  let specs = values.specs;
+  for (const fact of found.facts ?? []) {
+    if (!isBlank(specValue(specs, fact.key))) continue;
+    specs = withSpecValue(specs, fact.key, fact.value, newSpecRow);
+    set('specs', specs, factLabel(fact.key));
+  }
+
   return { patch, undo, filled };
+}
+
+/** How a detail is named in the "filled in" notice. */
+function factLabel(key: string): string {
+  return /^(?:imei|imei 2|mac address|vin)$/i.test(key) ? key : key.replace(/ \(w\)$/i, '').toLowerCase();
 }
 
 /** Plain names of everything a read found, for places that carry the values on rather than fill a form. */
@@ -81,6 +95,10 @@ export function fieldLabels(found: ExtractedFields): string[] {
   if (found.brand) labels.push('brand');
   if (found.modelNumber) labels.push('model');
   if (found.serialNumber) labels.push('serial number');
+  for (const fact of found.facts ?? []) {
+    const label = factLabel(fact.key);
+    if (!labels.includes(label)) labels.push(label);
+  }
   return labels;
 }
 

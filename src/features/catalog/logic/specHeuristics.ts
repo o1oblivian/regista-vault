@@ -35,6 +35,12 @@ const CATEGORY_DEFAULTS: Readonly<Record<AssetCategory, CategoryDefaults>> = {
     maintenanceSchedule: { intervalDays: 365, taskName: 'Leather conditioning and inspection', estimatedCost: 150 },
     imageUrl: IMG.handbagBlack,
   },
+  accessories: {
+    warrantyMonths: 12,
+    estimatedPrice: 150,
+    maintenanceSchedule: { intervalDays: 365, taskName: 'Clean, condition and inspect', estimatedCost: 20 },
+    imageUrl: NO_IMAGE,
+  },
   watches: {
     warrantyMonths: 24,
     estimatedPrice: 6000,
@@ -52,6 +58,12 @@ const CATEGORY_DEFAULTS: Readonly<Record<AssetCategory, CategoryDefaults>> = {
     estimatedPrice: 1800,
     maintenanceSchedule: { intervalDays: 365, taskName: 'Battery and software health check', estimatedCost: 120 },
     imageUrl: IMG.laptopDark,
+  },
+  electronics: {
+    warrantyMonths: 12,
+    estimatedPrice: 1200,
+    maintenanceSchedule: { intervalDays: 365, taskName: 'Battery health and software update check', estimatedCost: 0 },
+    imageUrl: IMG.phone,
   },
   cameras: {
     warrantyMonths: 24,
@@ -233,7 +245,7 @@ const CATEGORY_DEFAULTS: Readonly<Record<AssetCategory, CategoryDefaults>> = {
  * Words that point to a category. The first category with a match wins, so the specific ones come before the
  * broad ones: "Nintendo Switch" is gaming before "switch" can make it network gear.
  */
-const CATEGORY_KEYWORDS: Readonly<Record<PersonalCategory, readonly string[]>> = {
+export const CATEGORY_KEYWORDS: Readonly<Record<PersonalCategory, readonly string[]>> = {
   // Before bags and tech, so a perfume is never filed as a bag or a gadget.
   fragrance: [
     'eau de parfum',
@@ -251,6 +263,13 @@ const CATEGORY_KEYWORDS: Readonly<Record<PersonalCategory, readonly string[]>> =
   ],
   footwear: ['sneaker', 'sneakers', 'shoe', 'shoes', 'boot', 'boots', 'loafer', 'loafers', 'trainer', 'trainers', 'sandal', 'sandals', 'heel', 'heels', 'jordan', 'jordans'],
   bags: ['bag', 'handbag', 'tote', 'purse', 'clutch', 'backpack', 'satchel', 'wallet', 'briefcase', 'luggage', 'suitcase'],
+  // After bags and before watches, electronics and tech, so a phone case, a watch strap and a laptop sleeve are
+  // accessories rather than the thing they hold.
+  accessories: [
+    'belt', 'scarf', 'scarves', 'hat', 'beanie', 'glove', 'gloves', 'tie', 'cufflink', 'cufflinks', 'keyring',
+    'keychain', 'lanyard', 'strap', 'case', 'cover', 'sleeve', 'charger', 'cable', 'adapter', 'power bank',
+    'powerbank', 'stylus',
+  ],
   watches: ['watch', 'chronograph', 'chronometer', 'timepiece', 'diver', 'gmt', 'wristwatch'],
   jewellery: ['jewellery', 'jewelry', 'necklace', 'bracelet', 'earring', 'earrings', 'pendant', 'ring', 'diamond'],
   cameras: ['camera', 'mirrorless', 'dslr', 'lens', 'gopro', 'drone', 'binoculars', 'telescope', 'tripod'],
@@ -261,10 +280,14 @@ const CATEGORY_KEYWORDS: Readonly<Record<PersonalCategory, readonly string[]>> =
   mobility: ['bike', 'bicycle', 'ebike', 'scooter', 'skateboard', 'unicycle', 'hoverboard'],
   fitness: ['treadmill', 'dumbbell', 'dumbbells', 'kettlebell', 'barbell', 'rower', 'rowing', 'bench', 'peloton', 'elliptical', 'weights'],
   outdoor: ['tent', 'camping', 'kayak', 'surfboard', 'snowboard', 'ski', 'skis', 'golf', 'fishing', 'paddleboard', 'hiking', 'canoe', 'racquet', 'racket'],
+  // Devices that carry an IMEI or a serial number and are not computers. Before tech, so a phone is not tech.
+  electronics: [
+    'phone', 'iphone', 'smartphone', 'tablet', 'ipad', 'smartwatch', 'tv', 'television', 'oled', 'projector',
+    'kindle', 'ereader', 'e reader', 'fitbit',
+  ],
   tech: [
-    'phone', 'iphone', 'laptop', 'macbook', 'notebook', 'tablet', 'ipad', 'smartwatch', 'desktop', 'imac',
-    'workstation', 'tv', 'television', 'oled', 'monitor', 'projector', 'router', 'switch', 'printer', 'scanner',
-    'modem', 'nas', 'firewall', 'ups', 'copier',
+    'laptop', 'macbook', 'notebook', 'desktop', 'imac', 'workstation', 'monitor', 'router', 'switch', 'printer',
+    'scanner', 'modem', 'nas', 'firewall', 'ups', 'copier',
   ],
   appliances: [
     'coffee', 'espresso', 'fridge', 'refrigerator', 'freezer', 'washer', 'washing', 'dryer', 'dishwasher',
@@ -290,9 +313,11 @@ const CATEGORY_KEYWORDS: Readonly<Record<PersonalCategory, readonly string[]>> =
 const CATEGORY_NAMES: Readonly<Record<AssetCategory, string>> = {
   footwear: 'footwear',
   bags: 'bags and leather goods',
+  accessories: 'accessories',
   watches: 'watches',
   jewellery: 'jewellery and valuables',
   tech: 'tech and computing',
+  electronics: 'electronics and devices',
   cameras: 'cameras and optics',
   audio: 'audio and hi-fi',
   machinery: 'machinery and tools',

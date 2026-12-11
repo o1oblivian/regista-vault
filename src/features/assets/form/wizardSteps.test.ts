@@ -18,4 +18,17 @@ describe('wizard steps', () => {
     const errors = formErrors({ ...emptyFormValues(), name: '   ', category: '' });
     assert.equal(firstStepWithErrors(errors), 0);
   });
+
+  it('holds the price and tax step until the record is filed, and never for a blank tax line', () => {
+    const base = { ...emptyFormValues(), name: 'Laptop', category: 'tech' as const, location: 'Home office', purchasePrice: '1000' };
+    const unfiled = formErrors(base);
+    assert.equal(errorsOnStep(unfiled, 2).recordClass, 'Choose how to file this record.');
+    assert.equal(firstStepWithErrors(unfiled), 2);
+    assert.equal(firstStepWithErrors(formErrors({ ...base, recordClass: 'personal' })), undefined);
+  });
+
+  it('puts a bad business-use share on the price and tax step', () => {
+    const errors = formErrors({ ...emptyFormValues(), name: 'Laptop', category: 'tech', location: 'Office', purchasePrice: '1000', recordClass: 'personal', taxClaimable: true, workUsePct: '' });
+    assert.ok(errorsOnStep(errors, 2).workUsePct);
+  });
 });

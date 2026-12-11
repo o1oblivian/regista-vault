@@ -4,9 +4,9 @@ import { productMatches } from './productMatches';
 
 it('gives selectable, categorized quick matches before or without any network answer', () => {
   for (const [query, brand, category] of [
-    ['iphone', 'Apple', 'tech'], ['apple iphone', 'Apple', 'tech'], ['MacBook', 'Apple', 'tech'],
-    ['iPad', 'Apple', 'tech'], ['Samsung Galaxy', 'Samsung', 'tech'], ['lg television', 'LG', 'tech'],
-    ['LG TV', 'LG', 'tech'], ['LG', 'LG', 'tech'], ['Sony', 'Sony', 'cameras'],
+    ['iphone', 'Apple', 'electronics'], ['apple iphone', 'Apple', 'electronics'], ['MacBook', 'Apple', 'tech'],
+    ['iPad', 'Apple', 'electronics'], ['Samsung Galaxy', 'Samsung', 'electronics'], ['lg television', 'LG', 'electronics'],
+    ['LG TV', 'LG', 'electronics'], ['LG', 'LG', 'electronics'], ['Sony', 'Sony', 'cameras'],
     ['Dyson vacuum', 'Dyson', 'appliances'], ['Bosch dishwasher', 'Bosch', 'appliances'],
     ['Bosch drill', 'Bosch', 'machinery'], ['Makita', 'Makita', 'machinery'],
   ]) {

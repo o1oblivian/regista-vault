@@ -1,3 +1,5 @@
+import { cleanText } from '@/lib/htmlText';
+
 import { cleanProductTitle } from './textClean';
 import { fillProduct, type OnlineProduct } from './upcItemDb';
 
@@ -36,6 +38,27 @@ function text(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
+/** Words the service passed on from a web page: entities decoded and markup removed. */
+function prose(value: unknown): string {
+  return cleanText(text(value));
+}
+
+/**
+ * A listing from any catalog with its words made fit to show: entities decoded, markup removed, and a page title's
+ * shop and search-engine text taken off. Applied where results reach the app, so a cached or shared-file result
+ * is cleaned the same way as a fresh one.
+ */
+export function cleanListing(product: OnlineProduct): OnlineProduct {
+  return {
+    ...product,
+    title: cleanProductTitle(product.title) || product.title,
+    brand: cleanText(product.brand),
+    model: cleanText(product.model),
+    categoryPath: cleanText(product.categoryPath),
+    ...(product.description ? { description: cleanText(product.description) } : {}),
+  };
+}
+
 /** Reads the service's `{ products }` defensively, keeping only entries with a title and an id. */
 export function parseServiceProducts(body: unknown): OnlineProduct[] | null {
   const products = (body as { products?: unknown } | null)?.products;
@@ -46,11 +69,11 @@ export function parseServiceProducts(body: unknown): OnlineProduct[] | null {
     .map((raw) => ({
       id: text(raw.id),
       title: cleanProductTitle(text(raw.title)),
-      brand: text(raw.brand),
-      model: text(raw.model),
-      categoryPath: text(raw.categoryPath),
+      brand: prose(raw.brand),
+      model: prose(raw.model),
+      categoryPath: prose(raw.categoryPath),
       imageUrl: /^https:\/\//i.test(text(raw.imageUrl)) ? text(raw.imageUrl) : undefined,
-      ...(text(raw.description) ? { description: text(raw.description) } : {}),
+      ...(prose(raw.description) ? { description: prose(raw.description) } : {}),
       ...(text(raw.category) ? { category: text(raw.category) } : {}),
       ...(typeof raw.warrantyMonths === 'number' && Number.isFinite(raw.warrantyMonths)
         ? { warrantyMonths: raw.warrantyMonths }
@@ -83,22 +106,29 @@ export function createProductSource({ callService, direct, fillBarcode }: Produc
     async lookup(barcode: string): Promise<OnlineProduct | null> {
       const products = await viaService({ barcode });
       let primary: OnlineProduct | null = null;
+      // The direct catalog could not be asked (rate limit, no connection). A second catalog may still know the code,
+      // so that is tried first; if it knows nothing either, the failure is reported rather than a false "not found".
+      let unanswered: unknown = null;
       if (products) primary = products[0] ?? null;
       else {
         try {
           primary = await direct.lookup(barcode);
         } catch (error) {
           if (!fillBarcode) throw error;
+          unanswered = error;
           primary = null;
         }
       }
       const rich = Boolean(primary?.title && primary.imageUrl && primary.brand);
       if (!fillBarcode || rich) return primary;
+      let filled: OnlineProduct | null = primary;
       try {
-        return fillProduct(primary, await fillBarcode(barcode));
+        filled = fillProduct(primary, await fillBarcode(barcode));
       } catch {
-        return primary;
+        filled = primary;
       }
+      if (!filled && unanswered) throw unanswered;
+      return filled;
     },
   };
 }

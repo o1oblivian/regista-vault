@@ -2,6 +2,7 @@ import { addDaysIso, addMonthsIso, isValidIsoDate, todayIso } from '@/lib/dates'
 import { createId } from '@/lib/ids';
 import { getActiveCurrency, parseMoneyInput } from '@/lib/money';
 import { parseWorkUse } from '@/features/records/recordClass';
+import { isTaxRegionCode, taxRegionFor } from '@/features/tax/taxRegions';
 import type { Asset, AssetCategory, NewAssetInput, RecordClass } from '@/types/asset';
 
 export type PriceTaxMode = 'included' | 'extra' | 'hidden';
@@ -28,13 +29,17 @@ export interface AssetFormValues {
   itemType: string;
   /** The owner's own filing label, or '' when they have not chosen one. */
   recordClass: RecordClass | '';
-  /** Share of use for a work item, as typed. Only read when `recordClass` is 'work'. */
+  /** Share of business use, as typed. Only read when `recordClass` is 'work' or `taxClaimable` is on. */
   workUsePct: string;
+  /** The owner intends to claim this as a business or work expense. Off until they turn it on. */
+  taxClaimable: boolean;
+  /** Currency code of the country whose tax applies, or '' to follow the currency. */
+  taxRegion: string;
   serialNumber: string;
   purchasePrice: string;
   /** The currency the price is in. */
   currency: string;
-  /** The GST amount printed on the receipt, as typed. Optional, and never calculated. */
+  /** The tax amount (GST, VAT, sales tax) printed on the receipt, as typed. Optional, and never calculated. */
   gstPaid: string;
   /** Whether that tax is inside the price, on top, or not shown. Empty until the owner says. */
   priceTax: PriceTaxMode | '';
@@ -79,6 +84,8 @@ export function emptyFormValues(): AssetFormValues {
     itemType: '',
     recordClass: '',
     workUsePct: '100',
+    taxClaimable: false,
+    taxRegion: '',
     serialNumber: '',
     purchasePrice: '',
     currency: getActiveCurrency(),
@@ -114,6 +121,8 @@ export function valuesFromAsset(asset: Asset): AssetFormValues {
     itemType: asset.itemType ?? '',
     recordClass: asset.recordClass ?? '',
     workUsePct: String(asset.workUsePct ?? 100),
+    taxClaimable: asset.taxClaimable === true,
+    taxRegion: asset.taxRegion ?? '',
     serialNumber: asset.serialNumber ?? '',
     purchasePrice: String(asset.originalPrice ?? asset.purchasePrice),
     currency: asset.originalCurrency ?? asset.currency,
@@ -145,13 +154,21 @@ function optionalAmount(text: string): number | undefined {
   return text.trim() === '' ? undefined : (parseMoneyInput(text) ?? undefined);
 }
 
+/** The business-use share only means something for a work item or one the owner marked as claimable. */
+export function usesBusinessShare(values: Pick<AssetFormValues, 'recordClass' | 'taxClaimable'>): boolean {
+  return values.recordClass === 'work' || values.taxClaimable;
+}
+
 export function formErrors(values: AssetFormValues): FormErrors {
   const errors: FormErrors = {};
   if (values.name.trim() === '') errors.name = 'Enter a name.';
   if (values.category === '') errors.category = 'Choose a category.';
   if (values.location.trim() === '') errors.location = 'Choose where it is kept.';
   if (parseMoneyInput(values.purchasePrice) === null) errors.purchasePrice = 'Enter the price you paid.';
-  if (values.gstPaid.trim() !== '' && parseMoneyInput(values.gstPaid) === null) errors.gstPaid = 'Enter the GST amount as printed on the receipt.';
+  if (values.gstPaid.trim() !== '' && parseMoneyInput(values.gstPaid) === null) {
+    errors.gstPaid = `Enter the ${taxRegionFor(values.taxRegion || values.currency).name} amount as printed on the receipt.`;
+  }
+  if (values.recordClass === '') errors.recordClass = 'Choose how to file this record.';
 
   if (values.replacementValue.trim() !== '' && parseMoneyInput(values.replacementValue) === null) {
     errors.replacementValue = 'Enter the replacement cost as a number.';
@@ -167,7 +184,7 @@ export function formErrors(values: AssetFormValues): FormErrors {
     errors.warrantyEndDate = 'Warranty cannot end before the purchase date.';
   }
 
-  if (values.recordClass === 'work' && parseWorkUse(values.workUsePct) === null) {
+  if (usesBusinessShare(values) && parseWorkUse(values.workUsePct) === null) {
     errors.workUsePct = 'Enter a whole number from 1 to 100.';
   }
 
@@ -206,7 +223,11 @@ export function toAssetInput(values: AssetFormValues): FormResult {
       priceTax: values.priceTax === '' ? undefined : values.priceTax,
       itemType: blankToUndefined(values.itemType),
       recordClass: values.recordClass === '' ? undefined : values.recordClass,
-      workUsePct: values.recordClass === 'work' ? (parseWorkUse(values.workUsePct) ?? 100) : 100,
+      workUsePct: usesBusinessShare(values) ? (parseWorkUse(values.workUsePct) ?? 100) : 100,
+      taxClaimable: values.taxClaimable ? true : undefined,
+      // Only a region that differs from the one the currency gives is an override worth keeping.
+      taxRegion:
+        isTaxRegionCode(values.taxRegion) && values.taxRegion !== values.currency ? values.taxRegion : undefined,
       serialNumber: blankToUndefined(values.serialNumber),
       purchasePrice: parseMoneyInput(values.purchasePrice) ?? 0,
       gstPaid:

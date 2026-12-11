@@ -118,10 +118,23 @@ describe('parseCollectionCsv', () => {
   });
 
   it('maps the older category names onto the current ones', () => {
-    const csv = ['Name,Category,Purchase price,Purchase date', 'A,electronics,1,2026-01-01', 'B,Bags,1,2026-01-01', 'C,Tools,1,2026-01-01'].join('\n');
+    const csv = ['Name,Category,Purchase price,Purchase date', 'A,office,1,2026-01-01', 'B,Bags,1,2026-01-01', 'C,Tools,1,2026-01-01'].join('\n');
     assert.deepEqual(
       parseCollectionCsv(csv).items.map((item) => item.category),
       ['tech', 'bags', 'machinery']
+    );
+  });
+
+  it('keeps Electronics and Accessories as their own categories, by label or key', () => {
+    const csv = [
+      'Name,Category,Purchase price,Purchase date',
+      'A,electronics,1,2026-01-01',
+      'B,Accessories,1,2026-01-01',
+      'C,Electronics & Devices,1,2026-01-01',
+    ].join('\n');
+    assert.deepEqual(
+      parseCollectionCsv(csv).items.map((item) => item.category),
+      ['electronics', 'accessories', 'electronics']
     );
   });
 

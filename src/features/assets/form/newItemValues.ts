@@ -1,4 +1,5 @@
 import { applyDraft, categoryFromDraft, type AddDraft } from '@/features/add/draft';
+import { rememberedItemPhoto } from '@/features/add/itemPhoto';
 import { applyRegistryType } from '@/features/registry/applyType';
 import { findType } from '@/features/registry/registry';
 
@@ -17,6 +18,8 @@ export type NewAssetParams = AddDraft & {
   labelText?: string | string[];
   /** Why the label gave nothing usable, when it did not. Shown on the first step so a blank name is explained. */
   labelProblem?: string | string[];
+  /** Short id for a cropped photo kept in memory. The file address itself is not put in the route. */
+  photoRef?: string | string[];
 };
 
 /** Starts the form blank, from a registry type, or from a product chosen on the Add screen or a scan. */
@@ -28,11 +31,17 @@ export function buildInitialValues({
   scanSource: _scanSource,
   labelText: _labelText,
   labelProblem: _labelProblem,
+  photoRef,
   ...draft
 }: NewAssetParams): AssetFormValues {
   const base = emptyFormValues();
   const registered = findType(type);
-  const start = applyDraft(registered ? applyRegistryType(base, registered) : base, draft);
+  const ref = Array.isArray(photoRef) ? photoRef[0] : photoRef;
+  const kept = rememberedItemPhoto(ref?.trim());
+  const start = applyDraft(registered ? applyRegistryType(base, registered) : base, {
+    ...draft,
+    photo: kept ?? draft.photo,
+  });
   // A scan or a chosen type can name the category. Otherwise it stays unselected, rather than Tech.
   const pinned = Boolean(registered || categoryFromDraft(draft.category));
   return {

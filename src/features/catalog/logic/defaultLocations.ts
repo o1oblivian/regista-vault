@@ -4,9 +4,11 @@ import type { AssetCategory } from '@/types/asset';
 export const DEFAULT_LOCATIONS: Readonly<Record<AssetCategory, string>> = {
   footwear: 'Home',
   bags: 'Home',
+  accessories: 'Home',
   watches: 'Safe',
   jewellery: 'Safe',
   tech: 'Home',
+  electronics: 'Home',
   cameras: 'Home',
   audio: 'Living room',
   machinery: 'Garage',

@@ -16,6 +16,10 @@ export interface AssetRow {
   gst_cents?: number | null;
   /** `included`, `extra`, `hidden`, or null when the owner has not said. */
   price_tax?: string | null;
+  /** 1 when the owner marked the item as one they intend to claim, otherwise 0. */
+  tax_claimable?: number | null;
+  /** Currency code of the country whose tax applies when the owner overrode the default; null follows the currency. */
+  tax_region?: string | null;
   serial_number: string | null;
   purchase_price_cents: number;
   currency: string;

@@ -1,4 +1,4 @@
-import { CameraView, useCameraPermissions, type BarcodeScanningResult, type BarcodeType } from 'expo-camera';
+import { CameraView, scanFromURLAsync, useCameraPermissions, type BarcodeScanningResult, type BarcodeType } from 'expo-camera';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -9,6 +9,8 @@ import { ScanSweep } from '@/components/ScanSweep';
 import { ViewfinderCorners } from '@/components/ViewfinderCorners';
 import { LABEL_FONT, Spacing } from '@/core/theme';
 import { labelHasIdentity, parseLabelText, trimLabelText } from '@/features/catalog/online/labelText';
+import { isProductNumber, scanRouteKind, type ScanRouteKind } from '@/features/catalog/online/scannedCode';
+import { findGtinInText } from '@/lib/identifiers';
 import { deviceRecognizer } from '@/features/capture/extract/extractFromImage';
 import { deviceLabeler, labelImage } from '@/features/capture/vision/labelImage';
 import { suggestItemName } from '@/features/capture/vision/suggestCategory';
@@ -17,9 +19,11 @@ import {
   LABEL_UNAVAILABLE_NOTE,
   labelScanProblem,
   OCR_LIMIT_MS,
-  readLabelText,
+  readLabelWithRetry,
 } from '@/features/intake/readLabel';
 import { nextZoomStep, STALL_MS, stallHint, ZOOM_STEPS } from '@/features/intake/scannerHelp';
+import { viewfinderCrop } from '@/features/intake/viewfinderCrop';
+import { cropCapturedImage } from '@/features/media/capture';
 import { withTimeout } from '@/lib/with-timeout';
 
 const LINEAR_TYPES: BarcodeType[] = ['codabar', 'code128', 'code39', 'code93', 'ean13', 'ean8', 'itf14', 'upc_a', 'upc_e'];
@@ -35,7 +39,62 @@ const SCAN_BEAM = 0.07;
 /** Text on a label is small and fine. A heavily compressed still smears it, so this stays well above a thumbnail. */
 const LABEL_STILL = { quality: 0.7, shutterSound: false } as const;
 /** Gap between photo attempts while no code has been read. A photo interrupts the camera's focus, so it is rare. */
-const LOOK_EVERY_MS = 5000;
+const LOOK_EVERY_MS = 4000;
+/** How long the live preview gets to itself before full-size photos are tried as well. */
+const STILL_AFTER_MS = 4000;
+/** The code kinds a still is read for. Matches the live preview. */
+const stillTypes = (withLabel: boolean): BarcodeType[] =>
+  withLabel ? [...LINEAR_TYPES, ...QR_TYPES, ...PLATE_TYPES] : [...LINEAR_TYPES, ...QR_TYPES];
+
+/** How long a QR that is only a web address waits for a barcode on the same pack. Short enough not to be felt. */
+const LINK_GRACE_MS = 900;
+
+/** True for a QR code whose content is a plain web address with no product number in it. */
+function isWebLinkQr(type: string, code: string): boolean {
+  return String(type).toLowerCase().includes('qr') && /^https?:\/\//i.test(code) && !isProductNumber(code);
+}
+
+/**
+ * The scan window cut out of a still, for the text reader. The barcode reader keeps the whole photo: a code
+ * can sit on the edge of the window. A crop that cannot be made returns the original.
+ */
+async function cropLabelStill(
+  shot: { uri: string; width: number; height: number },
+  screen: { width: number; height: number },
+  frame: number
+): Promise<string> {
+  const crop = viewfinderCrop(shot, screen, frame);
+  if (!crop) return shot.uri;
+  try {
+    const saved = await cropCapturedImage({ uri: shot.uri, width: shot.width, height: shot.height }, crop, LABEL_STILL.quality);
+    return saved.uri;
+  } catch (error) {
+    console.log('[scan] label crop failed', error instanceof Error ? error.message : String(error));
+    return shot.uri;
+  }
+}
+
+/** The codes in one full-size photo, or none. The reader can fail or refuse; that is never an error for the scan. */
+async function readCodesFromStill(uri: string, withLabel: boolean): Promise<{ data: string; type: string }[]> {
+  try {
+    const found = await withTimeout(() => scanFromURLAsync(uri, stillTypes(withLabel)), 'scan.still.codes', 4000);
+    return found
+      .map((item) => ({ data: item.data.trim(), type: String(item.type) }))
+      .filter((item) => item.data !== '');
+  } catch (error) {
+    console.log('[scan] still code read failed', error instanceof Error ? error.message : String(error));
+    return [];
+  }
+}
+
+/** A 1D barcode on the same photo wins over a QR code, the same way the live preview prefers the bars. */
+function pickStillCode(codes: readonly { data: string; type: string }[]): { data: string; type: string } | undefined {
+  return (
+    codes.find((item) => scanRouteKind(item.type, item.data) === 'linear' && isProductNumber(item.data)) ??
+    codes.find((item) => isProductNumber(item.data)) ??
+    codes[0]
+  );
+}
 
 interface SerialScannerProps {
   /**
@@ -44,7 +103,7 @@ interface SerialScannerProps {
    * `labelProblem` is a plain sentence for the person when `withLabel` is set and the label gave nothing usable:
    * why, and what to try. It is absent when the label was read.
    */
-  onScan: (code: string, label?: string, labelProblem?: string) => void;
+  onScan: (code: string, label?: string, labelProblem?: string, symbol?: ScanRouteKind) => void;
   /** Opens the item form so the details can be typed. A name already read from the camera is passed through. */
   onManual: (suggestedName?: string) => void;
   /** Closes the scanner. Drawn over the camera so it stays readable on a bright feed. */
@@ -68,7 +127,7 @@ interface SerialScannerProps {
  */
 export function SerialScanner({ onScan, onManual, onCancel, busy = false, withLabel = false }: SerialScannerProps) {
   const insets = useSafeAreaInsets();
-  const { width: screenWidth } = useWindowDimensions();
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const cameraRef = useRef<CameraView>(null);
   const [recognize] = useState(() => deviceRecognizer());
   const [labeler] = useState(() => deviceLabeler());
@@ -90,6 +149,8 @@ export function SerialScanner({ onScan, onManual, onCancel, busy = false, withLa
   const [itemName, setItemName] = useState<string | null>(null);
   /** True once nothing has been read for `STALL_MS`. */
   const [stalled, setStalled] = useState(false);
+  /** True once nothing has been read for `STILL_AFTER_MS`, when full-size photos start being tried. */
+  const [struggling, setStruggling] = useState(false);
   const hasScanned = useRef(false);
   const [locked, setLocked] = useState(false);
   /** A code is in hand and its label is being read. */
@@ -97,17 +158,17 @@ export function SerialScanner({ onScan, onManual, onCancel, busy = false, withLa
   const torchAvailable = Platform.OS === 'ios' || Platform.OS === 'android';
   const frame = Math.round(Math.min(screenWidth * 0.72, 320));
   const readsLabel = withLabel && recognize !== null;
-  /** Photos are only worth taking when something on this device can use them. */
-  const canLook = withLabel && (recognize !== null || labeler !== null);
   const showHelp = stalled && !locked && !busy;
+  const screen = { width: screenWidth, height: screenHeight };
   const help = stallHint(readsLabel);
 
   /** Closes out the scan exactly once: stops the camera callback and tells the caller. */
-  const finish = useCallback((code: string, label: string, labelProblem?: string) => {
+  const symbolRef = useRef<ScanRouteKind>('linear');
+  const finish = useCallback((code: string, label: string, labelProblem?: string, symbol?: ScanRouteKind) => {
     if (hasScanned.current) return;
     hasScanned.current = true;
     setLocked(true);
-    onScanRef.current(code, label === '' ? undefined : label, labelProblem);
+    onScanRef.current(code, label === '' ? undefined : label, labelProblem, symbol ?? symbolRef.current);
   }, []);
 
   // A person who has held a code in view for a while without a read is told how to hold it. Changing the zoom
@@ -118,12 +179,18 @@ export function SerialScanner({ onScan, onManual, onCancel, busy = false, withLa
     return () => clearTimeout(timer);
   }, [permission?.granted, locked, busy, zoomStep]);
 
-  // The camera gets the frames to itself until it has gone quiet: a full-size photo every few seconds interrupts
-  // focus and takes time from the frames that carry the code. Once it has, a photo can still find the answer. A
-  // label that states a model, serial or batch number is a result on its own, so a code that will not read does
-  // not cost the item its details. A photo with no such number only names the item for Enter manually.
+  // The live preview reads codes from small, moving frames. A code that is small, dense, a little out of focus or
+  // under glare can fail there and still read cleanly from one full-size photo. So once the preview has gone quiet
+  // for a few seconds, a photo is taken and read for codes, and, where this device can read text, for the label. The
+  // camera gets the frames to itself before that, since a photo interrupts focus.
   useEffect(() => {
-    if (!stalled || !canLook || !permission?.granted || locked || busy) return;
+    if (!permission?.granted || locked || busy) return;
+    const timer = setTimeout(() => setStruggling(true), STILL_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [permission?.granted, locked, busy, zoomStep]);
+
+  useEffect(() => {
+    if (!struggling || !permission?.granted || locked || busy) return;
     let stopped = false;
     let running = false;
     const look = async () => {
@@ -133,23 +200,46 @@ export function SerialScanner({ onScan, onManual, onCancel, busy = false, withLa
         const shot = await cameraRef.current?.takePictureAsync(LABEL_STILL);
         if (stopped || !shot?.uri || hasScanned.current) return;
         const uri = shot.uri;
-        if (recognize) {
-          const text = await withTimeout(() => recognize(uri), 'scan.stall.ocr', OCR_LIMIT_MS)
+        const codes = await readCodesFromStill(uri, withLabel);
+        if (stopped || hasScanned.current) return;
+        const labelUri = await cropLabelStill(shot, { width: screenWidth, height: screenHeight }, frame);
+        let text = '';
+        if (recognize && withLabel) {
+          text = await withTimeout(() => recognize(labelUri), 'scan.stall.ocr', OCR_LIMIT_MS)
             .then(trimLabelText)
             .catch((error: unknown) => {
               console.log('[scan] label stall read failed', error instanceof Error ? error.message : String(error));
               return '';
             });
           if (stopped || hasScanned.current) return;
-          if (text !== '' && labelHasIdentity(parseLabelText(text))) {
-            finish('', text);
-            return;
-          }
         }
-        const name = suggestItemName(await labelImage(uri, labeler));
-        if (!stopped && !hasScanned.current && name) setItemName(name);
-      } catch {
+        const chosen = pickStillCode(codes);
+        if (chosen) {
+          // The preview missed it and the photo did not. The same photo's text goes with it.
+          console.log(`[scan] code read from a still: ${chosen.data.length} chars`);
+          finish(chosen.data, text, text === '' && withLabel && !recognize ? LABEL_UNAVAILABLE_NOTE : undefined, scanRouteKind(chosen.type, chosen.data));
+          return;
+        }
+        // The bars would not read, but the number printed under them did, and its check digit is right.
+        const printed = text !== '' ? findGtinInText(text) : undefined;
+        if (printed) {
+          console.log('[scan] barcode number read from the label text');
+          finish(printed, text, undefined, 'linear');
+          return;
+        }
+        // A label that states a model, serial or batch number is a result on its own, so a code that will not read
+        // does not cost the item its details. A photo with no such number only names the item for Enter manually.
+        if (text !== '' && labelHasIdentity(parseLabelText(text))) {
+          finish('', text);
+          return;
+        }
+        if (withLabel && (recognize !== null || labeler !== null)) {
+          const name = suggestItemName(await labelImage(labelUri, labeler));
+          if (!stopped && !hasScanned.current && name) setItemName(name);
+        }
+      } catch (error) {
         // The preview can refuse a still while it is scanning. The next pass tries again.
+        console.log('[scan] still read failed', error instanceof Error ? error.message : String(error));
       } finally {
         running = false;
       }
@@ -161,15 +251,22 @@ export function SerialScanner({ onScan, onManual, onCancel, busy = false, withLa
       clearTimeout(kick);
       clearInterval(timer);
     };
-  }, [stalled, canLook, permission?.granted, locked, busy, recognize, labeler, finish]);
+  }, [struggling, permission?.granted, locked, busy, recognize, labeler, withLabel, finish, screenWidth, screenHeight, frame]);
 
-  const handleScan = ({ data }: BarcodeScanningResult) => {
-    const code = data.trim();
-    // The camera repeats the same code across frames. The ref stops the second call
-    // before React re-renders; clearing the callback then stops the camera itself.
-    if (hasScanned.current || code === '') return;
+  /** Waiting for a barcode to turn up beside a QR that is only a web address. */
+  const linkWait = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (linkWait.current !== null) clearTimeout(linkWait.current);
+    },
+    []
+  );
+
+  const accept = (code: string, type?: string) => {
+    if (hasScanned.current) return;
+    symbolRef.current = scanRouteKind(type, code);
     if (!withLabel) {
-      finish(code, '');
+      finish(code, '', undefined, symbolRef.current);
       return;
     }
     if (!recognize) {
@@ -183,12 +280,36 @@ export function SerialScanner({ onScan, onManual, onCancel, busy = false, withLa
     hasScanned.current = true;
     setLocked(true);
     setReading(true);
-    void readLabelText(() => cameraRef.current?.takePictureAsync(LABEL_STILL) ?? Promise.resolve(null), recognize).then((read) => {
+    void readLabelWithRetry(async () => {
+      const shot = await cameraRef.current?.takePictureAsync(LABEL_STILL);
+      if (!shot?.uri) return shot ?? null;
+      return { uri: await cropLabelStill(shot, screen, frame) };
+    }, recognize).then((read) => {
       console.log(describeLabelRead(read));
       if (!open.current) return;
       setReading(false);
-      onScanRef.current(code, read.text === '' ? undefined : read.text, labelScanProblem(read));
+      onScanRef.current(code, read.text === '' ? undefined : read.text, labelScanProblem(read), symbolRef.current);
     });
+  };
+
+  const handleScan = ({ data, type }: BarcodeScanningResult) => {
+    const code = data.trim();
+    // The camera repeats the same code across frames. The ref stops the second call
+    // before React re-renders; clearing the callback then stops the camera itself.
+    if (hasScanned.current || code === '') return;
+    // A pack often carries a marketing or redirect QR beside its barcode. A link tells nothing about the product, so
+    // the camera gets a moment to find the barcode before the link is settled for. A barcode ends the wait at once.
+    if (isWebLinkQr(type, code)) {
+      linkWait.current ??= setTimeout(() => {
+        if (open.current) accept(code, 'qr');
+      }, LINK_GRACE_MS);
+      return;
+    }
+    if (linkWait.current !== null) {
+      clearTimeout(linkWait.current);
+      linkWait.current = null;
+    }
+    accept(code, type);
   };
 
   const leave = (action: () => void) => {
@@ -207,7 +328,7 @@ export function SerialScanner({ onScan, onManual, onCancel, busy = false, withLa
           animateShutter={false}
           enableTorch={torch}
           zoom={ZOOM_STEPS[zoomStep].value}
-          barcodeScannerSettings={{ barcodeTypes: withLabel ? [...LINEAR_TYPES, ...QR_TYPES, ...PLATE_TYPES] : [...LINEAR_TYPES, ...QR_TYPES] }}
+          barcodeScannerSettings={{ barcodeTypes: stillTypes(withLabel) }}
           // Dropping this callback turns barcode scanning off, and on Android that rebuilds the whole camera session.
           // A photo of the label taken at that moment is cancelled with it, so while a label is being read the
           // callback stays. `handleScan` ignores every code after the first.
@@ -241,6 +362,7 @@ export function SerialScanner({ onScan, onManual, onCancel, busy = false, withLa
               onPress={() => {
                 setZoomStep(nextZoomStep(zoomStep));
                 setStalled(false);
+                setStruggling(false);
               }}
               style={styles.zoom}>
               <Text style={styles.zoomLabel}>{ZOOM_STEPS[zoomStep].label}</Text>

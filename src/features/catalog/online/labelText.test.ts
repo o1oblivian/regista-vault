@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { brandFromListings, brandFromSearch, labelHasIdentity, parseLabelText, trimLabelText } from './labelText';
+import {
+  brandFromListings,
+  brandFromSearch,
+  labelCodeCandidates,
+  labelHasIdentity,
+  listingAgreesWithLabel,
+  parseLabelText,
+  trimLabelText,
+} from './labelText';
 
 /** The text an OCR pass returns for a running-shoe box label, in three plausible reading orders. */
 const SHOE_LABEL_A = [
@@ -66,6 +74,16 @@ describe('parseLabelText on a shoe-box label', () => {
   it('tolerates the zero-for-O misread in a purchase order', () => {
     assert.equal(parseLabelText('P0#4700637748').batch, 'PO#4700637748');
   });
+
+  it('does not leave the style code’s first letter stuck on the end of the name', () => {
+    const wrapped = parseLabelText('PROGRID OMNI 9 S\n101835-1003\nSaucony\nPO\n84700637748');
+    assert.equal(wrapped.name, 'Progrid Omni 9');
+    assert.equal(wrapped.modelNumber, 'S101835-1003');
+    assert.equal(wrapped.batch, 'PO84700637748');
+    const spaced = parseLabelText('PROGRID OMNI 9 S 101835-1003\nPO84700637748');
+    assert.equal(spaced.name, 'Progrid Omni 9');
+    assert.equal(spaced.modelNumber, 'S101835-1003');
+  });
 });
 
 describe('parseLabelText on other labels', () => {
@@ -87,6 +105,25 @@ describe('parseLabelText on other labels', () => {
     assert.equal(parseLabelText('220-240V~ 50Hz 1000W\n500ML\n100ML').modelNumber, undefined);
   });
 
+  it('names the product and ignores the street, the postcode and the distributor', () => {
+    const reading = parseLabelText(
+      [
+        'Ninja BlendBoss',
+        'DB351SDANZ',
+        'S/N R13X3099F3A4',
+        'Distributed by SharkNinja Australia Pty Ltd',
+        '45 Clarence St, Sydney NSW 2000',
+        'Level 4, 100 George Street, Melbourne VIC 3000',
+      ].join('\n')
+    );
+    assert.equal(reading.name, 'Ninja BlendBoss');
+    assert.equal(reading.modelNumber, 'DB351SDANZ');
+    assert.equal(reading.serialNumber, 'R13X3099F3A4');
+    assert.equal(parseLabelText('Ninja BlendBoss 45 Clarence St, Sydney NSW 2000\nDB351SDANZ').name, 'Ninja BlendBoss');
+    assert.equal(parseLabelText('45 Clarence St, Sydney NSW 2000\nDB351SDANZ').name, undefined);
+    assert.equal(parseLabelText('Suite 12, 8 Collins Rd, Brisbane QLD 4000\nDB351SDANZ').name, undefined);
+  });
+
   it('reads a lot or batch number, and ignores the word "polyester"', () => {
     assert.equal(parseLabelText('LOT: A24B0501').batch, 'A24B0501');
     assert.equal(parseLabelText('Batch No 77123X').batch, '77123X');
@@ -98,6 +135,57 @@ describe('parseLabelText on other labels', () => {
     const reading = parseLabelText('Breville® the Barista Express\nwww.breville.com.au\nBES870');
     assert.ok(reading.brandCandidates.includes('Breville'));
     assert.equal(reading.modelNumber, 'BES870');
+  });
+
+  it('takes the title printed beside an Amazon FNSKU code, without the country prefix', () => {
+    const reading = parseLabelText(['X0018ZC68F', 'AU GOTCOZY Air Heated Underblanket-Queen', 'New', 'Made in China'].join('\n'));
+    assert.equal(reading.name, 'Gotcozy Air Heated Underblanket-Queen');
+    assert.equal(parseLabelText('AU GOTCOZY Air Heated Underblanket-Queen\nX0018ZC68F').name, 'Gotcozy Air Heated Underblanket-Queen');
+  });
+
+  it('names a boxed product from its title line, not from the marketing bullets under it', () => {
+    const box = [
+      'Infrared Heat Lamp',
+      '275W',
+      'Main Benefits',
+      '• Instant and comfortable warmth.',
+      '• Compatible with most bathroom heaters,',
+      '• Reflector to intensify direct heat',
+      '• Safe for use in bathrooms and wet areas',
+      'Product Specifications',
+      'Voltage 240V AC 50Hz',
+      'Model: L275HLES',
+      '9 321001 160571',
+    ].join('\n');
+    const reading = parseLabelText(box);
+    assert.equal(reading.modelNumber, 'L275HLES');
+    assert.equal(reading.name, 'Infrared Heat Lamp 275W');
+    assert.ok(!reading.brandCandidates.some((entry) => /benefits|compatible|instant|specifications/i.test(entry)), reading.brandCandidates.join(', '));
+  });
+
+  it('never makes a sentence, a bullet or a section heading the name', () => {
+    for (const line of [
+      '• Compatible with most bathroom heaters,',
+      'Provides instant and comfortable warmth',
+      'Main Benefits',
+      'Product Specifications',
+      'ETL Certified safe',
+      'Machine wash and dryer safe.',
+    ]) {
+      assert.equal(parseLabelText(`${line}\nModel: L275HLES`).name, undefined, line);
+    }
+  });
+
+  it('leaves the name blank for a slogan on a panel that carries no code of its own', () => {
+    const panel = ['MAXIMUM WARMTH', 'Easy 3-setting push button design.', 'Machine wash and dryer safe.', 'ETL Certified safe'].join('\n');
+    const reading = parseLabelText(panel);
+    assert.equal(reading.name, undefined);
+    assert.equal(labelHasIdentity(reading), false);
+  });
+
+  it('does not take a bare marketplace code as a name', () => {
+    assert.equal(parseLabelText('X0018ZC68F').name, undefined);
+    assert.equal(parseLabelText('B07XJ8C8F5\n1 95019 54117 7').name, undefined);
   });
 
   it('returns an empty reading for empty or noisy text', () => {
@@ -114,6 +202,37 @@ describe('labelHasIdentity', () => {
     assert.equal(labelHasIdentity(parseLabelText('S/N: 98A7Z31B')), true);
     assert.equal(labelHasIdentity({ brandCandidates: [], name: 'Progrid Omni 9' }), false);
     assert.equal(labelHasIdentity({ brandCandidates: [], name: 'Progrid Omni 9', brand: 'Saucony' }), true);
+  });
+});
+
+describe('listingAgreesWithLabel', () => {
+  const shoe = parseLabelText(SHOE_LABEL_A);
+
+  it('agrees when the listing shares a word of the label name or brand', () => {
+    assert.equal(listingAgreesWithLabel(shoe, { title: "Saucony Men's Progrid Omni 9 Running Shoe", brand: 'Saucony' }), true);
+    assert.equal(listingAgreesWithLabel(shoe, { title: 'Omni 9 Trainer' }), true);
+  });
+
+  it('agrees when the listing carries the label model number, whatever its words', () => {
+    assert.equal(listingAgreesWithLabel(shoe, { title: 'Trainer', model: 'S101835-1003' }), true);
+    assert.equal(listingAgreesWithLabel(shoe, { title: 'Trainer s101835 1003 black' }), true);
+  });
+
+  it('disagrees when the listing is for a different product', () => {
+    assert.equal(
+      listingAgreesWithLabel(shoe, { title: 'Armani Beauty Stronger With You Absolutely Parfum', brand: 'Armani Beauty', model: '260662' }),
+      false
+    );
+  });
+
+  it('ignores common words such as "men" and "with" when comparing', () => {
+    const label = parseLabelText('Stronger With You\nMEN\n260662');
+    assert.equal(listingAgreesWithLabel(label, { title: 'Hoodie for Men with Pockets' }), false);
+  });
+
+  it('has nothing to contradict when there is no label, or only a number on it', () => {
+    assert.equal(listingAgreesWithLabel(undefined, { title: 'Anything' }), true);
+    assert.equal(listingAgreesWithLabel(parseLabelText('S/N: 4800123456'), { title: 'Anything at all' }), true);
   });
 });
 
@@ -214,5 +333,28 @@ describe('brandFromSearch', () => {
     );
     assert.equal(await brandFromSearch({ brandCandidates: [], name: 'Progrid Omni 9' }, async () => []), undefined);
     assert.equal(await brandFromSearch({ brandCandidates: ['Saucony'] }, async () => []), undefined);
+  });
+});
+
+describe('labelCodeCandidates', () => {
+  const LABEL = ['Saucony', 'Progrid Omni 9', 'S101835-1003', 'PO#4700637748', 'Style ZX-4410B', 'Made in Vietnam'].join('\n');
+
+  it('offers the codes on the label that no field holds yet', () => {
+    assert.deepEqual(labelCodeCandidates(LABEL, ['S101835-1003']), ['PO#4700637748', 'ZX-4410B']);
+  });
+
+  it('offers nothing once every code is in the form, however it is punctuated', () => {
+    assert.deepEqual(labelCodeCandidates(LABEL, ['s101835 1003', 'po4700637748', 'ZX4410B']), []);
+  });
+
+  it('leaves plain digit runs to the barcode, and marketplace codes out', () => {
+    assert.deepEqual(labelCodeCandidates('4006381333931\nX0018ZC68F\nB07XJ8C8F5', []), []);
+  });
+
+  it('offers a code once, at most six, and nothing for empty text', () => {
+    assert.deepEqual(labelCodeCandidates('ZX-4410B zx-4410b ZX4410B', []), ['ZX-4410B']);
+    const many = Array.from({ length: 10 }, (_, index) => `AB-${1000 + index}X`).join(' ');
+    assert.equal(labelCodeCandidates(many, []).length, 6);
+    assert.deepEqual(labelCodeCandidates('', []), []);
   });
 });

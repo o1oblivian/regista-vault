@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { findKnownWarranty } from './knownWarranties';
-import { productCodeFromScan, readScan, serialFromScan } from './scannedCode';
+import { bestCode, digitalLinkParts, isProductNumber, productCodeFromScan, readScan, scanRouteKind, serialFromScan } from './scannedCode';
 
 describe('productCodeFromScan', () => {
   it('accepts plain EAN and UPC numbers', () => {
@@ -24,6 +24,21 @@ describe('productCodeFromScan', () => {
     assert.equal(productCodeFromScan('WIFI:S:home;T:WPA;P:secret;;'), null);
     assert.equal(productCodeFromScan('12345'), null);
     assert.equal(productCodeFromScan(''), null);
+  });
+});
+
+describe('scanRouteKind', () => {
+  it('keeps UPC, EAN and Code 128 on the barcode path', () => {
+    assert.equal(scanRouteKind('ean13', '0194644177744'), 'linear');
+    assert.equal(scanRouteKind('code128', 'DB351SDANZ'), 'linear');
+    assert.equal(scanRouteKind(undefined, '0194644177744'), 'linear');
+  });
+
+  it('keeps a QR payload off the barcode search, except a QR that is only the product number', () => {
+    assert.equal(scanRouteKind('qr', 'https://www.saucony.com/en/omni-9'), 'qr');
+    assert.equal(scanRouteKind('qr', 'Model: DB351SDANZ\nS/N: R13'), 'qr');
+    assert.equal(scanRouteKind('qr', '0194644177744'), 'linear');
+    assert.equal(scanRouteKind(undefined, 'https://shop.example.com/products/omni-9'), 'qr');
   });
 });
 
@@ -82,5 +97,56 @@ describe('findKnownWarranty', () => {
   it('does not guess for a product it has no entry for', () => {
     assert.equal(findKnownWarranty({ title: 'Anker USB-C Cable', brand: 'Anker', model: 'A8012' }), null);
     assert.equal(findKnownWarranty({ title: 'Sonos Era 300', brand: 'Sonos', model: 'E30' }), null);
+  });
+});
+
+describe('digitalLinkParts', () => {
+  it('reads the serial and lot from a GS1 Digital Link', () => {
+    const link = digitalLinkParts(new URL('https://id.example.com/01/09506000134352/10/LOT-42B/21/SN%20123'));
+    assert.deepEqual(link, { gtin: '09506000134352', serial: 'SN 123', lot: 'LOT-42B' });
+  });
+
+  it('reads a link with the serial before the lot, and one with only the product number', () => {
+    assert.deepEqual(digitalLinkParts(new URL('https://id.example.com/01/09506000134352/21/ABC999/10/L1')), {
+      gtin: '09506000134352',
+      serial: 'ABC999',
+      lot: 'L1',
+    });
+    assert.deepEqual(digitalLinkParts(new URL('https://id.example.com/01/09506000134352')), { gtin: '09506000134352' });
+  });
+
+  it('is not fooled by an ordinary address that happens to have 10 or 21 in its path', () => {
+    assert.deepEqual(digitalLinkParts(new URL('https://shop.example.com/10/shoes/21/size')), {});
+    assert.deepEqual(digitalLinkParts(new URL('https://id.example.com/01/notdigits/21/ABC')), {});
+  });
+
+  it('ignores an oversized or undecodable value', () => {
+    assert.deepEqual(digitalLinkParts(new URL('https://id.example.com/01/09506000134352/21/%E0%A4%A')), { gtin: '09506000134352' });
+    assert.deepEqual(digitalLinkParts(new URL(`https://id.example.com/01/09506000134352/21/${'A'.repeat(60)}`)), { gtin: '09506000134352' });
+  });
+});
+
+describe('bestCode', () => {
+  it('takes the barcode over a marketing QR, in whichever order they were read', () => {
+    assert.equal(bestCode(['https://vmdmx.com/xyz', '4006381333931']), '4006381333931');
+    assert.equal(bestCode(['4006381333931', 'https://vmdmx.com/xyz']), '4006381333931');
+  });
+
+  it('takes a link that carries a product number over one that does not', () => {
+    assert.equal(bestCode(['https://vmdmx.com/xyz', 'https://id.example.com/01/09506000134352/21/SN1']), 'https://id.example.com/01/09506000134352/21/SN1');
+  });
+
+  it('falls back to the first code, and to nothing for an empty photo', () => {
+    assert.equal(bestCode(['https://vmdmx.com/xyz']), 'https://vmdmx.com/xyz');
+    assert.equal(bestCode([]), undefined);
+  });
+});
+
+describe('isProductNumber', () => {
+  it('is true for a barcode and a link with a product number, false for a bare address', () => {
+    assert.equal(isProductNumber('4006381333931'), true);
+    assert.equal(isProductNumber('https://id.example.com/01/09506000134352'), true);
+    assert.equal(isProductNumber('https://vmdmx.com/xyz'), false);
+    assert.equal(isProductNumber('S101835-1003'), false);
   });
 });

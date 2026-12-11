@@ -11,7 +11,7 @@ import type { CapturedImage, CaptureSource } from '@/features/media/capture';
 import { previewFrame } from '@/features/media/cropFrame';
 import { PhotoCropper } from '@/features/media/PhotoCropper';
 
-const CAMERA_CROP = { allowsEditing: true, aspect: [4, 3] as [number, number], quality: 0.85 };
+const CAPTURE = { quality: 0.9 };
 /** The app icon, quiet enough to sit on the empty frame and still read as the Regista mark. */
 const REGISTA_MARK = require('../../../../../assets/icon.png') as number;
 const MARK_OPACITY = 0.3;
@@ -27,6 +27,11 @@ interface PhotoFieldProps {
   error?: string;
   /** A small square beside the name instead of the full-width hero. */
   compact?: boolean;
+  /**
+   * Shown only while there is no photo of this item, including when a photo address fails to load.
+   * A picture of the kind of product, not of this one.
+   */
+  standInUri?: string;
   /** Short status lines drawn on the photo: a suggestion, or something the reader found. */
   badges?: readonly string[];
   /** Counts in the corner while a lookup or a photo read is still running. */
@@ -35,15 +40,19 @@ interface PhotoFieldProps {
 
 /** Hero photo of the item: frame it, preview it, then keep it or take another. */
 export const PhotoField = forwardRef<PhotoFieldHandle, PhotoFieldProps>(function PhotoField(
-  { uri, onChange, error, compact = false, badges = [], loading = false },
+  { uri, onChange, error, compact = false, standInUri, badges = [], loading = false },
   ref
 ) {
   const colors = useTheme();
   const [pending, setPending] = useState<string | null>(null);
-  const [libraryPhoto, setLibraryPhoto] = useState<CapturedImage | null>(null);
+  /** A photo just taken or picked, waiting to be framed. Both sources go through the same crop and polish step. */
+  const [framing, setFraming] = useState<CapturedImage | null>(null);
+  const [failedUri, setFailedUri] = useState<string | null>(null);
   const [ratio, setRatio] = useState(4 / 3);
   const [slotWidth, setSlotWidth] = useState(0);
-  const shown = pending ?? uri;
+  const liveUri = uri !== '' && failedUri === uri ? '' : uri;
+  const shown = pending ?? liveUri;
+  const standIn = !shown && standInUri ? standInUri : undefined;
   const fittedSize = previewFrame(slotWidth, ratio);
   const fitted = fittedSize
     ? { width: fittedSize.width, height: fittedSize.height, alignSelf: 'center' as const }
@@ -67,40 +76,18 @@ export const PhotoField = forwardRef<PhotoFieldHandle, PhotoFieldProps>(function
     else setPending(next);
   };
 
-  const openLibrary = async () => {
-    const image = await captureWithFeedback('library', { quality: 0.9 });
-    if (image) setLibraryPhoto(image);
-  };
-
   const capture = async (source: CaptureSource) => {
-    if (source === 'library') {
-      await openLibrary();
-      return;
-    }
-    const image = await captureWithFeedback(source, CAMERA_CROP);
-    if (image) {
-      setRatio(4 / 3);
-      applyUri(image.uri);
-    }
+    const image = await captureWithFeedback(source, CAPTURE);
+    if (image) setFraming(image);
   };
 
   const choosePhoto = async () => {
     const source = await chooseCaptureSource('Item photo');
-    if (source === 'library') {
-      await openLibrary();
-      return;
-    }
-    if (source === 'camera') {
-      const image = await captureWithFeedback(source, CAMERA_CROP);
-      if (image) {
-        setRatio(4 / 3);
-        onChange(image.uri);
-      }
-    }
+    if (source) await capture(source);
   };
 
-  const useLibraryCrop = (image: CapturedImage) => {
-    setLibraryPhoto(null);
+  const keepFramedPhoto = (image: CapturedImage) => {
+    setFraming(null);
     if (image.width && image.height) setRatio(image.width / image.height);
     applyUri(image.uri);
   };
@@ -129,10 +116,27 @@ export const PhotoField = forwardRef<PhotoFieldHandle, PhotoFieldProps>(function
             accessibilityLabel={uri ? 'Change item photo' : 'Add item photo'}
             onPress={() => void choosePhoto()}
             style={StyleSheet.absoluteFill}>
-            {uri ? <AssetPhoto uri={uri} style={styles.photo} /> : <RegistaMark compact />}
+            {uri ? <AssetPhoto uri={uri} style={styles.photo} /> : standIn ? <AssetPhoto uri={standIn} style={styles.photo} contentFit="contain" /> : <RegistaMark compact />}
           </Pressable>
         ) : shown ? (
-          <AssetPhoto uri={shown} style={styles.photo} contentFit="contain" />
+          <AssetPhoto
+            uri={shown}
+            style={styles.photo}
+            contentFit="contain"
+            onError={() => {
+              // A lookup paints a progress count over the frame. A local file that is still being copied must not
+              // be thrown away because that first paint failed.
+              if (loading && /^(file|content|ph|assets-library):/i.test(uri)) return;
+              setFailedUri(uri);
+            }}
+          />
+        ) : standIn ? (
+          <AssetPhoto
+            uri={standIn}
+            style={styles.photo}
+            contentFit="contain"
+            accessibilityLabel="Stand-in image, not this exact model"
+          />
         ) : (
           <RegistaMark />
         )}
@@ -145,6 +149,7 @@ export const PhotoField = forwardRef<PhotoFieldHandle, PhotoFieldProps>(function
         ) : null}
       </View>
       </View>
+      {!compact && standIn ? <Text style={[styles.standIn, { color: colors.textMuted }]}>Stand-in image, not this exact model</Text> : null}
       {compact ? null : pending ? (
         <View style={styles.actions}>
           <View style={styles.actionRow}>
@@ -171,9 +176,7 @@ export const PhotoField = forwardRef<PhotoFieldHandle, PhotoFieldProps>(function
         </View>
       )}
       {error ? <Text style={[styles.error, { color: colors.tones.danger.foreground }]}>{error}</Text> : null}
-      {libraryPhoto ? (
-        <PhotoCropper image={libraryPhoto} onCancel={() => setLibraryPhoto(null)} onConfirm={useLibraryCrop} />
-      ) : null}
+      {framing ? <PhotoCropper enhance image={framing} onCancel={() => setFraming(null)} onConfirm={keepFramedPhoto} /> : null}
     </View>
   );
 });
@@ -302,5 +305,6 @@ const styles = StyleSheet.create({
   actions: { gap: Spacing.two },
   actionRow: { flexDirection: 'row', gap: Spacing.two },
   action: { flex: 1, paddingHorizontal: Spacing.two },
+  standIn: { fontFamily: LABEL_FONT, fontSize: 10, letterSpacing: 1.2, textTransform: 'uppercase' },
   error: { fontSize: 12 },
 });

@@ -61,8 +61,8 @@ async function insertDemoAsset(db: SQLiteDatabase, item: DemoItem, receiptUri: s
        id, name, brand, model_number, category, serial_number, purchase_price_cents, currency,
        purchase_date, warranty_end_date, warranty_provider, photo_uri, receipt_uri, location,
        status, specs_json, maintenance_interval_days, next_service_date, service_notes,
-       created_at, updated_at, store, item_type, filed_as, work_use_pct, gst_cents
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       created_at, updated_at, store, item_type, filed_as, work_use_pct, gst_cents, price_tax, tax_claimable
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       item.id,
       item.name,
@@ -79,7 +79,7 @@ async function insertDemoAsset(db: SQLiteDatabase, item: DemoItem, receiptUri: s
       receiptUri ?? null,
       item.location,
       'unverified',
-      JSON.stringify({ Source: 'Demo data' }),
+      JSON.stringify({ ...item.specs, Source: 'Demo data' }),
       item.service?.every ?? null,
       null,
       'Demo item. Not a real record.',
@@ -90,6 +90,9 @@ async function insertDemoAsset(db: SQLiteDatabase, item: DemoItem, receiptUri: s
       item.recordClass ?? null,
       item.workUse ?? 100,
       item.gst ? toCents(item.price / 11) : null,
+      item.gst ? 'included' : null,
+      // The demo marks the work items that carry GST as claimable, so the tax summary has something to show.
+      item.recordClass === 'work' && item.gst ? 1 : 0,
     ]
   );
 }

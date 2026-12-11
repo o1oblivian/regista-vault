@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { ocrLabelIsUseful, parseQrAssetPayload, qrFormParams, qrHasIdentity } from './qrPayload';
+import { domainLabel, ocrLabelIsUseful, parseQrAssetPayload, qrFormParams, qrHasIdentity, withQrDisplayName } from './qrPayload';
 
 describe('parseQrAssetPayload', () => {
   it('reads a JSON object, including common aliases', () => {
@@ -105,6 +105,25 @@ describe('parseQrAssetPayload', () => {
     assert.equal(plate.specs?.[0]?.key, 'Power');
     assert.equal(ocrLabelIsUseful('Model DB351SDANZ\nSN: R13X3099F3A4'), true);
     assert.equal(ocrLabelIsUseful('the kitchen looks bright'), false);
+  });
+
+  it('fills a blank name from the QR so the form is not empty', () => {
+    assert.equal(domainLabel('https://www.saucony.com/en/omni-9'), 'Saucony');
+    const named = withQrDisplayName('https://www.saucony.com/en/omni-9', { name: undefined, brand: undefined, modelNumber: undefined, serialNumber: undefined });
+    assert.equal(named.name, 'Saucony');
+    assert.equal(named.brand, 'Saucony');
+    const plate = withQrDisplayName('Model: DB351SDANZ\nS/N: R13X3099F3A4\nBrand: Ninja', {
+      name: undefined,
+      brand: undefined,
+      modelNumber: undefined,
+      serialNumber: undefined,
+    });
+    assert.equal(plate.brand, 'Ninja');
+    assert.equal(plate.modelNumber, 'DB351SDANZ');
+    assert.equal(plate.serialNumber, 'R13X3099F3A4');
+    assert.equal(plate.name, 'Ninja DB351SDANZ');
+    const kept = withQrDisplayName('https://example.com/x', { name: 'Ninja BlendBoss', brand: 'Ninja', modelNumber: 'DB351SDANZ', serialNumber: undefined });
+    assert.equal(kept.name, 'Ninja BlendBoss');
   });
 
   it('maps the payload onto the manual form params', () => {

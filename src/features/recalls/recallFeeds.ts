@@ -1,3 +1,5 @@
+import { decodeEntities } from '@/lib/htmlText';
+
 import { ALL_SOURCES, trimSummary, type Recall, type RecallSource } from './recalls';
 
 const TIMEOUT_MS = 10_000;
@@ -66,17 +68,10 @@ export function parseCpsc(json: unknown): Recall[] {
 }
 
 function decode(value: string): string {
-  return value
+  const stripped = value
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'")
-    .replace(/&nbsp;/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+    .replace(/<[^>]+>/g, ' ');
+  return decodeEntities(stripped).replace(/\s+/g, ' ').trim();
 }
 
 function tag(block: string, name: string): string {

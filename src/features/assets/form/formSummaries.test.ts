@@ -8,8 +8,19 @@ describe('closed form section summaries', () => {
   it('say Optional when there is nothing in a section', () => {
     const values = emptyFormValues();
     assert.equal(identitySummary(values), 'Optional');
-    assert.equal(filingSummary(values), 'Optional');
     assert.equal(specsSummary(values), 'Optional');
+  });
+
+  it('name the missing filing instead of calling it optional, because a record is always filed', () => {
+    assert.equal(filingSummary(emptyFormValues()), 'Choose how to file');
+    assert.equal(filingSummary({ ...emptyFormValues(), recordClass: 'personal' }), 'Personal');
+  });
+
+  it('follow the country whose tax applies, and show the claim mark and business use', () => {
+    const claim = { ...emptyFormValues(), currency: 'GBP', gstPaid: '20', priceTax: 'included' as const, taxClaimable: true, workUsePct: '60', recordClass: 'work' as const };
+    assert.equal(filingSummary(claim), 'VAT included · VAT 20 · Claimable 60% · Work / Business');
+    // A different country chosen for this one item wins over the currency.
+    assert.match(filingSummary({ ...claim, taxRegion: 'USD' }), /^sales tax included · sales tax 20/);
   });
 
   it('list what is filled in, in order', () => {

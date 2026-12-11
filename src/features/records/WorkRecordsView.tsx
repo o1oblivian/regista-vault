@@ -1,10 +1,12 @@
 import { useActiveCurrency } from '@/db/hooks';
+import { router } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { FactStrip } from '@/components/FactStrip';
 import { StudioEmptyState } from '@/components/StudioEmptyState';
-import { Spacing, useTheme } from '@/core/theme';
+import { LABEL_FONT, Spacing, useTheme } from '@/core/theme';
+import { taxRegionFor, taxTitle } from '@/features/tax/taxRegions';
 import { isFileOnDevice } from '@/lib/media-storage';
 import { formatMoney } from '@/lib/money';
 import type { Asset, VaultDocument } from '@/types/asset';
@@ -49,7 +51,7 @@ export function WorkRecordsView({ assets, documents }: { assets: readonly Asset[
         facts={[
           { label: 'Total spend', value: formatMoney(summary.totalSpend, currency), note: `${summary.count} ${summary.count === 1 ? 'item' : 'items'}` },
           {
-            label: 'GST on receipts',
+            label: `${taxTitle(taxRegionFor(currency).name)} on receipts`,
             value: formatMoney(summary.gstRecorded, currency),
             note: `Entered for ${summary.gstEntered} of ${summary.count}`,
           },
@@ -63,6 +65,9 @@ export function WorkRecordsView({ assets, documents }: { assets: readonly Asset[
       <Text style={[styles.caption, { color: colors.textMuted }]}>
         Totals of the figures you entered. Tap items to include them in a records pack.
       </Text>
+      <Pressable accessibilityRole="button" accessibilityLabel="Open the tax summary" hitSlop={8} onPress={() => router.push('/tax-summary')}>
+        <Text style={[styles.link, { color: colors.accent }]}>TAX DEDUCTIBLE / CLAIMABLE SUMMARY</Text>
+      </Pressable>
     </View>
   );
 
@@ -110,5 +115,6 @@ const styles = StyleSheet.create({
   list: { flex: 1 },
   header: { gap: Spacing.three, paddingHorizontal: Spacing.three, paddingTop: Spacing.three, paddingBottom: Spacing.three },
   caption: { fontSize: 12, lineHeight: 17 },
+  link: { fontFamily: LABEL_FONT, fontSize: 12, letterSpacing: 1.6 },
   content: { paddingBottom: Spacing.three },
 });

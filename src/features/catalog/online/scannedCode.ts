@@ -6,6 +6,35 @@
 
 const DIGITS = /^\d{8}$|^\d{12,14}$/;
 
+/**
+ * What a GS1 Digital Link carries beyond the product number: `/01/<gtin>/21/<serial>/10/<lot>`. The serial (AI 21)
+ * and the lot (AI 10) belong in the item's Serial and Batch fields. Only a link that has a `/01/` product number is
+ * read as one, so an ordinary web address with a `/10/` in its path is not mistaken for a lot.
+ */
+export function digitalLinkParts(url: URL): { gtin?: string; serial?: string; lot?: string } {
+  const segments = url.pathname.split('/').filter(Boolean);
+  const at = segments.indexOf('01');
+  if (at === -1 || !DIGITS.test(segments[at + 1] ?? '')) return {};
+  const parts: { gtin?: string; serial?: string; lot?: string } = { gtin: segments[at + 1] };
+  const read = (index: number): string | undefined => {
+    const raw = segments[index + 1];
+    if (raw === undefined) return undefined;
+    try {
+      const value = decodeURIComponent(raw).trim();
+      return value !== '' && value.length <= 40 ? value : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  const serial = segments.indexOf('21', at + 2);
+  const lot = segments.indexOf('10', at + 2);
+  const serialValue = serial === -1 ? undefined : read(serial);
+  const lotValue = lot === -1 ? undefined : read(lot);
+  if (serialValue) parts.serial = serialValue;
+  if (lotValue) parts.lot = lotValue;
+  return parts;
+}
+
 function fromUrl(text: string): string | null {
   let url: URL;
   try {
@@ -31,6 +60,21 @@ export function productCodeFromScan(scanned: string): string | null {
   const text = scanned.trim();
   if (DIGITS.test(text)) return text;
   return fromUrl(text);
+}
+
+/** True when a scanned value is a product number: a barcode, or a link that carries one. A bare web address is not. */
+export function isProductNumber(scanned: string): boolean {
+  return productCodeFromScan(scanned) !== null;
+}
+
+/**
+ * The code to use when one photo holds several: a plain barcode number first, then a link that carries a product
+ * number, then anything else in the order it was read. A pack with a marketing QR beside its barcode gives the barcode.
+ */
+export function bestCode(codes: readonly string[]): string | undefined {
+  return (
+    codes.find((code) => /^\d+$/.test(code) && isProductNumber(code)) ?? codes.find(isProductNumber) ?? codes[0]
+  );
 }
 
 const MODEL_PARAMS = ['model', 'sku', 'mpn', 'item', 'pn', 'part', 'product'];
@@ -67,6 +111,34 @@ function modelInPath(url: URL): string | undefined {
     if (LABEL_CODE.test(segment)) return segment;
   }
   return undefined;
+}
+
+/** How a scan should be routed. A 1D code is looked up, then searched. A QR payload stays in the app. */
+export type ScanRouteKind = 'linear' | 'qr';
+
+/** True when the text is only a product number, not a link that happens to contain one. */
+function isBareProductNumber(text: string): boolean {
+  if (/^https?:\/\//i.test(text)) return false;
+  const code = productCodeFromScan(text);
+  if (!code) return false;
+  const compact = text.replace(/\s/g, '');
+  return compact === code || text.replace(/\D/g, '') === code;
+}
+
+/**
+ * 1D symbols (UPC, EAN, Code 128) stay on the catalog path. QR, Data Matrix, Aztec and PDF417 stay on the
+ * QR path, unless the mark itself is nothing but a product number.
+ * With no symbol from the camera, a web address is a QR payload and a bare number is a 1D code.
+ */
+export function scanRouteKind(type: string | undefined, payload: string): ScanRouteKind {
+  const kind = (type ?? '').toLowerCase();
+  const text = payload.trim();
+  const matrix = kind.includes('qr') || kind.includes('datamatrix') || kind.includes('pdf417') || kind.includes('aztec');
+  if (matrix) return isBareProductNumber(text) ? 'linear' : 'qr';
+  if (kind) return 'linear';
+  if (/^https?:\/\//i.test(text)) return 'qr';
+  if (text === '' || isBareProductNumber(text)) return 'linear';
+  return 'qr';
 }
 
 /**

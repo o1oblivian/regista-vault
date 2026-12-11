@@ -1,5 +1,7 @@
+import { cleanText } from '@/lib/htmlText';
+
 import { bestHttpsImage } from './productImage';
-import { cleanProductTitle } from './textClean';
+import { cleanProductTitle, clipAtWord } from './textClean';
 import { fillProduct, type OnlineProduct } from './upcItemDb';
 
 /** Free public catalogs. Tried only when the first barcode source has no usable product photo. */
@@ -10,15 +12,16 @@ const HOSTS = [
 ];
 
 const FIELDS = 'code,product_name,product_name_en,generic_name,brands,categories,image_url,image_front_url,selected_images,ingredients_text';
+/** Each catalog is asked at once. A scan does not wait on them one after another. */
+const FACTS_TIMEOUT_MS = 2_000;
 
 function text(value: unknown): string {
-  return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
+  return typeof value === 'string' ? cleanText(value) : '';
 }
 
 function clip(value: string): string | undefined {
-  const trimmed = value.trim();
-  if (trimmed === '') return undefined;
-  return trimmed.length > 240 ? `${trimmed.slice(0, 237).trimEnd()}...` : trimmed;
+  const trimmed = clipAtWord(value, 240, '...');
+  return trimmed === '' ? undefined : trimmed;
 }
 
 /** One Open Food Facts-style body. A miss (`status` other than 1) is null. */
@@ -61,27 +64,25 @@ export async function lookupOpenFacts(
 ): Promise<OnlineProduct | null> {
   const code = barcode.trim();
   if (!/^\d{8,14}$/.test(code)) return null;
-  let best: OnlineProduct | null = null;
-  for (const host of HOSTS) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 8000);
-    try {
-      const response = await fetchImpl(`${host}/api/v2/product/${encodeURIComponent(code)}.json?fields=${FIELDS}`, {
-        headers: { Accept: 'application/json', 'User-Agent': 'Regista/1.0 (barcode lookup)' },
-        signal: controller.signal,
-      });
-      if (response.ok) {
-        const parsed = parseOpenFactsBody(await response.json());
-        if (parsed) {
-          best = fillProduct(best, parsed);
-          if (best?.imageUrl) return best;
-        }
+  const answers = await Promise.all(
+    HOSTS.map(async (host) => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), FACTS_TIMEOUT_MS);
+      try {
+        const response = await fetchImpl(`${host}/api/v2/product/${encodeURIComponent(code)}.json?fields=${FIELDS}`, {
+          headers: { Accept: 'application/json', 'User-Agent': 'Regista/1.0 (barcode lookup)' },
+          signal: controller.signal,
+        });
+        if (!response.ok) return null;
+        return parseOpenFactsBody(await response.json());
+      } catch {
+        return null;
+      } finally {
+        clearTimeout(timer);
       }
-    } catch {
-      // This catalog missed. The next one can still answer.
-    } finally {
-      clearTimeout(timer);
-    }
-  }
+    })
+  );
+  let best: OnlineProduct | null = null;
+  for (const parsed of answers) best = fillProduct(best, parsed);
   return best;
 }

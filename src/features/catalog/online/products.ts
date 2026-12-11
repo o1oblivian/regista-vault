@@ -4,9 +4,12 @@ import { isSupabaseConfigured } from '@/config/env';
 import { CatalogSearchError, createClientCatalogSearch, createClientPhotoSearch } from '@/services/productCatalogSearch';
 import { getSupabase } from '@/services/supabase/client';
 
-import { createProductSource, parsePhotoReply, parseServiceProducts, type ProductRequest, type ServiceResult } from './productSource';
+import { cleanListing, createProductSource, parsePhotoReply, parseServiceProducts, type ProductRequest, type ServiceResult } from './productSource';
 import { lookupOpenFacts } from './openFacts';
 import { lookupBarcode, OnlineSearchError, searchProductsOnline } from './upcItemDb';
+
+/** A barcode scan gives the shared lookup a short chance, then moves on to the other catalogs. */
+const BARCODE_SERVICE_MS = 2_000;
 
 /** Calls the lookup function with the person's session (or the anon key when signed out). */
 async function callService(request: ProductRequest, signal?: AbortSignal): Promise<ServiceResult> {
@@ -15,9 +18,18 @@ async function callService(request: ProductRequest, signal?: AbortSignal): Promi
 
   // A typed name uses the key-free catalogs. A barcode stays on the cached lookup, which already knows UPCitemdb.
   const name = request.barcode ? 'product-lookup' : 'lookup-product';
-  const { data, error } = await supabase.functions.invoke(name, { body: request, signal });
-  if (!error) return { ok: true, body: data };
-  return { ok: false, status: error instanceof FunctionsHttpError ? error.context.status : null };
+  const controller = new AbortController();
+  const onAbort = () => controller.abort();
+  signal?.addEventListener('abort', onAbort);
+  const timer = request.barcode ? setTimeout(() => controller.abort(), BARCODE_SERVICE_MS) : undefined;
+  try {
+    const { data, error } = await supabase.functions.invoke(name, { body: request, signal: controller.signal });
+    if (!error) return { ok: true, body: data };
+    return { ok: false, status: error instanceof FunctionsHttpError ? error.context.status : null };
+  } finally {
+    if (timer) clearTimeout(timer);
+    signal?.removeEventListener('abort', onAbort);
+  }
 }
 
 const source = createProductSource({
@@ -48,7 +60,7 @@ export const findProductPhotoOnline = createClientPhotoSearch({
 let retryUpcAfter = 0;
 export async function searchProducts(query: string) {
   try {
-    const found = await searchCatalog(query);
+    const found = (await searchCatalog(query)).map(cleanListing);
     if (found.length || Date.now() < retryUpcAfter) return found;
     return await searchProductsOnline(query);
   } catch (error) {

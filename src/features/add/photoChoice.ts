@@ -1,7 +1,20 @@
+import { inferSpec } from '@/features/catalog/logic/specHeuristics';
+import type { AssetCategory } from '@/types/asset';
+
 export interface PhotoChoice {
   uri: string;
   /** True when this is a picture of the kind of product (a speaker, a fridge), not of this model. */
   isStandIn: boolean;
+}
+
+/**
+ * The category's picture, for a form that has no photo of this item yet. Blank when nothing has been named
+ * or categorised, and when that category has no suitable picture. It is never a photo of this exact model.
+ */
+export function categoryStandInImage(name: string, category: AssetCategory | ''): string | undefined {
+  if (category === '' && name.trim() === '') return undefined;
+  const image = inferSpec(name, category === '' ? undefined : category).spec.imageUrl;
+  return image || undefined;
 }
 
 /**

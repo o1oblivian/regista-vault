@@ -20,10 +20,11 @@ describe('parseEditFocus', () => {
 
 describe('edit focus targets', () => {
   it('opens the section that holds the field', () => {
-    assert.deepEqual(editFocusOpens('serialNumber'), { identity: true, warranty: false, service: false });
-    assert.deepEqual(editFocusOpens('warrantyProvider'), { identity: false, warranty: true, service: false });
-    assert.deepEqual(editFocusOpens('notes'), { identity: false, warranty: false, service: true });
-    assert.deepEqual(editFocusOpens(undefined), { identity: false, warranty: false, service: false });
+    assert.deepEqual(editFocusOpens('serialNumber'), { identity: true, warranty: false, service: false, tax: false });
+    assert.deepEqual(editFocusOpens('warrantyProvider'), { identity: false, warranty: true, service: false, tax: false });
+    assert.deepEqual(editFocusOpens('notes'), { identity: false, warranty: false, service: true, tax: false });
+    assert.deepEqual(editFocusOpens('tax'), { identity: false, warranty: false, service: false, tax: true });
+    assert.deepEqual(editFocusOpens(undefined), { identity: false, warranty: false, service: false, tax: false });
   });
 
   it('focuses a text input except for the category chips', () => {

@@ -22,6 +22,7 @@ export function RootStack() {
       <Stack.Screen name="(onboarding)" options={{ gestureEnabled: false, animation: 'fade' }} />
       <Stack.Screen name="add" options={{ ...MODAL_WITH_HEADER, title: 'Add' }} />
       <Stack.Screen name="value" options={{ ...MODAL_WITH_HEADER, title: 'Cost basis' }} />
+      <Stack.Screen name="tax-summary" options={{ ...MODAL_WITH_HEADER, title: 'Tax summary' }} />
       <Stack.Screen name="find" options={{ ...MODAL_WITH_HEADER, title: 'Find an item' }} />
       <Stack.Screen name="coverage" options={{ ...MODAL_WITH_HEADER, title: 'Coverage' }} />
       <Stack.Screen name="recalls" options={{ ...MODAL_WITH_HEADER, title: 'Recall watch' }} />
@@ -33,6 +34,7 @@ export function RootStack() {
       <Stack.Screen name="invite" options={{ headerShown: false }} />
       <Stack.Screen name="join" options={{ ...MODAL_WITH_HEADER, title: 'Join' }} />
       <Stack.Screen name="add-product" options={{ ...MODAL_WITH_HEADER, title: 'Add a product' }} />
+      <Stack.Screen name="find-online" options={{ ...MODAL_WITH_HEADER, title: 'Find it online' }} />
       <Stack.Screen name="asset/new" options={{ ...MODAL_WITH_HEADER, title: 'Add item' }} />
       <Stack.Screen
         name="asset/[id]"

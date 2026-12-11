@@ -57,10 +57,16 @@ describe('normalizeOutgoingCategories', () => {
   });
 
   it('maps older categories to today\'s ids without changing the input', () => {
-    const row = { id: 'a', category: 'electronics' };
+    const row = { id: 'a', category: 'office' };
     const { changes } = normalizeOutgoingCategories(withAssets([row]));
     assert.equal(changes.assets.created[0]?.category, 'tech');
-    assert.equal(row.category, 'electronics');
+    assert.equal(row.category, 'office');
+  });
+
+  it('sends Electronics and Accessories as themselves', () => {
+    const { changes, skipped } = normalizeOutgoingCategories(withAssets([{ id: 'a', category: 'electronics' }, { id: 'b', category: 'accessories' }]));
+    assert.deepEqual(changes.assets.created.map((row) => row.category), ['electronics', 'accessories']);
+    assert.deepEqual(skipped, []);
   });
 
   it('tidies case and spacing', () => {

@@ -96,7 +96,7 @@ export default function PlanStep() {
       title={commercial ? 'Choose a Commercial plan' : 'Choose a Residential plan'}
       body={
         commercial
-          ? 'Commercial categories, GST and the accountant pack. Residential plans are not shown here.'
+          ? 'Commercial categories and the accountant pack. Residential plans are not shown here.'
           : 'Household categories, warranty alerts and proof of purchase. Commercial plans are not shown here.'
       }
       footer={

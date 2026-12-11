@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LABEL_FONT, SIGNAL_RED, Spacing } from '@/core/theme';
 
 import { cropCapturedImage, type CapturedImage } from './capture';
+import { polishCaptured } from './polishImage';
 import {
   CROP_ASPECTS,
   centeredPan,
@@ -30,20 +31,26 @@ interface PhotoCropperProps {
   image: CapturedImage;
   onCancel: () => void;
   onConfirm: (image: CapturedImage) => void;
+  /** Offers "Auto-enhance" (on by default): the saved photo has its tones and colour tidied. For photos of items. */
+  enhance?: boolean;
+  /** The file could not be drawn. The caller closes this screen and explains why. */
+  onUnavailable?: () => void;
 }
 
 /**
- * Frames a library photo before it lands on Name & photo.
+ * Frames a photo before it lands on Name & photo: one step for a library picture and for one just taken.
  * The window matches the picture by default, or locks to square, 4:3, or 3:4.
- * Pinch zooms around the fingers. Drag moves the photo. The saved file is the region inside the window.
+ * Pinch zooms around the fingers. Drag moves the photo. The saved file is the region inside the window,
+ * tidied when `enhance` is on and the person has left Auto-enhance switched on.
  */
-export function PhotoCropper({ image, onCancel, onConfirm }: PhotoCropperProps) {
+export function PhotoCropper({ image, onCancel, onConfirm, enhance = false, onUnavailable }: PhotoCropperProps) {
   const insets = useSafeAreaInsets();
   const aspectRef = useRef<CropAspect>('original');
   const sizeRef = useRef({ width: image.width ?? 0, height: image.height ?? 0 });
   const [aspect, setAspect] = useState<CropAspect>('original');
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [enhanceOn, setEnhanceOn] = useState(true);
 
   const stageW = useSharedValue(0);
   const stageH = useSharedValue(0);
@@ -125,7 +132,8 @@ export function PhotoCropper({ image, onCancel, onConfirm }: PhotoCropperProps) 
         ty: ty.get(),
       });
       const saved = await cropCapturedImage({ ...image, width: photo.width, height: photo.height }, crop);
-      onConfirm(saved);
+      // Never fails: a photo that cannot be tidied is kept as it is.
+      onConfirm(enhance && enhanceOn ? await polishCaptured(saved) : saved);
     } catch (error) {
       setBusy(false);
       Alert.alert('Could not crop the photo', error instanceof Error ? error.message : String(error));
@@ -290,7 +298,9 @@ export function PhotoCropper({ image, onCancel, onConfirm }: PhotoCropperProps) 
                 source={{ uri: image.uri }}
                 style={styles.fill}
                 contentFit="fill"
+                cachePolicy="none"
                 onLoad={onImageLoad}
+                onError={() => onUnavailable?.()}
                 accessibilityLabel="Photo to crop"
               />
             </Animated.View>
@@ -304,6 +314,19 @@ export function PhotoCropper({ image, onCancel, onConfirm }: PhotoCropperProps) 
 
         <View style={[styles.bottom, { paddingBottom: Math.max(insets.bottom, Spacing.three) }]}>
           <Text style={styles.hint}>Pinch to zoom. Drag to move the photo.</Text>
+          {enhance ? (
+            <Pressable
+              accessibilityRole="switch"
+              accessibilityLabel="Auto-enhance"
+              accessibilityHint="Evens out the light and colour of the photo when it is saved"
+              accessibilityState={{ checked: enhanceOn, disabled: busy }}
+              disabled={busy}
+              onPress={() => setEnhanceOn((current) => !current)}
+              style={styles.enhance}>
+              <Text style={styles.chipLabel}>AUTO-ENHANCE</Text>
+              <Text style={[styles.enhanceState, enhanceOn && styles.enhanceStateOn]}>{enhanceOn ? 'ON' : 'OFF'}</Text>
+            </Pressable>
+          ) : null}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.aspects}>
             {CROP_ASPECTS.map((option) => {
               const selected = option.id === aspect;
@@ -354,6 +377,9 @@ const styles = StyleSheet.create({
   chipSelected: { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' },
   chipLabel: { color: '#FFFFFF', fontFamily: LABEL_FONT, fontSize: 12, letterSpacing: 0.4 },
   chipLabelSelected: { color: '#000000' },
+  enhance: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.two, minHeight: 36 },
+  enhanceState: { color: 'rgba(255,255,255,0.55)', fontFamily: LABEL_FONT, fontSize: 12, letterSpacing: 0.4 },
+  enhanceStateOn: { color: SIGNAL_RED },
   confirm: { height: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF' },
   confirmDisabled: { opacity: 0.45 },
   confirmLabel: { color: '#000000', fontSize: 16, fontWeight: '600' },

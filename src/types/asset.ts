@@ -1,14 +1,18 @@
 /**
  * The places a personal item can be filed, in the order the category menu lists them. Earlier taxonomies
- * (electronics, tools, audiovisual, luxury, office, fleet) were folded into these by migrations v11 and v12, and
- * `normalizeCategory` maps them for older backups and imports.
+ * (tools, audiovisual, luxury, office, fleet) were folded into these by migrations v11 and v12, and
+ * `normalizeCategory` maps them for older backups and imports. `electronics` was one of those and is a category
+ * again (migration v28): phones, tablets, TVs and other devices that carry an IMEI or a serial number, next to
+ * `tech` for computing. `accessories` holds belts, wallets, cases, chargers and the like.
  */
 export const PERSONAL_CATEGORY_IDS = [
   'footwear',
   'bags',
+  'accessories',
   'watches',
   'jewellery',
   'tech',
+  'electronics',
   'cameras',
   'audio',
   'machinery',
@@ -80,8 +84,21 @@ export interface Asset {
   recordClass?: RecordClass;
   /** Share of use (1 to 100) the owner recorded for a work item. Treated as 100 when absent. */
   workUsePct?: number;
-  /** The GST amount printed on the receipt, exactly as the owner entered it. Never calculated or checked. */
+  /**
+   * The tax amount (GST, VAT, sales tax) printed on the receipt, exactly as the owner entered it, in
+   * `originalCurrency`. Never calculated or checked.
+   */
   gstPaid?: number;
+  /**
+   * The owner says they intend to claim this as a business or work expense. Absent until they turn it on. It is a
+   * mark for their accountant, not a ruling: Regista never decides what is claimable.
+   */
+  taxClaimable?: boolean;
+  /**
+   * The currency code of the country whose tax applies, when the owner chose one for this item. Absent means it
+   * follows the currency the item was bought in. See `features/tax/taxRegions`.
+   */
+  taxRegion?: string;
   /**
    * How the price relates to the tax on the receipt, as the owner said.
    * Absent until they choose. Regista does not work the amount out.

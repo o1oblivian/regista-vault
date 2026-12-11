@@ -44,11 +44,21 @@ describe('ledger for a plan', () => {
     assert.equal(recordChoices('personal', '').some((choice) => choice.value === 'work'), true);
     assert.equal(recordChoices('business', '').some((choice) => choice.value === 'personal'), false);
   });
+
+  it('always makes the owner pick a filing: there is no "Not set" choice', () => {
+    for (const account of ['personal', 'business'] as const) {
+      const options = recordChoices(account, '');
+      assert.ok(options.length > 0);
+      assert.equal(options.some((choice) => (choice.value as string) === '' || /not set/i.test(choice.label)), false);
+    }
+    assert.deepEqual(recordChoices('personal', '').map((choice) => choice.value), ['personal', 'work', 'school', 'collectible']);
+    assert.deepEqual(recordChoices('business', '').map((choice) => choice.value), ['work']);
+  });
 });
 
 describe('category decks', () => {
-  it('has twenty personal and fourteen business categories, each with a name and an icon', () => {
-    assert.equal(PERSONAL_CATEGORIES.length, 20);
+  it('has twenty-two personal and fourteen business categories, each with a name and an icon', () => {
+    assert.equal(PERSONAL_CATEGORIES.length, 22);
     assert.equal(BUSINESS_CATEGORIES.length, 14);
     for (const entry of [...PERSONAL_CATEGORIES, ...BUSINESS_CATEGORIES]) {
       assert.ok(entry.label.length > 0);

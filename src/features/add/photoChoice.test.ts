@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { choosePhoto } from './photoChoice';
+import { categoryStandInImage, choosePhoto } from './photoChoice';
 
 describe('choosePhoto', () => {
   const stock = 'https://images.example.com/stock-speaker.jpg';
@@ -29,5 +29,14 @@ describe('choosePhoto', () => {
     assert.equal(choosePhoto({ own: [] }), null);
     assert.equal(choosePhoto({ own: [], standIn: stock, failed: [stock] }), null);
     assert.equal(choosePhoto({ own: [undefined], standIn: '' }), null);
+  });
+});
+
+describe('categoryStandInImage', () => {
+  it('uses the category picture, and nothing when the form is still blank or the category has none', () => {
+    assert.equal(categoryStandInImage('', ''), undefined);
+    assert.equal(categoryStandInImage('trainers', 'footwear'), undefined);
+    assert.ok(categoryStandInImage('', 'appliances')?.startsWith('https://'));
+    assert.ok(categoryStandInImage('Breville espresso', '')?.startsWith('https://'));
   });
 });

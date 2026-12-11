@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
@@ -7,6 +8,8 @@ import type { ViewMode } from '@/components/ListToolbar';
 import { ThemedText } from '@/components/themed-text';
 import { DISPLAY_FONT, Spacing, useTheme } from '@/core/theme';
 import { useLedger, useMaintenanceItems } from '@/db/hooks';
+import { scanDeps } from '@/features/catalog/online/scanDeps';
+import type { ScanRouteKind } from '@/features/catalog/online/scannedCode';
 import { SerialScanModal } from '@/features/intake/components/SerialScanModal';
 import { routeScannedCode } from '@/features/intake/routeScan';
 import { todayIso } from '@/lib/dates';
@@ -43,10 +46,12 @@ interface AllAssetsViewProps {
  * product category. Everything that adds or exports lives elsewhere (the + button, the Work tab, an item).
  */
 export function AllAssetsView({ assets, documents, error }: AllAssetsViewProps) {
+  const db = useSQLiteContext();
   const [category, setCategory] = useState<CategoryChoice>('all');
   const [query, setQuery] = useState('');
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const [scanning, setScanning] = useState(false);
+  const scanGeneration = useRef(0);
   const colors = useTheme();
   const [viewMode, setViewMode] = useState<ViewMode>('list');
   const { width: windowWidth } = useWindowDimensions();
@@ -233,11 +238,16 @@ export function AllAssetsView({ assets, documents, error }: AllAssetsViewProps) 
       <SerialScanModal
         visible={scanning}
         readLabel
-        onScan={(code, label, labelProblem) => {
+        onScan={(code, label, labelProblem, symbol?: ScanRouteKind) => {
+          const generation = scanGeneration.current + 1;
+          scanGeneration.current = generation;
           setScanning(false);
-          routeScannedCode(code, assets, undefined, label, labelProblem);
+          void routeScannedCode(code, assets, () => scanGeneration.current === generation, label, labelProblem, scanDeps(db), symbol);
         }}
-        onClose={() => setScanning(false)}
+        onClose={() => {
+          scanGeneration.current += 1;
+          setScanning(false);
+        }}
         onManual={(name) => {
           setScanning(false);
           router.push({ pathname: '/asset/new', params: name ? { name } : {} });

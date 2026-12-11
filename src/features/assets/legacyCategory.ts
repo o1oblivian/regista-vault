@@ -7,7 +7,6 @@ import { findType } from '../registry/registry';
  * (The original `bags` is still a category, so it needs no entry.)
  */
 export const LEGACY_CATEGORY_MAP: Readonly<Record<string, AssetCategory>> = {
-  electronics: 'tech',
   tools: 'machinery',
   audiovisual: 'audio',
   luxury: 'bags',

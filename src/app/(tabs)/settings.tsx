@@ -229,6 +229,12 @@ export default function SettingsScreen() {
               loading={isExporting}
             />
             <SettingRow
+              icon={{ ios: 'percent', android: 'receipt_long' }}
+              title="Tax summary"
+              subtitle="Items you mark as deductible or claimable, by country and currency."
+              onPress={() => router.push('/tax-summary')}
+            />
+            <SettingRow
               icon={{ ios: 'square.and.arrow.down', android: 'download' }}
               title="Import from CSV"
               subtitle="Add items from a spreadsheet."

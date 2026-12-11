@@ -1,4 +1,4 @@
-import { Alert, Linking } from 'react-native';
+import { Alert, Linking, Platform } from 'react-native';
 
 import { captureImage, type CaptureOptions, type CaptureSource, type CapturedImage } from './capture';
 
@@ -36,6 +36,9 @@ function explainCameraDenied(canAskAgain: boolean) {
 export async function acquireImage(title: string, options?: CaptureOptions): Promise<CapturedImage | null> {
   const source = await chooseCaptureSource(title);
   if (source === null) return null;
+  // The alert is still closing when this resumes. Opening the library in that same moment
+  // is dropped on Android, so Choose from library looks like it did nothing.
+  await new Promise((resolve) => setTimeout(resolve, Platform.OS === 'android' ? 400 : 250));
   return captureWithFeedback(source, options);
 }
 

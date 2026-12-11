@@ -1,5 +1,7 @@
 import { isValidIsoDate } from '@/lib/dates';
 
+import { findLabelFacts, type LabelFact } from './labelFacts';
+
 /**
  * What can be read off a receipt, an invoice or a product label. Every field is optional: the reader only says
  * what it actually found, and the owner can change all of it.
@@ -16,6 +18,8 @@ export interface ExtractedFields {
   price?: number;
   /** The GST (or other tax) line, when the receipt prints one. */
   gst?: number;
+  /** What a product label states beyond its codes: IMEI, size, colour, rating, date. Named as the category fields are. */
+  facts?: LabelFact[];
 }
 
 export type DocumentKindHint = 'receipt' | 'label';
@@ -145,7 +149,12 @@ export function findMerchant(text: string): string | undefined {
 
 const SERIAL_LABEL =
   /\b(?:serial\s*(?:no\.?|number|num|#)?|s\/n|ser\.?\s*no\.?|sn)\b\s*[:#.\-]?\s*([A-Z0-9][A-Z0-9\-]{4,29})\b/i;
-const IMEI_LABEL = /\bimei\s*\d?\s*[:#.\-]?\s*(\d{15})\b/i;
+const IMEI_LABEL = /\bimei\s*\d?\s*[:#.\-]?\s*((?:\d[ \t-]?){14}\d)(?!\d)/i;
+/** A serial keyword with nothing after it on the line: the number is on the next line, or in the next cell. */
+const SERIAL_KEY_ALONE = /\b(?:serial\s*(?:no\.?|number|num|#)?|s\/n|ser\.?\s*no\.?|sn)\s*[:#.\-]?\s*$/i;
+const SERIAL_VALUE_LINE = /^([A-Z0-9][A-Z0-9\-]{4,29})\b/i;
+const MODEL_KEY_ALONE = /\b(?:model\s*(?:no\.?|number|num|#|name)?|mod\.?|type\s*no\.?|part\s*(?:no\.?|number))\s*[:#.\-]?\s*$/i;
+const MODEL_VALUE_LINE = /^([A-Z0-9][A-Z0-9\-/.]{2,24})\b/i;
 const MODEL_LABEL =
   /\b(?:model\s*(?:no\.?|number|num|#|name)?|mod\.?|type\s*no\.?|part\s*(?:no\.?|number))\b\s*[:#.\-]?\s*([A-Z0-9][A-Z0-9\-/.]{2,24})\b/i;
 const BRAND_LABEL = /\b(?:brand|manufacturer|mfr\.?|made\s+by)\b\s*[:\-]\s*([A-Za-z][A-Za-z0-9 &.'-]{1,28})$/i;
@@ -153,20 +162,35 @@ const BRAND_LABEL = /\b(?:brand|manufacturer|mfr\.?|made\s+by)\b\s*[:\-]\s*([A-Z
 /** A real serial has at least one digit; this keeps "SERIAL NUMBER" or "SN-LABEL" words from being read as one. */
 const hasDigit = (value: string): boolean => /\d/.test(value);
 
+/**
+ * The serial number. A labelled serial wins; an IMEI is only the answer when the label has no serial (a phone's IMEI
+ * is also kept in its own IMEI field). A keyword alone on a line takes the number from the line below it.
+ */
 export function findSerial(text: string): string | undefined {
-  for (const line of lines(text)) {
-    const imei = IMEI_LABEL.exec(line)?.[1];
-    if (imei) return imei;
+  const all = lines(text);
+  let imei: string | undefined;
+  for (const [index, line] of all.entries()) {
     const serial = SERIAL_LABEL.exec(line)?.[1];
     if (serial && hasDigit(serial)) return serial.toUpperCase();
+    if (SERIAL_KEY_ALONE.test(line)) {
+      const below = SERIAL_VALUE_LINE.exec(all[index + 1] ?? '')?.[1];
+      if (below && hasDigit(below)) return below.toUpperCase();
+    }
+    const digits = IMEI_LABEL.exec(line)?.[1]?.replace(/\D/g, '');
+    if (digits && !imei) imei = digits;
   }
-  return undefined;
+  return imei;
 }
 
 export function findModel(text: string): string | undefined {
-  for (const line of lines(text)) {
+  const all = lines(text);
+  for (const [index, line] of all.entries()) {
     const model = MODEL_LABEL.exec(line)?.[1];
     if (model && hasDigit(model)) return model.toUpperCase().replace(/[.\-/]+$/g, '');
+    if (MODEL_KEY_ALONE.test(line)) {
+      const below = MODEL_VALUE_LINE.exec(all[index + 1] ?? '')?.[1];
+      if (below && hasDigit(below)) return below.toUpperCase().replace(/[.\-/]+$/g, '');
+    }
   }
   return undefined;
 }
@@ -191,6 +215,10 @@ export function parseDocumentText(text: string, kind: DocumentKindHint, options:
   if (serialNumber) found.serialNumber = serialNumber;
   if (modelNumber) found.modelNumber = modelNumber;
   if (brand) found.brand = brand;
+  if (kind === 'label') {
+    const facts = findLabelFacts(text);
+    if (facts.length > 0) found.facts = facts;
+  }
 
   if (kind === 'receipt') {
     const merchant = findMerchant(text);

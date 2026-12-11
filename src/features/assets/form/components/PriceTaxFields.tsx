@@ -1,42 +1,59 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Spacing, useTheme } from '@/core/theme';
-import { taxName } from '@/features/assets/form/locationPlaces';
+import { LABEL_FONT, Spacing, useTheme } from '@/core/theme';
+import { TAX_REGIONS, regionLabel, taxRegionFor, taxTitle } from '@/features/tax/taxRegions';
 
+import { taxInfo } from '../fieldInfo';
 import type { PriceTaxMode } from '../formValues';
 import { ChoiceChips } from './ChoiceChips';
 import { FormField } from './FormField';
+import { InfoButton } from './InfoButton';
 
 interface PriceTaxFieldsProps {
   currency: string;
   price?: string;
   onPrice?: (value: string) => void;
   priceError?: string;
+  /** The country whose tax applies, as a currency code, or '' to follow the currency. */
+  taxRegion: string;
+  onTaxRegion: (code: string) => void;
   gstPaid: string;
   onGst: (value: string) => void;
   gstError?: string;
   priceTax: PriceTaxMode | '';
   onTaxMode: (mode: PriceTaxMode) => void;
-  /** Household ledgers record the price only. The tax lines are on a Commercial plan. */
-  showTax?: boolean;
+  /** The add flow follows the country in Settings. Edit can still switch the tax country for one item. */
+  allowRegionChange?: boolean;
 }
 
-/** The price the owner paid, and whether the receipt's tax sits inside it. Nothing here is calculated. */
+/**
+ * The price the owner paid, and the tax on the receipt: which country's tax it is (the one that follows the
+ * currency chosen in Settings, unless the owner changes it for this item), whether it sits inside the price, and
+ * the amount if the receipt prints one. Every tax line is optional and nothing here is calculated.
+ */
 export function PriceTaxFields({
   currency,
   price,
   onPrice,
   priceError,
+  taxRegion,
+  onTaxRegion,
   gstPaid,
   onGst,
   gstError,
   priceTax,
   onTaxMode,
-  showTax = true,
+  allowRegionChange = true,
 }: PriceTaxFieldsProps) {
   const colors = useTheme();
-  const tax = taxName(currency);
-  const showAmount = priceTax === 'included' || priceTax === 'extra';
+  const [choosing, setChoosing] = useState(false);
+  const regionCode = taxRegion === '' ? currency : taxRegion;
+  const region = taxRegionFor(regionCode);
+  const tax = region.name;
+  // An amount read from the receipt shows even before the owner says whether it sits inside the price.
+  const showAmount = priceTax === 'included' || priceTax === 'extra' || gstPaid.trim() !== '';
+  const overridden = taxRegion !== '' && taxRegion !== currency;
 
   return (
     <View style={styles.block}>
@@ -49,38 +66,70 @@ export function PriceTaxFields({
           keyboardType="decimal-pad"
         />
       ) : null}
-      {showTax ? (
-        <View style={styles.block}>
-          <Text style={[styles.title, { color: colors.text }]}>{tax} on the receipt</Text>
-          <Text style={[styles.hint, { color: colors.textSecondary }]}>
-            Does the price include {tax}, or does the receipt add it on top? Leave the amount blank if it is not printed.
+      <View style={styles.block}>
+        <View style={styles.titleRow}>
+          <Text style={[styles.title, { color: colors.text }]}>{taxTitle(tax)} on the receipt</Text>
+          <InfoButton info={taxInfo(regionCode)} label={`About ${tax}`} />
+        </View>
+        <View style={styles.regionRow}>
+          <Text style={[styles.region, { color: colors.textSecondary }]} numberOfLines={1}>
+            {region.country === '' ? 'Tax for this item' : `Tax for ${regionLabel(region)}`}
+            {overridden ? ' (changed for this item)' : ''}
           </Text>
-          <ChoiceChips
-            options={[
-              { value: 'included', label: `${tax} included` },
-              { value: 'extra', label: `${tax} on top` },
-              { value: 'hidden', label: 'Not shown' },
-            ]}
-            selected={priceTax === '' ? undefined : priceTax}
-            onSelect={onTaxMode}
-          />
-          {showAmount ? (
-            <FormField
-              label={`${tax} amount on the receipt (optional)`}
-              value={gstPaid}
-              onChangeText={onGst}
-              error={gstError}
-              keyboardType="decimal-pad"
-            />
+          {allowRegionChange ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={choosing ? 'Close country list' : 'Change the country whose tax applies'}
+              hitSlop={10}
+              onPress={() => setChoosing((open) => !open)}>
+              <Text style={[styles.change, { color: colors.accent }]}>{choosing ? 'DONE' : 'CHANGE'}</Text>
+            </Pressable>
           ) : null}
         </View>
-      ) : null}
+        {allowRegionChange && choosing ? (
+          <View style={styles.block}>
+            <Text style={[styles.hint, { color: colors.textSecondary }]}>
+              This follows the country chosen in Settings. Pick another only if this item was bought under a different tax.
+            </Text>
+            <ChoiceChips
+              options={TAX_REGIONS.map((entry) => ({ value: entry.code, label: entry.country }))}
+              selected={regionCode}
+              onSelect={(code) => {
+                onTaxRegion(code === currency ? '' : code);
+                setChoosing(false);
+              }}
+            />
+          </View>
+        ) : null}
+        <ChoiceChips
+          options={[
+            { value: 'included', label: `${tax} included` },
+            { value: 'extra', label: `${tax} on top` },
+            { value: 'hidden', label: 'Not shown' },
+          ]}
+          selected={priceTax === '' ? undefined : priceTax}
+          onSelect={onTaxMode}
+        />
+        {showAmount ? (
+          <FormField
+            label={`${taxTitle(tax)} amount on the receipt (optional)`}
+            value={gstPaid}
+            onChangeText={onGst}
+            error={gstError}
+            keyboardType="decimal-pad"
+          />
+        ) : null}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   block: { gap: Spacing.three },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   title: { fontSize: 16 },
+  regionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three },
+  region: { flex: 1, fontSize: 13 },
+  change: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.6 },
   hint: { fontSize: 13, lineHeight: 18 },
 });

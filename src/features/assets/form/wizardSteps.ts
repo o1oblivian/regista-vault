@@ -9,13 +9,13 @@ export const WIZARD_TITLES = [
   'Purchase date & place',
   'Brand, model & source',
   'Warranty',
-  'Receipt & warranty card',
+  'Review',
 ] as const;
 
 const STEP_FIELDS: (keyof AssetFormValues)[][] = [
   ['name'],
   ['category'],
-  ['purchasePrice', 'gstPaid', 'workUsePct'],
+  ['purchasePrice', 'gstPaid', 'recordClass', 'workUsePct'],
   ['purchaseDate', 'location'],
   ['maintenanceIntervalDays'],
   ['warrantyEndDate'],

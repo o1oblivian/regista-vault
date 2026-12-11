@@ -1,8 +1,8 @@
 import { formatShortDate, isValidIsoDate } from '@/lib/dates';
 
-import { RECORD_CLASS_LABELS } from '../../records/recordClass';
-import { taxName } from './locationPlaces';
-import type { AssetFormValues } from './formValues';
+import { RECORD_CLASS_LABELS, parseWorkUse } from '../../records/recordClass';
+import { taxRegionFor } from '../../tax/taxRegions';
+import { usesBusinessShare, type AssetFormValues } from './formValues';
 
 const NOTHING_YET = 'Optional';
 
@@ -30,14 +30,17 @@ export function serviceSummary(values: AssetFormValues): string {
   return days === '' ? 'Not scheduled' : `Every ${days} days`;
 }
 
+/** The tax lines and the filing, in one line. A record is always filed, so an unchosen file is named, not hidden. */
 export function filingSummary(values: AssetFormValues): string {
-  const tax = taxName(values.currency);
+  const tax = taxRegionFor(values.taxRegion === '' ? values.currency : values.taxRegion).name;
+  const share = usesBusinessShare(values) ? parseWorkUse(values.workUsePct) : null;
   return joined([
     values.priceTax === 'included' && `${tax} included`,
     values.priceTax === 'extra' && `${tax} on top`,
     values.priceTax === 'hidden' && `${tax} not shown`,
     values.gstPaid.trim() !== '' && `${tax} ${values.gstPaid.trim()}`,
-    values.recordClass !== '' && RECORD_CLASS_LABELS[values.recordClass],
+    values.taxClaimable && (share === null ? 'Claimable' : `Claimable ${share}%`),
+    values.recordClass === '' ? 'Choose how to file' : RECORD_CLASS_LABELS[values.recordClass],
   ]);
 }
 

@@ -50,7 +50,7 @@ describe('category names', () => {
 
   it('lists the personal categories in the order of the ids, and none twice', () => {
     assert.deepEqual(categoriesInDeck('personal').map((entry) => entry.id), [...PERSONAL_CATEGORY_IDS]);
-    assert.equal(PERSONAL_CATEGORY_IDS.length, 20);
+    assert.equal(PERSONAL_CATEGORY_IDS.length, 22);
     assert.equal(BUSINESS_CATEGORY_IDS.length, 14);
   });
 });

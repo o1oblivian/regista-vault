@@ -4,6 +4,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Spacing, useTheme } from '@/core/theme';
 import { useCurrency, useRatesDate } from '@/db/hooks';
 import { changeCurrency } from '@/db/repositories/currency';
+import { taxRegionFor, taxTitle } from '@/features/tax/taxRegions';
 import { haptics } from '@/lib/haptics';
 import { CURRENCY_OPTIONS, DEFAULT_CURRENCY } from '@/lib/money';
 
@@ -46,6 +47,9 @@ export function CurrencySelector() {
           </Pressable>
         );
       })}
+      <Text style={[styles.note, { color: colors.textMuted }]}>
+        Tax follows this country: {taxTitle(taxRegionFor(current).name)} for {taxRegionFor(current).country || current}. New items start with it, and you can change the country for any one item.
+      </Text>
       <Text style={[styles.note, { color: colors.textMuted }]}>
         Prices are shown in this currency, converted from what each item was bought in. Each item keeps its original price.{' '}
         {ratesDate ? `Rates from ${new Date(ratesDate).toDateString()}.` : 'Rates are estimates until you are online.'}

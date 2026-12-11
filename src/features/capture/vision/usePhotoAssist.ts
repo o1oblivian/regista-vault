@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 
+import { confidentCategory } from '@/features/assets/categorySuggestions';
 import { DEFAULT_LOCATIONS } from '@/features/catalog/logic/defaultLocations';
 import { searchProducts } from '@/features/catalog/online/products';
 import type { AssetCategory } from '@/types/asset';
@@ -26,6 +27,8 @@ export interface PhotoAssist {
   /** The owner typed a name, so a lookup must not replace it. The words can still suggest a category. */
   lockName: () => void;
   suggestFromName: (name: string) => void;
+  /** Fills in a category the category step found clear, unless the owner has already chosen one themselves. */
+  adoptCategory: (category: AssetCategory) => void;
   /** The owner tapped a category, so nothing automatic may change it. */
   lockCategory: () => void;
 }
@@ -46,15 +49,11 @@ export function usePhotoAssist(
   const [nameSuggested, setNameSuggested] = useState(false);
   const [ocrNote, setOcrNote] = useState<string | null>(null);
 
-  const applyCategory = (category: AssetCategory, source: 'photo' | 'name') => {
+  const applyCategory = (category: AssetCategory, source: 'photo' | 'name' | 'details') => {
     if (categoryLocked.current) return;
     if (form.current().location.trim() === '') form.setValue('location', DEFAULT_LOCATIONS[category]);
     form.setValue('category', category);
-    setCategoryNote(
-      source === 'photo'
-        ? 'Suggested from the photo. Tap another if it is wrong.'
-        : 'Suggested from the name. Tap another if it is wrong.'
-    );
+    setCategoryNote(`Suggested from the ${source}. Tap another if it is wrong.`);
   };
 
   const lockName = () => {
@@ -68,9 +67,16 @@ export function usePhotoAssist(
   };
 
   const suggestFromName = (name: string) => {
-    const category = suggestCategory(name, allowed);
-    if (category) applyCategory(category, 'name');
+    // The brand and model typed so far count with the name; only a clear answer is filled in.
+    const current = form.current();
+    const found = confidentCategory(
+      { name, brand: current.brand, modelNumber: current.modelNumber, itemType: current.itemType },
+      allowed
+    );
+    if (found) applyCategory(found.category, 'name');
   };
+
+  const adoptCategory = (category: AssetCategory) => applyCategory(category, 'details');
 
   const readPhoto = (uri: string) => {
     const id = ++generation.current;
@@ -123,5 +129,16 @@ export function usePhotoAssist(
       ? 'Checking the photo for a name. You can keep going.'
       : null;
 
-  return { reading, categoryNote, nameNote, nameSuggested, ocrNote, readPhoto, lockName, suggestFromName, lockCategory };
+  return {
+    reading,
+    categoryNote,
+    nameNote,
+    nameSuggested,
+    ocrNote,
+    readPhoto,
+    lockName,
+    suggestFromName,
+    adoptCategory,
+    lockCategory,
+  };
 }

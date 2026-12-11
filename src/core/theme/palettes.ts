@@ -67,9 +67,11 @@ export const darkPalette: ThemePalette = {
   categories: {
     footwear: '#FFFFFF',
     bags: '#F0F0F0',
+    accessories: '#E9E9E9',
     watches: '#E1E1E1',
     jewellery: '#D2D2D2',
     tech: '#C3C3C3',
+    electronics: '#BCBCBC',
     cameras: '#B4B4B4',
     audio: '#A5A5A5',
     machinery: '#969696',
@@ -170,9 +172,11 @@ export const lightPalette: ThemePalette = {
   categories: {
     footwear: '#000000',
     bags: '#121212',
+    accessories: '#1B1B1B',
     watches: '#242424',
     jewellery: '#363636',
     tech: '#484848',
+    electronics: '#515151',
     cameras: '#5A5A5A',
     audio: '#6C6C6C',
     machinery: '#7E7E7E',

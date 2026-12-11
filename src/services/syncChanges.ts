@@ -128,10 +128,18 @@ export async function collectLocalChanges(db: SQLiteDatabase, workspaceId: strin
 }
 
 /**
- * Categories the server only accepts after `supabase/migrations/0012_asset_categories.sql` has been run. The first
- * server schema (0003) did not list them, so a push carrying one fails with `assets_category_check`.
+ * Categories the server only accepts after a migration has been run: `0012_asset_categories.sql` for the first
+ * four, `0018_asset_categories_electronics_accessories.sql` for the last two. An older server schema does not list
+ * them, so a push carrying one fails with `assets_category_check`.
  */
-export const CATEGORIES_NEEDING_SERVER_MIGRATION: ReadonlySet<string> = new Set(['fragrance', 'apparel', 'collectibles', 'wine']);
+export const CATEGORIES_NEEDING_SERVER_MIGRATION: ReadonlySet<string> = new Set([
+  'fragrance',
+  'apparel',
+  'collectibles',
+  'wine',
+  'electronics',
+  'accessories',
+]);
 
 export interface SkippedAsset {
   id: string;

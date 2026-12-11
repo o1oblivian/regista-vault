@@ -5,12 +5,17 @@
  * in an unknown currency.
  */
 
+import { cleanText } from '@/lib/htmlText';
+import type { AssetCategory } from '@/types/asset';
+
 import { bestHttpsImage } from './productImage';
-import { cleanProductTitle } from './textClean';
+import { cleanProductTitle, clipAtWord } from './textClean';
 
 const SEARCH_ENDPOINT = 'https://api.upcitemdb.com/prod/trial/search';
 const LOOKUP_ENDPOINT = 'https://api.upcitemdb.com/prod/trial/lookup';
-const REQUEST_TIMEOUT_MS = 10_000;
+const REQUEST_TIMEOUT_MS = 8_000;
+/** A barcode scan should not sit on "Fetching product details" while a trial API hangs. */
+const LOOKUP_TIMEOUT_MS = 2_500;
 const MAX_RESULTS = 12;
 
 export interface OnlineProduct {
@@ -29,6 +34,8 @@ export interface OnlineProduct {
   category?: string;
   /** Usual warranty for that category, in months. */
   warrantyMonths?: number;
+  /** Set only on a listing built from this phone's own records: the category the owner filed the product under. */
+  ownCategory?: AssetCategory;
 }
 
 export type OnlineSearchFailure = 'offline' | 'rate_limited' | 'timeout' | 'unavailable';
@@ -58,7 +65,7 @@ export function describeOnlineFailure(reason: OnlineSearchFailure): string {
 }
 
 function text(value: unknown): string {
-  return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
+  return typeof value === 'string' ? cleanText(value) : '';
 }
 
 function secureImage(images: unknown): string | undefined {
@@ -66,7 +73,7 @@ function secureImage(images: unknown): string | undefined {
 }
 
 function clip(value: string): string {
-  return value.length > 240 ? `${value.slice(0, 237).trimEnd()}...` : value;
+  return clipAtWord(value, 240, '...');
 }
 
 /** Reads the API body defensively. Anything without a title or barcode is dropped, and repeats are merged. */
@@ -128,7 +135,7 @@ export function searchProductsOnline(
 export async function lookupBarcode(
   barcode: string,
   fetchImpl: FetchLike = fetch as unknown as FetchLike,
-  timeoutMs: number = REQUEST_TIMEOUT_MS
+  timeoutMs: number = LOOKUP_TIMEOUT_MS
 ): Promise<OnlineProduct | null> {
   const products = await fetchProducts(buildLookupUrl(barcode), fetchImpl, timeoutMs);
   return products[0] ?? null;

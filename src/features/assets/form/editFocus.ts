@@ -9,6 +9,7 @@ export const EDIT_FOCUS_TARGETS = [
   'warrantyProvider',
   'notes',
   'service',
+  'tax',
 ] as const;
 
 export type EditFocus = (typeof EDIT_FOCUS_TARGETS)[number];
@@ -32,11 +33,14 @@ export function parseEditFocus(value: string | string[] | undefined): EditFocus 
 }
 
 /** Which closed sections have to be open before their field can be measured or focused. */
-export function editFocusOpens(focus: EditFocus | undefined): { identity: boolean; warranty: boolean; service: boolean } {
+export function editFocusOpens(
+  focus: EditFocus | undefined
+): { identity: boolean; warranty: boolean; service: boolean; tax: boolean } {
   return {
     identity: focus === 'serialNumber',
     warranty: focus === 'warrantyProvider',
     service: focus === 'notes' || focus === 'service',
+    tax: focus === 'tax',
   };
 }
 

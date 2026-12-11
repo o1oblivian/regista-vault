@@ -3,7 +3,6 @@ import { Pressable, StyleSheet, Text, TextInput, View, type TextStyle, type Styl
 import { Radius, useTheme } from '@/core/theme';
 
 import { newSpecRow, type SpecRow } from '../formValues';
-import { useLeadingSelection } from './useLeadingSelection';
 
 interface SpecsEditorProps {
   rows: SpecRow[];
@@ -76,18 +75,14 @@ function SpecInput({
   placeholder: string;
   placeholderTextColor: string;
 }) {
-  const leading = useLeadingSelection(value);
   return (
     <TextInput
       {...rest}
       accessibilityLabel={label}
       value={value}
+      multiline
       onChangeText={onChangeText}
-      onFocus={leading.onFocus}
-      onBlur={leading.onBlur}
-      onSelectionChange={leading.onSelectionChange}
-      selection={leading.selection}
-      style={[style, styles.aligned]}
+      style={[style, styles.aligned, styles.wrap]}
     />
   );
 }
@@ -105,6 +100,7 @@ const styles = StyleSheet.create({
   },
   keyInput: { flex: 2 },
   valueInput: { flex: 3 },
+  wrap: { textAlignVertical: 'top', paddingVertical: 10 },
   remove: { fontSize: 16, paddingHorizontal: 4 },
   add: { fontSize: 14, fontWeight: '600' },
 });

@@ -98,11 +98,51 @@ describe('record class in the form', () => {
     purchasePrice: '1000',
   });
 
-  it('leaves the class unset by default and stores 100 for work use', () => {
-    const result = toAssetInput(filled());
+  it('makes the owner choose a class, and stores 100 for work use when it is not a work or claimable item', () => {
+    const blank = toAssetInput(filled());
+    assert.ok(!blank.ok);
+    assert.equal(blank.errors.recordClass, 'Choose how to file this record.');
+    const result = toAssetInput({ ...filled(), recordClass: 'personal' });
     assert.ok(result.ok);
-    assert.equal(result.input.recordClass, undefined);
+    assert.equal(result.input.recordClass, 'personal');
     assert.equal(result.input.workUsePct, 100);
+    assert.equal(result.input.taxClaimable, undefined);
+    assert.equal(result.input.taxRegion, undefined);
+  });
+
+  it('keeps the claimable mark with its business use, on any file', () => {
+    const result = toAssetInput({ ...filled(), recordClass: 'personal', taxClaimable: true, workUsePct: '40' });
+    assert.ok(result.ok);
+    assert.equal(result.input.taxClaimable, true);
+    assert.equal(result.input.workUsePct, 40);
+    const bad = toAssetInput({ ...filled(), recordClass: 'personal', taxClaimable: true, workUsePct: '0' });
+    assert.ok(!bad.ok);
+    assert.ok(bad.errors.workUsePct);
+  });
+
+  it('keeps a tax region only when it differs from the one the currency gives', () => {
+    const same = toAssetInput({ ...filled(), recordClass: 'work', currency: 'AUD', taxRegion: 'AUD' });
+    assert.ok(same.ok);
+    assert.equal(same.input.taxRegion, undefined);
+    const other = toAssetInput({ ...filled(), recordClass: 'work', currency: 'AUD', taxRegion: 'NZD' });
+    assert.ok(other.ok);
+    assert.equal(other.input.taxRegion, 'NZD');
+    const junk = toAssetInput({ ...filled(), recordClass: 'work', currency: 'AUD', taxRegion: 'XXX' });
+    assert.ok(junk.ok);
+    assert.equal(junk.input.taxRegion, undefined);
+  });
+
+  it('never blocks on tax: every tax field can be left blank', () => {
+    const result = toAssetInput({ ...filled(), recordClass: 'personal', gstPaid: '', priceTax: '', taxRegion: '', taxClaimable: false });
+    assert.ok(result.ok);
+    assert.equal(result.input.gstPaid, undefined);
+    assert.equal(result.input.priceTax, undefined);
+  });
+
+  it('names the tax of the country in the error for a bad amount', () => {
+    const uk = toAssetInput({ ...filled(), recordClass: 'personal', currency: 'GBP', gstPaid: 'abc' });
+    assert.ok(!uk.ok);
+    assert.equal(uk.errors.gstPaid, 'Enter the VAT amount as printed on the receipt.');
   });
 
   it('keeps a work class with its work-use percentage', () => {
@@ -119,6 +159,7 @@ describe('record class in the form', () => {
     const personal = toAssetInput({ ...filled(), recordClass: 'personal', workUsePct: '150' });
     assert.ok(personal.ok);
     assert.equal(personal.input.workUsePct, 100);
+    assert.equal(personal.input.taxClaimable, undefined);
   });
 });
 

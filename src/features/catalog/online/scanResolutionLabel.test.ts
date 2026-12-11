@@ -131,6 +131,28 @@ describe('resolveScan with a printed label', () => {
     }
   });
 
+  it('puts the batch in the serial field and never the barcode, and keeps the name whole', async () => {
+    const scan = await resolveScan(
+      UPC,
+      LOCAL_SCAN_DEPS,
+      'PROGRID OMNI 9 S\n101835-1003\nSaucony\nPO\n84700637748'
+    );
+    assert.equal(scan.name, 'Progrid Omni 9');
+    assert.equal(scan.modelNumber, 'S101835-1003');
+    assert.equal(scan.serialNumber, 'PO84700637748');
+    assert.notEqual(scan.serialNumber, UPC);
+    assert.equal(scan.specs.find((row) => row.key === 'Barcode')?.value, UPC);
+  });
+
+  it('replaces a barcode that was sitting in the serial field with the batch', async () => {
+    const scan = await resolveScan(UPC, LOCAL_SCAN_DEPS, SHOE_LABEL);
+    const corrected = applyResolvedScan(
+      { ...emptyFormValues(), serialNumber: UPC, category: '', location: '' },
+      scan
+    );
+    assert.equal(corrected.serialNumber, 'PO84700637748');
+  });
+
   it('survives a search that fails', async () => {
     const network = deps({
       searchProducts: async () => {

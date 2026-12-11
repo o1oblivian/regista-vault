@@ -226,7 +226,68 @@ describe('store, bin and furniture (v7)', () => {
     const update = (sql: string) => raw.prepare(sql).run();
     update("UPDATE assets SET gst_cents = 1500 WHERE id = 'e1'");
     assert.throws(() => update("UPDATE assets SET gst_cents = -1 WHERE id = 'e1'"), /CHECK/);
-    assert.throws(() => update("UPDATE assets SET category = 'electronics' WHERE id = 'e1'"), /CHECK/);
+    assert.throws(() => update("UPDATE assets SET category = 'audiovisual' WHERE id = 'e1'"), /CHECK/);
+  });
+
+  it('v28 adds Electronics and Accessories, and keeps every row, document, index and trigger', async () => {
+    const { db, raw } = createTestDb();
+    await runMigrations(db, MIGRATIONS.slice(0, 27));
+    const insert = (id: string, category: string) =>
+      raw
+        .prepare(`INSERT INTO assets (id, name, brand, model_number, category, purchase_price_cents, purchase_date,
+          warranty_end_date, photo_uri, location, created_at, updated_at)
+         VALUES (?, 'Thing', 'Brand', 'M1', ?, 100000, '2026-01-01', '2028-01-01', '', 'Home', ?, ?)`)
+        .run(id, category, NOW, NOW);
+    insert('t1', 'tech');
+    insert('w1', 'watches');
+    raw.prepare(`INSERT INTO documents (id, asset_id, kind, title, file_uri, created_at) VALUES ('d1', 't1', 'receipt', 'R', 'file://r', ?)`).run(NOW);
+    assert.throws(() => insert('x1', 'electronics'), /CHECK/, 'not accepted before v28');
+
+    await runMigrations(db, MIGRATIONS);
+
+    const categoryOf = (id: string) => (raw.prepare('SELECT category FROM assets WHERE id = ?').get(id) as { category: string }).category;
+    assert.equal(categoryOf('t1'), 'tech', 'existing items keep their category');
+    assert.equal(categoryOf('w1'), 'watches');
+    assert.equal((raw.prepare('SELECT COUNT(*) AS n FROM documents').get() as { n: number }).n, 1);
+
+    insert('e1', 'electronics');
+    insert('a1', 'accessories');
+    assert.equal(categoryOf('e1'), 'electronics');
+    assert.equal(categoryOf('a1'), 'accessories');
+    assert.throws(() => insert('x2', 'spaceships'), /CHECK/);
+
+    const names = (type: string) =>
+      (raw.prepare('SELECT name FROM sqlite_master WHERE type = ?').all(type) as { name: string }[]).map((row) => row.name);
+    for (const trigger of ['trg_assets_touch', 'trg_assets_tombstone', 'trg_assets_workspace', 'trg_assets_owner', 'trg_documents_workspace', 'trg_maintenance_owner']) {
+      assert.ok(names('trigger').includes(trigger), `${trigger} survives the rebuild`);
+    }
+    for (const index of ['idx_assets_category', 'idx_assets_deleted', 'idx_assets_workspace', 'idx_assets_filed_as']) {
+      assert.ok(names('index').includes(index), `${index} survives the rebuild`);
+    }
+    assert.equal((raw.prepare('PRAGMA foreign_key_check').all() as unknown[]).length, 0);
+  });
+
+  it('v29 adds the claimable mark and tax region without touching existing items', async () => {
+    const { db, raw } = createTestDb();
+    await runMigrations(db, MIGRATIONS.slice(0, 28));
+    raw
+      .prepare(`INSERT INTO assets (id, name, brand, model_number, category, purchase_price_cents, purchase_date,
+        warranty_end_date, photo_uri, location, created_at, updated_at, gst_cents, price_tax, filed_as, work_use_pct)
+       VALUES ('w1', 'Drill', 'Makita', 'M1', 'tech', 100000, '2026-01-01', '2028-01-01', '', 'Home', ?, ?, 9091, 'included', 'work', 60)`)
+      .run(NOW, NOW);
+
+    await runMigrations(db, MIGRATIONS);
+
+    const row = raw.prepare('SELECT tax_claimable, tax_region, gst_cents, price_tax, filed_as, work_use_pct FROM assets WHERE id = ?').get('w1') as Record<
+      string,
+      unknown
+    >;
+    assert.deepEqual({ ...row }, { tax_claimable: 0, tax_region: null, gst_cents: 9091, price_tax: 'included', filed_as: 'work', work_use_pct: 60 });
+
+    raw.prepare("UPDATE assets SET tax_claimable = 1, tax_region = 'GBP' WHERE id = 'w1'").run();
+    assert.equal((raw.prepare('SELECT tax_claimable FROM assets WHERE id = ?').get('w1') as { tax_claimable: number }).tax_claimable, 1);
+    assert.throws(() => raw.prepare("UPDATE assets SET tax_claimable = 2 WHERE id = 'w1'").run(), /CHECK/);
+    assert.throws(() => raw.prepare("UPDATE assets SET tax_claimable = NULL WHERE id = 'w1'").run(), /NOT NULL/);
   });
 
   it('v12 sorts the nine v11 categories into sixteen, using the item type where one is set', async () => {

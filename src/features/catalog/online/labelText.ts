@@ -1,5 +1,7 @@
 import { findBrand, findModel, findSerial } from '@/features/capture/extract/parseDocumentText';
 
+import { findLabelFacts, type LabelFact } from '@/features/capture/extract/labelFacts';
+
 import { tidy } from './textClean';
 
 /**
@@ -21,6 +23,8 @@ export interface LabelReading {
   serialNumber?: string;
   /** A purchase-order, lot or batch number: `PO84700637748`. */
   batch?: string;
+  /** The other details the label states (IMEI, size, colour, rating, date), named as the category fields are. */
+  facts?: LabelFact[];
 }
 
 const MAX_LABEL_CHARS = 3000;
@@ -31,8 +35,19 @@ export function trimLabelText(text: string): string {
   return text.replace(/\r/g, '').trim().slice(0, MAX_LABEL_CHARS);
 }
 
-function linesOf(text: string): string[] {
+/**
+ * A code printed across two lines (`S` then `101835-1003`, or `S101835-` then `1003`) is one code. Joining it stops
+ * the leftover letter being stuck on the end of the product name.
+ */
+function rejoinSplits(text: string): string {
   return trimLabelText(text)
+    .replace(/-\s*\n\s*/g, '-')
+    .replace(/(^|\s)([A-Za-z])\s*\n\s*(\d)/g, '$1$2$3')
+    .replace(/\b([A-Za-z])\s+(\d{5,}(?:-\d+)?|\d+-\d{3,})\b/g, '$1$2');
+}
+
+function linesOf(text: string): string[] {
+  return text
     .split('\n')
     .map((line) => line.replace(/\s+/g, ' ').trim())
     .filter((line) => line !== '');
@@ -104,15 +119,34 @@ function findStyle(text: string, exclude: readonly string[]): string | undefined
 }
 
 function findBatch(text: string): string | undefined {
-  for (const line of linesOf(text)) {
-    const po = PO_NUMBER.exec(line);
-    if (po) return `PO${po[1]}${po[2]}`;
-  }
+  // One line or split over two (`PO` then the digits). Flattening keeps both.
+  const flat = text.replace(/\n/g, ' ');
+  const po = PO_NUMBER.exec(flat);
+  if (po) return `PO${po[1]}${po[2]}`;
   for (const line of linesOf(text)) {
     const lot = LOT_NUMBER.exec(line)?.[1];
     if (lot && hasDigit(lot)) return upper(lot);
   }
   return undefined;
+}
+
+/**
+ * A product name does not end in a single leftover letter (`Progrid Omni 9 S`). That letter is the style code
+ * wrapping onto the name line. A real word, and a name that simply ends in a letter (`Galaxy S`), stays.
+ */
+export function wholeProductName(name: string, modelNumber?: string): string {
+  const words = name.replace(/\s+/g, ' ').trim().split(' ').filter((word) => word !== '');
+  if (words.length < 2) return words.join(' ');
+  const last = words[words.length - 1];
+  const prev = words[words.length - 2];
+  const strayLetter = /^[A-Za-z]$/.test(last) && /^\d{1,3}$/.test(prev);
+  const modelStartsWithIt = !modelNumber || modelNumber.toUpperCase().startsWith(last.toUpperCase());
+  if (strayLetter && modelStartsWithIt) return words.slice(0, -1).join(' ');
+  const glued = /^(.+\d)([A-Za-z])$/.exec(last);
+  if (glued && modelNumber && modelNumber.toUpperCase().startsWith(glued[2].toUpperCase())) {
+    return [...words.slice(0, -1), glued[1]].join(' ');
+  }
+  return words.join(' ');
 }
 
 /** Words that sit on almost every label and say nothing about the product. */
@@ -130,18 +164,133 @@ function readableCase(text: string): string {
     .join(' ');
 }
 
+/** Section headings on a box or a leaflet: they label a block of text and never name the product. */
+const HEADING =
+  /\b(?:benefits?|specifications?|specs|features?|description|instructions?|contents?|ingredients?|directions?|dimensions?|overview|information|details|guarantee|disclaimer|installation|assembly|how\s+to|what'?s\s+in)\b/i;
+
+/** Certification and claim lines ("ETL Certified safe", "CE approved"): marks on the box, never its name. */
+const CLAIM = /\b(?:certified|certification|approved|compliant|complies|tested|guaranteed|warranty|rated|listed\s+by)\b/i;
+
+/** A specification row: it opens with a spec word ("Voltage 240V AC"), or is mostly measurements ("240V 50Hz 1000W"). */
+const SPEC_OPENING =
+  /^(?:voltage|power|wattage|watts?|frequency|capacity|weight|dimensions?|colou?r|size|material|rating|input|output|current|length|width|height|diameter|cap\s+type|fitting|ip\s?\d)\b/i;
+
+function readsAsSpecification(text: string): boolean {
+  if (SPEC_OPENING.test(text)) return true;
+  const measures = text.match(/\b\d+(?:\.\d+)?\s?(?:V|VAC|VDC|Hz|W|kW|A|mA|Ah|mAh|mm|cm|kg|g|ml|L)\b/gi) ?? [];
+  return measures.length >= 2;
+}
+
+/** Small words that hold a sentence together. A product name has at most one of them, and a capital on it. */
+const SENTENCE_WORDS = new Set([
+  'a', 'an', 'and', 'are', 'as', 'at', 'be', 'by', 'can', 'for', 'from', 'has', 'have', 'in', 'is', 'it', 'its', 'most',
+  'not', 'of', 'on', 'or', 'our', 'that', 'the', 'this', 'to', 'when', 'will', 'with', 'you', 'your',
+]);
+
+/**
+ * A line that is copy rather than a name: a bullet point, a sentence that ends in punctuation, a phrase of small
+ * words or of lower-case words ("Provides instant and comfortable warmth"). A name is written in capitals.
+ */
+function readsAsSentence(raw: string, text: string): boolean {
+  if (/^\s*[•·*▪●○◦‣>–—-]\s*\S/.test(raw)) return true;
+  if (/[.,;:!?]\s*$/.test(text) || text.includes(';')) return true;
+  const words = text.split(' ').filter((word) => word !== '');
+  if (words.length > 6) return true;
+  if (words.filter((word) => SENTENCE_WORDS.has(word)).length >= 2) return true;
+  const rest = words.slice(1).filter((word) => /[A-Za-z]/.test(word));
+  return rest.length >= 3 && rest.filter((word) => /^[a-z]/.test(word)).length / rest.length >= 0.5;
+}
+
+/**
+ * A street, a state, a city, a unit or an importer line. These sit under the product name on Australian labels
+ * (`45 Clarence St, Sydney NSW 2000`) and must never be chosen as that name.
+ */
+const STREET = /\b(?:st|street|rd|road|ave|avenue|blvd|boulevard|ln|lane|cres|crescent|tce|terrace|pde|parade|hwy|highway|court|place)\b/i;
+const STATE = /\b(?:nsw|vic|qld|sa|wa|tas|act|nt)\b/i;
+const CITY = /\b(?:sydney|melbourne|brisbane|perth|adelaide|hobart|canberra|darwin)\b/i;
+const PREMISES = /\b(?:level|suite|unit|floor)\s*(?:\d+\b|[,])|\bpo\s*box\b/i;
+const DISTRIBUTOR = /\b(?:distributed\s+by|distributor|importer|imported\s+by|pty\.?\s*ltd|a\.?b\.?n)\b/i;
+
+function bareWord(word: string): string {
+  return edgeTrim(word);
+}
+
+function isStreetWord(word: string): boolean {
+  return STREET.test(bareWord(word));
+}
+
+function isAddressWord(word: string): boolean {
+  const bare = bareWord(word);
+  if (bare === '') return false;
+  return STREET.test(bare) || STATE.test(bare) || CITY.test(bare) || PREMISES.test(bare) || DISTRIBUTOR.test(bare) || /^\d{4}$/.test(bare);
+}
+
+function isStreetNumber(word: string): boolean {
+  return /^\d{1,5}[A-Za-z]?$/.test(bareWord(word));
+}
+
+/** True when a line is a street address, a postcode or an importer line rather than a product name. */
+export function looksLikeStreetAddress(text: string): boolean {
+  const line = text.replace(/\s+/g, ' ').trim();
+  if (line === '') return false;
+  if (DISTRIBUTOR.test(line) || PREMISES.test(line)) return true;
+  const street = STREET.test(line);
+  const state = STATE.test(line);
+  const city = CITY.test(line);
+  const postcode = /\b\d{4}\b/.test(line);
+  // "45 Clarence St", including when the product name sits in front of it. "9 Road" in a shoe title is not one.
+  const numberedStreet = /\b\d{1,5}\s+[A-Za-z][A-Za-z'.-]*\s+(?:st|street|rd|road|ave|avenue|blvd|boulevard|ln|lane|cres|crescent|tce|terrace|pde|parade|hwy|highway|court|place)\b/i.test(line);
+  if (street && (numberedStreet || state || city || postcode)) return true;
+  if (state && (city || postcode || street)) return true;
+  if (city && (state || postcode || street)) return true;
+  const words = line.split(' ');
+  return street && words.length <= 4 && /\b(?:st|street|rd|road|ave|avenue|blvd|boulevard|ln|lane|cres|crescent|tce|terrace|pde|parade|hwy|highway|court|place)\b\.?$/i.test(line);
+}
+
+/**
+ * Where the address begins, so a product name printed on the same line (`Ninja BlendBoss 45 Clarence St`) can be kept.
+ * Zero means the whole line is the address.
+ */
+function addressStart(words: readonly string[]): number {
+  const marker = words.findIndex((word) => isAddressWord(word));
+  if (marker < 0) return 0;
+  for (let index = marker; index >= 1; index -= 1) {
+    if (!isStreetNumber(words[index - 1])) continue;
+    const between = words.slice(index, marker);
+    const streetName = between.length <= 3 && between.every((word) => /[A-Za-z]/.test(word) && !isAddressWord(word));
+    if (streetName) return index - 1;
+  }
+  if (isStreetWord(words[marker]) && marker > 0 && /[A-Za-z]/.test(words[marker - 1]) && !isAddressWord(words[marker - 1])) {
+    return marker - 1;
+  }
+  return marker;
+}
+
+/** Drops a street, postcode or distributor from a line. An address on its own becomes empty. */
+function stripAddress(text: string): string {
+  if (!looksLikeStreetAddress(text)) return text;
+  const words = text.split(' ').filter((word) => word !== '');
+  const cut = addressStart(words);
+  if (cut <= 0) return '';
+  const kept = words.slice(0, cut).join(' ').replace(/[,\s]+$/, '').trim();
+  if (kept === '' || looksLikeStreetAddress(kept)) return '';
+  return kept;
+}
+
 /** A line of the label that reads like a name or a logo, with codes and trademark marks taken out. */
 function nameLike(line: string): string | undefined {
-  const text = line
+  const cleaned = line
     .replace(/[™®©]/g, ' ')
     .split(' ')
     .filter((word) => word !== '' && !isCodeToken(word))
     .join(' ')
     .replace(/\s+/g, ' ')
     .trim();
-  if (text.length < 3 || text.length > 40) return undefined;
+  const text = stripAddress(cleaned);
+  if (text.length < 3 || text.length > 48) return undefined;
   if (/[/:@#_=]|www\.|https?:|\.(?:com|net|org)\b/i.test(text)) return undefined;
-  if (BOILERPLATE.test(text)) return undefined;
+  if (BOILERPLATE.test(text) || HEADING.test(text) || CLAIM.test(text) || readsAsSpecification(text)) return undefined;
+  if (readsAsSentence(line, text) || looksLikeStreetAddress(text)) return undefined;
   const letters = (text.match(/[A-Za-z]/g) ?? []).length;
   const visible = text.replace(/\s/g, '').length;
   if (letters < 3 || letters / visible < 0.6) return undefined;
@@ -161,17 +310,64 @@ function markedBrands(text: string): string[] {
   return [...text.matchAll(/([A-Za-z][A-Za-z0-9&'-]{1,20})\s*[™®]/g)].map((match) => match[1]);
 }
 
-function pickName(lines: readonly string[]): string | undefined {
-  let best: { text: string; score: number } | undefined;
-  lines.forEach((text, index) => {
-    const words = text.split(' ');
-    if (words.length < 2) return;
-    const letters = (text.match(/[A-Za-z]/g) ?? []).length;
+/** An Amazon warehouse or product code: `X0018ZC68F`, `B07XJ8C8F5`. The title is printed right beside it. */
+const MARKETPLACE_CODE = /^(?:X00|B0)[A-Z0-9]{7,8}$/;
+/** The country a marketplace label starts its title with: `AU GOTCOZY Air Heated Underblanket`. */
+const MARKETPLACE_PREFIX = /^(?:AU|US|UK|CA|DE|FR|IT|ES|JP|IN|MX|AE|SA|SG|NL|SE|PL|TR|BR|EG)\s+(?=\S.*\s)/;
+/** A rating or size printed on the line after the name (`275W`, `1.7L`, `500GB`), which belongs to it. */
+const TRAILING_MEASURE = /^\d+(?:\.\d+)?\s?(?:W|kW|V|A|Ah|mAh|L|ml|mL|g|kg|mm|cm|m|GB|TB|Hz|in|inch|")$/i;
+
+interface NameLine {
+  /** Position among every line of the label, so a neighbour can be found. */
+  index: number;
+  text: string;
+}
+
+/**
+ * The product's own name. It is a short line in capitals, either printed right beside a code (a style number, a
+ * serial, a barcode's text) or among the first lines of the label. Anything else is copy or a slogan, and a
+ * label with no line like that has no name here: the form is then left for the person or a catalog to fill.
+ */
+function pickName(
+  candidates: readonly NameLine[],
+  all: readonly string[],
+  codes: readonly boolean[],
+  /** True when the label carries a model, serial, batch or brand of its own, so it is a product label at all. */
+  identified: boolean
+): string | undefined {
+  let best: { line: NameLine; score: number; rank: number; beside: boolean } | undefined;
+  candidates.forEach((line, rank) => {
+    const words = line.text.split(' ');
+    if (words.length < 2 || looksLikeStreetAddress(line.text)) return;
+    const beside = codes[line.index - 1] === true || codes[line.index + 1] === true;
+    // A first line with no code beside it, on a label with no code of its own, is as likely a slogan ("MAXIMUM
+    // WARMTH") as a name. A blank Name that the person fills is better than a wrong one.
+    if (!beside && !identified) return;
+    // A tagline with an ampersand ("MAXIMUM WARMTH & SAFETY") is a selling line, not a name.
+    if (!beside && /&/.test(line.text)) return;
     // A model name usually ends in a number (`Omni 9`), which a company line or a colour never does.
-    const score = letters + (words.some((word) => /^\d{1,3}$/.test(word)) ? 10 : 0) - index * 0.01;
-    if (!best || score > best.score) best = { text, score };
+    const numbered = words.some((word) => /^\d{1,3}$/.test(word));
+    if (!beside && rank >= (numbered ? 3 : 2)) return;
+    const score = (beside ? 8 : 0) + (numbered ? 3 : 0) + (words.length <= 4 ? 2 : 0) + Math.max(0, 4 - rank);
+    if (!best || score > best.score) best = { line, score, rank, beside };
   });
-  return best ? readableCase(best.text) : undefined;
+  if (!best) return undefined;
+
+  let text = best.line.text;
+  const above = all[best.line.index - 1] ?? '';
+  const below = all[best.line.index + 1] ?? '';
+  const marketplaceCode = MARKETPLACE_CODE.test(edgeTrim(above)) || MARKETPLACE_CODE.test(edgeTrim(below));
+  if (best.beside && marketplaceCode && MARKETPLACE_PREFIX.test(text)) text = text.replace(MARKETPLACE_PREFIX, '');
+  if (TRAILING_MEASURE.test(below.trim()) && !/\d\s?(?:W|V|L|ml|g|kg|GB|TB)\b/i.test(text)) text = `${text} ${below.trim()}`;
+  return readableCase(text);
+}
+
+/** True for a line that is a code and nothing else, or that carries one of the label's own numbers. */
+function isCodeLine(line: string, numbers: readonly string[]): boolean {
+  const upperLine = line.toUpperCase();
+  if (numbers.some((value) => value !== '' && upperLine.includes(value.toUpperCase()))) return true;
+  const words = line.split(' ').filter((word) => word !== '');
+  return words.length > 0 && words.every((word) => isCodeToken(word) || MARKETPLACE_CODE.test(edgeTrim(word)));
 }
 
 function candidatesFrom(lines: readonly string[], name: string | undefined, text: string): string[] {
@@ -193,7 +389,7 @@ function candidatesFrom(lines: readonly string[], name: string | undefined, text
 
 /** Reads a label's text. Missing fields are simply absent. */
 export function parseLabelText(rawText: string): LabelReading {
-  const text = trimLabelText(rawText);
+  const text = rejoinSplits(rawText);
   const reading: LabelReading = { brandCandidates: [] };
   if (text === '') return reading;
 
@@ -205,14 +401,59 @@ export function parseLabelText(rawText: string): LabelReading {
   if (batch) reading.batch = batch;
   if (style) reading.modelNumber = style;
   if (brand) reading.brand = brand;
+  const facts = findLabelFacts(text);
+  if (facts.length > 0) reading.facts = facts;
 
-  const lines = linesOf(text)
-    .map(nameLike)
-    .filter((line): line is string => line !== undefined);
-  const name = pickName(lines);
-  if (name) reading.name = name;
-  reading.brandCandidates = candidatesFrom(lines, name, text);
+  const all = linesOf(text);
+  const candidates: NameLine[] = [];
+  all.forEach((line, index) => {
+    const named = nameLike(line);
+    if (named) candidates.push({ index, text: named });
+  });
+  const numbers = [serial ?? '', batch ?? '', style ?? ''];
+  const name = pickName(
+    candidates,
+    all,
+    all.map((line) => isCodeLine(line, numbers)),
+    Boolean(serial || batch || style || brand)
+  );
+  if (name) reading.name = wholeProductName(name, style);
+  reading.brandCandidates = candidatesFrom(
+    candidates.map((line) => line.text),
+    name,
+    text
+  );
   return reading;
+}
+
+/** The most codes offered for a person to place by hand. More than this is noise, not help. */
+const MAX_CODE_CHIPS = 6;
+
+const flat = (value: string): string => value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+/**
+ * Codes printed on the label that no field holds yet, for the person to place with a tap. The parser only fills a
+ * field when a keyword or a shape makes it sure. A code it was not sure about is not thrown away: it is offered, so
+ * a label with an unusual layout can still be finished in two taps instead of by retyping. A code already in the
+ * form (`taken`: model, serial, barcode, spec values) is not offered again, and plain digit runs are left to the
+ * barcode.
+ */
+export function labelCodeCandidates(rawText: string, taken: readonly string[]): string[] {
+  const text = rejoinSplits(rawText);
+  if (text === '') return [];
+  const have = new Set(taken.map(flat).filter((value) => value !== ''));
+  const offered: string[] = [];
+  for (const line of linesOf(text)) {
+    for (const word of line.split(' ')) {
+      const token = edgeTrim(word);
+      if (token === '' || /^\d+$/.test(token) || MARKETPLACE_CODE.test(token) || !isCodeToken(word)) continue;
+      const key = flat(token);
+      if (have.has(key)) continue;
+      have.add(key);
+      offered.push(upper(token));
+    }
+  }
+  return offered.slice(0, MAX_CODE_CHIPS);
 }
 
 /** True when the label names this unit: a model, a serial or a batch, or a stated brand with a product name. */
@@ -228,6 +469,41 @@ function words(value: string): string[] {
 export interface TitledProduct {
   title: string;
   brand?: string;
+}
+
+/** Words too common in product titles to show two titles are about the same product. */
+const COMMON_WORDS = new Set(['the', 'and', 'for', 'with', 'men', 'mens', 'women', 'womens', 'unisex', 'kids', 'new', 'size', 'usa', 'made']);
+
+function lettersAndDigits(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, '');
+}
+
+/**
+ * False when a listing has nothing in common with a label that named the product: no shared word in the name or
+ * brand, and not the label's model number either. A catalog hit for the wrong product (a barcode misread, a stale
+ * listing, a page that is not the product) then cannot replace what the label says. A label with no name or brand
+ * to compare, only a number, has nothing to contradict, so the listing stands.
+ */
+export function listingAgreesWithLabel(
+  reading: LabelReading | undefined,
+  listing: { title?: string; brand?: string; model?: string }
+): boolean {
+  if (!reading) return true;
+  const own = new Set(
+    words([reading.name, reading.brand, ...reading.brandCandidates].filter(Boolean).join(' ')).filter(
+      (word) => word.length >= 3 && !COMMON_WORDS.has(word)
+    )
+  );
+  if (own.size === 0) return true;
+
+  const labelModel = lettersAndDigits(reading.modelNumber ?? '');
+  const listedModel = lettersAndDigits(listing.model ?? '');
+  const joined = [listing.title, listing.brand, listing.model].filter(Boolean).join(' ');
+  if (labelModel.length >= 4) {
+    if (lettersAndDigits(joined).includes(labelModel)) return true;
+    if (listedModel.length >= 4 && (labelModel.includes(listedModel) || listedModel.includes(labelModel))) return true;
+  }
+  return words(joined).some((word) => own.has(word));
 }
 
 /** How many listings put `candidate` in front of the label's own name or model words. */

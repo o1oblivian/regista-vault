@@ -12,6 +12,7 @@ import { dbAll, dbFirst, dbRun, dbTransaction } from '../query';
 import type { AssetRow, DocumentRow } from '../rows';
 import { insertDocumentRow } from './documents';
 import { applyScheduledService } from './maintenance';
+import { rememberFromItem } from './productMemory';
 import { refreshAssetStatus } from './proof';
 
 /** Editing never touches the receipt; use `replaceReceipt` so the vault stays in step. */
@@ -67,8 +68,9 @@ export async function insertAssetRow(
        purchase_date, warranty_end_date, warranty_provider, photo_uri, receipt_uri, location,
        status, specs_json, maintenance_interval_days, next_service_date, service_notes,
        created_at, updated_at, store, item_type, filed_as, work_use_pct, gst_cents,
-       extended_warranty, extended_warranty_note, price_tax, replacement_value_cents, acv_cents
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       extended_warranty, extended_warranty_note, price_tax, replacement_value_cents, acv_cents,
+       tax_claimable, tax_region
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       input.name.trim(),
@@ -106,6 +108,8 @@ export async function insertAssetRow(
       input.priceTax ?? null,
       input.replacementValue === undefined ? null : toCents(input.replacementValue),
       input.actualCashValue === undefined ? null : toCents(input.actualCashValue),
+      input.taxClaimable ? 1 : 0,
+      input.taxRegion ?? null,
     ]
   );
 }
@@ -173,7 +177,23 @@ export async function createAssetWithStoredPhoto(
     deleteMedia(warrantyCardUri);
     throw error;
   }
+  await learnFrom(db, input);
   return id;
+}
+
+/**
+ * Teaches the product memory what was just filed, so the next scan of the same pack fills the form from it. Learning
+ * is a convenience: a failure here never undoes or delays a save.
+ */
+async function learnFrom(
+  db: SQLiteDatabase,
+  item: { name: string; brand: string; modelNumber: string; category: NewAssetInput['category']; specs: Record<string, string> }
+): Promise<void> {
+  try {
+    await rememberFromItem(db, item);
+  } catch (error) {
+    console.log('[memory] could not remember the product', error instanceof Error ? error.message : String(error));
+  }
 }
 
 export async function updateAsset(db: SQLiteDatabase, id: string, input: UpdateAssetInput): Promise<void> {
@@ -194,7 +214,7 @@ export async function updateAsset(db: SQLiteDatabase, id: string, input: UpdateA
            maintenance_interval_days = ?, service_notes = ?, updated_at = ?, store = ?, item_type = ?,
            filed_as = ?, work_use_pct = ?, gst_cents = ?,
            extended_warranty = ?, extended_warranty_note = ?, price_tax = ?,
-           replacement_value_cents = ?, acv_cents = ?
+           replacement_value_cents = ?, acv_cents = ?, tax_claimable = ?, tax_region = ?
          WHERE id = ?`,
         [
           input.name.trim(),
@@ -224,6 +244,8 @@ export async function updateAsset(db: SQLiteDatabase, id: string, input: UpdateA
           input.priceTax ?? null,
           input.replacementValue === undefined ? null : toCents(input.replacementValue),
           input.actualCashValue === undefined ? null : toCents(input.actualCashValue),
+          input.taxClaimable ? 1 : 0,
+          input.taxRegion ?? null,
           id,
         ]
       );
@@ -235,6 +257,7 @@ export async function updateAsset(db: SQLiteDatabase, id: string, input: UpdateA
     throw error;
   }
   if (photoChanged) deleteMedia(existing.photo_uri);
+  await learnFrom(db, input);
 }
 
 /** Sets a new primary receipt, replacing (and deleting) the previous one and its vault entry. */
@@ -303,12 +326,14 @@ export async function deleteAssetForever(db: SQLiteDatabase, id: string): Promis
 
 /**
  * Moves an item to another file (Work, Personal, School / Kids, Collectible) without opening the whole form.
- * `null` takes it out of every file. Work use resets to 100 when the item leaves Work.
+ * An item always sits in one file. Business use resets to 100 when the item leaves Work, unless the owner has
+ * marked it as claimable, in which case the share they recorded is kept.
  */
-export async function setItemFiling(db: SQLiteDatabase, id: string, filedAs: RecordClass | null): Promise<void> {
+export async function setItemFiling(db: SQLiteDatabase, id: string, filedAs: RecordClass): Promise<void> {
   await dbRun(
     db,
-    `UPDATE assets SET filed_as = ?, work_use_pct = CASE WHEN ? = 'work' THEN work_use_pct ELSE 100 END, updated_at = ? WHERE id = ?`,
+    `UPDATE assets SET filed_as = ?,
+       work_use_pct = CASE WHEN ? = 'work' OR tax_claimable = 1 THEN work_use_pct ELSE 100 END, updated_at = ? WHERE id = ?`,
     [filedAs, filedAs, Date.now(), id]
   );
 }

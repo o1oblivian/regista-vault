@@ -1,4 +1,5 @@
 import type { AccountType } from '@/features/account/accountType';
+import { taxRegionFor } from '@/features/tax/taxRegions';
 
 /** Household places. A personal account chooses from these. */
 export const HOME_PLACES = [
@@ -44,23 +45,8 @@ export function placeLabel(place: string): string {
  * The name of the tax on a purchase where this currency is used. It is a label only.
  * Regista does not decide that any amount can be claimed.
  */
-const TAX_NAMES: Record<string, string> = {
-  AUD: 'GST',
-  NZD: 'GST',
-  USD: 'sales tax',
-  CAD: 'GST/HST',
-  GBP: 'VAT',
-  EUR: 'VAT',
-  CHF: 'VAT',
-  INR: 'GST',
-  SGD: 'GST',
-  JPY: 'consumption tax',
-  AED: 'VAT',
-  ZAR: 'VAT',
-};
-
 export function taxName(currency: string): string {
-  return TAX_NAMES[currency] ?? 'tax';
+  return taxRegionFor(currency).name;
 }
 
 /** The places offered for this ledger. A household ledger never offers workplace places, and the reverse. */

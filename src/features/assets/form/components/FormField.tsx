@@ -4,6 +4,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 
 import { LABEL_FONT, useTheme } from '@/core/theme';
 
+import { InfoButton, type InfoContent } from './InfoButton';
 import { useLeadingSelection } from './useLeadingSelection';
 
 interface FormFieldProps extends Omit<TextInputProps, 'style' | 'value' | 'onChangeText'> {
@@ -13,6 +14,10 @@ interface FormFieldProps extends Omit<TextInputProps, 'style' | 'value' | 'onCha
   error?: string;
   /** Set when Edit item should focus this input after scrolling to it. */
   inputRef?: Ref<ComponentRef<typeof TextInput>>;
+  /** Grows onto another line so a long name is never cut off mid-word. */
+  wrap?: boolean;
+  /** Puts a small "i" beside the label. Tapping it explains what belongs in the field. */
+  info?: InfoContent;
 }
 
 /** Labelled text input drawn as a single underline (the chosen accent while focused) with an inline validation message. */
@@ -23,6 +28,8 @@ export function FormField({
   error,
   inputRef,
   multiline,
+  wrap = false,
+  info,
   onFocus,
   onBlur,
   secureTextEntry,
@@ -31,14 +38,22 @@ export function FormField({
   const colors = useTheme();
   const [isFocused, setIsFocused] = useState(false);
   const [isHidden, setIsHidden] = useState(true);
-  const leading = useLeadingSelection(value, !multiline);
+  const grows = Boolean(multiline || wrap);
+  const leading = useLeadingSelection(value, !grows);
 
   const borderColor = error ? colors.danger : isFocused ? colors.accent : colors.border;
   const canReveal = Boolean(secureTextEntry) && !multiline;
 
   return (
     <View style={styles.container}>
-      <Text style={[styles.label, { color: isFocused ? colors.accent : colors.textSecondary }]}>{label}</Text>
+      {info ? (
+        <View style={styles.labelRow}>
+          <Text style={[styles.label, { color: isFocused ? colors.accent : colors.textSecondary }]}>{label}</Text>
+          <InfoButton info={info} label={`About ${label.toLowerCase()}`} />
+        </View>
+      ) : (
+        <Text style={[styles.label, { color: isFocused ? colors.accent : colors.textSecondary }]}>{label}</Text>
+      )}
       <View style={[styles.field, { borderBottomColor: borderColor }]}>
         <TextInput
           {...inputProps}
@@ -58,11 +73,11 @@ export function FormField({
           }}
           onSelectionChange={leading.onSelectionChange}
           selection={leading.selection}
-          multiline={multiline}
+          multiline={grows}
           secureTextEntry={canReveal ? isHidden : secureTextEntry}
           placeholderTextColor={colors.textMuted}
           selectionColor={colors.accent}
-          style={[styles.input, multiline && styles.multiline, { color: colors.text, textAlign: 'left' }]}
+          style={[styles.input, multiline && styles.multiline, wrap && !multiline && styles.wrap, { color: colors.text, textAlign: 'left' }]}
         />
         {canReveal ? (
           <Pressable
@@ -96,10 +111,12 @@ function EyeIcon({ open, color }: { open: boolean; color: string }) {
 
 const styles = StyleSheet.create({
   container: { gap: 6 },
+  labelRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   label: { fontFamily: LABEL_FONT, fontSize: 10, letterSpacing: 1.4, textTransform: 'uppercase' },
   field: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1 },
   input: { flex: 1, minHeight: 50, paddingHorizontal: 0, fontSize: 16 },
   eye: { paddingLeft: 12, paddingVertical: 12 },
   multiline: { minHeight: 88, paddingTop: 12, textAlignVertical: 'top' },
+  wrap: { paddingTop: 14, textAlignVertical: 'top' },
   error: { fontSize: 12 },
 });

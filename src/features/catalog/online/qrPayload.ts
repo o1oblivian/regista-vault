@@ -1,7 +1,8 @@
 import { findBrand, findModel, findSerial } from '@/features/capture/extract/parseDocumentText';
 import { isValidIsoDate } from '@/lib/dates';
 
-import { isLabelCode, productCodeFromScan } from './scannedCode';
+import { looksLikeStreetAddress } from './labelText';
+import { digitalLinkParts, isLabelCode, productCodeFromScan } from './scannedCode';
 import { looksLikeLocator, tidy } from './textClean';
 
 /** Fields a QR code can carry about an item. Anything missing was not in the code. */
@@ -359,6 +360,10 @@ function fromUrl(text: string): QrAssetPayload | null {
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
   const payload: QrAssetPayload = { sourceUrl: url.toString() };
   for (const [key, value] of url.searchParams) applyParam(payload, key, value);
+  // A GS1 Digital Link names this very unit: its serial (AI 21) and lot (AI 10).
+  const link = digitalLinkParts(url);
+  if (link.serial && !payload.serialNumber) payload.serialNumber = link.serial;
+  if (link.lot) payload.specs = [...(payload.specs ?? []), { key: 'Batch / PO', value: link.lot }];
   return payload;
 }
 
@@ -422,6 +427,52 @@ export function qrHasIdentity(payload: QrAssetPayload): boolean {
       payload.specs?.length ||
       payload.setupSteps?.length
   );
+}
+
+const HOST_LABELS = new Set(['google', 'bing', 'yahoo', 'localhost', 'amazon', 'ebay', 'www']);
+
+/** A short name from a product host (`ninjakitchen.com` → `Ninjakitchen`), for a QR that named nothing else. */
+export function domainLabel(url: string | undefined): string | undefined {
+  if (!url) return undefined;
+  try {
+    const host = new URL(url).hostname.replace(/^www\./, '');
+    const label = host.split('.').find((part) => part.length >= 3 && !HOST_LABELS.has(part.toLowerCase()));
+    if (!label) return undefined;
+    return label.charAt(0).toUpperCase() + label.slice(1);
+  } catch {
+    return undefined;
+  }
+}
+
+function filled(value: string | undefined): string | undefined {
+  const text = value?.trim() ?? '';
+  if (text === '' || looksLikeLocator(text) || looksLikeStreetAddress(text)) return undefined;
+  return text;
+}
+
+/**
+ * Fills a blank name, brand, model or serial from a QR payload so Step 1 is never empty after a QR scan.
+ * A name already read from the label or a catalog stays. A raw URL is never used as the name.
+ */
+export function withQrDisplayName<T extends { name?: string; brand?: string; modelNumber?: string; serialNumber?: string }>(
+  source: string,
+  scan: T
+): T {
+  const payload = parseQrAssetPayload(source);
+  const domain = domainLabel(payload.sourceUrl);
+  const brand = filled(scan.brand) ?? filled(payload.brand) ?? domain;
+  const modelNumber = filled(scan.modelNumber) ?? filled(payload.model);
+  const serialNumber = filled(scan.serialNumber) ?? filled(payload.serialNumber);
+  const current = filled(scan.name);
+  const combined = [brand, modelNumber].filter(Boolean).join(' ');
+  const name = current ?? (combined || filled(payload.name) || brand || modelNumber || serialNumber || domain);
+  return {
+    ...scan,
+    ...(name ? { name } : {}),
+    ...(brand ? { brand } : {}),
+    ...(modelNumber ? { modelNumber } : {}),
+    ...(serialNumber ? { serialNumber } : {}),
+  };
 }
 
 /** Route params for the manual entry form. Empty fields are omitted so the form keeps its own defaults. */

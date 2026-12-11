@@ -8,21 +8,16 @@ import {
   resolveScan,
   type ScanDeps,
 } from '@/features/catalog/online/scanResolution';
+import { scanNotice } from '@/features/intake/readLabel';
+
+import { SAMPLE_SHOE_CODE, SAMPLE_SHOE_LABEL } from '@/features/intake/sampleLabel';
 
 import { buildInitialValues } from './newItemValues';
 
 /** The whole way a scan reaches Step 1: scan -> route params -> initial form values -> the lookup that finishes later. */
 
-const UPC = '195019541177';
-const SHOE_LABEL = [
-  'PROGRID OMNI 9',
-  'S101835-1003',
-  '9.5 USA 11 USA',
-  'Saucony',
-  'Originals',
-  'TORTE/BLACK TORTE/NOIR',
-  'PO84700637748',
-].join('\n');
+const UPC = SAMPLE_SHOE_CODE;
+const SHOE_LABEL = SAMPLE_SHOE_LABEL;
 
 const listing = (title: string) => ({ id: title, title, brand: 'Saucony', model: '', categoryPath: 'Shoes' });
 
@@ -83,6 +78,33 @@ describe('a scanned label reaching the Add item form', () => {
     assert.equal(values.name, '');
     assert.equal(values.modelNumber, '');
     assert.equal(values.serialNumber, '');
+  });
+
+  it('fills name, model, serial and barcode from the sample label, then the brand once listings agree', async () => {
+    const opened = buildInitialValues(paramsForNewItem(await resolveScan(UPC, LOCAL_SCAN_DEPS, SHOE_LABEL), UPC, SHOE_LABEL));
+    assert.equal(opened.name, 'Progrid Omni 9');
+    assert.equal(opened.brand, '');
+    assert.equal(opened.modelNumber, 'S101835-1003');
+    assert.equal(opened.serialNumber, 'PO84700637748');
+    assert.equal(opened.specs.find((row) => row.key === 'Barcode')?.value, UPC);
+    const finished = applyResolvedScan(opened, await resolveScan(UPC, online(), SHOE_LABEL));
+    assert.equal(finished.brand, 'Saucony');
+    assert.equal(finished.name, 'Saucony Progrid Omni 9');
+    assert.equal(finished.modelNumber, 'S101835-1003');
+    assert.equal(finished.serialNumber, 'PO84700637748');
+    assert.equal(
+      scanNotice(
+        {
+          name: finished.name,
+          brand: finished.brand,
+          modelNumber: finished.modelNumber,
+          serialNumber: finished.serialNumber,
+          barcode: UPC,
+        },
+        { labelText: SHOE_LABEL, ocrAvailable: false }
+      ),
+      undefined
+    );
   });
 
   it('does not let the label problem or the label text leak into the form fields', async () => {

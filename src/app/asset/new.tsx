@@ -51,7 +51,6 @@ function NewAssetScreen() {
         initialValues={initialValues}
         scanSource={firstParam(params.scanSource)}
         labelText={firstParam(params.labelText)}
-        labelProblem={firstParam(params.labelProblem)}
         submitLabel="Save to Regista"
         onSubmit={handleSubmit}
       />

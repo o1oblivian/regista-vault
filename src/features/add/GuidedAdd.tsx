@@ -10,6 +10,7 @@ import { PrimaryButton } from '@/components/primary-button';
 import { ScanSweep } from '@/components/ScanSweep';
 import { useCaptureSweep } from '@/components/useCaptureSweep';
 import { ThemedView } from '@/components/themed-view';
+import { LINK_HIT_SLOP } from '@/components/hitSlop';
 import { HEADING_FONT, LABEL_FONT, SERIF_FONT, Spacing, useTheme } from '@/core/theme';
 import { useLedger } from '@/db/hooks';
 import { categoryChoices } from '@/features/account/accountType';
@@ -266,7 +267,7 @@ export function GuidedAdd({ params }: GuidedAddProps) {
               <InfoRow label="Warranty" value={monthsLabel(suggestedMonths)} />
               {params.barcode ? <InfoRow label="Barcode" value={params.barcode} /> : null}
             </View>
-            <Pressable accessibilityRole="button" onPress={() => setIsChangingCategory((open) => !open)} hitSlop={8}>
+            <Pressable accessibilityRole="button" onPress={() => setIsChangingCategory((open) => !open)} hitSlop={LINK_HIT_SLOP}>
               <Text style={[styles.note, { color: colors.accent }]}>
                 {isChangingCategory ? 'Done' : 'Not the right category? Change it'}
               </Text>
@@ -430,13 +431,13 @@ const styles = StyleSheet.create({
   progress: { flexDirection: 'row', gap: Spacing.two },
   progressCell: { flex: 1, gap: 6 },
   bar: { height: 3 },
-  progressLabel: { fontFamily: LABEL_FONT, fontSize: 10, letterSpacing: 1.2, textTransform: 'uppercase' },
+  progressLabel: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1, textTransform: 'uppercase' },
   title: { fontFamily: HEADING_FONT, fontSize: 24, lineHeight: 30, marginTop: Spacing.two },
   heading: { fontSize: 16, fontWeight: '600' },
   why: { fontFamily: SERIF_FONT, fontSize: 17, lineHeight: 25 },
   heroFrame: { gap: 6 },
   hero: { width: '100%', height: 220 },
-  standIn: { fontFamily: LABEL_FONT, fontSize: 10, letterSpacing: 1.2, textTransform: 'uppercase' },
+  standIn: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1, textTransform: 'uppercase' },
   name: { fontSize: 18, fontWeight: '600', lineHeight: 24 },
   facts: { gap: 10 },
   note: { fontSize: 13, lineHeight: 18 },

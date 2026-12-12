@@ -55,13 +55,13 @@ export default function MaintenanceScreen() {
       />
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Coverage and recall watch"
-        onPress={() => router.push('/coverage')}
+        accessibilityLabel="Recall watch"
+        onPress={() => router.push('/recalls')}
         style={[styles.coverageLink, { borderColor: colors.border }]}>
         <View style={styles.coverageText}>
-          <ThemedText style={styles.coverageTitle}>Coverage & recall watch</ThemedText>
+          <ThemedText style={styles.coverageTitle}>Recall watch</ThemedText>
           <ThemedText themeColor="textSecondary" style={styles.coverageSub}>
-            Warranty windows, service status and product recalls
+            Product notices that may match an item you own
           </ThemedText>
         </View>
         <ThemedText themeColor="textMuted" style={styles.coverageChevron}>

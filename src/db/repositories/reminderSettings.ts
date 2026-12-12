@@ -3,11 +3,13 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import {
   parseOverrides,
   parseSchedule,
+  sanitizeOffsets,
   sanitizeOverride,
   sanitizeSchedule,
   type ItemReminderOverride,
   type ReminderSchedule,
 } from '@/features/reminders/reminderSchedule';
+import { isStandardWarrantyLeads, parseWarrantyReminderLeads } from '@/features/reminders/warrantyReminders';
 
 import { getTextPreference, PREFERENCE_KEYS, setTextPreference } from './preferences';
 
@@ -93,4 +95,30 @@ export function pruneReminderOverrides(
     }
     return changed;
   });
+}
+
+export async function getWarrantyReminderLeads(db: SQLiteDatabase): Promise<Record<string, number[]>> {
+  return parseWarrantyReminderLeads(await getTextPreference(db, PREFERENCE_KEYS.warrantyReminderLeads));
+}
+
+let warrantyQueue: Promise<void> = Promise.resolve();
+
+/**
+ * Saves the warranty days for one item. The standard 14 and 3 days are stored as nothing, so a reset and an
+ * untouched item read the same.
+ */
+export function setWarrantyReminderLeads(
+  db: SQLiteDatabase,
+  assetId: string,
+  leads: readonly number[] | undefined
+): Promise<void> {
+  const run = warrantyQueue.then(async () => {
+    const saved = await getWarrantyReminderLeads(db);
+    const clean = leads === undefined ? null : sanitizeOffsets([...leads]);
+    if (!clean || isStandardWarrantyLeads(clean)) delete saved[assetId];
+    else saved[assetId] = clean;
+    await setTextPreference(db, PREFERENCE_KEYS.warrantyReminderLeads, JSON.stringify(saved));
+  });
+  warrantyQueue = run.catch(() => undefined);
+  return run;
 }

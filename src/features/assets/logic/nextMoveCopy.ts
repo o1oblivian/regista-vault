@@ -80,7 +80,7 @@ export function describeNextMove(move: NextMove): NextMoveCopy {
     case 'done':
       return {
         label: 'ALL IN ORDER',
-        title: 'Every item is claim-ready',
+        title: 'Every record is complete',
         body: 'Each piece has the proof an insurer or a buyer will ask for.',
         action: null,
         emphasis: 'calm',

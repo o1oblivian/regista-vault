@@ -1,6 +1,7 @@
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useRipple } from '@/components/useRipple';
 import { DISPLAY_FONT, Spacing, useTheme } from '@/core/theme';
 
 import {
@@ -25,6 +26,7 @@ interface AccountTypeSelectorProps {
 /** Residential or Commercial. Both is not offered: the plan decides which list opens. */
 export function AccountTypeSelector({ value, onChange }: AccountTypeSelectorProps) {
   const colors = useTheme();
+  const ripple = useRipple();
   const choices = ACCOUNT_TYPES.filter((type) => type !== 'dual');
 
   return (
@@ -37,6 +39,7 @@ export function AccountTypeSelector({ value, onChange }: AccountTypeSelectorProp
             accessibilityRole="radio"
             accessibilityState={{ selected: isSelected }}
             accessibilityLabel={`${ACCOUNT_TYPE_LABELS[type]}. ${ACCOUNT_TYPE_DESCRIPTIONS[type]}`}
+            android_ripple={ripple}
             onPress={() => onChange(type)}
             style={[
               styles.card,

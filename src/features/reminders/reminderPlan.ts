@@ -35,6 +35,8 @@ export interface ReminderPlanInput {
   schedule?: ReminderSchedule;
   /** Per-service changes, keyed by maintenance record id. */
   overrides?: Readonly<Record<string, ItemReminderOverride>>;
+  /** Warranty days an item has chosen, when they are not the standard 14 and 3. Keyed by asset id. */
+  warrantyLeads?: Readonly<Record<string, readonly number[]>>;
   /** Android shows three buttons at most, so the prompt carries fewer quick times there. */
   platform?: 'ios' | 'android';
   /** iOS keeps at most 64 pending local notifications, so the plan stays under that. */
@@ -76,6 +78,7 @@ export function buildReminderPlan({
   now,
   schedule = DEFAULT_SCHEDULE,
   overrides = {},
+  warrantyLeads = {},
   platform = 'ios',
   limit = MAX_PENDING_REMINDERS,
 }: ReminderPlanInput): PlannedReminder[] {
@@ -96,7 +99,7 @@ export function buildReminderPlan({
       });
     }
     if (daysBetweenIso(today, asset.warrantyEndDate) < 0) continue;
-    for (const lead of WARRANTY_LEAD_DAYS) {
+    for (const lead of warrantyLeads[asset.id] ?? WARRANTY_LEAD_DAYS) {
       plan.push({
         id: `warranty:${asset.id}:${lead}`,
         fireAt: atTime(addDaysIso(asset.warrantyEndDate, -lead), schedule.defaultTime),

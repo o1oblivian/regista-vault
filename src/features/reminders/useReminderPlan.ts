@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 
-import { useAssets, useMaintenanceItems, useReminderOverrides, useReminderSchedule } from '@/db/hooks';
+import { useAssets, useMaintenanceItems, useReminderOverrides, useReminderSchedule, useWarrantyReminderLeads } from '@/db/hooks';
 import type { Asset, MaintenanceItem } from '@/types/asset';
 
 import { buildReminderPlan, type PlannedReminder } from './reminderPlan';
@@ -36,8 +36,14 @@ export function useReminderPlanState(): ReminderPlanState {
   const { data: maintenance } = useMaintenanceItems();
   const { data: schedule } = useReminderSchedule();
   const { data: overrides } = useReminderOverrides();
+  const { data: warrantyLeads } = useWarrantyReminderLeads();
   const tick = useForegroundTick();
-  const ready = assets !== undefined && maintenance !== undefined && schedule !== undefined && overrides !== undefined;
+  const ready =
+    assets !== undefined &&
+    maintenance !== undefined &&
+    schedule !== undefined &&
+    overrides !== undefined &&
+    warrantyLeads !== undefined;
 
   return useMemo(
     () => ({
@@ -48,13 +54,14 @@ export function useReminderPlanState(): ReminderPlanState {
         now: new Date(),
         schedule: schedule ?? DEFAULT_SCHEDULE,
         overrides,
+        warrantyLeads,
         platform: Platform.OS === 'android' ? 'android' : 'ios',
       }),
       pendingServiceIds: new Set((maintenance ?? NO_MAINTENANCE).filter((item) => !item.completedDate).map((item) => item.id)),
     }),
     // `tick` is read only to refresh `now`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [ready, assets, maintenance, schedule, overrides, tick]
+    [ready, assets, maintenance, schedule, overrides, warrantyLeads, tick]
   );
 }
 

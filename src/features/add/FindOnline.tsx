@@ -8,6 +8,7 @@ import type { WebView as WebViewInstance, WebViewMessageEvent, WebViewProps } fr
 
 import { PrimaryButton } from '@/components/primary-button';
 import { ThemedView } from '@/components/themed-view';
+import { LINK_HIT_SLOP } from '@/components/hitSlop';
 import { LABEL_FONT, SERIF_FONT, Spacing, useTheme } from '@/core/theme';
 import { rememberItemPhoto, stagePendingFormPhoto } from '@/features/add/itemPhoto';
 import { downloadPageImage } from '@/features/catalog/online/downloadPageImage';
@@ -321,7 +322,7 @@ export function FindOnline({ query, photoQuery, carry }: FindOnlineProps) {
             style={styles.button}
           />
         </View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Continue to the item" onPress={continueToItem} disabled={busy} hitSlop={8}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Continue to the item" onPress={continueToItem} disabled={busy} hitSlop={LINK_HIT_SLOP}>
           <Text style={[styles.library, { color: colors.accent }]}>Continue to the item</Text>
         </Pressable>
       </View>

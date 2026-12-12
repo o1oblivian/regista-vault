@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 
+import { LINK_HIT_SLOP } from '@/components/hitSlop';
 import { PrimaryButton } from '@/components/primary-button';
 import { LABEL_FONT, useTheme } from '@/core/theme';
 import type { AccountType } from '@/features/account/accountType';
@@ -29,13 +30,14 @@ export default function AccountTypeStep() {
 
   return (
     <StepScreen
-      step="Step 1"
+      step={1}
+      total={account === 'business' ? 4 : 3}
       title="What will you keep on record?"
       body="Residential is for your home. Commercial is for a trade or business. This sets your categories and the plans you can choose."
       footer={
         <>
           <PrimaryButton label="Continue" onPress={next} disabled={account === null} />
-          <Pressable accessibilityRole="button" hitSlop={8} onPress={leave}>
+          <Pressable accessibilityRole="button" hitSlop={LINK_HIT_SLOP} onPress={leave}>
             <Text style={[styles.link, { color: colors.text }]}>Use a different account</Text>
           </Pressable>
         </>
@@ -48,8 +50,8 @@ export default function AccountTypeStep() {
 const styles = StyleSheet.create({
   link: {
     fontFamily: LABEL_FONT,
-    fontSize: 11,
-    letterSpacing: 1.6,
+    fontSize: 12,
+    letterSpacing: 1.4,
     textTransform: 'uppercase',
     textAlign: 'center',
     paddingVertical: 10,

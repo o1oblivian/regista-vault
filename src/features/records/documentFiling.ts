@@ -58,7 +58,7 @@ export function fileDocument(
       return {
         destination: 'collectible',
         tag: 'Luxury',
-        hint: `Luxury & Vault. Kept with ${asset.name} as part of its provenance.`,
+        hint: `Luxury. Kept with ${asset.name} as part of its provenance.`,
         inWorkPack: false,
       };
     case 'personal':
@@ -89,14 +89,14 @@ export function fileDocument(
 
 /**
  * The line under a saved document. A file on an item with no folder is named by what it is
- * (Receipt, Warranty). A file on a filed item also names that folder. A missing file stays "Not filed".
+ * (Receipt, Warranty). A file on a filed item also names that folder. A row with no file says so.
  */
 export function documentStatusLine(
   document: Pick<VaultDocument, 'kind' | 'fileUri'>,
   asset: (Pick<Asset, 'name' | 'recordClass'> & Partial<TaxFields>) | undefined
 ): string {
   const kind = DOCUMENT_KIND_LABELS[document.kind];
-  if ((document.fileUri ?? '').trim() === '') return `${kind} · Not filed`;
+  if ((document.fileUri ?? '').trim() === '') return `${kind} · No file`;
   const tag = fileDocument(document, asset).tag;
   const line = tag === kind ? kind : `${kind} · ${tag}`;
   const tax = documentTaxNote(document, asset);

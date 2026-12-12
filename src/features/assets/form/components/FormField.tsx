@@ -57,7 +57,8 @@ export function FormField({
       ) : (
         <Text style={[styles.label, { color: isFocused ? colors.accent : colors.textSecondary }]}>{label}</Text>
       )}
-      <View style={[styles.field, { borderBottomColor: borderColor }]}>
+      {/* The focused underline is 2px; the 1px margin it takes back keeps the form from shifting as focus moves. */}
+      <View style={[styles.field, { borderBottomColor: borderColor }, isFocused && styles.fieldFocused]}>
         <TextInput
           {...inputProps}
           ref={inputRef}
@@ -141,8 +142,9 @@ function EyeIcon({ open, color }: { open: boolean; color: string }) {
 const styles = StyleSheet.create({
   container: { gap: 6 },
   labelRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  label: { fontFamily: LABEL_FONT, fontSize: 10, letterSpacing: 1.4, textTransform: 'uppercase' },
-  field: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1 },
+  label: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.2, textTransform: 'uppercase' },
+  field: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, marginBottom: 1 },
+  fieldFocused: { borderBottomWidth: 2, marginBottom: 0 },
   input: { flex: 1, minHeight: 50, paddingHorizontal: 0, fontSize: 16 },
   pin: { paddingLeft: 12, paddingVertical: 12 },
   pinDisabled: { opacity: 0.4 },

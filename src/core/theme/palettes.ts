@@ -213,6 +213,12 @@ export const lightPalette: ThemePalette = {
 export const SIGNAL_RED = '#E3272D';
 
 /**
+ * Gilt: the crest's gold, used inside the app only where provenance and luxury are the subject. `dark` is the
+ * crest's own #C9A24B, bright on black. `light` is its deep tone #8A6A22, which holds 4.5:1 against white.
+ */
+export const GILT = { dark: '#C9A24B', light: '#8A6A22' } as const;
+
+/**
  * Colors for the printed Insurance Dossier. A PDF is a fixed paper document, so it never follows the
  * app's light or dark theme: it is always ink on white, with a single seal-red accent.
  */

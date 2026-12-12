@@ -1,27 +1,21 @@
 import { useRef, useState } from 'react';
-import { useSQLiteContext } from 'expo-sqlite';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '@/components/primary-button';
 import { Disclosure } from '@/components/Disclosure';
+import { LINK_HIT_SLOP } from '@/components/hitSlop';
 import { LABEL_FONT, Spacing, useTheme } from '@/core/theme';
 import { addMonthsIso } from '@/lib/dates';
 import { useLedger } from '@/db/hooks';
 import { categoryAllowed, categoryChoices, recordChoices } from '@/features/account/accountType';
-import { scanDeps } from '@/features/catalog/online/scanDeps';
-import { FETCHING_PRODUCT_DETAILS, resolveScan, type CodeLookup } from '@/features/catalog/online/scanResolution';
 import { SerialScanModal } from '@/features/intake/components/SerialScanModal';
-import { scanNotice } from '@/features/intake/readLabel';
-import { labelOcrAvailable } from '@/features/intake/sampleLabel';
 import { FormExtractionNotice } from '@/features/capture/extract/FormExtractionNotice';
-import { ReadLabelButton } from '@/features/capture/extract/ReadLabelButton';
 import { useFormExtraction } from '@/features/capture/extract/useFormExtraction';
 import { PlateFieldNote, usePlateNumber } from '@/features/capture/extract/usePlateNumber';
 import type { NewAssetInput } from '@/types/asset';
 
 import { SEGMENT_LABELS, findGroup, findType } from '../../registry/registry';
-import { applyScanToForm, withStoredScanPhoto } from './applyScanToForm';
 import { CategoryPicker } from './components/CategoryPicker';
 import { ChoiceChips } from './components/ChoiceChips';
 import { ClaimFields } from './components/ClaimFields';
@@ -36,13 +30,12 @@ import { PhotoField } from './components/PhotoField';
 import { ReceiptField } from './components/ReceiptField';
 import { SpecsEditor } from './components/SpecsEditor';
 import { CategoryDetails } from './components/CategoryDetails';
-import { LabelCodeChips, type LabelCodeField } from './components/LabelCodeChips';
-import { categoryFieldsFor, mergeSpecRows, otherSpecRows, withSpecValue } from '@/features/assets/categoryFields';
+import { categoryFieldsFor, mergeSpecRows, otherSpecRows } from '@/features/assets/categoryFields';
 import { editFocusOpens, type EditFocus } from './editFocus';
-import { formTaxCode, purchasedFromInfo } from './fieldInfo';
+import { formTaxCode } from './fieldInfo';
 import { computeFormProof } from './formProof';
-import { claimValuesSummary, filingSummary, identitySummary, proofSummary, serviceSummary, specsSummary, warrantySummary } from './formSummaries';
-import { newSpecRow, type AssetFormValues, type PriceTaxMode } from './formValues';
+import { identitySummary, proofSummary, serviceSummary, specsSummary, taxAndClaimSummary, warrantySummary } from './formSummaries';
+import { type AssetFormValues, type PriceTaxMode } from './formValues';
 import { useAssetForm } from './useAssetForm';
 import { useCategorySuggestions } from './useCategorySuggestions';
 import { FocusAnchor, useEditFocus, type EditContentHandle, type EditScrollHandle } from './useEditFocus';
@@ -69,30 +62,19 @@ interface AssetFormProps {
 /** Shared create and edit form for an asset passport. */
 export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, focus, onSubmit }: AssetFormProps) {
   const colors = useTheme();
-  const db = useSQLiteContext();
   const account = useLedger();
   const form = useAssetForm(initialValues);
   const { values, errors, setValue, validate } = form;
   const extraction = useFormExtraction(form);
   const plate = usePlateNumber((field, value) => setValue(field, value));
   const [isSaving, setIsSaving] = useState(false);
-  const [isScanning, setIsScanning] = useState(false);
-  const [isFetching, setIsFetching] = useState(false);
-  /** True after a scan in this form, so a missing field can be named once the lookup has finished. */
-  const [scanChecked, setScanChecked] = useState(false);
-  const [scannedCode, setScannedCode] = useState('');
-  const [scannedLabel, setScannedLabel] = useState('');
-  /** What the catalogs said about the scanned code, so an empty Name can say why. */
-  const [scannedLookup, setScannedLookup] = useState<CodeLookup | undefined>(undefined);
-  const fetchGeneration = useRef(0);
-  const keptCategory = categoryAllowed(account, initialValues.category, '') ? initialValues.category : '';
   const categoryOptions = categoryChoices(account, initialValues.category);
   const suggestions = useCategorySuggestions({
     name: values.name,
     brand: values.brand,
     modelNumber: values.modelNumber,
     itemType: values.itemType,
-    label: scannedLabel,
+    label: '',
     allowed: categoryOptions.map((option) => option.value),
     excludeId: assetId,
     // An existing item was filed on purpose; what it was last filed under is no reason to move it.
@@ -102,19 +84,6 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
   const shownSuggestions = assetId
     ? suggestions.filter((suggestion) => suggestion.best && suggestion.category !== values.category)
     : suggestions;
-  const scanWarning =
-    scanChecked && !isFetching
-      ? scanNotice(
-          {
-            name: values.name,
-            brand: values.brand,
-            modelNumber: values.modelNumber,
-            serialNumber: values.serialNumber,
-            barcode: scannedCode,
-          },
-          { labelText: scannedLabel, ocrAvailable: labelOcrAvailable(), lookup: scannedLookup }
-        )
-      : null;
   const hasErrors = Object.values(errors).some(Boolean);
   const insets = useSafeAreaInsets();
   const proof = computeFormProof(values);
@@ -124,12 +93,12 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
   const opened = editFocusOpens(focus);
   // The category's own fields (an IMEI, a size) are edited above; the free-form list holds only the rest.
   const detailFields = categoryFieldsFor(values.category, values.itemType);
-  const placeLabelCode = (field: LabelCodeField, code: string) => {
-    if (field === 'batch') setValue('specs', withSpecValue(values.specs, 'Batch / PO', code, newSpecRow));
-    else setValue(field, code);
-  };
-  // Scanning is for finding a serial number. Once the item has one, the scan buttons only add clutter.
-  const hadSerial = initialValues.serialNumber.trim() !== '';
+  const extraSpecs = otherSpecRows(values.specs, detailFields);
+  const [choosingCategory, setChoosingCategory] = useState(values.category === '' || focus === 'category');
+  const [namingAgain, setNamingAgain] = useState(values.secondName.trim() !== '' || focus === 'secondName');
+  const [addingSpec, setAddingSpec] = useState(false);
+  const chosenCategory = categoryOptions.find((option) => option.value === values.category)?.label;
+  const specRowsHaveText = extraSpecs.some((row) => row.key.trim() !== '' || row.value.trim() !== '');
   const scrollRef = useRef<EditScrollHandle>(null);
   const contentRef = useRef<EditContentHandle>(null);
   const targeting = useEditFocus(focus, scrollRef, contentRef);
@@ -180,7 +149,7 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
             error={errors.name}
           />
         </FocusAnchor>
-        {assetId ? (
+        {assetId && (namingAgain || values.secondName.trim() !== '') ? (
           <FocusAnchor name="secondName" active={focus === 'secondName'} handles={targeting}>
             <FormField
               inputRef={targeting.bindInput.secondName}
@@ -191,18 +160,34 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
               placeholder="Another name this item goes by"
             />
           </FocusAnchor>
+        ) : assetId ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Add another name" hitSlop={LINK_HIT_SLOP} onPress={() => setNamingAgain(true)}>
+            <Text style={[styles.addLine, { color: colors.accent }]}>Add another name</Text>
+          </Pressable>
         ) : null}
         <FocusAnchor name="category" active={focus === 'category'} handles={targeting}>
           <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Category</Text>
           {registeredType ? (
             <Text style={[styles.typeLine, { color: colors.textSecondary }]}>{registeredType}</Text>
-          ) : (
+          ) : choosingCategory || !chosenCategory ? (
             <CategoryPicker
               options={categoryOptions}
               selected={values.category === '' ? undefined : values.category}
-              onSelect={(c) => setValue('category', c)}
+              onSelect={(c) => {
+                setValue('category', c);
+                setChoosingCategory(false);
+              }}
               suggestions={shownSuggestions}
             />
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Category ${chosenCategory}. Change it.`}
+              onPress={() => setChoosingCategory(true)}
+              style={styles.categoryRow}>
+              <Text style={[styles.categoryValue, { color: colors.text }]}>{chosenCategory}</Text>
+              <Text style={[styles.addLine, { color: colors.accent }]}>Change</Text>
+            </Pressable>
           )}
         </FocusAnchor>
         <Disclosure title="Brand, model & serial" summary={identitySummary(values)} defaultOpen>
@@ -242,21 +227,6 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
           </FocusAnchor>
           <PlateFieldNote field="serialNumber" note={plate.note} />
           <CategoryDetails category={values.category} itemType={values.itemType} rows={values.specs} onChange={(rows) => setValue('specs', rows)} />
-          {hadSerial ? null : (
-            <>
-              <PrimaryButton label="Scan barcode or QR" variant="secondary" onPress={() => setIsScanning(true)} />
-              {scanWarning ? <Text style={[styles.hint, { color: colors.tones.danger.foreground }]}>{scanWarning}</Text> : null}
-              {scannedLabel !== '' ? (
-                <LabelCodeChips
-                  labelText={scannedLabel}
-                  taken={[values.modelNumber, values.serialNumber, scannedCode, ...values.specs.map((row) => row.value)]}
-                  onUse={placeLabelCode}
-                />
-              ) : null}
-              <ReadLabelButton onPhoto={extraction.readLabel} />
-            </>
-          )}
-          <FormExtractionNotice extraction={extraction} kind="label" />
         </Disclosure>
         <FocusAnchor name="price" active={focus === 'price'} handles={targeting}>
           <FormField
@@ -271,12 +241,59 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
         <DateField label="Purchase date" value={values.purchaseDate} onChange={(d) => setValue('purchaseDate', d)} error={errors.purchaseDate} />
         <FormField
           label="Purchased from"
-          info={purchasedFromInfo(formTaxCode(values.currency, values.taxRegion))}
           value={values.store}
           onChangeText={(t) => setValue('store', t)}
           autoCapitalize="words"
           placeholder="Store, website or seller"
         />
+        <FocusAnchor name="tax" active={focus === 'tax'} handles={targeting}>
+          <Disclosure
+            title="Tax & claim"
+            summary={taxAndClaimSummary(values)}
+            defaultOpen={opened.tax}
+            forceOpen={
+              errors.gstPaid !== undefined ||
+              errors.workUsePct !== undefined ||
+              errors.recordClass !== undefined ||
+              errors.replacementValue !== undefined ||
+              errors.actualCashValue !== undefined
+            }>
+            <PriceTaxFields
+              currency={values.currency}
+              taxRegion={values.taxRegion}
+              onTaxRegion={(code) => setValue('taxRegion', code)}
+              gstPaid={values.gstPaid}
+              onGst={(text) => setValue('gstPaid', text)}
+              gstError={errors.gstPaid}
+              priceTax={values.priceTax}
+              onTaxMode={(mode: PriceTaxMode) => {
+                setValue('priceTax', mode);
+                if (mode === 'hidden') setValue('gstPaid', '');
+              }}
+            />
+            <FilingField
+              regionCode={formTaxCode(values.currency, values.taxRegion)}
+              options={recordChoices(account, initialValues.recordClass)}
+              selected={values.recordClass === '' ? undefined : values.recordClass}
+              onSelect={(c) => setValue('recordClass', c)}
+              error={errors.recordClass}
+            />
+            <ClaimFields
+              regionCode={formTaxCode(values.currency, values.taxRegion)}
+              claimable={values.taxClaimable}
+              onClaimable={(on) => setValue('taxClaimable', on)}
+              usePct={values.workUsePct}
+              onUsePct={(t) => setValue('workUsePct', t)}
+              usePctError={errors.workUsePct}
+              askUse={values.recordClass === 'work'}
+            />
+            <FormField label={`Replacement cost today (${values.currency})`} value={values.replacementValue} onChangeText={(t) => setValue('replacementValue', t)} error={errors.replacementValue} keyboardType="decimal-pad" />
+            <FormField label={`Worth today, actual cash value (${values.currency})`} value={values.actualCashValue} onChangeText={(t) => setValue('actualCashValue', t)} error={errors.actualCashValue} keyboardType="decimal-pad" />
+            <Text style={[styles.hint, { color: colors.textSecondary }]}>
+              Insurers ask what it would cost to replace this and what it is worth now. Left blank, claim exports show a marked estimate, not an appraisal.
+            </Text>
+          </Disclosure>
+        </FocusAnchor>
         <FocusAnchor name="location" active={focus === 'location'} handles={targeting}>
           <LocationField
             accountType={account}
@@ -285,6 +302,7 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
             onChange={(place) => setValue('location', place)}
             error={errors.location}
             inputRef={targeting.bindInput.location}
+            showInfo={false}
           />
         </FocusAnchor>
 
@@ -380,63 +398,18 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
             </FocusAnchor>
           </Disclosure>
 
-          <FocusAnchor name="tax" active={focus === 'tax'} handles={targeting}>
-            <Disclosure
-              title="Tax & filing"
-              summary={filingSummary(values)}
-              defaultOpen={opened.tax}
-              forceOpen={
-                errors.gstPaid !== undefined || errors.workUsePct !== undefined || errors.recordClass !== undefined
-              }>
-              <PriceTaxFields
-                currency={values.currency}
-                taxRegion={values.taxRegion}
-                onTaxRegion={(code) => setValue('taxRegion', code)}
-                gstPaid={values.gstPaid}
-                onGst={(text) => setValue('gstPaid', text)}
-                gstError={errors.gstPaid}
-                priceTax={values.priceTax}
-                onTaxMode={(mode: PriceTaxMode) => {
-                  setValue('priceTax', mode);
-                  if (mode === 'hidden') setValue('gstPaid', '');
-                }}
-              />
-              <FilingField
-                regionCode={formTaxCode(values.currency, values.taxRegion)}
-                options={recordChoices(account, initialValues.recordClass)}
-                selected={values.recordClass === '' ? undefined : values.recordClass}
-                onSelect={(c) => setValue('recordClass', c)}
-                error={errors.recordClass}
-              />
-              <ClaimFields
-                regionCode={formTaxCode(values.currency, values.taxRegion)}
-                claimable={values.taxClaimable}
-                onClaimable={(on) => setValue('taxClaimable', on)}
-                usePct={values.workUsePct}
-                onUsePct={(t) => setValue('workUsePct', t)}
-                usePctError={errors.workUsePct}
-                askUse={values.recordClass === 'work'}
+          {specRowsHaveText || addingSpec ? (
+            <Disclosure title="Specifications" summary={specsSummary({ ...values, specs: extraSpecs })} defaultOpen={addingSpec}>
+              <SpecsEditor
+                rows={extraSpecs}
+                onChange={(rows) => setValue('specs', mergeSpecRows(values.specs, detailFields, rows))}
               />
             </Disclosure>
-          </FocusAnchor>
-
-          <Disclosure
-            title="Claim values"
-            summary={claimValuesSummary(values)}
-            forceOpen={errors.replacementValue !== undefined || errors.actualCashValue !== undefined}>
-            <FormField label={`Replacement cost today (${values.currency})`} value={values.replacementValue} onChangeText={(t) => setValue('replacementValue', t)} error={errors.replacementValue} keyboardType="decimal-pad" />
-            <FormField label={`Worth today, actual cash value (${values.currency})`} value={values.actualCashValue} onChangeText={(t) => setValue('actualCashValue', t)} error={errors.actualCashValue} keyboardType="decimal-pad" />
-            <Text style={[styles.hint, { color: colors.textSecondary }]}>
-              Insurers ask what it would cost to replace this and what it is worth now. Left blank, claim exports show a marked estimate, not an appraisal.
-            </Text>
-          </Disclosure>
-
-          <Disclosure title="Specifications" summary={specsSummary(values)}>
-            <SpecsEditor
-              rows={otherSpecRows(values.specs, detailFields)}
-              onChange={(rows) => setValue('specs', mergeSpecRows(values.specs, detailFields, rows))}
-            />
-          </Disclosure>
+          ) : (
+            <Pressable accessibilityRole="button" accessibilityLabel="Add a specification" hitSlop={LINK_HIT_SLOP} onPress={() => setAddingSpec(true)}>
+              <Text style={[styles.addLine, { color: colors.accent }]}>Add a specification</Text>
+            </Pressable>
+          )}
         </View>
         </View>
       </ScrollView>
@@ -464,42 +437,6 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
         }
         onScan={(code, label) => plate.accept(code, label)}
       />
-      <SerialScanModal
-        visible={isScanning}
-        busy={isFetching}
-        hint={isFetching ? FETCHING_PRODUCT_DETAILS : 'Point at the barcode or QR code'}
-        onClose={() => {
-          fetchGeneration.current += 1;
-          setIsFetching(false);
-          setIsScanning(false);
-        }}
-        readLabel
-        onScan={(raw, label) => {
-          const text = raw.trim();
-          if (text === '' && !label?.trim()) return;
-          setScannedCode(text);
-          setScannedLabel(label?.trim() ?? '');
-          setScannedLookup(undefined);
-          const generation = fetchGeneration.current + 1;
-          fetchGeneration.current = generation;
-          setScanChecked(true);
-          setIsFetching(true);
-          void resolveScan(text, scanDeps(db), label)
-            .then((resolved) => withStoredScanPhoto(resolved))
-            .then((resolved) => {
-              if (fetchGeneration.current !== generation) return;
-              setIsFetching(false);
-              setScannedLookup(resolved.lookup);
-              applyScanToForm(form, resolved, account, keptCategory);
-              setIsScanning(false);
-            })
-            .catch(() => {
-              if (fetchGeneration.current !== generation) return;
-              setIsFetching(false);
-              setIsScanning(false);
-            });
-        }}
-      />
     </KeyboardAvoidingView>
   );
 }
@@ -512,6 +449,9 @@ const styles = StyleSheet.create({
   extendedTitle: { fontSize: 16 },
   more: { marginTop: Spacing.two },
   typeLine: { fontSize: 11, letterSpacing: 1.6, textTransform: 'uppercase' },
+  addLine: { fontFamily: LABEL_FONT, fontSize: 12, letterSpacing: 1.4 },
+  categoryRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
+  categoryValue: { fontSize: 16 },
   fieldLabel: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.6, textTransform: 'uppercase', marginBottom: 8 },
   contentGrow: { flexGrow: 1 },
   content: { padding: Spacing.three, gap: Spacing.four, paddingBottom: Spacing.four },

@@ -206,3 +206,14 @@ export const STATUS_CAPSULE_LABELS: Record<AssetStatus, string> = {
   partial: 'Partial proof',
   unverified: 'Unverified',
 };
+
+/**
+ * The proof word on a collection row. Unverified is left off: the home card already names the one record
+ * to strengthen, and a list of thin items should not repeat it on every line. Verified can be left off
+ * where every row is verified.
+ */
+export function listProofLabel(status: AssetStatus, hideVerified = false): string {
+  if (status === 'unverified') return '';
+  if (hideVerified && status === 'verified') return '';
+  return STATUS_CAPSULE_LABELS[status];
+}

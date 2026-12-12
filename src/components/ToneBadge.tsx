@@ -52,6 +52,6 @@ const styles = StyleSheet.create({
     gap: Spacing.one + 2,
   },
   dot: { width: 7, height: 7, borderRadius: 3.5 },
-  labelMicro: { fontFamily: LABEL_FONT, fontSize: 9, letterSpacing: 1.2 },
-  labelStatus: { fontFamily: LABEL_FONT, fontSize: 10, letterSpacing: 1.2 },
+  labelMicro: { fontFamily: LABEL_FONT, fontSize: 10, letterSpacing: 1 },
+  labelStatus: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.1 },
 });

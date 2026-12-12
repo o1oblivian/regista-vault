@@ -67,9 +67,9 @@ const styles = StyleSheet.create({
   swatch: { width: SWATCH, height: SWATCH, borderRadius: SWATCH / 2 },
   label: {
     ...Typography.label,
-    fontSize: 10,
+    fontSize: 11,
     letterSpacing: 0,
-    lineHeight: 13,
+    lineHeight: 14,
     textAlign: 'center',
     textTransform: 'none',
   },

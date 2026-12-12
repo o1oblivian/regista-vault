@@ -73,7 +73,7 @@ export function RecallAlertBanner({ alerts, onAcknowledge, scope }: Props) {
 
 const styles = StyleSheet.create({
   banner: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.three, gap: Spacing.one },
-  kicker: { fontFamily: LABEL_FONT, fontSize: 10, letterSpacing: 2, textTransform: 'uppercase' },
+  kicker: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.8, textTransform: 'uppercase' },
   headline: { fontSize: 17, fontWeight: '700', lineHeight: 22 },
   detail: { fontSize: 13, lineHeight: 18 },
   actions: { flexDirection: 'row', gap: Spacing.two, paddingTop: Spacing.two },

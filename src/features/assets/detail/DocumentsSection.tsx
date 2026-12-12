@@ -136,18 +136,16 @@ export function DocumentsSection({ asset }: { asset: Asset }) {
         <Pressable
           key={document.id}
           accessibilityRole="button"
-          accessibilityLabel={`${DOCUMENT_KIND_LABELS[document.kind]} not filed. Add the file.`}
+          accessibilityLabel={`${DOCUMENT_KIND_LABELS[document.kind]}. Add the file.`}
           onPress={choose(document.kind === 'warranty' ? saveWarranty : document.kind === 'receipt' ? scanReceipt : options[2].run)}
           style={styles.missing}>
           <Text style={[styles.missingLabel, { color: colors.textSecondary }]}>
-            {`${DOCUMENT_KIND_LABELS[document.kind]} · Not filed`}
+            {`${DOCUMENT_KIND_LABELS[document.kind]} · No file`}
           </Text>
         </Pressable>
       ))}
 
-      {filed.length === 0 && unfiled.length === 0 ? (
-        <Text style={[styles.empty, { color: colors.textSecondary }]}>Nothing filed yet.</Text>
-      ) : filed.length > 0 ? (
+      {filed.length > 0 ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
           {filed.map((document) => (
             <Thumb
@@ -182,14 +180,13 @@ export function DocumentsSection({ asset }: { asset: Asset }) {
 }
 
 const styles = StyleSheet.create({
-  empty: { fontSize: 14 },
   strip: { gap: Spacing.three - 4 },
   thumb: { width: THUMB_WIDTH, gap: 6 },
   preview: { width: THUMB_WIDTH, height: THUMB_WIDTH * 1.3, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  kind: { fontFamily: LABEL_FONT, fontSize: 9, letterSpacing: 1.4, textTransform: 'uppercase' },
-  missing: { minHeight: 36, justifyContent: 'center' },
+  kind: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.2, textTransform: 'uppercase' },
+  missing: { minHeight: 44, justifyContent: 'center' },
   missingLabel: { fontSize: 14 },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  option: { borderWidth: StyleSheet.hairlineWidth, paddingVertical: 10, paddingHorizontal: 14 },
+  option: { borderWidth: StyleSheet.hairlineWidth, minHeight: 44, justifyContent: 'center', paddingHorizontal: 14 },
   optionLabel: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.4, textTransform: 'uppercase' },
 });

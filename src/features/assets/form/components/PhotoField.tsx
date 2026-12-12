@@ -305,6 +305,6 @@ const styles = StyleSheet.create({
   actions: { gap: Spacing.two },
   actionRow: { flexDirection: 'row', gap: Spacing.two },
   action: { flex: 1, paddingHorizontal: Spacing.two },
-  standIn: { fontFamily: LABEL_FONT, fontSize: 10, letterSpacing: 1.2, textTransform: 'uppercase' },
+  standIn: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1, textTransform: 'uppercase' },
   error: { fontSize: 12 },
 });

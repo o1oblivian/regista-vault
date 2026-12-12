@@ -1,11 +1,10 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { useTheme } from '@/core/theme';
+import { RedRule } from '@/components/RedRule';
+import { SERIF_FONT, Spacing, useTheme } from '@/core/theme';
 import { useAuth } from '@/features/auth/AuthContext';
 
-const AVATAR = 64;
-
-/** Who this is, once. Everything else on the page is a setting, so nothing here repeats it. */
+/** Who this is: the name in italic, then the short rule. */
 export function ProfileHeader() {
   const colors = useTheme();
   const { status, user } = useAuth();
@@ -16,12 +15,10 @@ export function ProfileHeader() {
 
   return (
     <View style={styles.header}>
-      <View style={[styles.avatar, { backgroundColor: colors.inverse }]}>
-        <Text style={[styles.initial, { color: colors.onInverse }]}>{name.charAt(0).toUpperCase()}</Text>
-      </View>
       <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
         {name}
       </Text>
+      <RedRule />
       {caption ? (
         <Text style={[styles.caption, { color: colors.textSecondary }]} numberOfLines={1}>
           {caption}
@@ -32,9 +29,7 @@ export function ProfileHeader() {
 }
 
 const styles = StyleSheet.create({
-  header: { alignItems: 'center', gap: 6, paddingTop: 8 },
-  avatar: { width: AVATAR, height: AVATAR, borderRadius: AVATAR / 2, alignItems: 'center', justifyContent: 'center' },
-  initial: { fontSize: 28, fontWeight: '600' },
-  name: { fontSize: 20, fontWeight: '700', marginTop: 8, maxWidth: '90%' },
-  caption: { fontSize: 14, textAlign: 'center', maxWidth: '85%' },
+  header: { alignItems: 'flex-start', gap: Spacing.two, paddingTop: Spacing.two },
+  name: { fontFamily: SERIF_FONT, fontSize: 30, lineHeight: 36, maxWidth: '100%' },
+  caption: { fontSize: 14, lineHeight: 18 },
 });

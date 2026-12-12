@@ -9,7 +9,6 @@ import { toCents } from '@/lib/money';
 import { withTimeout } from '@/lib/with-timeout';
 
 import { dbAll, dbRun, dbTransaction } from './query';
-import { addSampleCollection, backfillSampleFiling } from './seed';
 import { deleteAssetForever } from './repositories/assets';
 import { syncNextServiceDate } from './repositories/maintenance';
 import { refreshAssetStatus } from './repositories/proof';
@@ -136,13 +135,10 @@ async function insertDemoServices(db: SQLiteDatabase, item: DemoItem): Promise<v
  * transaction. Returns how many items were added and how many documents.
  */
 export async function addDemoCollection(db: SQLiteDatabase): Promise<{ items: number; documents: number }> {
-  // The showcase pieces (Rolex, Birkin, Leica, LG, Breville, Honda) come from the sample collection, filed and priced.
-  const sampleItems = await addSampleCollection(db);
-  await backfillSampleFiling(db);
   const existing = await dbAll<{ id: string }>(db, "SELECT id FROM assets WHERE id LIKE 'demo-%'");
   const present = new Set(existing.map((row) => row.id));
   const items = DEMO_ITEMS.filter((item) => !present.has(item.id));
-  if (items.length === 0) return { items: sampleItems, documents: 0 };
+  if (items.length === 0) return { items: 0, documents: 0 };
 
   const localUris: Record<string, string> = {};
   const stored: StoredDemoDoc[] = [];
@@ -182,7 +178,7 @@ export async function addDemoCollection(db: SQLiteDatabase): Promise<{ items: nu
     stored.forEach((doc) => deleteMedia(doc.fileUri));
     throw error;
   }
-  return { items: items.length + sampleItems, documents: stored.length };
+  return { items: items.length, documents: stored.length };
 }
 
 /** Removes every demo item with its documents and service history. Items you added yourself are never touched. */

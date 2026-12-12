@@ -73,5 +73,5 @@ const styles = StyleSheet.create({
   container: { width: SIZE, height: SIZE },
   center: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   score: { ...Typography.display, fontSize: 34, lineHeight: 38 },
-  outOf: { ...Typography.micro, fontSize: 8, letterSpacing: 1.4 },
+  outOf: { ...Typography.micro, fontSize: 10, letterSpacing: 1.2 },
 });

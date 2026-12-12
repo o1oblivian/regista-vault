@@ -21,6 +21,7 @@ export function LocationField({
   onChange,
   error,
   inputRef,
+  showInfo = true,
 }: {
   accountType: AccountType;
   currency: string;
@@ -28,6 +29,8 @@ export function LocationField({
   onChange: (place: string) => void;
   error?: string;
   inputRef?: Ref<ComponentRef<typeof TextInput>>;
+  /** The edit form already explains tax elsewhere, so it can hide this button. */
+  showInfo?: boolean;
 }) {
   const colors = useTheme();
   const options = placesFor(accountType).map((place) => ({ value: place, label: placeLabel(place) }));
@@ -37,7 +40,7 @@ export function LocationField({
     <View style={styles.block}>
       <View style={styles.labelRow}>
         <Text style={[styles.label, { color: colors.textSecondary }]}>Where is it kept?</Text>
-        <InfoButton info={locationInfo(accountType, currency)} label="About where it is kept" />
+        {showInfo ? <InfoButton info={locationInfo(accountType, currency)} label="About where it is kept" /> : null}
       </View>
       <ChoiceChips options={options} selected={selected} onSelect={onChange} />
       <FormField

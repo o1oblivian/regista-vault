@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -42,7 +41,12 @@ export function ResaleSection({ asset }: { asset: Asset }) {
   const saved = history[history.length - 1];
   const calculated = estimateResale(asset, todayIso());
   const shown = saved?.value ?? calculated;
-  const priceLabel = shown > 0 ? `${formatMoney(shown, currency, true)} ${currency}` : 'No estimate yet';
+  const priceLabel =
+    shown <= 0
+      ? 'No estimate yet'
+      : saved
+        ? `${formatMoney(shown, currency, true)} ${currency}`
+        : `About ${formatMoney(shown, currency)}`;
 
   const savePrice = async (text: string) => {
     const value = parseDollars(text);
@@ -68,9 +72,6 @@ export function ResaleSection({ asset }: { asset: Asset }) {
         {saved ? 'Your figure. ' : calculated > 0 ? 'Estimated from the price paid and the age of the item. ' : ''}
         An estimate only, not a guaranteed sale price.
       </Text>
-      <Pressable accessibilityRole="link" onPress={() => router.push('/terms')} hitSlop={8}>
-        <Text style={[styles.terms, { color: colors.text }]}>Terms</Text>
-      </Pressable>
       <View style={styles.actions}>
         <Pressable
           accessibilityRole="button"
@@ -83,16 +84,18 @@ export function ResaleSection({ asset }: { asset: Asset }) {
           style={({ pressed }) => [styles.action, { borderColor: colors.border, opacity: pressed ? 0.6 : 1 }]}>
           <Text style={[styles.actionLabel, { color: colors.text }]}>Edit</Text>
         </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="List on a marketplace"
-          onPress={() => {
-            haptics.tap();
-            setListOpen(true);
-          }}
-          style={({ pressed }) => [styles.action, { borderColor: colors.border, opacity: pressed ? 0.6 : 1 }]}>
-          <Text style={[styles.actionLabel, { color: colors.text }]}>List</Text>
-        </Pressable>
+        {saved || asset.listingStatus === 'listed' ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="List on a marketplace"
+            onPress={() => {
+              haptics.tap();
+              setListOpen(true);
+            }}
+            style={({ pressed }) => [styles.action, { borderColor: colors.border, opacity: pressed ? 0.6 : 1 }]}>
+            <Text style={[styles.actionLabel, { color: colors.text }]}>List</Text>
+          </Pressable>
+        ) : null}
       </View>
       <ListingSection asset={asset} />
 
@@ -132,7 +135,6 @@ export function ResaleSection({ asset }: { asset: Asset }) {
 const styles = StyleSheet.create({
   figure: { fontSize: 28, lineHeight: 34 },
   caption: { fontSize: 14, lineHeight: 20 },
-  terms: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.4, textTransform: 'uppercase' },
   actions: { flexDirection: 'row', gap: Spacing.two },
   action: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
   actionLabel: { fontFamily: LABEL_FONT, fontSize: 12, letterSpacing: 1.6, textTransform: 'uppercase' },

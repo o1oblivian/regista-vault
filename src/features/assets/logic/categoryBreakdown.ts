@@ -9,19 +9,21 @@ const ALL_CATEGORIES: readonly AssetCategory[] = ASSET_CATEGORIES;
  * Percentages are whole numbers that always add up to 100 (largest-remainder rounding).
  */
 export function computeCategoryBreakdown(assets: readonly Asset[]): CategorySlice[] {
-  const totals = new Map<AssetCategory, number>();
+  const totals = new Map<AssetCategory, { value: number; count: number }>();
   for (const asset of assets) {
-    totals.set(asset.category, (totals.get(asset.category) ?? 0) + asset.purchasePrice);
+    const current = totals.get(asset.category) ?? { value: 0, count: 0 };
+    totals.set(asset.category, { value: current.value + asset.purchasePrice, count: current.count + 1 });
   }
 
-  const grand = [...totals.values()].reduce((sum, value) => sum + value, 0);
+  const grand = [...totals.values()].reduce((sum, entry) => sum + entry.value, 0);
   if (grand <= 0) return [];
 
   const slices = ALL_CATEGORIES.flatMap((category) => {
-    const value = totals.get(category) ?? 0;
-    if (value <= 0) return [];
+    const entry = totals.get(category);
+    if (!entry || entry.value <= 0) return [];
+    const { value, count } = entry;
     const exact = (value / grand) * 100;
-    return [{ category, value, percent: Math.floor(exact), remainder: exact - Math.floor(exact) }];
+    return [{ category, count, value, percent: Math.floor(exact), remainder: exact - Math.floor(exact) }];
   });
 
   let leftover = 100 - slices.reduce((sum, slice) => sum + slice.percent, 0);
@@ -34,5 +36,5 @@ export function computeCategoryBreakdown(assets: readonly Asset[]): CategorySlic
 
   return slices
     .sort((a, b) => b.value - a.value)
-    .map(({ category, value, percent }) => ({ category, value, percent }));
+    .map(({ category, count, value, percent }) => ({ category, count, value, percent }));
 }

@@ -48,8 +48,8 @@ const styles = StyleSheet.create({
   card: { flex: 1, paddingHorizontal: Spacing.three },
   receipt: {
     fontFamily: LABEL_FONT,
-    fontSize: 10,
-    letterSpacing: 1.4,
+    fontSize: 11,
+    letterSpacing: 1.2,
     textTransform: 'uppercase',
     paddingBottom: Spacing.two,
     marginTop: -2,

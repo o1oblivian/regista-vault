@@ -1,16 +1,14 @@
 import { router } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
-import { Alert, Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { InfoRow } from '@/components/InfoRow';
+import { LINK_HIT_SLOP } from '@/components/hitSlop';
 import { LABEL_FONT, useTheme } from '@/core/theme';
-import { setItemFiling } from '@/db/repositories/assets';
 import { RECORD_CLASS_LABELS } from '@/features/records/recordClass';
 import { itemTaxRegion, taxTitle } from '@/features/tax/taxRegions';
 import { businessUseOf, claimLine, taxLine } from '@/features/tax/taxStatus';
-import { haptics } from '@/lib/haptics';
 import { formatMoney } from '@/lib/money';
-import { RECORD_CLASSES, type Asset } from '@/types/asset';
+import type { Asset } from '@/types/asset';
 
 import { editItemParams } from '../form/editFocus';
 import { Section } from './Section';
@@ -22,10 +20,9 @@ const NOT_RECORDED = 'Not recorded';
  * What the item is, once: reference, serial, place and seller, then the specifications the owner recorded.
  * Anything not recorded is left out rather than listed as empty; the checklist already asks for what matters.
  * Tax is the exception: its rows are always there, reading "Not recorded", so the owner can see where it lives and
- * open it to fill it in. "Move to another file" re-files the item (Work, Personal, School / Kids, Collectible).
+ * open it to fill it in. Which file it belongs to is changed in that same tax and claim editor.
  */
 export function DetailsSection({ asset }: { asset: Asset }) {
-  const db = useSQLiteContext();
   const colors = useTheme();
   const region = itemTaxRegion(asset);
   const claim = claimLine(asset);
@@ -45,20 +42,6 @@ export function DetailsSection({ asset }: { asset: Asset }) {
   ];
   const filled = rows.filter(([, value]) => value.trim() !== '');
 
-  const move = () =>
-    Alert.alert('Move to another file', `Where does ${asset.name} belong?`, [
-      ...RECORD_CLASSES.filter((value) => value !== asset.recordClass).map((value) => ({
-        text: RECORD_CLASS_LABELS[value],
-        onPress: () => {
-          setItemFiling(db, asset.id, value).then(
-            () => haptics.success(),
-            (error: unknown) => Alert.alert('Could not move it', error instanceof Error ? error.message : String(error))
-          );
-        },
-      })),
-      { text: 'Cancel', style: 'cancel' as const },
-    ]);
-
   const editTax = () => router.push({ pathname: '/asset/edit/[id]', params: editItemParams(asset.id, 'tax') });
 
   return (
@@ -66,15 +49,8 @@ export function DetailsSection({ asset }: { asset: Asset }) {
       {filled.map(([label, value]) => (
         <InfoRow key={label} label={label} value={value} />
       ))}
-      <Pressable accessibilityRole="button" accessibilityLabel="Edit tax and claim details" onPress={editTax} hitSlop={8}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Edit tax and claim details" onPress={editTax} hitSlop={LINK_HIT_SLOP}>
         <Text style={[styles.move, { color: colors.accent }]}>EDIT TAX & CLAIM</Text>
-      </Pressable>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={asset.recordClass ? 'Move to another file' : 'File this item'}
-        onPress={move}
-        hitSlop={8}>
-        <Text style={[styles.move, { color: colors.accent }]}>{asset.recordClass ? 'MOVE TO ANOTHER FILE' : 'FILE THIS ITEM'}</Text>
       </Pressable>
     </Section>
   );

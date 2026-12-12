@@ -93,7 +93,8 @@ function CollectionGrowthChartComponent({ points }: CollectionGrowthChartProps) 
       dashLength: Math.ceil(polylineLength(steps)) + 2,
       grid: [0, 0.5, 1].map((level) => ({
         y: yFor(maxTotal * level),
-        label: level === 0 ? formatCompactMoney(0, currency) : null,
+        // The foot and the peak are named; the middle line is only a guide.
+        label: level === 0 ? formatCompactMoney(0, currency) : level === 1 ? formatCompactMoney(maxTotal, currency) : null,
       })),
     };
   }, [points, width, currency]);
@@ -253,8 +254,8 @@ function EndMark({
 const styles = StyleSheet.create({
   container: { gap: Spacing.two },
   canvas: { height: CHART_HEIGHT },
-  gridLabel: { position: 'absolute', left: 0, ...Typography.tabular, fontSize: 10, letterSpacing: 0.2 },
+  gridLabel: { position: 'absolute', left: 0, ...Typography.tabular, fontSize: 11, letterSpacing: 0.2 },
   axis: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingLeft: PAD_LEFT },
-  axisLabel: { ...Typography.tabular, fontSize: 10, letterSpacing: 0.2 },
+  axisLabel: { ...Typography.tabular, fontSize: 11, letterSpacing: 0.2 },
   readout: { ...Typography.tabular, fontSize: 14 },
 });

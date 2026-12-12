@@ -134,6 +134,6 @@ describe('tax on receipts and warranties', () => {
 
   it('leaves a record with no tax recorded exactly as it was', () => {
     assert.equal(documentStatusLine({ kind: 'receipt', fileUri: 'file:///r.jpg' }, asset({ recordClass: 'work' })), 'Receipt · Work');
-    assert.equal(documentStatusLine({ kind: 'receipt', fileUri: '' }, claimed), 'Receipt · Not filed');
+    assert.equal(documentStatusLine({ kind: 'receipt', fileUri: '' }, claimed), 'Receipt · No file');
   });
 });

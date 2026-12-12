@@ -285,8 +285,8 @@ const styles = StyleSheet.create({
   },
   badgeLabel: {
     fontFamily: DISPLAY_FONT,
-    fontSize: 10,
-    letterSpacing: 1.5,
+    fontSize: 11,
+    letterSpacing: 1.4,
     textTransform: 'uppercase',
   },
   tileRow: {

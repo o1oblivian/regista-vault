@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BrandBar } from '@/components/BrandBar';
 import { SegmentedTabs } from '@/components/SegmentedTabs';
 import { ThemedView } from '@/components/themed-view';
-import { useTheme } from '@/core/theme';
+import { useGilt, useTheme } from '@/core/theme';
 import { useAssets, useDocuments, useLedger } from '@/db/hooks';
 import { registerTabs } from '@/features/assets/logic/registerTabs';
 import { AllAssetsView } from '@/features/assets/views/AllAssetsView';
@@ -27,6 +27,7 @@ const NO_DOCUMENTS: VaultDocument[] = [];
  */
 export default function AssetsScreen() {
   const colors = useTheme();
+  const gilt = useGilt();
   const [tab, setTab] = useState<RegisterTab>('all');
   const { data, error, isLoading } = useAssets();
   const { data: documentData } = useDocuments();
@@ -47,7 +48,12 @@ export default function AssetsScreen() {
     <ThemedView style={styles.screen}>
       <SafeAreaView style={styles.screen} edges={['top']}>
         <BrandBar />
-        <SegmentedTabs options={tabs} value={activeTab} onChange={setTab} />
+        {/* Luxury is the one tab that wears the crest's gold when chosen. */}
+        <SegmentedTabs
+          options={tabs.map((option) => (option.id === 'luxury' ? { ...option, tint: gilt } : option))}
+          value={activeTab}
+          onChange={setTab}
+        />
         {/* Hidden on the Luxury tab, which keeps a vaulted item's name private until it is unlocked. */}
         {activeTab === 'luxury' ? null : (
           <RecallAlertBanner alerts={recalls.alerts} scope="list" onAcknowledge={() => void recalls.acknowledge(recalls.alerts)} />

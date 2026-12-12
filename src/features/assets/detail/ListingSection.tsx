@@ -97,9 +97,9 @@ export function ListingSection({ asset }: { asset: Asset }) {
                 </Pressable>
               </View>
             </View>
-          ) : (
-            <PrimaryButton label="Mark as Sold" variant="secondary" disabled={!listed} onPress={() => setSaleOpen(true)} />
-          )}
+          ) : listed ? (
+            <PrimaryButton label="Mark as Sold" variant="secondary" onPress={() => setSaleOpen(true)} />
+          ) : null}
           {note ? <Text style={[styles.body, { color: colors.accent }]}>{note}</Text> : null}
         </>
       )}

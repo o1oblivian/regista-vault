@@ -57,7 +57,7 @@ export const DocumentTile = memo(DocumentTileComponent);
 const styles = StyleSheet.create({
   preview: { overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   details: { gap: 4, paddingTop: 10, paddingBottom: 6 },
-  kind: { fontFamily: LABEL_FONT, fontSize: 9, letterSpacing: 1.4, textTransform: 'uppercase' },
+  kind: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.2, textTransform: 'uppercase' },
   title: { fontFamily: HEADING_FONT, fontSize: 12, lineHeight: 17, letterSpacing: 0.6 },
   rule: { marginVertical: 2 },
   item: { fontSize: 12 },

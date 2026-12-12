@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import { makeAsset, makeMaintenanceItem } from '@/test/factories';
 import type { VaultDocument } from '@/types/asset';
 
-import { MAX_MOVES, selectNextMoves } from './nextBestMove';
+import { MAX_MOVES, selectNextMoves, selectUpcomingEvents } from './nextBestMove';
 import { computeSpaces, isInSpace } from './spaces';
 
 const TODAY = '2026-06-15';
@@ -137,9 +137,19 @@ describe('selectNextMoves', () => {
     assert.deepEqual(moves.map((move) => move.kind), ['done']);
   });
 
+  it('offers one record to strengthen, not one card per item', () => {
+    const assets = Array.from({ length: 4 }, (_, index) => makeAsset({ id: `weak-${index}` }));
+    const moves = selectNextMoves({ assets, maintenance: [], documents: [], today: TODAY });
+    assert.equal(moves.length, 1);
+    assert.equal(moves[0]?.kind, 'proof');
+  });
+
   it('never offers more than the cap', () => {
-    const assets = Array.from({ length: 12 }, (_, index) => makeAsset({ id: `weak-${index}` }));
-    assert.equal(selectNextMoves({ assets, maintenance: [], documents: [], today: TODAY }).length, MAX_MOVES);
+    const assets = Array.from({ length: 8 }, (_, index) => documented({ id: `due-${index}` }));
+    const maintenance = assets.map((asset) =>
+      makeMaintenanceItem({ id: `m-${asset.id}`, assetId: asset.id, dueDate: '2026-06-01' }),
+    );
+    assert.equal(selectNextMoves({ assets, maintenance, documents: [], today: TODAY }).length, MAX_MOVES);
   });
 
   it('asks about a listing whose check-in has arrived, and leaves a sold collection with nothing to do', () => {
@@ -160,6 +170,27 @@ describe('selectNextMoves', () => {
     assert.equal(
       selectNextMoves({ assets: [makeAsset({ listingStatus: 'sold' })], maintenance: [], documents: [], today: TODAY })[0]?.kind,
       'done',
+    );
+  });
+});
+
+describe('selectUpcomingEvents', () => {
+  it('lists the soonest dates down the page and marks only the near ones critical', () => {
+    const soon = documented({ id: 'soon', name: 'Ninja', warrantyEndDate: '2026-06-20' });
+    const later = documented({ id: 'later', name: 'Laptop', warrantyEndDate: '2027-12-12' });
+    const events = selectUpcomingEvents({
+      assets: [later, soon],
+      maintenance: [makeMaintenanceItem({ id: 'late', assetId: soon.id, assetName: 'Ninja', title: 'Filter', dueDate: '2026-06-01' })],
+      documents: [],
+      today: TODAY,
+    });
+    assert.deepEqual(
+      events.map((event) => [event.title, event.when, event.critical]),
+      [
+        ['Ninja: Filter', 'Overdue', true],
+        ['Ninja warranty', 'In 5 days', true],
+        ['Laptop warranty', '12 Dec 2027', false],
+      ]
     );
   });
 });

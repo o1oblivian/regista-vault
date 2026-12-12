@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { useMemo } from 'react';
 import { ActivityIndicator, Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
 
@@ -45,7 +46,10 @@ function CoverageItem({ row }: { row: CoverageRow }) {
       accessibilityRole="button"
       accessibilityLabel={`${asset.name}. ${status.warrantyLabel}. ${status.serviceLabel}`}
       onPress={() => router.push({ pathname: '/asset/[id]', params: { id: asset.id } })}
-      style={({ pressed }) => [styles.row, { backgroundColor: colors.backgroundElement, opacity: pressed ? 0.8 : 1 }]}>
+      style={({ pressed }) => [
+        styles.row,
+        { backgroundColor: colors.backgroundElement, borderColor: colors.border, opacity: pressed ? 0.8 : 1 },
+      ]}>
       <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
         {asset.name}
       </Text>
@@ -85,7 +89,7 @@ export default function CoverageScreen() {
         accessibilityRole="button"
         accessibilityLabel={recalls.matches.length > 0 ? `Recall watch, ${recalls.matches.length} possible matches` : 'Recall watch'}
         onPress={() => router.push('/recalls')}
-        style={[styles.recall, { backgroundColor: colors.backgroundElement }]}>
+        style={[styles.recall, { backgroundColor: colors.backgroundElement, borderColor: colors.border }]}>
         <View style={styles.recallText}>
           <Text style={[styles.recallTitle, { color: colors.text }]}>Recall watch</Text>
           <Text style={[styles.recallSub, { color: recalls.matches.length > 0 ? colors.danger : colors.textSecondary }]}>
@@ -94,7 +98,7 @@ export default function CoverageScreen() {
               : 'Check your items against ACCC and CPSC notices'}
           </Text>
         </View>
-        <Text style={[styles.chevron, { color: colors.textMuted }]}>›</Text>
+        <SymbolView name={{ ios: 'chevron.right', android: 'chevron_right' }} tintColor={colors.textMuted} size={16} />
       </Pressable>
     </View>
   );
@@ -130,12 +134,11 @@ const styles = StyleSheet.create({
   header: { gap: Spacing.three },
   section: { ...Typography.heading, fontSize: 18, paddingTop: Spacing.four, paddingBottom: Spacing.two },
   rowWrap: { paddingBottom: Spacing.two },
-  row: { borderRadius: 10, padding: Spacing.three, gap: Spacing.two },
+  row: { borderWidth: StyleSheet.hairlineWidth, padding: Spacing.three, gap: Spacing.two },
   name: { fontSize: 16, fontWeight: '600' },
   badges: { gap: Spacing.one + 2 },
-  recall: { flexDirection: 'row', alignItems: 'center', borderRadius: 10, padding: Spacing.three },
+  recall: { flexDirection: 'row', alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, padding: Spacing.three },
   recallText: { flex: 1, gap: 2 },
   recallTitle: { fontSize: 16, fontWeight: '600' },
   recallSub: { fontSize: 13, lineHeight: 18 },
-  chevron: { fontSize: 24 },
 });

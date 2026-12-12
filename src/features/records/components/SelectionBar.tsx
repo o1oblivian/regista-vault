@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { PrimaryButton } from '@/components/primary-button';
+import { LINK_HIT_SLOP } from '@/components/hitSlop';
 import { LABEL_FONT, Spacing, useTheme } from '@/core/theme';
 
 interface SelectionBarProps {
@@ -24,10 +25,10 @@ export function SelectionBar({ selectedCount, receiptCount, onSelectWithReceipts
       <View style={styles.actions}>
         <Text style={[styles.count, { color: colors.text }]}>{selectedCount} selected</Text>
         <View style={styles.links}>
-          <Pressable accessibilityRole="button" hitSlop={8} disabled={receiptCount === 0} onPress={onSelectWithReceipts}>
+          <Pressable accessibilityRole="button" hitSlop={LINK_HIT_SLOP} disabled={receiptCount === 0} onPress={onSelectWithReceipts}>
             <Text style={[styles.link, { color: receiptCount === 0 ? colors.textMuted : colors.text }]}>All with receipts</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" hitSlop={8} disabled={selectedCount === 0} onPress={onClear}>
+          <Pressable accessibilityRole="button" hitSlop={LINK_HIT_SLOP} disabled={selectedCount === 0} onPress={onClear}>
             <Text style={[styles.link, { color: selectedCount === 0 ? colors.textMuted : colors.text }]}>Clear</Text>
           </Pressable>
         </View>

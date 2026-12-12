@@ -99,6 +99,7 @@ function MoveCard({ move, width }: { move: NextMove; width: number }) {
       disabled={!action}
       accessibilityRole={action ? 'button' : 'text'}
       accessibilityLabel={`${copy.label.toLowerCase()}. ${copy.title}. ${copy.body}`}
+      android_ripple={{ color: PROMPT_LINE }}
       onPress={() => {
         haptics.tap();
         if (action) open(action.target);
@@ -154,9 +155,9 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
-  eyebrow: { ...Typography.micro, fontSize: 10, flexShrink: 1 },
+  eyebrow: { ...Typography.micro, fontSize: 11, flexShrink: 1 },
   action: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
-  actionLabel: { ...Typography.label, fontSize: 10 },
+  actionLabel: { ...Typography.label, fontSize: 11 },
   title: { fontFamily: HEADING_FONT, fontSize: 15, lineHeight: 20 },
   body: { fontSize: 13, lineHeight: 18 },
   dots: { flexDirection: 'row', alignSelf: 'center', alignItems: 'center', gap: Spacing.one },

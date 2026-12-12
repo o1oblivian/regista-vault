@@ -25,7 +25,7 @@ export function WarrantySection({ asset }: { asset: Asset }) {
   };
 
   return (
-    <Section title="Warranty" action={{ label: 'Draft a claim', onPress: () => void draftClaim() }}>
+    <Section title="Warranty" action={{ label: 'Email provider', onPress: () => void draftClaim() }}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Warranty provider. Opens Edit."

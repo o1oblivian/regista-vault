@@ -45,6 +45,6 @@ export function LabelCodeChips({ labelText, taken, onUse }: LabelCodeChipsProps)
 
 const styles = StyleSheet.create({
   block: { gap: 8 },
-  title: { fontFamily: LABEL_FONT, fontSize: 10, letterSpacing: 1.4, textTransform: 'uppercase' },
+  title: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.2, textTransform: 'uppercase' },
   row: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 4 },
 });

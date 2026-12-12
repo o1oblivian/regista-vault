@@ -181,7 +181,7 @@ const styles = StyleSheet.create({
   close: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   titles: { flex: 1, minWidth: 0, alignItems: 'center', gap: 2 },
   title: { fontSize: 16, fontWeight: '700', letterSpacing: -0.2 },
-  subtitle: { ...Typography.micro, fontSize: 9, letterSpacing: 1.2, opacity: 0.6 },
+  subtitle: { ...Typography.micro, fontSize: 11, letterSpacing: 1.2, opacity: 0.7 },
   preview: { flex: 1, backgroundColor: 'transparent' },
   noPreview: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, paddingHorizontal: 40 },
   noPreviewText: { fontSize: 14, textAlign: 'center', opacity: 0.7 },

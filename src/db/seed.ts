@@ -10,10 +10,13 @@ import { toCents } from '@/lib/money';
 import { withTimeout } from '@/lib/with-timeout';
 
 import { dbAll, dbFirst, dbRun, dbTransaction } from './query';
+import { deleteAssetForever } from './repositories/assets';
 import { refreshAssetStatus } from './repositories/proof';
 import { syncNextServiceDate } from './repositories/maintenance';
 
 const SEED_FLAG = 'sample_collection_v1';
+/** Set once the automatic showcase has been taken out. A later developer load is left in place. */
+const SHOWCASE_CLEARED = 'showcase_cleared_v1';
 
 interface StoredDocument {
   seed: SeedDocument;
@@ -157,54 +160,25 @@ export async function addSampleCollection(db: SQLiteDatabase): Promise<number> {
   return assets.length;
 }
 
-/** Libraries seeded before a sample photo existed keep a blank photo; fill only those, never a photo the user set. */
-async function fillMissingSeedPhotos(db: SQLiteDatabase): Promise<void> {
-  for (const asset of SEED_ASSETS) {
-    if (asset.photoUrl === '') continue;
-    await dbRun(db, "UPDATE assets SET photo_uri = ? WHERE id = ? AND photo_uri = ''", [asset.photoUrl, asset.id]);
-  }
+/**
+ * Deletes the showcase items (Rolex, Birkin, Leica, LG, Breville, Honda) and their documents and service
+ * history. Only rows whose ids start with `seed-`. Items the owner added are left as they are.
+ */
+export async function removeShowcaseCollection(db: SQLiteDatabase): Promise<number> {
+  const rows = await dbAll<{ id: string }>(db, "SELECT id FROM assets WHERE id LIKE 'seed-%'");
+  for (const row of rows) await deleteAssetForever(db, row.id);
+  return rows.length;
 }
 
 /**
- * Gives sample items that were loaded before they carried filing details their record class, work-use share,
- * store and GST, and turns the old LG G3 sample into the C3. Only fills what is still blank, so anything the
- * owner has set is never overwritten.
+ * A library starts empty. An older install that already received the showcase loses those rows once.
+ * The hidden developer action can still load the sample collection after that.
  */
-export async function backfillSampleFiling(db: SQLiteDatabase): Promise<void> {
-  await dbRun(
-    db,
-    `UPDATE assets SET name = ?, model_number = ?, serial_number = ?, purchase_price_cents = ?
-     WHERE id = 'seed-lg-g3-oled' AND model_number = 'OLED65G3PUA'`,
-    ['LG C3 65" OLED evo 4K', 'OLED65C3PSA', '308KCDM3B642', toCents(3299)]
-  );
-  await dbRun(db, "UPDATE documents SET title = 'LG C3 OLED: tax invoice' WHERE id = 'seed-doc-lg-invoice' AND title LIKE 'LG G3%'");
-  for (const seed of SEED_ASSETS) {
-    if (!seed.recordClass) continue;
-    await dbRun(
-      db,
-      `UPDATE assets SET filed_as = ?, work_use_pct = ?, store = COALESCE(store, ?), gst_cents = COALESCE(gst_cents, ?)
-       WHERE id = ? AND filed_as IS NULL`,
-      [
-        seed.recordClass,
-        seed.workUsePct ?? 100,
-        seed.store ?? null,
-        seed.gstPaid === undefined ? null : toCents(seed.gstPaid),
-        seed.id,
-      ]
-    );
-  }
-}
-
-/** First launch only: load the sample collection into an empty library, then never offer it again. */
 export async function seedIfNeeded(db: SQLiteDatabase): Promise<void> {
-  await fillMissingSeedPhotos(db);
-  await backfillSampleFiling(db);
-
-  const flag = await dbFirst<{ value: string }>(db, 'SELECT value FROM app_meta WHERE key = ?', [SEED_FLAG]);
-  if (flag) return;
-
-  const counts = await dbFirst<{ total: number }>(db, 'SELECT COUNT(*) AS total FROM assets');
-  if ((counts?.total ?? 0) === 0) await addSampleCollection(db);
-
+  const cleared = await dbFirst<{ value: string }>(db, 'SELECT value FROM app_meta WHERE key = ?', [SHOWCASE_CLEARED]);
+  if (!cleared) {
+    await removeShowcaseCollection(db);
+    await dbRun(db, 'INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)', [SHOWCASE_CLEARED, '1']);
+  }
   await dbRun(db, 'INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)', [SEED_FLAG, '1']);
 }

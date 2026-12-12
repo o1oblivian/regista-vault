@@ -42,5 +42,5 @@ export function IconToggle<Id extends string>({ options, value, onChange }: Icon
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: Spacing.two },
   item: { flex: 1, alignItems: 'center', gap: 6, paddingVertical: Spacing.two, borderBottomWidth: 2 },
-  label: { fontFamily: LABEL_FONT, fontSize: 10, letterSpacing: 1.6, textTransform: 'uppercase' },
+  label: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.4, textTransform: 'uppercase' },
 });

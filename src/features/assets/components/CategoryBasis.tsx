@@ -1,18 +1,31 @@
 import { useMemo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { HEADING_FONT, Spacing, Typography, useTheme } from '@/core/theme';
+import { haptics } from '@/lib/haptics';
 import { formatMoney } from '@/lib/money';
-import type { Asset } from '@/types/asset';
+import type { Asset, AssetCategory } from '@/types/asset';
 
-import { CATEGORY_LABELS, CATEGORY_SHORT_LABELS } from '../categories';
+import { CATEGORY_SHORT_LABELS } from '../categories';
 import { computeCategoryBreakdown } from '../logic/categoryBreakdown';
 
+function itemCount(count: number): string {
+  return `${count} ${count === 1 ? 'item' : 'items'}`;
+}
+
 /**
- * Purchase cost by category, largest first. The first row is where most of the recorded cost sits.
+ * Purchase cost by category, largest first.
  * Categories with nothing in them are left out, so the list is only what this household actually holds.
  */
-export function CategoryBasis({ assets, currency }: { assets: readonly Asset[]; currency: string }) {
+export function CategoryBasis({
+  assets,
+  currency,
+  onSelect,
+}: {
+  assets: readonly Asset[];
+  currency: string;
+  onSelect: (category: AssetCategory) => void;
+}) {
   const colors = useTheme();
   const slices = useMemo(() => computeCategoryBreakdown(assets), [assets]);
   const top = slices[0];
@@ -20,31 +33,41 @@ export function CategoryBasis({ assets, currency }: { assets: readonly Asset[]; 
 
   return (
     <View style={styles.block} accessibilityRole="summary">
-      <Text style={[styles.lead, { color: colors.text }]}>
-        {`Most is in ${CATEGORY_LABELS[top.category]}.`}
-      </Text>
       <Text style={[styles.heading, { color: colors.textMuted }]}>By category</Text>
-      {slices.map((slice) => (
-        <View key={slice.category} style={styles.row}>
-          <View style={styles.line}>
-            <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
-              {CATEGORY_SHORT_LABELS[slice.category]}
-            </Text>
-            <Text style={[styles.share, { color: colors.textMuted }]}>{`${slice.percent}%`}</Text>
-            <Text style={[styles.amount, { color: colors.text }]}>{formatMoney(slice.value, currency, true)}</Text>
-          </View>
-          <View style={[styles.track, { backgroundColor: colors.border }]}>
-            <View style={[styles.fill, { width: `${slice.percent}%`, backgroundColor: colors.text }]} />
-          </View>
-        </View>
-      ))}
+      {slices.map((slice) => {
+        const label = CATEGORY_SHORT_LABELS[slice.category];
+        const count = itemCount(slice.count);
+        const amount = formatMoney(slice.value, currency);
+        return (
+          <Pressable
+            key={slice.category}
+            accessibilityRole="button"
+            accessibilityLabel={`${label}, ${count}, ${slice.percent} percent, ${amount}. Show these items.`}
+            onPress={() => {
+              haptics.select();
+              onSelect(slice.category);
+            }}
+            style={styles.row}>
+            <View style={styles.line}>
+              <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
+                {label}
+              </Text>
+              <Text style={[styles.share, { color: colors.textMuted }]}>{count}</Text>
+              <Text style={[styles.share, { color: colors.textMuted }]}>{`${slice.percent}%`}</Text>
+              <Text style={[styles.amount, { color: colors.text }]}>{amount}</Text>
+            </View>
+            <View style={[styles.track, { backgroundColor: colors.border }]}>
+              <View style={[styles.fill, { width: `${slice.percent}%`, backgroundColor: colors.text }]} />
+            </View>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   block: { gap: Spacing.two, marginTop: Spacing.three },
-  lead: { fontFamily: HEADING_FONT, fontSize: 16, lineHeight: 22 },
   heading: { ...Typography.micro },
   row: { gap: 6 },
   line: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two },

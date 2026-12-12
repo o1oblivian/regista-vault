@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AssetPhoto } from '@/components/AssetPhoto';
 import { Card } from '@/components/Card';
+import { useRipple } from '@/components/useRipple';
 import { Radius, Typography, useTheme } from '@/core/theme';
 import { useActiveCurrency } from '@/db/hooks';
 import { DueChip } from '@/features/assets/components/DueChip';
@@ -30,6 +31,7 @@ function describe(item: MaintenanceItem, currency: string): string {
 /** One service: the item it belongs to, what is due and when, with a one-tap completion. */
 function MaintenanceRowComponent({ item, onOpenAsset, onComplete, onEditReminders }: MaintenanceRowProps) {
   const colors = useTheme();
+  const ripple = useRipple();
   const currency = useActiveCurrency();
   const isPending = !item.completedDate;
 
@@ -38,6 +40,7 @@ function MaintenanceRowComponent({ item, onOpenAsset, onComplete, onEditReminder
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${item.assetName}, ${item.title}`}
+        android_ripple={ripple}
         onPress={() => onOpenAsset(item)}
         style={styles.main}>
         <AssetPhoto uri={item.assetPhotoUrl} style={styles.photo} />
@@ -56,6 +59,7 @@ function MaintenanceRowComponent({ item, onOpenAsset, onComplete, onEditReminder
           accessibilityRole="button"
           accessibilityLabel={`Reminder times for ${item.title} on ${item.assetName}`}
           hitSlop={8}
+          android_ripple={ripple}
           onPress={() => onEditReminders(item)}
           style={[styles.bell, { borderColor: colors.border }]}>
           <SymbolView name={{ ios: 'bell', android: 'notifications' }} tintColor={colors.textSecondary} size={16} />
@@ -65,6 +69,7 @@ function MaintenanceRowComponent({ item, onOpenAsset, onComplete, onEditReminder
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Mark ${item.title} for ${item.assetName} done`}
+          android_ripple={ripple}
           onPress={() => onComplete(item)}
           style={[
             styles.done,
@@ -103,8 +108,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   done: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: 16,
-    paddingVertical: 9,
     borderRadius: Radius.pill,
     borderWidth: 1,
   },

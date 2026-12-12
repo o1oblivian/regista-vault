@@ -66,7 +66,7 @@ export function CategoryDetails({ category, itemType, rows, onChange }: Category
 
 const styles = StyleSheet.create({
   block: { gap: 14 },
-  title: { fontFamily: LABEL_FONT, fontSize: 10, letterSpacing: 1.4, textTransform: 'uppercase' },
+  title: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.2, textTransform: 'uppercase' },
   field: { gap: 4 },
   note: { fontSize: 12 },
 });

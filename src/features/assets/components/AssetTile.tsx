@@ -2,11 +2,12 @@ import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AssetPhoto } from '@/components/AssetPhoto';
+import { useRipple } from '@/components/useRipple';
 import { HEADING_FONT, Typography, useTheme } from '@/core/theme';
 import { formatMoney, getActiveCurrency } from '@/lib/money';
 import type { Asset } from '@/types/asset';
 
-import { CATEGORY_ICONS, STATUS_CAPSULE_LABELS } from '../categories';
+import { CATEGORY_ICONS, listProofLabel } from '../categories';
 
 interface AssetTileProps {
   asset: Asset;
@@ -17,12 +18,16 @@ interface AssetTileProps {
 /** The gallery view of one holding: the photograph, the name, the cost, and a quiet proof word. */
 function AssetTileComponent({ asset, width, onPress }: AssetTileProps) {
   const colors = useTheme();
+  const ripple = useRipple();
   const currency = asset.currency || getActiveCurrency();
+  const proof =
+    asset.listingStatus === 'sold' ? 'Sold' : asset.listingStatus === 'listed' ? 'Listed' : listProofLabel(asset.status);
 
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${asset.name}, ${formatMoney(asset.listingStatus === 'sold' ? (asset.soldPrice ?? asset.purchasePrice) : asset.purchasePrice, currency)}${asset.listingStatus === 'sold' ? ', Sold' : asset.listingStatus === 'listed' ? ', Listed' : ''}`}
+      android_ripple={ripple}
       onPress={() => onPress(asset)}
       style={({ pressed }) => [{ width, opacity: pressed ? 0.85 : 1 }]}>
       <View style={[styles.photo, { width, height: Math.round(width * 0.82) }]}>
@@ -35,9 +40,11 @@ function AssetTileComponent({ asset, width, onPress }: AssetTileProps) {
         <Text style={[styles.price, { color: colors.text }]} numberOfLines={1}>
           {formatMoney(asset.listingStatus === 'sold' ? (asset.soldPrice ?? asset.purchasePrice) : asset.purchasePrice, currency, true)}
         </Text>
-        <Text style={[styles.proof, { color: asset.listingStatus === 'sold' ? colors.danger : colors.textMuted }]} numberOfLines={1}>
-          {asset.listingStatus === 'sold' ? 'Sold' : asset.listingStatus === 'listed' ? 'Listed' : STATUS_CAPSULE_LABELS[asset.status]}
-        </Text>
+        {proof ? (
+          <Text style={[styles.proof, { color: asset.listingStatus === 'sold' ? colors.danger : colors.textMuted }]} numberOfLines={1}>
+            {proof}
+          </Text>
+        ) : null}
       </View>
     </Pressable>
   );

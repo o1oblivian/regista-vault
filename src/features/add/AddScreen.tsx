@@ -28,7 +28,6 @@ import { productMatches } from './productMatches';
 import { MIN_SEARCH_LENGTH, useProductSearch } from './useProductSearch';
 
 const MAX_TYPES = 4;
-const SCAN_SIZE = 48;
 
 /** A name the person typed, with category, warranty and servicing worked out from the words. */
 function openGuidedByName(text: string, serialNumber?: string) {
@@ -147,32 +146,30 @@ export function AddScreen() {
 
   return (
     <ThemedView style={styles.screen}>
-      <View style={styles.searchRow}>
-        <View style={styles.field}>
-          <AssetSearchBar
-            value={query}
-            onChangeText={(text) => {
-              setQuery(text);
-              setNotice(null);
-            }}
-            placeholder="Search a product, e.g. Breville espresso"
-            accessibilityLabel="Search for a product to add"
-            autoFocus
-          />
-        </View>
-        <View style={styles.scanSlot}>
+      <AssetSearchBar
+        value={query}
+        onChangeText={(text) => {
+          setQuery(text);
+          setNotice(null);
+        }}
+        placeholder="e.g. Breville espresso"
+        accessibilityLabel="Search for a product to add"
+        autoFocus
+        style={styles.field}
+        trailing={
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Scan a barcode or QR code"
+            hitSlop={8}
             onPress={() => {
               haptics.tap();
               setIsScanning(true);
             }}
-            style={({ pressed }) => [styles.scan, { borderColor: colors.border, opacity: pressed ? 0.6 : 1 }]}>
-            <SymbolView name={{ ios: 'barcode.viewfinder', android: 'barcode_scanner' }} tintColor={colors.text} size={24} />
+            style={({ pressed }) => [styles.scan, { opacity: pressed ? 0.6 : 1 }]}>
+            <SymbolView name={{ ios: 'barcode.viewfinder', android: 'barcode_scanner' }} tintColor={colors.text} size={22} />
           </Pressable>
-        </View>
-      </View>
+        }
+      />
 
       <FlatList
         data={rows}
@@ -231,17 +228,8 @@ export function AddScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  searchRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: Spacing.two,
-    paddingTop: Spacing.three,
-    paddingRight: Spacing.three,
-    zIndex: 2,
-  },
-  field: { flex: 1 },
-  scanSlot: { width: SCAN_SIZE, marginBottom: 4, zIndex: 2, elevation: 4 },
-  scan: { width: SCAN_SIZE, height: SCAN_SIZE, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
+  field: { marginTop: Spacing.two, paddingHorizontal: Spacing.two },
+  scan: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   list: { paddingBottom: Spacing.six },
   status: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.three, gap: Spacing.two, minHeight: 56 },
   statusText: { fontFamily: SERIF_FONT, fontSize: 16, lineHeight: 23 },

@@ -81,7 +81,7 @@ export function CategoryPicker({ options, selected, onSelect, suggestions }: Cat
 const styles = StyleSheet.create({
   block: { gap: Spacing.two },
   list: { gap: Spacing.two },
-  kicker: { fontFamily: LABEL_FONT, fontSize: 10, letterSpacing: 1.4, textTransform: 'uppercase' },
+  kicker: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.2, textTransform: 'uppercase' },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

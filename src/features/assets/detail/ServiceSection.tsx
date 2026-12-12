@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { InfoRow } from '@/components/InfoRow';
+import { LINK_HIT_SLOP } from '@/components/hitSlop';
 import { LABEL_FONT, useTheme } from '@/core/theme';
 import { useAssetDocuments, useAssetMaintenance } from '@/db/hooks';
 import { openDocument } from '@/features/vault/openDocument';
@@ -54,10 +55,8 @@ export function ServiceSection({ asset }: { asset: Asset }) {
           </View>
           <DueChip nextServiceDate={pending.dueDate} />
         </View>
-      ) : (
-        <Text style={[styles.empty, { color: colors.textSecondary }]}>Nothing scheduled.</Text>
-      )}
-      <Pressable accessibilityRole="button" accessibilityLabel="Log service, calibration, inspection or repair" hitSlop={8} onPress={() => setLogging(true)}>
+      ) : null}
+      <Pressable accessibilityRole="button" accessibilityLabel="Log service, calibration, inspection or repair" hitSlop={LINK_HIT_SLOP} onPress={() => setLogging(true)}>
         <Text style={[styles.log, { color: colors.accent }]}>LOG WORK</Text>
       </Pressable>
       {logging ? <LogServiceSheet asset={asset} visible onClose={() => setLogging(false)} /> : null}
@@ -90,6 +89,5 @@ const styles = StyleSheet.create({
   pendingText: { flex: 1, gap: 2 },
   pendingTitle: { fontSize: 15, fontWeight: '500' },
   pendingDate: { fontSize: 13 },
-  empty: { fontSize: 14 },
   log: { fontFamily: LABEL_FONT, fontSize: 12, letterSpacing: 1.6, paddingTop: 4 },
 });

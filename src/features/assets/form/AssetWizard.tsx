@@ -22,7 +22,6 @@ import { labelOcrAvailable } from '@/features/intake/sampleLabel';
 import { photoStatusBadges } from '@/features/capture/vision/photoStatus';
 import { usePhotoAssist } from '@/features/capture/vision/usePhotoAssist';
 import { FormExtractionNotice } from '@/features/capture/extract/FormExtractionNotice';
-import { ReadLabelButton } from '@/features/capture/extract/ReadLabelButton';
 import { useFormExtraction } from '@/features/capture/extract/useFormExtraction';
 import { PlateFieldNote, usePlateNumber } from '@/features/capture/extract/usePlateNumber';
 import type { AssetCategory, NewAssetInput } from '@/types/asset';
@@ -269,6 +268,11 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}>
         <View style={styles.heading}>
+          <View style={styles.progress} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            {Array.from({ length: WIZARD_STEP_COUNT }, (_, index) => (
+              <View key={index} style={[styles.segment, { backgroundColor: index <= step ? colors.accent : colors.border }]} />
+            ))}
+          </View>
           <Text style={[styles.kicker, { color: colors.textSecondary }]}>
             Step {step + 1} of {WIZARD_STEP_COUNT}
           </Text>
@@ -437,8 +441,6 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
                 onUse={placeLabelCode}
               />
             ) : null}
-            <ReadLabelButton onPhoto={extraction.readLabel} />
-            <FormExtractionNotice extraction={extraction} kind="label" />
             {scanned ? (
               <Text style={[styles.hint, { color: colors.textSecondary }]}>
                 Specs and setup steps appear here only when the code or the page listed them. Add any the scan missed.
@@ -572,7 +574,9 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { padding: Spacing.three, gap: Spacing.four, paddingBottom: Spacing.four },
   heading: { gap: Spacing.one },
-  kicker: { fontFamily: LABEL_FONT, fontSize: 10, letterSpacing: 1.4, textTransform: 'uppercase' },
+  progress: { flexDirection: 'row', gap: 4, marginBottom: Spacing.one },
+  segment: { flex: 1, height: 2 },
+  kicker: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.2, textTransform: 'uppercase' },
   title: { fontFamily: HEADING_FONT, fontSize: 28, lineHeight: 34 },
   block: { gap: Spacing.four },
   hint: { fontSize: 13, lineHeight: 18 },

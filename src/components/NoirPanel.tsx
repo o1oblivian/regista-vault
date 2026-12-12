@@ -25,7 +25,9 @@ export function NoirPanel({ children, style }: NoirPanelProps) {
     [parent]
   );
 
-  const panel = <View style={[styles.panel, { backgroundColor: Colors.dark.background }, style]}>{children}</View>;
+  // On a dark page the panel is the page's own colour, so a hairline above and below keeps it a distinct band.
+  const edge = parent?.scheme === 'dark' ? { borderColor: Colors.dark.border, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth } : null;
+  const panel = <View style={[styles.panel, { backgroundColor: Colors.dark.background }, edge, style]}>{children}</View>;
   return value ? <ThemeContext.Provider value={value}>{panel}</ThemeContext.Provider> : panel;
 }
 

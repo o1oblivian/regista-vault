@@ -37,7 +37,7 @@ describe('fileDocument', () => {
     assert.equal(documentStatusLine({ kind: 'warranty', fileUri: 'file:///card.jpg' }, watch()), 'Warranty');
     assert.equal(documentStatusLine(saved, watch('work')), 'Receipt · Work');
     assert.equal(documentStatusLine(saved, { name: 'Bag', recordClass: 'school' }), 'Receipt · School');
-    assert.equal(documentStatusLine({ kind: 'receipt', fileUri: '' }, watch()), 'Receipt · Not filed');
+    assert.equal(documentStatusLine({ kind: 'receipt', fileUri: '' }, watch()), 'Receipt · No file');
   });
 
   it('agrees with the "receipts on file" count on the Work tab', () => {

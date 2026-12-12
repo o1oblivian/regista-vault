@@ -37,7 +37,7 @@ export function FactStrip({ facts }: { facts: readonly Fact[] }) {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: Spacing.three, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: Spacing.three },
   fact: { flex: 1, gap: 4 },
-  label: { fontSize: 10, letterSpacing: 1.6, textTransform: 'uppercase' },
+  label: { fontSize: 11, letterSpacing: 1.4, textTransform: 'uppercase' },
   value: { fontFamily: SERIF_FONT, fontSize: 20 },
   note: { fontSize: 11, lineHeight: 15 },
 });

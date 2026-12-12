@@ -19,7 +19,18 @@ const AnimatedPath = Animated.createAnimatedComponent(Path);
  * The marque: a gold-edged black shield with the name in the middle. `open` lifts the shackle. `sparkle` sends
  * one bright point and a few smaller glints around the thin edge.
  */
-export function VaultCrest({ width = 168, open = false, sparkle = false }: { width?: number; open?: boolean; sparkle?: boolean }) {
+export function VaultCrest({
+  width = 168,
+  open = false,
+  sparkle = false,
+  label = 'VAULT',
+}: {
+  width?: number;
+  open?: boolean;
+  sparkle?: boolean;
+  /** The small word under the rule. The Luxury lock sets it to LUXURY so the crest names the tab it guards. */
+  label?: string;
+}) {
   const height = (width * 240) / 200;
   const travel = useSharedValue(0);
 
@@ -89,7 +100,7 @@ export function VaultCrest({ width = 168, open = false, sparkle = false }: { wid
       </SvgText>
       <Path d="M52 148 H148" stroke="url(#crestGold)" strokeWidth={0.7} />
       <SvgText x={100} y={170} fill={GOLD} fontFamily={LABEL_FONT} fontSize={10} letterSpacing={6} textAnchor="middle">
-        VAULT
+        {label}
       </SvgText>
     </Svg>
   );

@@ -62,7 +62,7 @@ function PanelBody({ headline, headlineColor, caption, stats }: StatPanelProps) 
                 minimumFontScale={0.6}>
                 {stat.value}
               </Text>
-              <Text style={[styles.label, { color: colors.textSecondary }]} numberOfLines={1}>
+              <Text style={[styles.label, { color: colors.textSecondary }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
                 {stat.label}
               </Text>
             </View>
@@ -74,12 +74,12 @@ function PanelBody({ headline, headlineColor, caption, stats }: StatPanelProps) 
 }
 
 const styles = StyleSheet.create({
-  top: { paddingHorizontal: Spacing.three + 4, paddingTop: Spacing.four, paddingBottom: Spacing.four - 4, gap: 6 },
+  top: { paddingHorizontal: Spacing.three, paddingTop: Spacing.four, paddingBottom: Spacing.four - 4, gap: 6 },
   headline: { ...Typography.display, fontSize: 20, lineHeight: 28 },
   rule: { marginVertical: Spacing.one },
   caption: { fontSize: 15, lineHeight: 22 },
   strip: { flexDirection: 'row', borderTopWidth: 1 },
   stat: { flex: 1, minWidth: 0, paddingVertical: 18, paddingHorizontal: 16, gap: 4 },
   value: { ...Typography.heading, fontSize: 20, ...Typography.tabular },
-  label: { ...Typography.micro, fontSize: 10 },
+  label: { ...Typography.micro, fontSize: 11, letterSpacing: 0.9 },
 });

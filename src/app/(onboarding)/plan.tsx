@@ -87,12 +87,12 @@ export default function PlanStep() {
     }
   };
 
-  const total = commercial ? 3 : 2;
   const fitTier = commercial && answers.crew ? planForCrew(answers.crew) : null;
 
   return (
     <StepScreen
-      step={`Step ${total} of ${total}`}
+      step={commercial ? 3 : 2}
+      total={commercial ? 4 : 3}
       title={commercial ? 'Choose a Commercial plan' : 'Choose a Residential plan'}
       body={
         commercial

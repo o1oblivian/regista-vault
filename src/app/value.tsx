@@ -1,16 +1,25 @@
 import { Stack, useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Rect } from 'react-native-svg';
 
 import { PrimaryButton } from '@/components/primary-button';
+import { SheetModal } from '@/components/SheetModal';
 import { ThemedView } from '@/components/themed-view';
-import { LABEL_FONT, Spacing, Typography, useTheme } from '@/core/theme';
+import { useRipple } from '@/components/useRipple';
+import { HEADING_FONT, LABEL_FONT, Spacing, Typography, useTheme } from '@/core/theme';
 import { useActiveCurrency, useAssets } from '@/db/hooks';
 import { AssetCard } from '@/features/assets/components/AssetCard';
 import { CategoryBasis } from '@/features/assets/components/CategoryBasis';
 import { CostBasisTotal } from '@/features/assets/components/CostBasisTotal';
-import type { Asset } from '@/types/asset';
+import { YearStrip } from '@/features/assets/components/YearStrip';
+import { CATEGORY_SHORT_LABELS } from '@/features/assets/categories';
+import { ownedAssets } from '@/features/assets/logic/assetSelectors';
+import { computeCategoryBreakdown } from '@/features/assets/logic/categoryBreakdown';
+import { bandsByYear, costBasisYears, inCategory, inCostBasisYear, type CostBasisYear } from '@/features/assets/logic/costBasisView';
+import { haptics } from '@/lib/haptics';
+import { formatMoney } from '@/lib/money';
+import type { Asset, AssetCategory } from '@/types/asset';
 
 type Order = 'high' | 'low' | 'new' | 'name';
 
@@ -35,6 +44,26 @@ function sortAssets(assets: readonly Asset[], order: Order): Asset[] {
   }
 }
 
+function itemCount(count: number): string {
+  return `${count} ${count === 1 ? 'item' : 'items'}`;
+}
+
+type BasisRow =
+  | { key: string; kind: 'year'; year: string; count: number; total: number }
+  | { key: string; kind: 'asset'; asset: Asset };
+
+/** Year bands only when more than one year is in view. One year needs no extra heading. */
+function basisRows(assets: readonly Asset[], grouped: boolean): BasisRow[] {
+  const items = assets.map((asset): BasisRow => ({ key: asset.id, kind: 'asset', asset }));
+  if (!grouped) return items;
+  const bands = bandsByYear(assets);
+  if (bands.length < 2) return items;
+  return bands.flatMap((band) => [
+    { key: `year-${band.year}`, kind: 'year' as const, year: band.year, count: band.count, total: band.total },
+    ...band.assets.map((asset): BasisRow => ({ key: asset.id, kind: 'asset', asset })),
+  ]);
+}
+
 /** Two bars, the top one longer: the sort mark. */
 function SortIcon({ color }: { color: string }) {
   return (
@@ -47,21 +76,34 @@ function SortIcon({ color }: { color: string }) {
 /** Every holding at its recorded purchase cost, so the cost basis can be traced line by line. */
 export default function ValueScreen() {
   const colors = useTheme();
+  const ripple = useRipple();
   const router = useRouter();
   const { data: assets, isLoading } = useAssets();
   const currency = useActiveCurrency();
   const [order, setOrder] = useState<Order>('high');
   const [isSortOpen, setIsSortOpen] = useState(false);
   const [pending, setPending] = useState<Order>('high');
+  const [year, setYear] = useState<CostBasisYear>('all');
+  const [category, setCategory] = useState<AssetCategory | null>(null);
+  const listRef = useRef<FlatList<BasisRow>>(null);
 
   const openSort = () => {
     setPending(order);
     setIsSortOpen(true);
   };
 
-  const sorted = useMemo(() => sortAssets(assets ?? [], order), [assets, order]);
+  const owned = useMemo(() => ownedAssets(assets ?? []), [assets]);
+  const years = useMemo(() => costBasisYears(owned), [owned]);
+  const yearInView: CostBasisYear = year !== 'all' && years.includes(year) ? year : 'all';
+  const inYear = useMemo(() => inCostBasisYear(owned, yearInView), [owned, yearInView]);
+  const visible = useMemo(() => sortAssets(inCategory(inYear, category), order), [inYear, category, order]);
+  const rows = useMemo(() => basisRows(visible, yearInView === 'all'), [visible, yearInView]);
+  const total = useMemo(() => visible.reduce((sum, asset) => sum + asset.purchasePrice, 0), [visible]);
+  const focused = category === null ? null : computeCategoryBreakdown(inYear).find((slice) => slice.category === category) ?? null;
 
-  const total = useMemo(() => sorted.reduce((sum, asset) => sum + asset.purchasePrice, 0), [sorted]);
+  useEffect(() => {
+    listRef.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [yearInView, category]);
 
   const open = (asset: Asset) => router.push({ pathname: '/asset/[id]', params: { id: asset.id } });
 
@@ -79,8 +121,9 @@ export default function ValueScreen() {
         }}
       />
       <FlatList
-        data={sorted}
-        keyExtractor={(asset) => asset.id}
+        ref={listRef}
+        data={rows}
+        keyExtractor={(row) => row.key}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
         ListHeaderComponent={
@@ -94,60 +137,102 @@ export default function ValueScreen() {
             />
             <Text style={[styles.basis, { color: colors.textMuted }]}>Based on recorded purchase cost</Text>
             <Text style={[styles.count, { color: colors.textSecondary }]}>
-              {sorted.length} {sorted.length === 1 ? 'holding' : 'holdings'}
+              {yearInView === 'all' ? '' : `${yearInView} · `}
+              {visible.length} {visible.length === 1 ? 'holding' : 'holdings'}
             </Text>
-            <CategoryBasis assets={sorted} currency={currency} />
+            <YearStrip years={years} selected={yearInView} onSelect={setYear} />
+            {category === null ? (
+              <CategoryBasis assets={inYear} currency={currency} onSelect={setCategory} />
+            ) : (
+              <View style={styles.focus}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="All categories"
+                  hitSlop={8}
+                  onPress={() => {
+                    haptics.select();
+                    setCategory(null);
+                  }}>
+                  <Text style={[styles.back, { color: colors.accent }]}>All categories</Text>
+                </Pressable>
+                <Text style={[styles.focusLine, { color: colors.text }]}>
+                  {focused
+                    ? `${CATEGORY_SHORT_LABELS[focused.category]} · ${itemCount(focused.count)} · ${formatMoney(focused.value, currency)}`
+                    : `${CATEGORY_SHORT_LABELS[category]} · Nothing recorded${yearInView === 'all' ? '' : ` in ${yearInView}`}`}
+                </Text>
+              </View>
+            )}
             <View style={styles.columns}>
               <Text style={[styles.column, { color: colors.textMuted }]}>Holding</Text>
               <Text style={[styles.column, { color: colors.textMuted }]}>Cost</Text>
             </View>
           </View>
         }
-        ListEmptyComponent={<Text style={[styles.empty, { color: colors.textSecondary }]}>No items yet.</Text>}
-        renderItem={({ item }) => <AssetCard asset={item} onPress={open} />}
+        ListEmptyComponent={
+          <Text style={[styles.empty, { color: colors.textSecondary }]}>
+            {owned.length === 0 ? 'No items yet.' : 'Nothing recorded in this view.'}
+          </Text>
+        }
+        renderItem={({ item }) =>
+          item.kind === 'year' ? (
+            <View style={styles.yearLine}>
+              <Text style={[styles.year, { color: colors.text }]}>{item.year}</Text>
+              <Text style={[styles.yearMeta, { color: colors.textMuted }]}>
+                {`${itemCount(item.count)} · ${formatMoney(item.total, currency)}`}
+              </Text>
+            </View>
+          ) : (
+            <AssetCard asset={item.asset} onPress={open} />
+          )
+        }
       />
-      <Modal visible={isSortOpen} animationType="slide" transparent onRequestClose={() => setIsSortOpen(false)}>
-        <View style={styles.backdrop}>
-          <Pressable style={styles.backdropTap} onPress={() => setIsSortOpen(false)} accessibilityLabel="Close sort" />
-          <View style={[styles.sheet, { backgroundColor: colors.background }]}>
-            <View style={styles.sheetHead}>
-              <Text style={[styles.sheetTitle, { color: colors.text }]}>SORT</Text>
-              <Pressable accessibilityRole="button" accessibilityLabel="Close" hitSlop={12} onPress={() => setIsSortOpen(false)} style={styles.sheetClose}>
-                <Svg width={22} height={22} viewBox="0 0 22 22">
-                  <Rect x={-2} y={10} width={26} height={2} fill={colors.text} rotation={45} origin="11, 11" />
-                  <Rect x={-2} y={10} width={26} height={2} fill={colors.text} rotation={-45} origin="11, 11" />
-                </Svg>
-              </Pressable>
-            </View>
-            {ORDERS.map((option) => {
-              const selected = option.id === pending;
-              return (
-                <Pressable
-                  key={option.id}
-                  onPress={() => setPending(option.id)}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected }}
-                  style={[styles.option, { borderTopColor: colors.border }]}>
-                  <Svg width={24} height={24} viewBox="0 0 24 24">
-                    <Circle cx={12} cy={12} r={10.5} fill="none" stroke={selected ? colors.text : colors.textMuted} strokeWidth={1.5} />
-                    {selected ? <Circle cx={12} cy={12} r={6} fill={colors.text} /> : null}
-                  </Svg>
-                  <Text style={[styles.optionText, { color: colors.text }]}>{option.label}</Text>
-                </Pressable>
-              );
-            })}
-            <View style={[styles.sheetFoot, { borderTopColor: colors.border }]}>
-              <PrimaryButton
-                label="View items"
-                onPress={() => {
-                  setOrder(pending);
-                  setIsSortOpen(false);
-                }}
-              />
-            </View>
+      <SheetModal
+        visible={isSortOpen}
+        onClose={() => setIsSortOpen(false)}
+        closeLabel="Close sort"
+        padded={false}
+        header={
+          <View style={styles.sheetHead}>
+            <Text style={[styles.sheetTitle, { color: colors.text }]} accessibilityRole="header">
+              SORT
+            </Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Close" hitSlop={12} onPress={() => setIsSortOpen(false)} style={styles.sheetClose}>
+              <Svg width={22} height={22} viewBox="0 0 22 22">
+                <Rect x={-2} y={10} width={26} height={2} fill={colors.text} rotation={45} origin="11, 11" />
+                <Rect x={-2} y={10} width={26} height={2} fill={colors.text} rotation={-45} origin="11, 11" />
+              </Svg>
+            </Pressable>
           </View>
+        }>
+        {ORDERS.map((option) => {
+          const selected = option.id === pending;
+          return (
+            <Pressable
+              key={option.id}
+              onPress={() => setPending(option.id)}
+              android_ripple={ripple}
+              accessibilityRole="radio"
+              accessibilityState={{ selected }}
+              style={[styles.option, { borderTopColor: colors.border }]}>
+              <Svg width={24} height={24} viewBox="0 0 24 24">
+                <Circle cx={12} cy={12} r={10.5} fill="none" stroke={selected ? colors.text : colors.textMuted} strokeWidth={1.5} />
+                {selected ? <Circle cx={12} cy={12} r={6} fill={colors.text} /> : null}
+              </Svg>
+              <Text style={[styles.optionText, { color: colors.text }]}>{option.label}</Text>
+            </Pressable>
+          );
+        })}
+        <View style={[styles.sheetFoot, { borderTopColor: colors.border }]}>
+          <PrimaryButton
+            label="View items"
+            variant="ink"
+            onPress={() => {
+              setOrder(pending);
+              setIsSortOpen(false);
+            }}
+          />
         </View>
-      </Modal>
+      </SheetModal>
     </ThemedView>
   );
 }
@@ -161,6 +246,19 @@ const styles = StyleSheet.create({
   currency: { ...Typography.heading, fontSize: 14, letterSpacing: 1 },
   basis: { fontSize: 13, lineHeight: 18 },
   count: { fontSize: 13, lineHeight: 18 },
+  focus: { gap: Spacing.one, marginTop: Spacing.three },
+  back: { fontSize: 15, lineHeight: 20 },
+  focusLine: { fontFamily: HEADING_FONT, fontSize: 16, lineHeight: 22 },
+  yearLine: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: Spacing.two,
+    paddingTop: Spacing.three,
+    paddingBottom: Spacing.one,
+  },
+  year: { fontFamily: HEADING_FONT, fontSize: 16, lineHeight: 22 },
+  yearMeta: { fontSize: 13, lineHeight: 18 },
   columns: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -169,9 +267,6 @@ const styles = StyleSheet.create({
   },
   column: { ...Typography.micro },
   sortButton: { paddingHorizontal: Spacing.two + 2, paddingVertical: Spacing.two },
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
-  backdropTap: { flex: 1 },
-  sheet: { paddingBottom: Spacing.three },
   sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', height: 64 },
   sheetTitle: { fontFamily: LABEL_FONT, fontSize: 20, letterSpacing: 2 },
   sheetClose: { position: 'absolute', right: Spacing.three, top: 20 },

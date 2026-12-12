@@ -37,7 +37,7 @@ export const PROOF_TIER_LABELS: Record<ProofTier, string> = {
   thin: 'Thin record',
   building: 'Building',
   strong: 'Strong record',
-  'claim-ready': 'Claim-ready',
+  'claim-ready': 'Complete',
 };
 
 /**

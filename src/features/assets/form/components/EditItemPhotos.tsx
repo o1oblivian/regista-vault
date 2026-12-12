@@ -238,7 +238,7 @@ const styles = StyleSheet.create({
   move: { width: 22, height: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.55)' },
   moveSpacer: { width: 22, height: 22 },
   moveText: { color: '#fff', fontSize: 16, lineHeight: 18 },
-  mainTagText: { fontFamily: LABEL_FONT, fontSize: 9, letterSpacing: 1.2, textTransform: 'uppercase' },
+  mainTagText: { fontFamily: LABEL_FONT, fontSize: 10, letterSpacing: 1, textTransform: 'uppercase' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
   action: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.4, textTransform: 'uppercase' },
   actionDisabled: { opacity: 0.4 },

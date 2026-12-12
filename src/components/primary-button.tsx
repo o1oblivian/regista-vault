@@ -1,15 +1,16 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
 
+import { withAlpha } from '@/components/useRipple';
 import { LABEL_FONT, Radius, Spacing, useTheme } from '@/core/theme';
 
-type ButtonVariant = 'primary' | 'secondary' | 'danger';
+type ButtonVariant = 'primary' | 'ink' | 'secondary' | 'danger';
 
 type PrimaryButtonProps = {
   label: string;
   onPress: () => void;
   /**
-   * `primary` is the solid black block; `secondary` is a white block with a black hairline; `danger`
-   * is a red hairline on white for destructive actions.
+   * `primary` follows the accent. `ink` is the solid confirm and stays light on a dark screen, even when the
+   * accent is red. `secondary` is a hairline. `danger` is a red hairline for a destructive action.
    */
   variant?: ButtonVariant;
   disabled?: boolean;
@@ -30,16 +31,18 @@ export function PrimaryButton({
 
   const palette = {
     primary: { background: theme.brand, border: theme.brand, text: theme.onBrand },
+    ink: { background: theme.inverse, border: theme.inverse, text: theme.onInverse },
     secondary: { background: 'transparent', border: theme.text, text: theme.text },
     danger: { background: 'transparent', border: theme.tones.danger.border, text: theme.tones.danger.foreground },
   }[variant];
   // A disabled solid button dimmed to 45% leaves its label unreadable. A quiet panel keeps it legible and plainly off.
-  const isQuiet = disabled && !loading && variant === 'primary';
+  const isQuiet = disabled && !loading && (variant === 'primary' || variant === 'ink');
 
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ disabled: isInactive, busy: loading }}
+      android_ripple={{ color: withAlpha(palette.text, 0.18) }}
       disabled={isInactive}
       onPress={onPress}
       style={({ pressed }) => [

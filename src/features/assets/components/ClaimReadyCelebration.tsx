@@ -68,7 +68,7 @@ export function ClaimReadyCelebration({ visible, itemName, onDone }: ClaimReadyC
           <View
             accessible
             accessibilityLiveRegion="polite"
-            accessibilityLabel={`${itemName} is claim-ready. It has everything an insurer will ask for.`}
+            accessibilityLabel={`${itemName} has a complete record. It has everything an insurer will ask for.`}
             style={[styles.card, { backgroundColor: colors.backgroundElement, borderColor: colors.border }]}>
             <View style={styles.sealWrap}>
               <Animated.View style={[styles.ring, { borderColor: colors.accent }, ringStyle]} />
@@ -81,7 +81,7 @@ export function ClaimReadyCelebration({ visible, itemName, onDone }: ClaimReadyC
               </Animated.View>
             </View>
             <Text style={[styles.eyebrow, { color: colors.textSecondary }]}>RECORD COMPLETE</Text>
-            <Text style={[styles.title, { color: colors.text }]}>Claim-ready</Text>
+            <Text style={[styles.title, { color: colors.text }]}>Record complete</Text>
             <Text style={[styles.body, { color: colors.textSecondary }]}>
               {`${itemName} has everything an insurer or a buyer will ask for.`}
             </Text>

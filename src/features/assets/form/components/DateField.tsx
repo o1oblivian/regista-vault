@@ -58,7 +58,7 @@ export function DateField({ label, value, onChange, error, clearable = false }: 
 
 const styles = StyleSheet.create({
   container: { gap: 6 },
-  label: { fontFamily: LABEL_FONT, fontSize: 10, letterSpacing: 1.4, textTransform: 'uppercase' },
+  label: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.2, textTransform: 'uppercase' },
   control: {
     minHeight: 50,
     flexDirection: 'row',

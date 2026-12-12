@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { LINK_HIT_SLOP } from '@/components/hitSlop';
 import { PrimaryButton } from '@/components/primary-button';
 import { RedRule } from '@/components/RedRule';
 import { ThemedView } from '@/components/themed-view';
@@ -53,7 +54,7 @@ export default function IntroStep() {
       <SafeAreaView style={styles.screen}>
         <View style={styles.top}>
           <Text style={[styles.brand, { color: colors.textSecondary }]}>REGISTA</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Skip the introduction" hitSlop={12} onPress={goOn}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Skip the introduction" hitSlop={LINK_HIT_SLOP} onPress={goOn}>
             <Text style={[styles.topAction, { color: colors.text }]}>Skip</Text>
           </Pressable>
         </View>
@@ -103,7 +104,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
   },
   brand: { ...Typography.micro, letterSpacing: 2.4 },
-  topAction: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.6, textTransform: 'uppercase' },
+  topAction: { fontFamily: LABEL_FONT, fontSize: 12, letterSpacing: 1.4, textTransform: 'uppercase' },
   page: { flex: 1, justifyContent: 'center', paddingHorizontal: Spacing.five, gap: Spacing.three },
   eyebrow: { ...Typography.serif, fontSize: 17 },
   title: { ...Typography.display, fontSize: 32, lineHeight: 40 },

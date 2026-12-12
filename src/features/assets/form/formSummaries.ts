@@ -51,6 +51,13 @@ export function claimValuesSummary(values: AssetFormValues): string {
   ]);
 }
 
+/** Tax, filing, and insurance values as one closed line. Blank insurance values stay off the line. */
+export function taxAndClaimSummary(values: AssetFormValues): string {
+  const claim = claimValuesSummary(values);
+  const filing = filingSummary(values);
+  return claim === NOTHING_YET ? filing : `${filing} · ${claim}`;
+}
+
 export function specsSummary(values: AssetFormValues): string {
   const count = values.specs.filter((row) => row.key.trim() !== '' && row.value.trim() !== '').length;
   return count === 0 ? NOTHING_YET : `${count} added`;

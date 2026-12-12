@@ -3,7 +3,14 @@ import { describe, it } from 'node:test';
 
 import { ASSET_CATEGORIES, BUSINESS_CATEGORY_IDS, PERSONAL_CATEGORY_IDS } from '@/types/asset';
 
-import { CATEGORY_EXAMPLES, CATEGORY_ICONS, CATEGORY_LABELS, CATEGORY_SHORT_LABELS, categoriesInDeck } from './categories';
+import {
+  CATEGORY_EXAMPLES,
+  CATEGORY_ICONS,
+  CATEGORY_LABELS,
+  CATEGORY_SHORT_LABELS,
+  categoriesInDeck,
+  listProofLabel,
+} from './categories';
 
 /** "Retail & Point of Sale (POS)": every word starts with a capital, apart from these joining words. */
 const JOINERS = new Set(['&', 'of', 'and']);
@@ -46,6 +53,13 @@ describe('category names', () => {
   it('keeps art in one place: Art & Collectibles, not Jewellery & Valuables', () => {
     assert.match(CATEGORY_EXAMPLES.collectibles, /art/i);
     assert.doesNotMatch(CATEGORY_EXAMPLES.jewellery, /\bart\b/i);
+  });
+
+  it('leaves Unverified off a collection row and keeps the other proof words', () => {
+    assert.equal(listProofLabel('unverified'), '');
+    assert.equal(listProofLabel('partial'), 'Partial proof');
+    assert.equal(listProofLabel('verified'), 'Verified');
+    assert.equal(listProofLabel('verified', true), '');
   });
 
   it('lists the personal categories in the order of the ids, and none twice', () => {

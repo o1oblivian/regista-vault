@@ -40,6 +40,21 @@ describe('buildReminderPlan', () => {
     );
   });
 
+  it('uses the days an item chose instead of 14 and 3', () => {
+    const plan = buildReminderPlan({
+      assets: [makeAsset({ id: 'a', name: 'Laptop', warrantyEndDate: '2026-07-15' })],
+      maintenance: [],
+      now: NOW,
+      warrantyLeads: { a: [7] },
+    });
+    assert.deepEqual(
+      plan.map((reminder) => reminder.id),
+      ['warranty:a:7']
+    );
+    assert.equal(plan[0].fireAt.getMonth(), 6); // 8 Jul
+    assert.equal(plan[0].fireAt.getDate(), 8);
+  });
+
   it('ignores warranties that have already ended', () => {
     const plan = buildReminderPlan({
       assets: [makeAsset({ warrantyEndDate: '2026-01-01' })],

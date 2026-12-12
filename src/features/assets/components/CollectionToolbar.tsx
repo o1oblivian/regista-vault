@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Svg, { Circle, Line, Rect } from 'react-native-svg';
 
 import type { ViewMode } from '@/components/ListToolbar';
+import { useRipple } from '@/components/useRipple';
 import { LABEL_FONT, SERIF_FONT, useTheme } from '@/core/theme';
 import { haptics } from '@/lib/haptics';
 
@@ -41,6 +42,7 @@ export function CollectionToolbar({
   onChangeViewMode,
 }: CollectionToolbarProps) {
   const colors = useTheme();
+  const ripple = useRipple();
   const [isSearching, setIsSearching] = useState(query.length > 0);
   const frame = { borderColor: colors.border };
 
@@ -69,6 +71,7 @@ export function CollectionToolbar({
           style={[styles.input, { color: colors.text }]}
         />
         <Pressable
+          android_ripple={ripple}
           accessibilityRole="button"
           accessibilityLabel="Scan a serial, barcode or QR code"
           onPress={() => {
@@ -79,6 +82,7 @@ export function CollectionToolbar({
           <SymbolView name={{ ios: 'barcode.viewfinder', android: 'barcode_scanner' }} tintColor={colors.text} size={22} />
         </Pressable>
         <Pressable
+          android_ripple={ripple}
           accessibilityRole="button"
           accessibilityLabel="Close search"
           onPress={closeSearch}
@@ -92,6 +96,7 @@ export function CollectionToolbar({
   return (
     <View style={[styles.bar, frame]}>
       <Pressable
+        android_ripple={ripple}
         accessibilityRole="button"
         accessibilityLabel={isFiltering ? 'Categories, a filter is on' : 'Categories'}
         onPress={() => {
@@ -103,6 +108,7 @@ export function CollectionToolbar({
         {isFiltering ? <View style={[styles.dot, { backgroundColor: colors.accent }]} /> : null}
       </Pressable>
       <Pressable
+        android_ripple={ripple}
         accessibilityRole="button"
         accessibilityLabel="Search"
         onPress={() => {
@@ -113,6 +119,7 @@ export function CollectionToolbar({
         <SymbolView name={{ ios: 'magnifyingglass', android: 'search' }} tintColor={colors.text} size={24} />
       </Pressable>
       <Pressable
+        android_ripple={ripple}
         accessibilityRole="button"
         accessibilityLabel="Scan a serial, barcode or QR code"
         onPress={() => {
@@ -157,10 +164,12 @@ function ModeButton({
   withDivider?: boolean;
 }) {
   const colors = useTheme();
+  const ripple = useRipple();
   const tint = isActive ? colors.accent : colors.textMuted;
 
   return (
     <Pressable
+      android_ripple={ripple}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ selected: isActive }}

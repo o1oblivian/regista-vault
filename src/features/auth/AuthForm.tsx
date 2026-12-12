@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { PrimaryButton } from '@/components/primary-button';
 import { RedRule } from '@/components/RedRule';
+import { LINK_HIT_SLOP } from '@/components/hitSlop';
 import { LABEL_FONT, Spacing, Typography, useTheme } from '@/core/theme';
 import { FormField } from '@/features/assets/form/components/FormField';
 import { ACCOUNTS_AVAILABLE, sendPasswordReset, signIn, signUp, type AuthResult } from '@/services/authService';
@@ -153,7 +154,7 @@ export function AuthForm({ mode, onChangeMode, onSuccess, onSkip, skipLabel = 'C
       />
 
       {!isSignUp && ACCOUNTS_AVAILABLE ? (
-        <Pressable accessibilityRole="button" onPress={() => void forgotPassword()} hitSlop={8} style={styles.forgot}>
+        <Pressable accessibilityRole="button" onPress={() => void forgotPassword()} hitSlop={LINK_HIT_SLOP} style={styles.forgot}>
           <Text style={[styles.link, { color: colors.textSecondary }]}>Forgot password?</Text>
         </Pressable>
       ) : null}
@@ -167,12 +168,12 @@ export function AuthForm({ mode, onChangeMode, onSuccess, onSkip, skipLabel = 'C
       <PrimaryButton label={copy.submit} onPress={() => void submit()} loading={isSubmitting} />
 
       <View style={styles.links}>
-        <Pressable accessibilityRole="button" onPress={switchMode} hitSlop={8}>
+        <Pressable accessibilityRole="button" onPress={switchMode} hitSlop={LINK_HIT_SLOP}>
           <Text style={[styles.link, { color: colors.textSecondary }]}>
             {copy.switchPrompt} <Text style={{ color: colors.text }}>{copy.switchAction}</Text>
           </Text>
         </Pressable>
-        <Pressable accessibilityRole="button" onPress={onSkip} hitSlop={8}>
+        <Pressable accessibilityRole="button" onPress={onSkip} hitSlop={LINK_HIT_SLOP}>
           <Text style={[styles.skip, { color: colors.text }]}>{skipLabel}</Text>
         </Pressable>
       </View>
@@ -190,5 +191,5 @@ const styles = StyleSheet.create({
   message: { fontSize: 14, lineHeight: 20 },
   links: { gap: Spacing.three, alignItems: 'center', paddingTop: Spacing.two },
   link: { fontSize: 14 },
-  skip: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.6, textTransform: 'uppercase', paddingVertical: 8 },
+  skip: { fontFamily: LABEL_FONT, fontSize: 12, letterSpacing: 1.4, textTransform: 'uppercase', paddingVertical: 8 },
 });

@@ -1,7 +1,14 @@
-import { Stack } from 'expo-router';
+import { router, Stack } from 'expo-router';
+
+import { HeaderTextButton } from '@/components/HeaderTextButton';
+
+/** A modal leaves with Close, where a pushed screen goes back with an arrow. A screen that needs Cancel or Done sets its own. */
+function CloseButton() {
+  return <HeaderTextButton label="Close" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />;
+}
 
 /**
- * Modal screens share one header: a centred title with no back label, so a custom Cancel on the left can never run into the title or the name of the screen underneath.
+ * Modal screens share one header: a centred title with Close on the left, and no back label, so a custom Cancel on the left can never run into the title or the name of the screen underneath.
  */
 const MODAL_WITH_HEADER = {
   presentation: 'modal',
@@ -9,6 +16,7 @@ const MODAL_WITH_HEADER = {
   headerTitleAlign: 'center',
   headerBackButtonDisplayMode: 'minimal',
   headerTitleStyle: { fontSize: 16 },
+  headerLeft: () => <CloseButton />,
 } as const;
 
 /** Tabs at the root, with the Add screen, forms and item screens presented over them. */
@@ -67,16 +75,6 @@ export function RootStack() {
       <Stack.Screen name="contact" options={{ ...MODAL_WITH_HEADER, title: 'Contact support' }} />
       <Stack.Screen name="privacy" options={{ ...MODAL_WITH_HEADER, title: 'Privacy policy' }} />
       <Stack.Screen name="terms" options={{ ...MODAL_WITH_HEADER, title: 'Terms of use' }} />
-      <Stack.Screen
-        name="scan-test"
-        options={{
-          headerShown: true,
-          title: 'Scan test',
-          headerTitleAlign: 'center',
-          headerBackButtonDisplayMode: 'minimal',
-          headerTitleStyle: { fontSize: 16 },
-        }}
-      />
       <Stack.Screen name="document/[id]" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
     </Stack>
   );

@@ -116,7 +116,7 @@ const styles = StyleSheet.create({
   body: { flex: 1, gap: 3 },
   title: { fontFamily: HEADING_FONT, fontSize: 14, lineHeight: 19, letterSpacing: 0.4 },
   subtitle: { fontSize: 13 },
-  countdown: { ...Typography.micro, fontSize: 10, marginTop: 2 },
+  countdown: { ...Typography.micro, fontSize: 11, marginTop: 2 },
   actions: { flexDirection: 'row', gap: Spacing.four, marginTop: Spacing.two },
   action: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.6, textTransform: 'uppercase' },
 });

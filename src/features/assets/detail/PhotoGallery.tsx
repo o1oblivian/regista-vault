@@ -48,11 +48,13 @@ export function PhotoGallery({ asset }: { asset: Pick<Asset, 'id' | 'name' | 'ph
           />
         ))}
       </ScrollView>
-      <View style={[styles.counter, { backgroundColor: colors.background, borderColor: colors.border }]}>
-        <Text style={[styles.counterText, { color: colors.text }]}>
-          {pad(current + 1)} <Text style={{ color: colors.textMuted }}>/ {pad(pages.length)}</Text>
-        </Text>
-      </View>
+      {pages.length > 1 ? (
+        <View style={[styles.counter, { backgroundColor: colors.background, borderColor: colors.border }]}>
+          <Text style={[styles.counterText, { color: colors.text }]}>
+            {pad(current + 1)} <Text style={{ color: colors.textMuted }}>/ {pad(pages.length)}</Text>
+          </Text>
+        </View>
+      ) : null}
     </View>
   );
 }

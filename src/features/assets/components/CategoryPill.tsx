@@ -17,6 +17,8 @@ export function CategoryPill({ label, isSelected, onPress }: CategoryPillProps) 
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected: isSelected }}
+      // The pill is about 36px tall; the slop lifts the touch area to 44px.
+      hitSlop={{ top: 4, bottom: 4 }}
       onPress={() => {
         haptics.select();
         onPress();

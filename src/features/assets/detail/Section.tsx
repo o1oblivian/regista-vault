@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { LINK_HIT_SLOP } from '@/components/hitSlop';
 import { LABEL_FONT, Spacing, useTheme } from '@/core/theme';
 
 interface SectionProps {
@@ -21,7 +22,7 @@ export function Section({ title, action, children }: SectionProps) {
           {title}
         </Text>
         {action ? (
-          <Pressable accessibilityRole="button" hitSlop={10} onPress={action.onPress}>
+          <Pressable accessibilityRole="button" hitSlop={LINK_HIT_SLOP} onPress={action.onPress}>
             <Text style={[styles.action, { color: colors.text }]}>{action.label}</Text>
           </Pressable>
         ) : null}

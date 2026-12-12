@@ -1,5 +1,5 @@
 import { SymbolView } from 'expo-symbols';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { SERIF_FONT, Spacing, useTheme } from '@/core/theme';
@@ -10,7 +10,9 @@ interface AssetSearchBarProps {
   placeholder?: string;
   accessibilityLabel?: string;
   autoFocus?: boolean;
-  /** Layout overrides for the field, e.g. lex: 1 and no side margin when it shares a row. */
+  /** A control on the same underline, such as the barcode scan. */
+  trailing?: ReactNode;
+  /** Layout overrides for the field, e.g. flex: 1 and no side margin when it shares a row. */
   style?: StyleProp<ViewStyle>;
 }
 
@@ -21,6 +23,7 @@ export function AssetSearchBar({
   placeholder = 'What are you looking for?',
   accessibilityLabel = 'Search assets',
   autoFocus = false,
+  trailing,
   style,
 }: AssetSearchBarProps) {
   const colors = useTheme();
@@ -58,6 +61,7 @@ export function AssetSearchBar({
           <SymbolView name={{ ios: 'xmark', android: 'close' }} tintColor={colors.text} size={16} />
         </Pressable>
       ) : null}
+      {trailing}
     </View>
   );
 }
@@ -74,6 +78,7 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    minWidth: 0,
     fontFamily: SERIF_FONT,
     fontSize: 18,
     paddingVertical: 0,

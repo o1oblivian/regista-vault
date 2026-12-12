@@ -3,6 +3,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '@/components/primary-button';
+import { LINK_HIT_SLOP } from '@/components/hitSlop';
 import { ThemedView } from '@/components/themed-view';
 import { LABEL_FONT, Spacing, Typography, useTheme } from '@/core/theme';
 import { AuthForm, type AuthMode } from '@/features/auth/AuthForm';
@@ -39,7 +40,7 @@ export default function WelcomeScreen() {
                 onPress={() => setStage('sign-in')}
                 style={{ borderColor: colors.border }}
               />
-              <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setLocalOnly(true)}>
+              <Pressable accessibilityRole="button" hitSlop={LINK_HIT_SLOP} onPress={() => setLocalOnly(true)}>
                 <Text style={[styles.skip, { color: colors.text }]}>Continue without an account</Text>
               </Pressable>
             </View>
@@ -47,7 +48,7 @@ export default function WelcomeScreen() {
         ) : (
           <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
             <View style={styles.top}>
-              <Pressable accessibilityRole="button" hitSlop={12} onPress={() => setStage('entry')}>
+              <Pressable accessibilityRole="button" hitSlop={LINK_HIT_SLOP} onPress={() => setStage('entry')}>
                 <Text style={[styles.topAction, { color: colors.text }]}>Back</Text>
               </Pressable>
             </View>
@@ -71,15 +72,15 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.three,
     minHeight: 44,
   },
-  topAction: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.6, textTransform: 'uppercase' },
+  topAction: { fontFamily: LABEL_FONT, fontSize: 12, letterSpacing: 1.4, textTransform: 'uppercase' },
   entry: { flex: 1, justifyContent: 'space-between', paddingHorizontal: Spacing.four, paddingBottom: Spacing.three },
   hero: { flex: 1, justifyContent: 'center', gap: Spacing.three },
   tagline: { ...Typography.serif, fontSize: 20 },
   actions: { gap: Spacing.three, alignItems: 'stretch' },
   skip: {
     fontFamily: LABEL_FONT,
-    fontSize: 11,
-    letterSpacing: 1.6,
+    fontSize: 12,
+    letterSpacing: 1.4,
     textTransform: 'uppercase',
     textAlign: 'center',
     paddingVertical: 10,

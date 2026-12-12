@@ -57,7 +57,7 @@ export default function FindScreen() {
           accessibilityLabel="Search by serial, model or name"
           style={[styles.input, { color: colors.text, backgroundColor: colors.backgroundElement, borderColor: colors.border }]}
         />
-        <PrimaryButton label="Scan serial or QR" onPress={() => setScanning(true)} />
+        <PrimaryButton label="Scan serial or QR" variant="secondary" onPress={() => setScanning(true)} />
       </View>
 
       <FlatList
@@ -112,10 +112,10 @@ export default function FindScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   bar: { padding: Spacing.three, gap: Spacing.two + 2 },
-  input: { height: 48, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: Spacing.three, fontSize: 16 },
+  input: { height: 48, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: Spacing.three, fontSize: 16 },
   list: { paddingHorizontal: Spacing.three, paddingBottom: Spacing.six },
   row: { gap: 4 },
-  reason: { fontSize: 10, letterSpacing: 1.4, paddingTop: Spacing.two },
+  reason: { fontSize: 11, letterSpacing: 1.2, paddingTop: Spacing.two },
   hint: { fontSize: 14, lineHeight: 20, paddingTop: Spacing.three },
   none: { gap: Spacing.three },
 });

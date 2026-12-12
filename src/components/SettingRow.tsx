@@ -2,7 +2,7 @@ import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
-import { accentSwitchTrack, useTheme } from '@/core/theme';
+import { accentSwitchTrack, LABEL_FONT, useTheme } from '@/core/theme';
 import { haptics } from '@/lib/haptics';
 
 export interface SettingRowProps {
@@ -29,7 +29,7 @@ export interface SettingRowProps {
   children?: ReactNode;
 }
 
-const CHIP = 36;
+const CHIP = 18;
 /** How far an open row's body sits past the card padding, lining up with the title. Wide controls cancel this. */
 export const SETTING_ROW_INDENT = CHIP + 14;
 const SWITCH_OFF_TRACK = '#2C2C2E';
@@ -62,11 +62,7 @@ export function SettingRow({
 
   const content = (
     <>
-      {icon ? (
-        <View style={[styles.chip, { backgroundColor: destructive ? colors.tones.danger.background : colors.backgroundSelected }]}>
-          <SymbolView name={icon} tintColor={tint} size={18} />
-        </View>
-      ) : null}
+      {icon ? <SymbolView name={icon} tintColor={tint} size={CHIP} /> : null}
       <View style={styles.text}>
         <Text style={[styles.title, { color: destructive ? colors.danger : colors.text }]} numberOfLines={2}>
           {title}
@@ -131,33 +127,25 @@ export function SettingRow({
 interface SettingGroupProps {
   /** Small tracked heading above the group. */
   title?: string;
-  /** Position on the page, shown as a two-digit numeral in the accent before the heading. */
+  /** Accepted from existing sections. The heading no longer prints a numeral. */
   index?: number;
   /** A line of explanation below the group. */
   footer?: string;
   children: ReactNode;
 }
 
-/** A rounded surface that holds related rows under one small heading, with hairlines between them. */
-export function SettingGroup({ title, index, footer, children }: SettingGroupProps) {
+/** Hairline rows under one small heading. The numeral is accepted and not shown. */
+export function SettingGroup({ title, footer, children }: SettingGroupProps) {
   const colors = useTheme();
 
   return (
     <View style={styles.group}>
       {title ? (
-        <View style={[styles.groupHead, { borderTopColor: colors.text }]}>
-          {index !== undefined ? (
-            <Text style={[styles.groupIndex, { color: colors.accent }]}>{String(index).padStart(2, '0')}</Text>
-          ) : null}
-          <Text style={[styles.groupTitle, { color: colors.textSecondary }]} accessibilityRole="header">
-            {title}
-          </Text>
-        </View>
+        <Text style={[styles.groupTitle, { color: colors.textMuted }]} accessibilityRole="header">
+          {title}
+        </Text>
       ) : null}
-      <View style={[styles.surface, { backgroundColor: colors.backgroundElement }]}>
-        {/* The first row's top hairline is pulled out of sight by the clipped surface. */}
-        <View style={styles.rows}>{children}</View>
-      </View>
+      <View>{children}</View>
       {footer ? <Text style={[styles.footer, { color: colors.textMuted }]}>{footer}</Text> : null}
     </View>
   );
@@ -165,15 +153,10 @@ export function SettingGroup({ title, index, footer, children }: SettingGroupPro
 
 const styles = StyleSheet.create({
   group: { gap: 8 },
-  groupHead: { flexDirection: 'row', alignItems: 'baseline', gap: 10, paddingHorizontal: 6, borderTopWidth: 2, paddingTop: 8 },
-  groupIndex: { fontSize: 12, fontWeight: '700', letterSpacing: 1, fontVariant: ['tabular-nums'] },
-  groupTitle: { fontSize: 12, fontWeight: '700', letterSpacing: 1.6, textTransform: 'uppercase' },
-  surface: { borderRadius: 8, overflow: 'hidden' },
-  rows: { marginTop: -StyleSheet.hairlineWidth },
-  footer: { fontSize: 12, lineHeight: 17, paddingHorizontal: 6 },
+  groupTitle: { fontFamily: LABEL_FONT, fontSize: 12, letterSpacing: 1.6, textTransform: 'uppercase' },
+  footer: { fontSize: 12, lineHeight: 17 },
   wrap: { borderTopWidth: StyleSheet.hairlineWidth, marginLeft: 0 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 64, paddingVertical: 12, paddingHorizontal: 16 },
-  chip: { width: CHIP, height: CHIP, borderRadius: CHIP / 2, alignItems: 'center', justifyContent: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 56, paddingVertical: 12 },
   text: { flex: 1, gap: 2 },
   title: { fontSize: 16, fontWeight: '500' },
   subtitle: { fontSize: 13, lineHeight: 18 },

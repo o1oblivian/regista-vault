@@ -19,9 +19,9 @@ const PHOTO_QUERY = '?auto=format&fit=crop&w=800&q=80';
 const unsplash = (photoId: string) => `https://images.unsplash.com/photo-${photoId}${PHOTO_QUERY}`;
 
 /**
- * Showcase collection loaded on first launch. Purchase and warranty dates are fixed; service
- * dates are relative to today so the Maintenance tab always shows one overdue, three upcoming
- * and several completed services. Warranty terms are illustrative, not manufacturer data.
+ * Showcase collection for the hidden developer action. It is not loaded on launch. Purchase and
+ * warranty dates are fixed; service dates are relative to today. Warranty terms are illustrative,
+ * not manufacturer data.
  */
 export const SEED_ASSETS: readonly SeedAsset[] = [
   {

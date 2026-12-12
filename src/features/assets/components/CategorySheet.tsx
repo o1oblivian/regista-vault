@@ -1,10 +1,11 @@
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { RedRule } from '@/components/RedRule';
 import { SegmentedTabs } from '@/components/SegmentedTabs';
+import { SheetModal } from '@/components/SheetModal';
+import { useRipple } from '@/components/useRipple';
 import { DISPLAY_FONT, Spacing, useTheme } from '@/core/theme';
 import { decksFor, type AccountType } from '@/features/account/accountType';
 import type { AssetCategory } from '@/types/asset';
@@ -34,11 +35,13 @@ interface RowProps {
 
 function Row({ label, count, icon, isSelected, onPress }: RowProps) {
   const colors = useTheme();
+  const ripple = useRipple();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected: isSelected }}
       accessibilityLabel={`${label}, ${count} ${count === 1 ? 'item' : 'items'}`}
+      android_ripple={ripple}
       onPress={onPress}
       style={({ pressed }) => [
         styles.row,
@@ -61,7 +64,6 @@ function Row({ label, count, icon, isSelected, onPress }: RowProps) {
 /** "Select category": All categories and Sold first, then the ledger's own categories as rows. Picking one closes the sheet. */
 export function CategorySheet({ visible, onClose, value, onSelect, counts, total, soldCount, accountType }: CategorySheetProps) {
   const colors = useTheme();
-  const insets = useSafeAreaInsets();
   const decks = decksFor(accountType);
   const [deckChoice, setDeckChoice] = useState<CategoryDeck | null>(null);
   // The owner's pick if it still applies, else the deck of the active filter, else the account's first deck.
@@ -74,11 +76,13 @@ export function CategorySheet({ visible, onClose, value, onSelect, counts, total
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <View style={styles.root}>
-        <Pressable accessibilityLabel="Close category list" style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]} onPress={onClose} />
-        <View style={[styles.sheet, { backgroundColor: colors.backgroundSheet, paddingBottom: Math.max(insets.bottom, Spacing.three) }]}>
-          <View style={[styles.handle, { backgroundColor: colors.sheetHandle }]} />
+    <SheetModal
+      visible={visible}
+      onClose={onClose}
+      closeLabel="Close category list"
+      maxHeight="82%"
+      header={
+        <>
           <View style={styles.top}>
             <Text style={[styles.heading, { color: colors.text }]} accessibilityRole="header">
               Select category
@@ -108,46 +112,43 @@ export function CategorySheet({ visible, onClose, value, onSelect, counts, total
               />
             </View>
           ) : null}
-          <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
-            <Row
-              label="All categories"
-              count={total}
-              icon={{ ios: 'square.grid.2x2', android: 'grid_view' }}
-              isSelected={value === 'all'}
-              onPress={() => choose('all')}
-            />
-            <Row
-              label="Sold"
-              count={soldCount}
-              icon={{ ios: 'checkmark.seal', android: 'verified' }}
-              isSelected={value === 'sold'}
-              onPress={() => choose('sold')}
-            />
-            {categoriesInDeck(deck).map((entry) => (
-              <Row
-                key={entry.id}
-                label={entry.label}
-                count={counts[entry.id]}
-                icon={entry.icon}
-                isSelected={value === entry.id}
-                onPress={() => choose(entry.id)}
-              />
-            ))}
-          </ScrollView>
-        </View>
-      </View>
-    </Modal>
+        </>
+      }>
+      <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
+        <Row
+          label="All categories"
+          count={total}
+          icon={{ ios: 'square.grid.2x2', android: 'grid_view' }}
+          isSelected={value === 'all'}
+          onPress={() => choose('all')}
+        />
+        <Row
+          label="Sold"
+          count={soldCount}
+          icon={{ ios: 'checkmark.seal', android: 'verified' }}
+          isSelected={value === 'sold'}
+          onPress={() => choose('sold')}
+        />
+        {categoriesInDeck(deck).map((entry) => (
+          <Row
+            key={entry.id}
+            label={entry.label}
+            count={counts[entry.id]}
+            icon={entry.icon}
+            isSelected={value === entry.id}
+            onPress={() => choose(entry.id)}
+          />
+        ))}
+      </ScrollView>
+    </SheetModal>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, justifyContent: 'flex-end' },
-  sheet: { maxHeight: '82%', paddingHorizontal: Spacing.three },
-  handle: { alignSelf: 'center', width: 36, height: 3, marginTop: Spacing.two, marginBottom: Spacing.two },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 40 },
   heading: { fontFamily: DISPLAY_FONT, fontSize: 16, letterSpacing: 2, textTransform: 'uppercase' },
   reset: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, paddingHorizontal: 10, height: 28 },
-  resetLabel: { fontFamily: DISPLAY_FONT, fontSize: 10, letterSpacing: 1.5, textTransform: 'uppercase' },
+  resetLabel: { fontFamily: DISPLAY_FONT, fontSize: 11, letterSpacing: 1.4, textTransform: 'uppercase' },
   switch: { marginTop: Spacing.one },
   rule: { marginTop: Spacing.two, marginBottom: Spacing.one },
   row: {

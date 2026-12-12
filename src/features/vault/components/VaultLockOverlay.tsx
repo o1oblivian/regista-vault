@@ -13,6 +13,14 @@ interface VaultLockOverlayProps {
   /** Why the last attempt failed, shown under the button. Empty when there is nothing to say. */
   message: string;
   onUnlock: () => void;
+  /** The document vault keeps its own words. Luxury passes its own, so that tab does not call itself a vault. */
+  lockedTitle?: string;
+  unlockedTitle?: string;
+  lockedHint?: string;
+  unlockedHint?: string;
+  unlockLabel?: string;
+  /** The word on the crest. Defaults to VAULT. */
+  crestLabel?: string;
 }
 
 const CREST_WIDTH = 196;
@@ -22,7 +30,18 @@ const CREST_HEIGHT = (CREST_WIDTH * 240) / 200;
  * The crest shown in place of the Vault until the owner authenticates. The edge is a thin gold line with a
  * sparkle travelling it. On success the lock opens and the crest gives a small spring.
  */
-export function VaultLockOverlay({ isAuthenticating, isGranted, message, onUnlock }: VaultLockOverlayProps) {
+export function VaultLockOverlay({
+  isAuthenticating,
+  isGranted,
+  message,
+  onUnlock,
+  lockedTitle = 'Biometric Vault Locked',
+  unlockedTitle = 'Vault unlocked',
+  lockedHint = 'Authenticate with Face ID / Fingerprint to view purchase invoices and certificates.',
+  unlockedHint = 'Welcome back. Your invoices and certificates are ready.',
+  unlockLabel = 'Unlock Vault',
+  crestLabel,
+}: VaultLockOverlayProps) {
   const colors = useTheme();
   const spring = useSharedValue(1);
 
@@ -44,20 +63,16 @@ export function VaultLockOverlay({ isAuthenticating, isGranted, message, onUnloc
     <Animated.View exiting={FadeOut.duration(260)} style={styles.container}>
       <View style={styles.crestWrap}>
         <Animated.View style={crestStyle}>
-          <VaultCrest width={CREST_WIDTH} open={isGranted} sparkle />
+          <VaultCrest width={CREST_WIDTH} open={isGranted} sparkle label={crestLabel} />
         </Animated.View>
       </View>
 
       <Animated.Text key={isGranted ? 'granted' : 'locked'} entering={FadeIn.duration(300)} style={[styles.title, { color: colors.text }]}>
-        {isGranted ? 'Vault unlocked' : 'Biometric Vault Locked'}
+        {isGranted ? unlockedTitle : lockedTitle}
       </Animated.Text>
-      <Text style={[styles.hint, { color: colors.textSecondary }]}>
-        {isGranted
-          ? 'Welcome back. Your invoices and certificates are ready.'
-          : 'Authenticate with Face ID / Fingerprint to view purchase invoices and certificates.'}
-      </Text>
+      <Text style={[styles.hint, { color: colors.textSecondary }]}>{isGranted ? unlockedHint : lockedHint}</Text>
       {isGranted ? null : (
-        <PrimaryButton label="Unlock Vault" onPress={onUnlock} loading={isAuthenticating} style={styles.button} />
+        <PrimaryButton label={unlockLabel} onPress={onUnlock} loading={isAuthenticating} style={styles.button} />
       )}
       {message !== '' ? (
         <Text style={[styles.message, { color: colors.tones.danger.foreground }]} accessibilityLiveRegion="polite">

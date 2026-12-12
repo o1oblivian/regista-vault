@@ -24,6 +24,7 @@ export const PREFERENCE_KEYS = {
   autoSync: 'auto_sync',
   reminderSchedule: 'reminder_schedule',
   reminderOverrides: 'reminder_overrides',
+  warrantyReminderLeads: 'warranty_reminder_leads',
 } as const;
 
 export type PreferenceKey = (typeof PREFERENCE_KEYS)[keyof typeof PREFERENCE_KEYS];

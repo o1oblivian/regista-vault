@@ -1,8 +1,8 @@
 import type { Asset, AssetCategory, VaultDocument } from '@/types/asset';
 
 /**
- * Categories that always belong in the Luxury & Vault view, whatever record class the owner chose. Art & Collectibles
- * is here because the vault is for high-value collectibles, and a certificate of authenticity is expected for them.
+ * Categories that always belong on the Luxury tab, whatever record class the owner chose. Art & Collectibles
+ * is here because this tab is for high-value collectibles, and a certificate of authenticity is expected for them.
  */
 export const LUXURY_CATEGORIES: readonly AssetCategory[] = ['watches', 'jewellery', 'bags', 'collectibles'];
 

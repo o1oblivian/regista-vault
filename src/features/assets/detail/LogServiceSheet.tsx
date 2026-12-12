@@ -203,7 +203,7 @@ export function LogServiceSheet({ asset, visible, onClose }: { asset: Asset; vis
 
 const styles = StyleSheet.create({
   block: { gap: Spacing.two },
-  label: { fontFamily: LABEL_FONT, fontSize: 10, letterSpacing: 1.4, textTransform: 'uppercase' },
+  label: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.2, textTransform: 'uppercase' },
   hint: { fontSize: 13, lineHeight: 18 },
   sources: { flexDirection: 'row', gap: Spacing.two },
   source: { flex: 1, minHeight: 40, paddingHorizontal: Spacing.two, paddingVertical: Spacing.one },

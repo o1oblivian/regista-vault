@@ -83,11 +83,10 @@ export function ProofSection({ asset }: { asset: Asset }) {
       {proof.next ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${proof.next.hint} Adds ${proof.next.points} points.`}
+          accessibilityLabel={proof.next.hint}
           onPress={() => proof.next && go(proof.next.key)}
           style={({ pressed }) => [styles.next, { opacity: pressed ? 0.6 : 1 }]}>
           <Text style={[styles.nextText, { color: colors.text }]}>{proof.next.hint}</Text>
-          <Text style={[styles.points, { color: colors.textSecondary }]}>{`+${proof.next.points}`}</Text>
         </Pressable>
       ) : (
         <Text style={[styles.done, { color: colors.textSecondary }]}>
@@ -99,7 +98,7 @@ export function ProofSection({ asset }: { asset: Asset }) {
         <View>
           {proof.items.map((item) => {
             const opensField = item.key === 'serial' || item.key === 'provider' || item.key === 'photo';
-            const status = item.isDone ? 'On file' : opensField ? 'Edit' : `+${item.points}`;
+            const status = item.isDone ? 'On file' : 'Add';
             const action = item.isDone ? (opensField ? 'Opens Edit item.' : 'Opens it.') : opensField ? 'Opens Edit item.' : 'Opens Add document.';
             return (
               <Pressable
@@ -140,7 +139,6 @@ export function ProofSection({ asset }: { asset: Asset }) {
 const styles = StyleSheet.create({
   next: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 28 },
   nextText: { flex: 1, fontSize: 15, fontWeight: '500' },
-  points: { fontSize: 14, fontVariant: ['tabular-nums'] },
   done: { fontSize: 14, lineHeight: 20 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 40 },
   label: { flex: 1, fontSize: 14 },

@@ -2,17 +2,14 @@ import Constants from 'expo-constants';
 import * as DocumentPicker from 'expo-document-picker';
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { useState } from 'react';
+import { Alert, ScrollView, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { SettingGroup, SettingRow } from '@/components/SettingRow';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing, useTheme } from '@/core/theme';
 import { useActiveSubscription, useBusinessProfile, useLedger, useLibraryCounts } from '@/db/hooks';
-import { getSchemaVersion } from '@/db/query';
-import { addDemoCollection, removeDemoCollection } from '@/db/demoSeed';
-import { addSampleCollection } from '@/db/seed';
 import { useAuth } from '@/features/auth/AuthContext';
 import { CustomiseGroup } from '@/features/settings/CustomiseGroup';
 import { ProfileHeader } from '@/features/settings/ProfileHeader';
@@ -47,79 +44,8 @@ export default function SettingsScreen() {
   const householdSource = useHousehold();
   const commercial = useLedger() === 'business';
   const profile = useBusinessProfile();
-  const [schemaVersion, setSchemaVersion] = useState<number | null>(null);
-  const [isLoadingSamples, setIsLoadingSamples] = useState(false);
-  const [isLoadingDemo, setIsLoadingDemo] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
-  const [showDeveloper, setShowDeveloper] = useState(false);
-  const [versionTaps, setVersionTaps] = useState(0);
-
-  useEffect(() => {
-    let active = true;
-    getSchemaVersion(db).then(
-      (version) => active && setSchemaVersion(version),
-      () => undefined
-    );
-    return () => {
-      active = false;
-    };
-  }, [db]);
-
-  const loadSamples = async () => {
-    setIsLoadingSamples(true);
-    try {
-      const added = await addSampleCollection(db);
-      Alert.alert(
-        added > 0 ? 'Sample collection added' : 'Already loaded',
-        added > 0
-          ? `${added} showcase ${added === 1 ? 'item was' : 'items were'} added with service history and documents.`
-          : 'Every sample item is already in your library.'
-      );
-    } catch (error) {
-      Alert.alert('Could not load samples', error instanceof Error ? error.message : String(error));
-    } finally {
-      setIsLoadingSamples(false);
-    }
-  };
-
-  const loadDemo = async () => {
-    setIsLoadingDemo(true);
-    try {
-      // Start clean: stale demo rows from an older version would otherwise keep their old categories and prices.
-      await removeDemoCollection(db);
-      const { items, documents } = await addDemoCollection(db);
-      Alert.alert(
-        items > 0 ? 'Demo documents added' : 'Already loaded',
-        items > 0
-          ? `${items} demo items and ${documents} documents were added across every category.`
-          : 'The demo collection is already in your library.'
-      );
-    } catch (error) {
-      Alert.alert('Could not load demo data', error instanceof Error ? error.message : String(error));
-    } finally {
-      setIsLoadingDemo(false);
-    }
-  };
-
-  const clearDemo = () => {
-    Alert.alert('Remove demo data?', 'Only the demo items and their documents are removed. Your own items stay.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Remove',
-        style: 'destructive',
-        onPress: () => {
-          setIsLoadingDemo(true);
-          removeDemoCollection(db)
-            .then((count) => Alert.alert('Demo data removed', `${count} demo items were removed.`))
-            .catch((error: unknown) =>
-              Alert.alert('Could not remove demo data', error instanceof Error ? error.message : String(error))
-            )
-            .finally(() => setIsLoadingDemo(false));
-        },
-      },
-    ]);
-  };
 
   const exportCsv = async () => {
     const owner = await confirmOwner('Confirm it is you to export your collection');
@@ -274,27 +200,7 @@ export default function SettingsScreen() {
 
           <DeleteAccountSection />
 
-          {/* Test tools. Developer builds only, and out of sight until the version line is tapped five times. */}
-          {__DEV__ && showDeveloper ? (
-            <SettingGroup title="Developer">
-              <SettingRow title="Database schema" value={schemaVersion !== null ? `v${schemaVersion}` : undefined} />
-              <SettingRow title="Load sample collection" onPress={loadSamples} loading={isLoadingSamples} />
-              <SettingRow title="Load demo documents (all categories)" onPress={loadDemo} loading={isLoadingDemo} />
-              <SettingRow title="Remove demo data" onPress={clearDemo} />
-              <SettingRow title="Hide developer tools" onPress={() => setShowDeveloper(false)} />
-            </SettingGroup>
-          ) : null}
-
-          <Pressable
-            accessible={false}
-            onPress={() => {
-              if (!__DEV__) return;
-              const taps = versionTaps + 1;
-              setVersionTaps(taps >= 5 ? 0 : taps);
-              if (taps >= 5) setShowDeveloper(true);
-            }}>
-            <Text style={[styles.version, { color: colors.textMuted }]}>Regista {version}</Text>
-          </Pressable>
+          <Text style={[styles.version, { color: colors.textMuted }]}>Regista {version}</Text>
         </ScrollView>
       </SafeAreaView>
     </ThemedView>

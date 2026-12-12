@@ -1,16 +1,23 @@
+import { SymbolView } from 'expo-symbols';
 import { useMemo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { RedRule } from '@/components/RedRule';
+import { useRipple } from '@/components/useRipple';
 import { HEADING_FONT, LABEL_FONT, SERIF_FONT, Spacing, useTheme } from '@/core/theme';
-import { useAssetDocuments } from '@/db/hooks';
+import { useAssetDocuments, useAssetPhotos } from '@/db/hooks';
 import { daysUntil } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
 import type { Asset, VaultDocument } from '@/types/asset';
 
 import { kindLabel } from '@/features/registry/registry';
+import { keepLast } from '../keepLast';
+import { entryForProof } from '../logic/proofDestination';
 import { PROOF_TIER_LABELS, computeProofScore } from '../logic/proofScore';
+import { openProofEntry } from './openProofEntry';
 import { PhotoGallery } from './PhotoGallery';
+
+const NO_PHOTOS: never[] = [];
 
 const NO_DOCUMENTS: VaultDocument[] = [];
 
@@ -48,7 +55,11 @@ function Fact({ label, value, note, alert, first }: FactProps) {
  */
 export function AssetHero({ asset }: { asset: Asset }) {
   const colors = useTheme();
+  const ripple = useRipple();
   const { data } = useAssetDocuments(asset.id);
+  const { data: extraPhotos } = useAssetPhotos(asset.id);
+  const extras = keepLast('asset-photos', asset.id, extraPhotos) ?? NO_PHOTOS;
+  const hasPhoto = asset.photoUrl.trim() !== '' || extras.some((photo) => photo.uri.trim() !== '');
   const proof = useMemo(() => computeProofScore(asset, data ?? NO_DOCUMENTS), [asset, data]);
 
   const daysRemaining = daysUntil(asset.warrantyEndDate);
@@ -63,7 +74,19 @@ export function AssetHero({ asset }: { asset: Asset }) {
 
   return (
     <View>
-      <PhotoGallery asset={asset} />
+      {hasPhoto ? (
+        <PhotoGallery asset={asset} />
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Add a photo"
+          android_ripple={ripple}
+          onPress={() => openProofEntry(asset.id, entryForProof('photo'))}
+          style={({ pressed }) => [styles.photoFrame, { borderColor: colors.border, opacity: pressed ? 0.6 : 1 }]}>
+          <SymbolView name={{ ios: 'camera', android: 'photo_camera' }} tintColor={colors.textSecondary} size={22} />
+          <Text style={[styles.photoFrameLabel, { color: colors.textSecondary }]}>Add photo</Text>
+        </Pressable>
+      )}
 
       <View style={styles.identity}>
         <Text style={[styles.eyebrow, { color: colors.textSecondary }]} numberOfLines={1}>
@@ -78,7 +101,9 @@ export function AssetHero({ asset }: { asset: Asset }) {
         {asset.secondName ? (
           <Text style={[styles.secondName, { color: colors.textSecondary }]}>{asset.secondName}</Text>
         ) : null}
-        <RedRule style={styles.rule} />
+        <View style={styles.ruleRow}>
+          <RedRule />
+        </View>
       </View>
 
       <View style={[styles.strip, { borderColor: colors.border }]}>
@@ -102,7 +127,17 @@ const styles = StyleSheet.create({
   badge: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.8, textTransform: 'uppercase' },
   name: { fontFamily: SERIF_FONT, fontSize: 30, lineHeight: 36 },
   secondName: { fontFamily: SERIF_FONT, fontSize: 18, lineHeight: 24 },
-  rule: { marginTop: Spacing.one },
+  ruleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, marginTop: Spacing.one },
+  photoFrame: {
+    height: 88,
+    marginHorizontal: Spacing.three,
+    marginTop: Spacing.three,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.two,
+  },
+  photoFrameLabel: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.6, textTransform: 'uppercase' },
   strip: {
     flexDirection: 'row',
     marginHorizontal: Spacing.three,
@@ -110,7 +145,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   fact: { flex: 1, gap: 3, paddingVertical: Spacing.three, paddingHorizontal: Spacing.two + 2 },
-  factLabel: { fontFamily: LABEL_FONT, fontSize: 10, letterSpacing: 1.6, textTransform: 'uppercase' },
+  factLabel: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.4, textTransform: 'uppercase' },
   factValue: { fontFamily: HEADING_FONT, fontSize: 18, letterSpacing: 0 },
   factNote: { fontSize: 12 },
 });

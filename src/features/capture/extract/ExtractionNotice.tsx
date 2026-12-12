@@ -1,5 +1,6 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { LINK_HIT_SLOP } from '@/components/hitSlop';
 import { Radius, Spacing, useTheme } from '@/core/theme';
 
 import { listLabels } from './applyExtraction';
@@ -46,10 +47,10 @@ export function ExtractionNotice({ state, subject, photoSaved = false, onUndo, o
           Filled in {listLabels(filled)} from the {subject}. Check {filled.length === 1 ? 'it' : 'them'}; every field stays editable.
         </Text>
         <View style={styles.actions}>
-          <Pressable accessibilityRole="button" hitSlop={8} onPress={onUndo}>
+          <Pressable accessibilityRole="button" hitSlop={LINK_HIT_SLOP} onPress={onUndo}>
             <Text style={[styles.action, { color: colors.accent }]}>Undo</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" hitSlop={8} onPress={onDismiss}>
+          <Pressable accessibilityRole="button" hitSlop={LINK_HIT_SLOP} onPress={onDismiss}>
             <Text style={[styles.action, { color: colors.textSecondary }]}>Dismiss</Text>
           </Pressable>
         </View>
@@ -64,7 +65,7 @@ export function ExtractionNotice({ state, subject, photoSaved = false, onUndo, o
       <Text style={[styles.text, { color: colors.textSecondary }]}>
         Could not read details from this {subject}.{photoSaved ? ' The photo is saved either way.' : ''} Fill in the fields by hand.
       </Text>
-      <Pressable accessibilityRole="button" hitSlop={8} onPress={onDismiss}>
+      <Pressable accessibilityRole="button" hitSlop={LINK_HIT_SLOP} onPress={onDismiss}>
         <Text style={[styles.action, { color: colors.textSecondary }]}>Dismiss</Text>
       </Pressable>
     </View>

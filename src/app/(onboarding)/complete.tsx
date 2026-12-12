@@ -62,7 +62,8 @@ export default function CompleteStep() {
 
   return (
     <StepScreen
-      step={`Step ${total} of ${total}`}
+      step={total}
+      total={total}
       title="You are set up"
       body={
         planName

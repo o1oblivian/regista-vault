@@ -2,12 +2,13 @@ import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AssetPhoto } from '@/components/AssetPhoto';
+import { useRipple } from '@/components/useRipple';
 import { HEADING_FONT, subtleAccent, Typography, useTheme, useThemeScheme } from '@/core/theme';
 import { daysUntil, formatShortDate } from '@/lib/dates';
 import { formatMoney, getActiveCurrency } from '@/lib/money';
 import type { Asset } from '@/types/asset';
 
-import { CATEGORY_ICONS, STATUS_CAPSULE_LABELS } from '../categories';
+import { CATEGORY_ICONS, listProofLabel } from '../categories';
 import { ledgerItemTitle, ledgerMeta } from '../logic/ledgerLine';
 import { describeWarranty } from '../logic/warrantyCountdown';
 
@@ -29,6 +30,7 @@ interface AssetCardProps {
 function AssetCardComponent({ asset, onPress, onLongPress, selected, hideVerified }: AssetCardProps) {
   const colors = useTheme();
   const scheme = useThemeScheme();
+  const ripple = useRipple();
   const currency = asset.currency || getActiveCurrency();
   const price = formatMoney(asset.listingStatus === 'sold' ? (asset.soldPrice ?? asset.purchasePrice) : asset.purchasePrice, currency, true);
   const holding = asset.listingStatus === 'sold' ? 'Sold' : asset.listingStatus === 'listed' ? 'Listed' : '';
@@ -39,7 +41,7 @@ function AssetCardComponent({ asset, onPress, onLongPress, selected, hideVerifie
     modelNumber: asset.modelNumber,
     title,
     date: formatShortDate(asset.purchaseDate),
-    status: hideVerified && asset.status === 'verified' ? '' : STATUS_CAPSULE_LABELS[asset.status],
+    status: listProofLabel(asset.status, hideVerified),
   });
 
   return (
@@ -47,6 +49,7 @@ function AssetCardComponent({ asset, onPress, onLongPress, selected, hideVerifie
       accessibilityRole="button"
       accessibilityState={selected === undefined ? undefined : { selected }}
       accessibilityLabel={`${title}, ${meta}${holding ? `, ${holding}` : ''}${expired ? ', Warranty expired' : ''}, ${price}`}
+      android_ripple={ripple}
       onPress={() => onPress(asset)}
       onLongPress={onLongPress ? () => onLongPress(asset) : undefined}
       style={({ pressed }) => [styles.row, { borderTopColor: colors.border, opacity: pressed ? 0.6 : 1 }]}>

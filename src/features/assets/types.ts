@@ -5,6 +5,8 @@ export type CategoryFilterId = 'all' | AssetCategory;
 /** One category's share of the portfolio. */
 export interface CategorySlice {
   category: AssetCategory;
+  /** How many items sit in this category. */
+  count: number;
   /** Sum of purchase prices in whole currency units. */
   value: number;
   /** Whole-number share; every slice together adds up to 100. */

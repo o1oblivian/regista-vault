@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { filingSummary, identitySummary, proofSummary, serviceSummary, specsSummary, warrantySummary } from './formSummaries';
+import { filingSummary, identitySummary, proofSummary, serviceSummary, specsSummary, taxAndClaimSummary, warrantySummary } from './formSummaries';
 import { emptyFormValues, newSpecRow } from './formValues';
 
 describe('closed form section summaries', () => {
@@ -19,6 +19,11 @@ describe('closed form section summaries', () => {
   it('follow the country whose tax applies, and show the claim mark and business use', () => {
     const claim = { ...emptyFormValues(), currency: 'GBP', gstPaid: '20', priceTax: 'included' as const, taxClaimable: true, workUsePct: '60', recordClass: 'work' as const };
     assert.equal(filingSummary(claim), 'VAT included · VAT 20 · Claimable 60% · Work / Business');
+    assert.equal(taxAndClaimSummary(claim), 'VAT included · VAT 20 · Claimable 60% · Work / Business');
+    assert.equal(
+      taxAndClaimSummary({ ...claim, replacementValue: '900', actualCashValue: '400' }),
+      'VAT included · VAT 20 · Claimable 60% · Work / Business · Replace 900 · Worth 400',
+    );
     // A different country chosen for this one item wins over the currency.
     assert.match(filingSummary({ ...claim, taxRegion: 'USD' }), /^sales tax included · sales tax 20/);
   });

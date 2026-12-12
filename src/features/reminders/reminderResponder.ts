@@ -5,7 +5,12 @@ import { Platform } from 'react-native';
 import { listAssets } from '@/db/repositories/assets';
 import { completeMaintenance, getMaintenanceItem, listMaintenance } from '@/db/repositories/maintenance';
 import { getRemindersEnabled } from '@/db/repositories/preferences';
-import { getReminderOverrides, getReminderSchedule, updateReminderOverride } from '@/db/repositories/reminderSettings';
+import {
+  getReminderOverrides,
+  getReminderSchedule,
+  getWarrantyReminderLeads,
+  updateReminderOverride,
+} from '@/db/repositories/reminderSettings';
 
 import type { NativeNotificationResponse } from './notificationsModule';
 import { parseActionId, reduceOverride, stageData } from './reminderActions';
@@ -110,11 +115,12 @@ export async function handleReminderResponse(
  */
 export async function syncRemindersFromDb(db: SQLiteDatabase, now: Date = new Date()): Promise<void> {
   if (!(await getRemindersEnabled(db))) return;
-  const [assets, maintenance, schedule, overrides] = await Promise.all([
+  const [assets, maintenance, schedule, overrides, warrantyLeads] = await Promise.all([
     listAssets(db),
     listMaintenance(db),
     getReminderSchedule(db),
     getReminderOverrides(db),
+    getWarrantyReminderLeads(db),
   ]);
   const plan = buildReminderPlan({
     assets,
@@ -122,6 +128,7 @@ export async function syncRemindersFromDb(db: SQLiteDatabase, now: Date = new Da
     now,
     schedule,
     overrides,
+    warrantyLeads,
     platform: Platform.OS === 'android' ? 'android' : 'ios',
   });
   await applyReminderPlan(plan);

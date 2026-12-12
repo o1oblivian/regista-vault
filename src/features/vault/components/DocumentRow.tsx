@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AssetPhoto } from '@/components/AssetPhoto';
 import { Card } from '@/components/Card';
+import { useRipple } from '@/components/useRipple';
 import { Radius, Typography, useTheme } from '@/core/theme';
 import { isImageDocument } from '@/features/media/documents';
 import { toIsoDate, formatShortDate } from '@/lib/dates';
@@ -28,6 +29,7 @@ function describe(document: VaultDocument): string {
 /** One stored file: a document-proportioned preview, title, kind, owning item and size. Tapping opens it. */
 function DocumentRowComponent({ document, onOpen, filingTag }: DocumentRowProps) {
   const colors = useTheme();
+  const ripple = useRipple();
   const isImage = isImageDocument(document.fileUri, document.mimeType);
 
   return (
@@ -35,6 +37,7 @@ function DocumentRowComponent({ document, onOpen, filingTag }: DocumentRowProps)
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Open ${document.title}`}
+        android_ripple={ripple}
         onPress={() => onOpen(document)}
         style={styles.main}>
         {isImage ? (

@@ -14,7 +14,7 @@ import { getActiveCurrency } from '@/lib/money';
 
 import { getCurrency } from './repositories/currency';
 import { getRatesDate } from './repositories/exchangeRates';
-import { getReminderOverrides, getReminderSchedule } from './repositories/reminderSettings';
+import { getReminderOverrides, getReminderSchedule, getWarrantyReminderLeads } from './repositories/reminderSettings';
 import {
   getAccountType,
   getAutoSync,
@@ -108,6 +108,11 @@ export function useReminderSchedule() {
 /** Per-service reminder changes, keyed by maintenance record id. `undefined` while they load. */
 export function useReminderOverrides() {
   return useLiveQuery(getReminderOverrides, ['app_meta']);
+}
+
+/** Warranty days an item has chosen, when they are not 14 and 3. `undefined` while they load. */
+export function useWarrantyReminderLeads() {
+  return useLiveQuery(getWarrantyReminderLeads, ['app_meta']);
 }
 
 /** Whether background sync is switched on. Defaults to true; `undefined` while it loads. */

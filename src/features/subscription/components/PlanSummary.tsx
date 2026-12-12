@@ -28,7 +28,7 @@ export function PlanSummary({ name, status, detail, includes, group, included = 
   const shared = includedTone(scheme);
 
   return (
-    <View style={[styles.card, { backgroundColor: colors.backgroundElement, borderTopColor: tone.edge }]}>
+    <View style={[styles.card, { backgroundColor: colors.backgroundElement, borderColor: colors.border, borderTopColor: tone.edge }]}>
       {included ? (
         <View style={[styles.included, { backgroundColor: shared.fill, borderColor: shared.edge }]}>
           <Text style={[styles.includedText, { color: shared.label }]}>Included</Text>
@@ -60,7 +60,7 @@ export function PlanDeviceLine() {
 }
 
 const styles = StyleSheet.create({
-  card: { gap: Spacing.two, padding: Spacing.four, borderRadius: 8, borderTopWidth: 2 },
+  card: { gap: Spacing.two, padding: Spacing.four, borderWidth: StyleSheet.hairlineWidth, borderTopWidth: 2 },
   included: {
     alignSelf: 'flex-start',
     borderWidth: StyleSheet.hairlineWidth,

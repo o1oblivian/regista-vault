@@ -14,9 +14,10 @@ export { DATABASE_VERSION, MIGRATIONS } from './migrations';
 
 /**
  * `SQLiteProvider` onInit handler. Runs once per opened connection:
- * connection setup first (busy timeout, WAL, foreign keys), then any pending migrations,
- * then the first-launch sample collection. Every bridge call is wrapped in `withTimeout`,
- * and lock contention is waited out rather than reported as a startup failure.
+ * connection setup first (busy timeout, WAL, foreign keys), then any pending migrations.
+ * A library starts empty. An older install loses the showcase collection once. Every bridge
+ * call is wrapped in `withTimeout`, and lock contention is waited out rather than reported
+ * as a startup failure.
  */
 export async function migrateDbIfNeeded(db: SQLiteDatabase): Promise<void> {
   await prepareConnection(db);
@@ -29,13 +30,12 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase): Promise<void> {
     console.warn('Could not read the saved currency', error);
   }
 
-  // Sample data is a nicety: if it fails the app must still start, and it retries next launch.
+  // Clearing the old showcase is a nicety: if it fails the app must still start, and it retries next launch.
   try {
     await seedIfNeeded(db);
-    // After the sample items exist, so they are labelled in the same currency as everything else.
     await adoptDeviceCurrency(db);
   } catch (error) {
-    console.warn('Could not load the sample collection', error);
+    console.warn('Could not clear the showcase collection', error);
   }
 
   try {

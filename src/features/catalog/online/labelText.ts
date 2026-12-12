@@ -426,6 +426,61 @@ export function parseLabelText(rawText: string): LabelReading {
   return reading;
 }
 
+/** Which number a photo pin is filling. The other number in the same photo is left alone. */
+export type PlateField = 'model' | 'serial';
+
+const PLATE_LABEL_WORD =
+  /^(?:model|style|article|art|sku|item|ref|reference|cat|catalog|catalogue|product|part|mod|serial|sn|s\/n|imei)$/i;
+
+/**
+ * The number that belongs in one field after a photo taken for that field.
+ *
+ * A labelled model stays a model and a labelled serial stays a serial, even when the photo shows both.
+ * A photo that is only one code goes into the field the pin was on, because that focus is what the number is.
+ */
+export function numberForPlate(rawText: string, field: PlateField): string | undefined {
+  const text = rejoinSplits(rawText);
+  if (text === '') return undefined;
+  const reading = parseLabelText(text);
+  const statedModel = findModel(text);
+  const statedSerial = findSerial(text);
+  const lone = solePlateCode(text);
+
+  if (lone) {
+    if (field === 'model') {
+      if (!statedModel && statedSerial && samePlate(lone, statedSerial)) return undefined;
+      return (statedModel ?? lone).toUpperCase();
+    }
+    if (!statedSerial && statedModel && samePlate(lone, statedModel)) return undefined;
+    return (statedSerial ?? lone).toUpperCase();
+  }
+
+  if (field === 'model') return reading.modelNumber;
+  return statedSerial;
+}
+
+function samePlate(left: string, right: string): boolean {
+  return left.toUpperCase() === right.toUpperCase();
+}
+
+/** One code, with only its own label word beside it. Any other word means the photo is a wider label. */
+function solePlateCode(text: string): string | undefined {
+  const codes: string[] = [];
+  for (const line of linesOf(text)) {
+    for (const word of line.split(' ')) {
+      const token = edgeTrim(word);
+      if (token === '' || PLATE_LABEL_WORD.test(token)) continue;
+      if (codeScore(word) >= 3 || /^\d{8,16}$/.test(token)) {
+        const upper = token.toUpperCase();
+        if (!codes.includes(upper)) codes.push(upper);
+        continue;
+      }
+      return undefined;
+    }
+  }
+  return codes.length === 1 ? codes[0] : undefined;
+}
+
 /** The most codes offered for a person to place by hand. More than this is noise, not help. */
 const MAX_CODE_CHIPS = 6;
 

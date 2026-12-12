@@ -11,9 +11,10 @@ import type { Asset } from '@/types/asset';
 
 /**
  * One path for every barcode and QR button. A code this account already has opens that item.
- * A 1D barcode is looked up first. Find it online opens when that lookup misses, or the name or the photo
- * is still missing, and the search is the barcode. A QR code is parsed into the form and stays in the app.
- * Its product page opens only when a photo is still missing. The raw QR text is never sent to a web search.
+ * Step 1 opens only when the scan already has a product name or model and a photo. Anything less opens
+ * Find it online. A 1D miss searches `"<barcode>" OR <barcode> product` plus the label text. A QR that is
+ * a web address opens that exact URL. Structured QR text is parsed into the form and is never searched raw.
+ * `companionUrl` is a QR seen beside the barcode. It is used when it is a product page, or when the lookup misses.
  *
  * `label` is the text read from the product's printed label in the same scan. It travels with the code, so a
  * code the catalogs do not know still fills the brand, model and serial the label printed. `labelProblem` is
@@ -27,7 +28,8 @@ export async function routeScannedCode(
   label?: string,
   labelProblem?: string,
   deps: ScanDeps = LOCAL_SCAN_DEPS,
-  symbol?: ScanRouteKind
+  symbol?: ScanRouteKind,
+  companionUrl?: string
 ): Promise<void> {
   const text = code.trim();
   const printed = label?.trim() ?? '';
@@ -46,7 +48,7 @@ export async function routeScannedCode(
   const named = kind === 'qr' && text !== '' ? withQrDisplayName(text, resolved) : resolved;
   const params = paramsForNewItem(named, text, printed);
   if (labelProblem) params.labelProblem = labelProblem;
-  const capture = webCaptureForScan({ ...named, ocrAvailable: labelOcrAvailable() || printed !== '' }, text, kind);
+  const capture = webCaptureForScan({ ...named, ocrAvailable: labelOcrAvailable() || printed !== '' }, text, kind, companionUrl);
   if (capture) {
     router.push({
       pathname: '/find-online',

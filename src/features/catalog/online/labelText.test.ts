@@ -7,6 +7,7 @@ import {
   labelCodeCandidates,
   labelHasIdentity,
   listingAgreesWithLabel,
+  numberForPlate,
   parseLabelText,
   trimLabelText,
 } from './labelText';
@@ -122,6 +123,21 @@ describe('parseLabelText on other labels', () => {
     assert.equal(parseLabelText('Ninja BlendBoss 45 Clarence St, Sydney NSW 2000\nDB351SDANZ').name, 'Ninja BlendBoss');
     assert.equal(parseLabelText('45 Clarence St, Sydney NSW 2000\nDB351SDANZ').name, undefined);
     assert.equal(parseLabelText('Suite 12, 8 Collins Rd, Brisbane QLD 4000\nDB351SDANZ').name, undefined);
+  });
+
+  it('gives a photo pin only the number that field asked for', () => {
+    const plate = ['Model: DB351SDANZ', 'S/N: R13X3099F3A4', 'Ninja BlendBoss'].join('\n');
+    assert.equal(numberForPlate(plate, 'model'), 'DB351SDANZ');
+    assert.equal(numberForPlate(plate, 'serial'), 'R13X3099F3A4');
+    assert.equal(numberForPlate('S/N: R13X3099F3A4', 'model'), undefined);
+    assert.equal(numberForPlate('Model: DB351SDANZ', 'serial'), undefined);
+    assert.equal(numberForPlate('DB351SDANZ', 'model'), 'DB351SDANZ');
+    assert.equal(numberForPlate('DB351SDANZ', 'serial'), 'DB351SDANZ');
+    assert.equal(
+      numberForPlate(['Ninja BlendBoss', 'DB351SDANZ', '220-240V~ 50/60Hz 1000W'].join('\n'), 'serial'),
+      undefined
+    );
+    assert.equal(numberForPlate('', 'model'), undefined);
   });
 
   it('reads a lot or batch number, and ignores the word "polyester"', () => {

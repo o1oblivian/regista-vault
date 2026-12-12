@@ -1,4 +1,9 @@
+import { useState } from 'react';
 import { Modal, StyleSheet, View } from 'react-native';
+
+import { PlateReader, recognizePlate, type PlateReaderStatus } from '@/features/capture/extract/PlateReader';
+import { deviceRecognizer } from '@/features/capture/extract/extractFromImage';
+import type { ScanRouteKind } from '@/features/catalog/online/scannedCode';
 
 import { SerialScanner } from './SerialScanner';
 
@@ -9,7 +14,7 @@ interface SerialScanModalProps {
    * the device can read text, and `labelProblem` says in plain words why a label gave nothing usable. A caller
    * that ignores both gets the same code it always did.
    */
-  onScan: (code: string, label?: string, labelProblem?: string) => void;
+  onScan: (code: string, label?: string, labelProblem?: string, symbol?: ScanRouteKind, companionUrl?: string) => void;
   /** Dismisses the camera and stays on the current screen. */
   onClose: () => void;
   /** Types the item instead of scanning. Defaults to closing the camera. */
@@ -22,14 +27,32 @@ interface SerialScanModalProps {
    * device cannot read text, or nothing readable is on the label, the code alone is returned at once.
    */
   readLabel?: boolean;
+  /**
+   * Reads the printed number in the frame. On a phone with no built-in text reader, a page on the phone does the
+   * reading. The scanner that starts an item does not set this.
+   */
+  readPlate?: boolean;
 }
 
 /** Full-screen scanner that returns the code, and optionally the label text, without leaving that screen. */
-export function SerialScanModal({ visible, onScan, onClose, onManual, hint, busy = false, readLabel = false }: SerialScanModalProps) {
+export function SerialScanModal({
+  visible,
+  onScan,
+  onClose,
+  onManual,
+  hint,
+  busy = false,
+  readLabel = false,
+  readPlate = false,
+}: SerialScanModalProps) {
+  const [nativeReader] = useState(() => deviceRecognizer());
+  const [plateStatus, setPlateStatus] = useState<PlateReaderStatus>('starting');
+  const webReader = readPlate && nativeReader === null;
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
       <View style={styles.fill}>
         {/* Mounted only while visible so the camera is released as soon as the modal closes. */}
+        {visible && webReader ? <PlateReader onStatus={setPlateStatus} /> : null}
         {visible ? (
           <SerialScanner
             onScan={onScan}
@@ -37,7 +60,10 @@ export function SerialScanModal({ visible, onScan, onClose, onManual, hint, busy
             onCancel={onClose}
             hint={hint}
             busy={busy}
-            withLabel={readLabel}
+            withLabel={readLabel || readPlate}
+            readPlate={readPlate}
+            recognizeText={webReader ? recognizePlate : null}
+            plateStatus={webReader ? plateStatus : undefined}
           />
         ) : null}
       </View>

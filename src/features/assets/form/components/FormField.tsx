@@ -18,6 +18,8 @@ interface FormFieldProps extends Omit<TextInputProps, 'style' | 'value' | 'onCha
   wrap?: boolean;
   /** Puts a small "i" beside the label. Tapping it explains what belongs in the field. */
   info?: InfoContent;
+  /** A pin at the end of the field. Used to read this one number from a photo. */
+  pin?: { label: string; onPress: () => void; disabled?: boolean };
 }
 
 /** Labelled text input drawn as a single underline (the chosen accent while focused) with an inline validation message. */
@@ -30,6 +32,7 @@ export function FormField({
   multiline,
   wrap = false,
   info,
+  pin,
   onFocus,
   onBlur,
   secureTextEntry,
@@ -79,6 +82,18 @@ export function FormField({
           selectionColor={colors.accent}
           style={[styles.input, multiline && styles.multiline, wrap && !multiline && styles.wrap, { color: colors.text, textAlign: 'left' }]}
         />
+        {pin ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={pin.label}
+            accessibilityState={{ disabled: pin.disabled }}
+            disabled={pin.disabled}
+            hitSlop={10}
+            onPress={pin.onPress}
+            style={[styles.pin, pin.disabled && styles.pinDisabled]}>
+            <PinIcon color={colors.text} />
+          </Pressable>
+        ) : null}
         {canReveal ? (
           <Pressable
             accessibilityRole="button"
@@ -92,6 +107,20 @@ export function FormField({
       </View>
       {error ? <Text style={[styles.error, { color: colors.tones.danger.foreground }]}>{error}</Text> : null}
     </View>
+  );
+}
+
+function PinIcon({ color }: { color: string }) {
+  return (
+    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M21.44 11.05 12.25 20.24a6 6 0 0 1-8.49-8.49l8.57-8.57a4 4 0 1 1 5.66 5.66l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"
+        stroke={color}
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
   );
 }
 
@@ -115,6 +144,8 @@ const styles = StyleSheet.create({
   label: { fontFamily: LABEL_FONT, fontSize: 10, letterSpacing: 1.4, textTransform: 'uppercase' },
   field: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1 },
   input: { flex: 1, minHeight: 50, paddingHorizontal: 0, fontSize: 16 },
+  pin: { paddingLeft: 12, paddingVertical: 12 },
+  pinDisabled: { opacity: 0.4 },
   eye: { paddingLeft: 12, paddingVertical: 12 },
   multiline: { minHeight: 88, paddingTop: 12, textAlignVertical: 'top' },
   wrap: { paddingTop: 14, textAlignVertical: 'top' },

@@ -22,6 +22,7 @@ import {
   webAddress,
   type PageDetails,
 } from '@/features/catalog/online/pageImage';
+import { itemNameFromQuery } from '@/features/catalog/online/scanWebFallback';
 import type { CapturedImage } from '@/features/media/capture';
 import { PhotoCropper } from '@/features/media/PhotoCropper';
 import { haptics } from '@/lib/haptics';
@@ -77,8 +78,8 @@ export function FindOnline({ query, photoQuery, carry }: FindOnlineProps) {
   const [notice, setNotice] = useState<string | null>(null);
   const [framing, setFraming] = useState<CapturedImage | null>(null);
 
-  /** What the product is called: the scan's name, or else what was searched for here. */
-  const productName = photoQuery?.trim() || query.trim() || searchPhrase(typed);
+  /** What the product is called. A page address or a barcode search is not a name. */
+  const productName = itemNameFromQuery(photoQuery) || itemNameFromQuery(query) || itemNameFromQuery(searchPhrase(typed));
 
   const goToItem = (photo?: string, facts?: PageDetails | null) => {
     if (goTimer.current) {

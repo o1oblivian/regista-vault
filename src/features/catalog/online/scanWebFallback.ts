@@ -2,7 +2,7 @@ import type { AssetCategory } from '@/types/asset';
 
 import { looksLikeStreetAddress } from './labelText';
 import type { CodeLookupStatus } from './scanResolution';
-import { productCodeFromScan, scanRouteKind, type ScanRouteKind } from './scannedCode';
+import { isOpaqueToken, productCodeFromScan, scanRouteKind, type ScanRouteKind } from './scannedCode';
 import { looksLikeLocator } from './textClean';
 
 /** What the in-app browser opens after a scan that still needs a product name. */
@@ -51,24 +51,57 @@ export function barcodeDigits(value: string): string {
 
 function usableName(value: string | undefined): string {
   const text = value?.trim() ?? '';
-  if (text === '' || looksLikeLocator(text) || looksLikeStreetAddress(text)) return '';
+  if (text === '' || looksLikeLocator(text) || looksLikeStreetAddress(text) || isOpaqueToken(text)) return '';
   return text;
 }
 
-function searchText(scan: ScanWebInput): string {
-  const brand = usableName(scan.brand);
-  const name = usableName(scan.name);
-  const model = scan.modelNumber?.trim() ?? '';
-  if (name) return brand && !name.toLowerCase().startsWith(brand.toLowerCase()) ? `${brand} ${name}` : name;
-  const modeled = [brand, model].filter((part) => part !== '' && !looksLikeLocator(part)).join(' ');
-  return modeled;
+function usableModel(value: string | undefined): string {
+  const text = value?.trim() ?? '';
+  if (text === '' || looksLikeLocator(text) || isOpaqueToken(text)) return '';
+  return text;
 }
 
-/** A product name or a model number. A street address and a bare barcode are not one. */
+/** The product words already in hand: name, then brand and model. A street address and a redirect slug are not words. */
+export function productHint(scan: ScanWebInput): string {
+  const brand = usableName(scan.brand);
+  const model = usableModel(scan.modelNumber);
+  const name = usableName(scan.name);
+  if (name) return brand && !name.toLowerCase().startsWith(brand.toLowerCase()) ? `${brand} ${name}` : name;
+  return [brand, model].filter(Boolean).join(' ');
+}
+
+/**
+ * The web search for a 1D code the catalog did not finish.
+ * `"<barcode>" OR <barcode> product`, plus the product name and any model the label already named.
+ */
+export function barcodeSearchQuery(code: string, hint: string, model = ''): string {
+  const digits = barcodeDigits(code);
+  const extra = hint.trim();
+  const plate = model.trim();
+  const words = extra && plate && !extra.toLowerCase().includes(plate.toLowerCase()) ? `${extra} ${plate}` : extra || plate;
+  if (!digits) return words;
+  const head = `"${digits}" OR ${digits} product`;
+  if (words === '' || words === digits || words.replace(/\s/g, '') === digits) return head;
+  return `${head} ${words}`;
+}
+
+/** Words worth writing into the item name. A page address, or the barcode search wrapped around one, is not a name. */
+export function itemNameFromQuery(value: string | undefined): string {
+  const text = value?.trim() ?? '';
+  if (text === '' || /^https?:\/\//i.test(text)) return '';
+  const stripped = text.replace(/^"\d{8,14}"\s+OR\s+\d{8,14}\s+product\b\s*/i, '').trim();
+  if (stripped === '' || /^"\d{8,14}"/.test(stripped)) return '';
+  return stripped;
+}
+
+/** A product name or a model number. A street address, a redirect slug and a bare barcode are not one. */
 function hasProductDetails(scan: ScanWebInput): boolean {
   if (usableName(scan.name)) return true;
-  const model = scan.modelNumber?.trim() ?? '';
-  return model !== '' && !looksLikeLocator(model);
+  return usableModel(scan.modelNumber) !== '';
+}
+
+function hasPhoto(scan: ScanWebInput): boolean {
+  return (scan.photo?.trim() ?? '') !== '';
 }
 
 /**
@@ -76,50 +109,93 @@ function hasProductDetails(scan: ScanWebInput): boolean {
  * A name the scan already read comes first. The barcode digits are the fallback when the page named nothing.
  */
 export function searchHint(scan: ScanWebInput, source: string): string {
-  return searchText(scan) || barcodeDigits(source) || barcodeDigits(scan.lookup?.code ?? '');
+  return productHint(scan) || barcodeDigits(source) || barcodeDigits(scan.lookup?.code ?? '');
 }
 
 function capture(address: string, query: string): WebCapture {
-  return { address, query: query || address };
+  return { address, query };
+}
+
+/** The address exactly as scanned, when it is an http(s) URL. Registration links are kept; they are still that URL. */
+export function exactHttpUrl(source: string): string | undefined {
+  const text = source.trim();
+  try {
+    const url = new URL(text);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return undefined;
+    return text;
+  } catch {
+    return undefined;
+  }
+}
+
+/** A store's front door (`https://saucony.com/` or `https://saucony.com/en`), not a product path. */
+export function isGenericHome(source: string): boolean {
+  try {
+    const url = new URL(source.trim());
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
+    const path = url.pathname.replace(/\/+$/, '');
+    return path === '' || /^\/[a-z]{2}(?:[-_][a-z]{2})?$/i.test(path);
+  } catch {
+    return false;
+  }
 }
 
 /**
- * A 1D barcode (UPC, EAN, Code 128) that the catalog finished: a name and a photo, and the code was found.
- * Anything less — not found, no name, or no photo — opens a web search for the barcode.
- * A scan that was only a printed label (no code) stays on the form.
+ * The QR to open beside a 1D code. A product path is used whenever the barcode did not already finish the item.
+ * A homepage or a registration link is used only when the catalog missed or the label named nothing.
  */
-function linearCapture(scan: ScanWebInput, source: string): WebCapture | null {
-  if (!source.trim()) return null;
-  const photo = scan.photo?.trim() ?? '';
-  const found = hasProductDetails(scan) && photo !== '' && scan.lookup?.status !== 'not-found';
-  if (found) return null;
+function companionAddress(companion: string | undefined, scan: ScanWebInput): string | undefined {
+  const exact = exactHttpUrl(companion ?? '');
+  if (!exact) return undefined;
+  const missed = scan.lookup?.status === 'not-found' || !hasProductDetails(scan);
+  const product = Boolean(productPageUrl(exact)) && !isGenericHome(exact);
+  if (product || missed) return exact;
+  return undefined;
+}
 
-  const page = productPageUrl(source);
+/**
+ * Step 1 only when the scan already has a real product name or model and a photo, and a 1D lookup did not miss.
+ * Anything less opens Find it online. A printed label with no code searches the product words, not a blank form.
+ */
+function linearCapture(scan: ScanWebInput, source: string, companionUrl?: string): WebCapture | null {
+  const hint = productHint(scan);
+  if (hasProductDetails(scan) && hasPhoto(scan) && scan.lookup?.status !== 'not-found') return null;
+
+  const companion = companionAddress(companionUrl, scan);
+  if (companion) return capture(companion, hint);
+
+  const page = exactHttpUrl(source);
+  if (page) return capture(page, hint);
   const code = barcodeDigits(source) || barcodeDigits(scan.lookup?.code ?? '');
-  const query = searchHint(scan, source);
-  if (page) return capture(page, query);
-  if (code) return capture(code, query);
-  if (query && !looksLikeLocator(query)) return capture(query, query);
+  if (code) return capture(barcodeSearchQuery(code, hint, usableModel(scan.modelNumber)), hint);
+  if (hint) return capture(hint, hint);
   return null;
 }
 
 /**
- * A QR code stays in the app. The only time it opens Find it online is when the payload has a real product
- * page and the item still has no photo — that page, not a search for the raw QR text.
+ * An http(s) QR opens that exact URL. The path is not turned into a name.
+ * Structured text (`Model:`, `S/N:`, `Ninja DB351SDANZ`) stays on the form once a photo is already in hand.
+ * Without a photo it searches the extracted product name, never the raw payload.
  */
 function qrCapture(scan: ScanWebInput, source: string): WebCapture | null {
-  if (scan.photo?.trim()) return null;
-  const page = productPageUrl(source);
-  if (!page) return null;
-  const query = searchHint(scan, source);
-  return capture(page, query === page ? '' : query);
+  const page = exactHttpUrl(source);
+  if (page) return capture(page, productHint(scan));
+  if (hasProductDetails(scan) && hasPhoto(scan)) return null;
+  const hint = productHint(scan);
+  if (!hint) return null;
+  return capture(hint, hint);
 }
 
 /**
- * The browser step after a scan, or null when Add item already has what it needs.
- * 1D codes go to Find it online when the catalog missed, or the name or the photo is missing.
- * QR codes never become a web search for the raw payload.
+ * The browser step after a scan, or null when Add item already has a name and a photo.
+ * 1D codes search `"<barcode>" OR <barcode> product` plus the label text, unless a product-page QR was on the same pack.
+ * QR URLs open that exact address. Structured QR text is never sent to a web search as the raw payload.
  */
-export function webCaptureForScan(scan: ScanWebInput, source: string, kind: ScanRouteKind = scanRouteKind(undefined, source)): WebCapture | null {
-  return kind === 'qr' ? qrCapture(scan, source) : linearCapture(scan, source);
+export function webCaptureForScan(
+  scan: ScanWebInput,
+  source: string,
+  kind: ScanRouteKind = scanRouteKind(undefined, source),
+  companionUrl?: string
+): WebCapture | null {
+  return kind === 'qr' ? qrCapture(scan, source) : linearCapture(scan, source, companionUrl);
 }

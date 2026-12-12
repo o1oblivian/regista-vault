@@ -1,3 +1,4 @@
+import { isRunningInExpoGo } from 'expo';
 import Storage from 'expo-sqlite/kv-store';
 import { Platform } from 'react-native';
 
@@ -47,6 +48,9 @@ export function configureNotificationHandler(): void {
 
 async function ensureAndroidChannel(Notifications: Notifications): Promise<void> {
   if (Platform.OS !== 'android' || channelReady) return;
+  // Expo Go's channel manager is null and the call throws a NullPointerException. Reminders still
+  // schedule on the fallback channel when this stays unset.
+  if (isRunningInExpoGo()) return;
   try {
     await withTimeout(
       () =>

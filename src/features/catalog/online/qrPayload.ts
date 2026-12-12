@@ -2,7 +2,7 @@ import { findBrand, findModel, findSerial } from '@/features/capture/extract/par
 import { isValidIsoDate } from '@/lib/dates';
 
 import { looksLikeStreetAddress } from './labelText';
-import { digitalLinkParts, isLabelCode, productCodeFromScan } from './scannedCode';
+import { digitalLinkParts, isLabelCode, isOpaqueToken, productCodeFromScan } from './scannedCode';
 import { looksLikeLocator, tidy } from './textClean';
 
 /** Fields a QR code can carry about an item. Anything missing was not in the code. */
@@ -156,7 +156,7 @@ function assign(payload: QrAssetPayload, field: keyof QrAssetPayload, raw: strin
   if (payload[field] !== undefined) return false;
   const value = tidy(raw);
   if (value === '') return false;
-  if (field === 'name' && looksLikeLocator(value)) return false;
+  if ((field === 'name' || field === 'brand' || field === 'model') && (looksLikeLocator(value) || isOpaqueToken(value))) return false;
   if (field === 'warrantyMonths') {
     const months = warrantyMonthsFromText(value);
     if (months === undefined) return false;
@@ -429,7 +429,24 @@ export function qrHasIdentity(payload: QrAssetPayload): boolean {
   );
 }
 
-const HOST_LABELS = new Set(['google', 'bing', 'yahoo', 'localhost', 'amazon', 'ebay', 'www']);
+const HOST_LABELS = new Set([
+  'google',
+  'bing',
+  'yahoo',
+  'localhost',
+  'amazon',
+  'ebay',
+  'www',
+  'shop',
+  'store',
+  'bit',
+  'tinyurl',
+  'goo',
+  'lnkd',
+  'short',
+  'link',
+  'aka',
+]);
 
 /** A short name from a product host (`ninjakitchen.com` → `Ninjakitchen`), for a QR that named nothing else. */
 export function domainLabel(url: string | undefined): string | undefined {
@@ -446,13 +463,15 @@ export function domainLabel(url: string | undefined): string | undefined {
 
 function filled(value: string | undefined): string | undefined {
   const text = value?.trim() ?? '';
-  if (text === '' || looksLikeLocator(text) || looksLikeStreetAddress(text)) return undefined;
+  if (text === '' || looksLikeLocator(text) || looksLikeStreetAddress(text) || isOpaqueToken(text)) return undefined;
   return text;
 }
 
 /**
- * Fills a blank name, brand, model or serial from a QR payload so Step 1 is never empty after a QR scan.
- * A name already read from the label or a catalog stays. A raw URL is never used as the name.
+ * Fills a blank name, brand, model or serial from a QR payload.
+ * A name already read from the label or a catalog stays. A raw URL is never the name, and neither is a redirect
+ * slug (`/Vmdmx`, `/a8Kp2`). A URL that names nothing leaves the name blank so the product page can supply it.
+ * Structured text (`Model:`, `S/N:`, `Ninja DB351SDANZ`) still fills the form.
  */
 export function withQrDisplayName<T extends { name?: string; brand?: string; modelNumber?: string; serialNumber?: string }>(
   source: string,
@@ -460,12 +479,14 @@ export function withQrDisplayName<T extends { name?: string; brand?: string; mod
 ): T {
   const payload = parseQrAssetPayload(source);
   const domain = domainLabel(payload.sourceUrl);
-  const brand = filled(scan.brand) ?? filled(payload.brand) ?? domain;
+  const brand = filled(scan.brand) ?? filled(payload.brand) ?? (domain && !isOpaqueToken(domain) ? domain : undefined);
   const modelNumber = filled(scan.modelNumber) ?? filled(payload.model);
   const serialNumber = filled(scan.serialNumber) ?? filled(payload.serialNumber);
   const current = filled(scan.name);
+  const explicit = filled(payload.name);
   const combined = [brand, modelNumber].filter(Boolean).join(' ');
-  const name = current ?? (combined || filled(payload.name) || brand || modelNumber || serialNumber || domain);
+  const urlOnly = Boolean(payload.sourceUrl) && !explicit;
+  const name = current ?? explicit ?? (modelNumber ? combined : undefined) ?? (urlOnly ? undefined : combined || brand || modelNumber || serialNumber);
   return {
     ...scan,
     ...(name ? { name } : {}),

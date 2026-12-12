@@ -110,8 +110,12 @@ describe('parseQrAssetPayload', () => {
   it('fills a blank name from the QR so the form is not empty', () => {
     assert.equal(domainLabel('https://www.saucony.com/en/omni-9'), 'Saucony');
     const named = withQrDisplayName('https://www.saucony.com/en/omni-9', { name: undefined, brand: undefined, modelNumber: undefined, serialNumber: undefined });
-    assert.equal(named.name, 'Saucony');
+    assert.equal(named.name, undefined);
     assert.equal(named.brand, 'Saucony');
+    const slug = withQrDisplayName('https://saucony.com.au/Vmdmx', { name: undefined, brand: undefined, modelNumber: undefined, serialNumber: undefined });
+    assert.equal(slug.name, undefined);
+    assert.equal(slug.brand, 'Saucony');
+    assert.notEqual(slug.brand, 'Vmdmx');
     const plate = withQrDisplayName('Model: DB351SDANZ\nS/N: R13X3099F3A4\nBrand: Ninja', {
       name: undefined,
       brand: undefined,

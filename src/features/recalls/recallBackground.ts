@@ -1,3 +1,4 @@
+import { isRunningInExpoGo } from 'expo';
 import { openDatabaseAsync } from 'expo-sqlite';
 import { Platform } from 'react-native';
 
@@ -15,13 +16,17 @@ export const RECALL_TASK = 'regista-recall-check';
 /** The system decides when it runs; this is the shortest wait it is asked to leave between runs. */
 const MINIMUM_INTERVAL_SECONDS = 6 * 60 * 60;
 
-// Both packages are native. A build without them (an older Expo Go, the web) keeps working without background checks.
-const getTaskModules = optionalModule(() => ({
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  TaskManager: require('expo-task-manager') as typeof import('expo-task-manager'),
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  BackgroundFetch: require('expo-background-fetch') as typeof import('expo-background-fetch'),
-}));
+// Both packages are native. A build without them (Expo Go, the web) keeps working without background checks.
+// Requiring expo-background-fetch also prints its deprecation warning, so Expo Go never loads it.
+const getTaskModules = optionalModule(() => {
+  if (isRunningInExpoGo()) throw new Error('Background fetch is not available in Expo Go');
+  return {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    TaskManager: require('expo-task-manager') as typeof import('expo-task-manager'),
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    BackgroundFetch: require('expo-background-fetch') as typeof import('expo-background-fetch'),
+  };
+});
 
 /**
  * The work of one background wake-up. It opens its own connection to the on-device database, runs the same

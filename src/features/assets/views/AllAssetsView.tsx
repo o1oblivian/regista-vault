@@ -238,11 +238,11 @@ export function AllAssetsView({ assets, documents, error }: AllAssetsViewProps) 
       <SerialScanModal
         visible={scanning}
         readLabel
-        onScan={(code, label, labelProblem, symbol?: ScanRouteKind) => {
+        onScan={(code, label, labelProblem, symbol?: ScanRouteKind, companionUrl?: string) => {
           const generation = scanGeneration.current + 1;
           scanGeneration.current = generation;
           setScanning(false);
-          void routeScannedCode(code, assets, () => scanGeneration.current === generation, label, labelProblem, scanDeps(db), symbol);
+          void routeScannedCode(code, assets, () => scanGeneration.current === generation, label, labelProblem, scanDeps(db), symbol, companionUrl);
         }}
         onClose={() => {
           scanGeneration.current += 1;

@@ -1,5 +1,6 @@
 import { cleanText } from '@/lib/htmlText';
 
+import { cleanPageDetails } from './pageImage';
 import { bestHttpsImage } from './productImage';
 import { looksLikeLocator, productTitleParts, tidy } from './textClean';
 
@@ -186,9 +187,12 @@ export function parsePageFacts(body: string): PageFacts {
   }
 
   if (!facts.name) {
-    const title = metaContent(body, 'og:title');
+    const title = metaContent(body, 'og:title') || headingText(body);
     const named = title ? productTitleParts(tidy(title)) : { title: '' };
-    if (named.title && !weakTitle(named.title)) facts.name = named.title;
+    const cleaned = title ? cleanPageDetails({ name: title, brand: facts.brand, model: facts.model }) : undefined;
+    const nextName = cleaned?.name || named.title;
+    if (nextName && !weakTitle(nextName)) facts.name = nextName;
+    if (!facts.model && cleaned?.model) facts.model = cleaned.model;
     if (named.size) addSpec(facts, 'Size', named.size);
   }
   if (!facts.price) {
@@ -197,8 +201,8 @@ export function parsePageFacts(body: string): PageFacts {
     if (parsed) facts.price = parsed;
   }
   if (!facts.brand) {
-    const brand = metaContent(body, 'product:brand');
-    if (brand) facts.brand = tidy(brand);
+    const brand = metaContent(body, 'product:brand') || metaContent(body, 'og:site_name');
+    if (brand && !looksLikeLocator(brand)) facts.brand = tidy(brand);
   }
   if (!facts.model) {
     const model = metaContent(body, 'product:mfr_part_no') ?? metaContent(body, 'product:retailer_item_id');
@@ -215,6 +219,12 @@ export function parsePageFacts(body: string): PageFacts {
   if (preview) facts.previewImage = preview;
   if (!facts.manualUrl) facts.manualUrl = manualLink(body);
   return facts;
+}
+
+function headingText(html: string): string {
+  const match = /<h1\b[^>]*>([\s\S]*?)<\/h1>/i.exec(html);
+  if (!match?.[1]) return '';
+  return tidy(match[1].replace(/<[^>]+>/g, ' '));
 }
 
 /** A linked PDF whose address or label is a manual or a setup guide. Other files are left alone. */

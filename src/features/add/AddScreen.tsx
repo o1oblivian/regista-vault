@@ -72,8 +72,8 @@ export function AddScreen() {
   const search = useProductSearch(query);
   const needle = query.trim();
 
-  /** Looks the code up. A 1D miss opens Find it online. A QR code opens Add item with what the code itself said. */
-  const lookUp = (scanned: string, label?: string, labelProblem?: string, symbol?: ScanRouteKind) => {
+  /** Looks the code up. A finished scan opens Add item. Anything missing a name or a photo opens Find it online. */
+  const lookUp = (scanned: string, label?: string, labelProblem?: string, symbol?: ScanRouteKind, companionUrl?: string) => {
     const text = scanned.trim();
     // An empty frame is not a result. Leave the camera up until a real code, or a readable label, arrives.
     if (text === '' && !label?.trim()) return;
@@ -82,7 +82,7 @@ export function AddScreen() {
     setNotice(FETCHING_PRODUCT_DETAILS);
     setIsScanning(false);
     setResolving(true);
-    void routeScannedCode(text, ownedItems, () => scanGeneration.current === generation, label, labelProblem, scanDeps(db), symbol).finally(() => {
+    void routeScannedCode(text, ownedItems, () => scanGeneration.current === generation, label, labelProblem, scanDeps(db), symbol, companionUrl).finally(() => {
       if (scanGeneration.current !== generation) return;
       setResolving(false);
       setNotice((current) => (current === FETCHING_PRODUCT_DETAILS ? null : current));

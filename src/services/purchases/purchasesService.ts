@@ -1,3 +1,4 @@
+import { isRunningInExpoGo } from 'expo';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { Platform } from 'react-native';
 
@@ -51,6 +52,9 @@ let startFailed = false;
 
 /** Starts RevenueCat once. Safe to call repeatedly. Returns whether purchases can be used. */
 export function configurePurchases(): boolean {
+  // Expo Go has no Play Store or App Store billing. Calling configure with a store key makes the
+  // SDK log "Invalid API key" and paint a red error over the app, so it is never started here.
+  if (isRunningInExpoGo()) return false;
   const key = apiKey();
   const module = getModule();
   if (!key || !module || startFailed) return false;

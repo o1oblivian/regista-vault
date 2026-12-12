@@ -17,6 +17,7 @@ import { labelOcrAvailable } from '@/features/intake/sampleLabel';
 import { FormExtractionNotice } from '@/features/capture/extract/FormExtractionNotice';
 import { ReadLabelButton } from '@/features/capture/extract/ReadLabelButton';
 import { useFormExtraction } from '@/features/capture/extract/useFormExtraction';
+import { PlateFieldNote, usePlateNumber } from '@/features/capture/extract/usePlateNumber';
 import type { NewAssetInput } from '@/types/asset';
 
 import { SEGMENT_LABELS, findGroup, findType } from '../../registry/registry';
@@ -73,6 +74,7 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
   const form = useAssetForm(initialValues);
   const { values, errors, setValue, validate } = form;
   const extraction = useFormExtraction(form);
+  const plate = usePlateNumber((field, value) => setValue(field, value));
   const [isSaving, setIsSaving] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
   const [isFetching, setIsFetching] = useState(false);
@@ -205,17 +207,40 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
         </FocusAnchor>
         <Disclosure title="Brand, model & serial" summary={identitySummary(values)} defaultOpen>
           <FormField label="Brand" value={values.brand} onChangeText={(t) => setValue('brand', t)} />
-          <FormField label="Model number" value={values.modelNumber} onChangeText={(t) => setValue('modelNumber', t)} autoCapitalize="characters" />
+          <FormField
+            label="Model number"
+            value={values.modelNumber}
+            onChangeText={(t) => {
+              plate.clear('modelNumber');
+              setValue('modelNumber', t);
+            }}
+            autoCapitalize="characters"
+            pin={{
+              label: 'Scan the model number',
+              onPress: () => plate.pick('modelNumber'),
+              disabled: plate.scanning !== null,
+            }}
+          />
+          <PlateFieldNote field="modelNumber" note={plate.note} />
           <FocusAnchor name="serialNumber" active={focus === 'serialNumber'} handles={targeting}>
             <FormField
               inputRef={targeting.bindInput.serialNumber}
               label="Serial number"
               value={values.serialNumber}
-              onChangeText={(t) => setValue('serialNumber', t)}
+              onChangeText={(t) => {
+                plate.clear('serialNumber');
+                setValue('serialNumber', t);
+              }}
               autoCapitalize="characters"
               autoCorrect={false}
+              pin={{
+                label: 'Scan the serial number',
+                onPress: () => plate.pick('serialNumber'),
+                disabled: plate.scanning !== null,
+              }}
             />
           </FocusAnchor>
+          <PlateFieldNote field="serialNumber" note={plate.note} />
           <CategoryDetails category={values.category} itemType={values.itemType} rows={values.specs} onChange={(rows) => setValue('specs', rows)} />
           {hadSerial ? null : (
             <>
@@ -427,6 +452,18 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
         ) : null}
         <PrimaryButton label={submitLabel} onPress={save} loading={isSaving} />
       </View>
+      <SerialScanModal
+        visible={plate.scanning !== null}
+        onClose={plate.close}
+        readLabel
+        readPlate
+        hint={
+          plate.scanning === 'serialNumber'
+            ? 'Point at the serial number on the item, a plate, paper, or a receipt.'
+            : 'Point at the model number on the item, a plate, paper, or a receipt.'
+        }
+        onScan={(code, label) => plate.accept(code, label)}
+      />
       <SerialScanModal
         visible={isScanning}
         busy={isFetching}

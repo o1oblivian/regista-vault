@@ -2,8 +2,9 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { AssetPhoto } from '@/components/AssetPhoto';
 import { HEADING_FONT, Spacing, Typography, useTheme } from '@/core/theme';
-import { CATEGORY_ICONS, CATEGORY_LABELS } from '@/features/assets/categories';
+import { standInFor } from '@/features/add/itemPhoto';
 import { categoryStandInImage } from '@/features/add/photoChoice';
+import { CATEGORY_ICONS, CATEGORY_LABELS } from '@/features/assets/categories';
 import { RECORD_CLASS_LABELS } from '@/features/records/recordClass';
 import { formatShortDate } from '@/lib/dates';
 import { formatMoney, parseMoneyInput } from '@/lib/money';
@@ -13,7 +14,7 @@ import type { AssetFormValues } from '../formValues';
 /** The item as it will be saved, shown on the last step before the receipt and the save button. */
 export function AddItemPreview({ values }: { values: AssetFormValues }) {
   const colors = useTheme();
-  const photo = values.photoUri.trim() || categoryStandInImage(values.name, values.category) || undefined;
+  const photo = values.photoUri.trim() || standInFor(values.photoUri, categoryStandInImage(values.name, values.category));
   const price = parseMoneyInput(values.purchasePrice);
   const money = price === null ? '' : formatMoney(price, values.currency || 'AUD', true);
   const identity = [values.brand.trim(), values.modelNumber.trim()].filter(Boolean).join(' ');

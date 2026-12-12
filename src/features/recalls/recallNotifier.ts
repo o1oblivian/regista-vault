@@ -1,3 +1,4 @@
+import { isRunningInExpoGo } from 'expo';
 import { Platform } from 'react-native';
 
 import { getNotifications } from '@/features/reminders/notificationsModule';
@@ -15,6 +16,8 @@ type Notifications = NonNullable<ReturnType<typeof getNotifications>>;
 
 async function ensureChannel(Notifications: Notifications): Promise<void> {
   if (Platform.OS !== 'android' || channelReady) return;
+  // Expo Go's channel manager is null. The alert still goes out on the fallback channel.
+  if (isRunningInExpoGo()) return;
   try {
     await withTimeout(
       () =>

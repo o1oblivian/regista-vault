@@ -100,7 +100,9 @@ async function putFile(localUri: string, storagePath: string): Promise<void> {
     httpMethod: 'PUT',
     uploadType: UploadType.BINARY_CONTENT,
     mimeType: contentType,
-    headers: { 'x-upsert': 'true' },
+    // A binary upload ignores mimeType and sends no type. Storage then rejects the file as
+    // application/octet-stream, so the type has to travel in the header.
+    headers: { 'Content-Type': contentType, 'x-upsert': 'true' },
   });
   if (result.status < 200 || result.status >= 300) {
     throw new Error(result.body.trim().slice(0, 180) || `Upload failed (${result.status}).`);

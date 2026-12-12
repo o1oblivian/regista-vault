@@ -19,6 +19,24 @@ export function rememberedItemPhoto(id: string | undefined): string | undefined 
   return remembered.get(id);
 }
 
+const LOCAL_PHOTO = /^(file|content|ph|assets-library):/i;
+
+/**
+ * A cropped file the person already chose. A catalog image or a cleared lookup does not replace it.
+ * Returns the file when `current` is one, otherwise nothing.
+ */
+export function keptLocalPhoto(current: string): string | undefined {
+  const kept = current.trim();
+  return LOCAL_PHOTO.test(kept) ? kept : undefined;
+}
+
+/** The category stand-in is only for an empty photo. A real photo, including a cropped file, stays in the frame. */
+export function standInFor(photoUri: string, standIn: string | undefined): string | undefined {
+  if (photoUri.trim() !== '') return undefined;
+  const next = standIn?.trim() ?? '';
+  return next === '' ? undefined : next;
+}
+
 export function stagePendingFormPhoto(uri: string): void {
   pending = uri;
 }

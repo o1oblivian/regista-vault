@@ -10,12 +10,13 @@ import { addMonthsIso } from '@/lib/dates';
 import { useLedger } from '@/db/hooks';
 import { categoryAllowed, categoryChoices, recordChoices } from '@/features/account/accountType';
 import { findType } from '@/features/registry/registry';
-import { takePendingFormPhoto } from '@/features/add/itemPhoto';
+import { keptLocalPhoto, standInFor, takePendingFormPhoto } from '@/features/add/itemPhoto';
 import { categoryStandInImage } from '@/features/add/photoChoice';
 import { scanDeps } from '@/features/catalog/online/scanDeps';
 import { resolveScan, type CodeLookup, type ResolvedScan } from '@/features/catalog/online/scanResolution';
 import { productPageUrl, searchHint } from '@/features/catalog/online/scanWebFallback';
 import { DEFAULT_LOCATIONS } from '@/features/catalog/logic/defaultLocations';
+import { SerialScanModal } from '@/features/intake/components/SerialScanModal';
 import { scanNotice } from '@/features/intake/readLabel';
 import { labelOcrAvailable } from '@/features/intake/sampleLabel';
 import { photoStatusBadges } from '@/features/capture/vision/photoStatus';
@@ -23,6 +24,7 @@ import { usePhotoAssist } from '@/features/capture/vision/usePhotoAssist';
 import { FormExtractionNotice } from '@/features/capture/extract/FormExtractionNotice';
 import { ReadLabelButton } from '@/features/capture/extract/ReadLabelButton';
 import { useFormExtraction } from '@/features/capture/extract/useFormExtraction';
+import { PlateFieldNote, usePlateNumber } from '@/features/capture/extract/usePlateNumber';
 import type { AssetCategory, NewAssetInput } from '@/types/asset';
 import { categoryFieldsFor, mergeSpecRows, otherSpecRows, withSpecValue } from '@/features/assets/categoryFields';
 import { AddItemPreview } from './components/AddItemPreview';
@@ -78,6 +80,7 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
   const form = useAssetForm(initialValues);
   const { values, errors, setValue, setErrors, validate } = form;
   const extraction = useFormExtraction(form);
+  const plate = usePlateNumber((field, value) => setValue(field, value));
   /** What the filing chips show. A Commercial plan has one choice, Work, which stands until the owner leaves the step. */
   const filedAs = values.recordClass === '' && commercial ? 'work' : values.recordClass;
   const categoryOptions = categoryChoices(account, keptCategory);
@@ -115,10 +118,11 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
       .then((resolved) => withStoredScanPhoto(resolved))
       .then((resolved) => {
         if (cancelled) return;
-        const local = formRef.current.current().photoUri.trim();
+        const local = formRef.current.current().photoUri;
         applyScanToForm(formRef.current, resolved, account, keptCategory);
         // A photo the person cropped is already on the phone. The lookup must not swap it for a catalog image or clear it.
-        if (/^(file|content|ph|assets-library):/i.test(local)) formRef.current.setValue('photoUri', local);
+        const kept = keptLocalPhoto(local);
+        if (kept) formRef.current.setValue('photoUri', kept);
         setRouteLookup({ key: scanKey, lookup: resolved.lookup, hint: resolved.categoryHint });
       })
       .finally(() => {
@@ -275,7 +279,7 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
             <PhotoField
               ref={photoRef}
               uri={values.photoUri}
-              standInUri={values.photoUri.trim() === '' ? categoryStandInImage(values.name, values.category) : undefined}
+              standInUri={standInFor(values.photoUri, categoryStandInImage(values.name, values.category))}
               onChange={(uri) => {
                 setValue('photoUri', uri);
                 assist.readPhoto(uri);
@@ -388,14 +392,37 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
         {step === 4 ? (
           <View style={styles.block}>
             <FormField label="Brand" value={values.brand} onChangeText={(text) => setValue('brand', text)} />
-            <FormField label="Model number" value={values.modelNumber} onChangeText={(text) => setValue('modelNumber', text)} autoCapitalize="characters" />
+            <FormField
+              label="Model number"
+              value={values.modelNumber}
+              onChangeText={(text) => {
+                plate.clear('modelNumber');
+                setValue('modelNumber', text);
+              }}
+              autoCapitalize="characters"
+              pin={{
+                label: 'Scan the model number',
+                onPress: () => plate.pick('modelNumber'),
+                disabled: plate.scanning !== null,
+              }}
+            />
+            <PlateFieldNote field="modelNumber" note={plate.note} />
             <FormField
               label="Serial number"
               value={values.serialNumber}
-              onChangeText={(text) => setValue('serialNumber', text)}
+              onChangeText={(text) => {
+                plate.clear('serialNumber');
+                setValue('serialNumber', text);
+              }}
               autoCapitalize="characters"
               autoCorrect={false}
+              pin={{
+                label: 'Scan the serial number',
+                onPress: () => plate.pick('serialNumber'),
+                disabled: plate.scanning !== null,
+              }}
             />
+            <PlateFieldNote field="serialNumber" note={plate.note} />
             <CategoryDetails
               category={values.category}
               itemType={values.itemType}
@@ -525,6 +552,18 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
           style={styles.footerButton}
         />
       </View>
+      <SerialScanModal
+        visible={plate.scanning !== null}
+        onClose={plate.close}
+        readLabel
+        readPlate
+        hint={
+          plate.scanning === 'serialNumber'
+            ? 'Point at the serial number on the item, a plate, paper, or a receipt.'
+            : 'Point at the model number on the item, a plate, paper, or a receipt.'
+        }
+        onScan={(code, label) => plate.accept(code, label)}
+      />
     </KeyboardAvoidingView>
   );
 }

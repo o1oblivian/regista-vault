@@ -84,6 +84,24 @@ const NOT_A_PRODUCT = /^(WIFI|mailto:|tel:|geo:|MECARD|BEGIN:VCARD)/i;
 /** A label code such as DB351SDANZ: letters and digits, not a sentence. */
 const LABEL_CODE = /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z0-9-]{4,24}$/;
 
+/**
+ * A path token that is not a product name: `Vmdmx`, `a8Kp2`, `xyz`.
+ * A plate code (`DB351SDANZ`, `S70832-6`) and a readable slug (`omni-9`, `BlendBoss`) are not tokens.
+ */
+export function isOpaqueToken(value: string): boolean {
+  const text = value.trim();
+  if (text === '' || /\s/.test(text) || text.length > 16) return false;
+  const vowels = (text.match(/[aeiou]/gi) ?? []).length;
+  // A normal word (`Hilti`, `Ninja`, `BlendBoss`) or a plate code (`TS55`, `DB351SDANZ`, `S70832-6`).
+  if (/^[A-Z][a-z]{2,}$/.test(text) && vowels > 0) return false;
+  if (/^(?:[A-Z][a-z]{2,}){2,}$/.test(text)) return false;
+  if (/^[a-z]+(?:-[a-z0-9]+)+$/i.test(text) && vowels >= 2) return false;
+  if (/^[A-Z0-9-]{2,}$/.test(text) && /[A-Z]/.test(text) && /\d/.test(text)) return false;
+  const mixed = /[a-z]/.test(text) && /[A-Z]/.test(text);
+  if (mixed) return true;
+  return vowels === 0 && /[A-Za-z]/.test(text) && text.length <= 8 && !/\d/.test(text);
+}
+
 /** A plate or carton code, as opposed to a product name or a web address. */
 export function isLabelCode(value: string): boolean {
   return LABEL_CODE.test(value.trim());
@@ -107,7 +125,13 @@ function param(url: URL, names: readonly string[]): string | undefined {
 function modelInPath(url: URL): string | undefined {
   const segments = url.pathname.split('/').filter(Boolean);
   for (let i = segments.length - 1; i >= 0; i--) {
-    const segment = decodeURIComponent(segments[i] ?? '');
+    let segment = segments[i] ?? '';
+    try {
+      segment = decodeURIComponent(segment);
+    } catch {
+      // A broken escape is not a model code.
+    }
+    if (isOpaqueToken(segment) || /^(qr|q|r|go|s|link|l)$/i.test(segment)) continue;
     if (LABEL_CODE.test(segment)) return segment;
   }
   return undefined;

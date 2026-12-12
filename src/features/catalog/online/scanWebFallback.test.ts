@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { productPageUrl, searchHint, webCaptureForScan, type ScanWebInput } from './scanWebFallback';
+import { barcodeSearchQuery, productPageUrl, searchHint, webCaptureForScan, type ScanWebInput } from './scanWebFallback';
 
 const PAGE = 'https://shop.example.com/products/omni-9';
 const CODE = '0194252098431';
@@ -22,16 +22,18 @@ describe('productPageUrl', () => {
 
 describe('webCaptureForScan', () => {
   it('opens a barcode search when a 1D code has no photo or was not found', () => {
+    const named = `"${CODE}" OR ${CODE} product Saucony Omni 9 S101835-1003`;
     assert.deepEqual(webCaptureForScan(scan({ photo: undefined, lookup: { code: CODE, status: 'found' } }), CODE, 'linear'), {
-      address: CODE,
+      address: named,
       query: 'Saucony Omni 9',
     });
     assert.deepEqual(
       webCaptureForScan(scan({ photo: 'https://images.example.com/omni.jpg', lookup: { code: CODE, status: 'not-found' } }), CODE, 'linear'),
-      { address: CODE, query: 'Saucony Omni 9' }
+      { address: named, query: 'Saucony Omni 9' }
     );
-    assert.deepEqual(webCaptureForScan({}, CODE, 'linear'), { address: CODE, query: CODE });
-    assert.deepEqual(webCaptureForScan({}, '0 194252 098431', 'linear'), { address: CODE, query: CODE });
+    assert.equal(barcodeSearchQuery(CODE, ''), `"${CODE}" OR ${CODE} product`);
+    assert.deepEqual(webCaptureForScan({}, CODE, 'linear'), { address: `"${CODE}" OR ${CODE} product`, query: '' });
+    assert.deepEqual(webCaptureForScan({}, '0 194252 098431', 'linear'), { address: `"${CODE}" OR ${CODE} product`, query: '' });
     assert.equal(searchHint(scan({ photo: undefined }), CODE), 'Saucony Omni 9');
   });
 
@@ -46,19 +48,48 @@ describe('webCaptureForScan', () => {
   it('does not treat a street address as the product a barcode search is for', () => {
     assert.deepEqual(
       webCaptureForScan({ name: '45 Clarence St, Sydney NSW 2000', lookup: { code: CODE, status: 'not-found' } }, CODE, 'linear'),
-      { address: CODE, query: CODE }
+      { address: `"${CODE}" OR ${CODE} product`, query: '' }
     );
   });
 
-  it('opens a QR product page when the photo is missing, and never searches the raw QR text', () => {
+  it('opens a QR address exactly, and never searches structured QR text raw', () => {
     assert.deepEqual(webCaptureForScan(scan({ photo: undefined }), PAGE, 'qr'), { address: PAGE, query: 'Saucony Omni 9' });
-    assert.equal(webCaptureForScan(scan({ photo: 'https://images.example.com/omni.jpg' }), PAGE, 'qr'), null);
-    assert.equal(webCaptureForScan(scan({ name: 'Ninja BlendBoss', brand: 'Ninja', modelNumber: 'DB351SDANZ', photo: undefined }), QR, 'qr'), null);
-    assert.equal(webCaptureForScan(scan({ name: 'Ninja Blast', brand: 'Ninja', photo: undefined }), REGISTER, 'qr'), null);
-    assert.equal(webCaptureForScan({ brand: 'Ninja' }, REGISTER, 'qr'), null);
+    assert.deepEqual(webCaptureForScan(scan({ photo: 'https://images.example.com/omni.jpg' }), PAGE, 'qr'), {
+      address: PAGE,
+      query: 'Saucony Omni 9',
+    });
+    assert.deepEqual(
+      webCaptureForScan(scan({ name: 'Ninja BlendBoss', brand: 'Ninja', modelNumber: 'DB351SDANZ', photo: undefined }), QR, 'qr'),
+      { address: 'Ninja BlendBoss', query: 'Ninja BlendBoss' }
+    );
+    assert.equal(
+      webCaptureForScan(scan({ name: 'Ninja BlendBoss', brand: 'Ninja', modelNumber: 'DB351SDANZ', photo: 'file:///cropped.jpg' }), QR, 'qr'),
+      null
+    );
+    assert.deepEqual(webCaptureForScan(scan({ name: 'Ninja Blast', brand: 'Ninja', photo: undefined }), REGISTER, 'qr'), {
+      address: REGISTER,
+      query: 'Ninja Blast',
+    });
+    assert.equal(webCaptureForScan({ brand: 'Ninja' }, REGISTER, 'qr')?.address, REGISTER);
   });
 
-  it('keeps a label-only read on the form', () => {
-    assert.equal(webCaptureForScan(scan({ photo: undefined }), '', 'linear'), null);
+  it('searches the product words when a label has a name and no photo', () => {
+    assert.deepEqual(webCaptureForScan(scan({ photo: undefined }), '', 'linear'), {
+      address: 'Saucony Omni 9',
+      query: 'Saucony Omni 9',
+    });
+    assert.equal(webCaptureForScan(scan({ photo: 'file:///label.jpg' }), '', 'linear'), null);
+  });
+
+  it('prefers a finished barcode, and uses a product-page QR when the barcode did not finish', () => {
+    const home = 'https://www.saucony.com/';
+    const finished = scan({ photo: 'https://images.example.com/omni.jpg', lookup: { code: CODE, status: 'found' } });
+    assert.equal(webCaptureForScan(finished, CODE, 'linear', home), null);
+    assert.equal(webCaptureForScan(scan({ photo: undefined, lookup: { code: CODE, status: 'found' } }), CODE, 'linear', PAGE)?.address, PAGE);
+    assert.equal(
+      webCaptureForScan(scan({ photo: undefined, lookup: { code: CODE, status: 'found' } }), CODE, 'linear', home)?.address,
+      `"${CODE}" OR ${CODE} product Saucony Omni 9 S101835-1003`
+    );
+    assert.equal(webCaptureForScan({ lookup: { code: CODE, status: 'not-found' } }, CODE, 'linear', home)?.address, home);
   });
 });

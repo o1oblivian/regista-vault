@@ -36,18 +36,32 @@ for ($y = 0; $y -lt $src.Height; $y += 2) {
 $crop = New-Object System.Drawing.Rectangle $minX, $minY, ($maxX - $minX), ($maxY - $minY)
 "shield bounds $($crop.X),$($crop.Y) $($crop.Width)x$($crop.Height)"
 
-$target = 420
-$scale = [Math]::Min($target / $crop.Width, $target / $crop.Height)
-$dw = [int]($crop.Width * $scale)
-$dh = [int]($crop.Height * $scale)
-$dx = [int]((1024 - $dw) / 2)
-$dy = [int]((1024 - $dh) / 2)
+# Apple shows the whole picture. Android shows only the middle, so the same
+# shield has to be drawn larger on the Apple icon to match the home screen.
+$appleTarget = 630
+$androidTarget = 420
+
+function Measure-Mark([int]$target) {
+  $scale = [Math]::Min($target / $crop.Width, $target / $crop.Height)
+  $dw = [int]($crop.Width * $scale)
+  $dh = [int]($crop.Height * $scale)
+  return @{
+    W = $dw
+    H = $dh
+    X = [int]((1024 - $dw) / 2)
+    Y = [int]((1024 - $dh) / 2)
+  }
+}
+
+$apple = Measure-Mark $appleTarget
+$android = Measure-Mark $androidTarget
+"apple shield $($apple.W)x$($apple.H) at $($apple.X),$($apple.Y); android shield $($android.W)x$($android.H)"
 
 $icon = New-Object System.Drawing.Bitmap 1024, 1024
 $g = [System.Drawing.Graphics]::FromImage($icon)
 $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
 $g.Clear([System.Drawing.Color]::Black)
-$iconDest = New-Object System.Drawing.Rectangle $dx, $dy, $dw, $dh
+$iconDest = New-Object System.Drawing.Rectangle $apple.X, $apple.Y, $apple.W, $apple.H
 $g.DrawImage($src, $iconDest, $crop, [System.Drawing.GraphicsUnit]::Pixel)
 $g.Dispose()
 Save-Png $icon (Join-Path $root 'icon.png')
@@ -57,7 +71,7 @@ $fg = New-Object System.Drawing.Bitmap 1024, 1024, ([System.Drawing.Imaging.Pixe
 $gf = [System.Drawing.Graphics]::FromImage($fg)
 $gf.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
 $gf.Clear([System.Drawing.Color]::Transparent)
-$dest = New-Object System.Drawing.Rectangle $dx, $dy, $dw, $dh
+$dest = New-Object System.Drawing.Rectangle $android.X, $android.Y, $android.W, $android.H
 $gf.DrawImage($src, $dest, $crop, [System.Drawing.GraphicsUnit]::Pixel)
 $gf.Dispose()
 Save-Png $fg (Join-Path $root 'adaptive-icon.png')

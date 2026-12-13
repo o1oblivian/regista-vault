@@ -44,7 +44,7 @@ Every new build gets the next version in `app.json` (`expo.version`), one step a
 
 Apple closes a version once it has been accepted, and then refuses any further build of it with "Invalid Pre-Release Train. The train version '1.0.1' is closed for new build submissions." Codemagic reads the version from `app.json` and picks the build number itself (one above the latest on TestFlight and Play), so the version is the only number to change by hand.
 
-Last bumped: 1.0.2.
+Last bumped: 1.0.3. Build 1.0.2 reached App Store Connect and TestFlight. Start the next build from 1.0.3.
 
 ## Build
 

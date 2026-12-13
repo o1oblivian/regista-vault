@@ -21,7 +21,7 @@
 #   7. Create the app records in App Store Connect and Play Console for com.regista.vault.
 #      Upload the first Android .aab by hand. After that, these workflows can publish.
 #
-# Play receives the internal-testing track. TestFlight receives the iOS build.
+# Play receives the internal-testing track. TestFlight receives the iOS build for internal testers, without beta review.
 # Switch the Play track to production, and set submit_to_app_store: true, once the store listings exist.
 
 workflows:
@@ -183,4 +183,7 @@ workflows:
     publishing:
       app_store_connect:
         auth: integration
-        submit_to_testflight: true
+        # The build is uploaded to TestFlight but is not sent to beta review. Apple refuses that submission
+        # (422, "Beta App Description is missing") until App Store Connect > TestFlight > Test Information is filled in.
+        # Fill it in, then switch this to true, to send builds to external testers.
+        submit_to_testflight: false

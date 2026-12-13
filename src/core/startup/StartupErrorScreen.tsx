@@ -1,8 +1,8 @@
 import { StyleSheet } from 'react-native';
 
-import { PrimaryButton } from '@/components/primary-button';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
+import { PrimaryButton } from '@/components/PrimaryButton';
+import { ThemedText } from '@/components/ThemedText';
+import { ThemedView } from '@/components/ThemedView';
 import { Spacing } from '@/core/theme';
 
 import { useHideSplashOnMount } from './splash';

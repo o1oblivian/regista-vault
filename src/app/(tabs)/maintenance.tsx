@@ -1,13 +1,15 @@
 import { router } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { ActivityIndicator, Pressable, SectionList, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { StatPanel } from '@/components/StatPanel';
 import { StudioEmptyState } from '@/components/StudioEmptyState';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { LABEL_FONT, Spacing, useTheme } from '@/core/theme';
+import { ThemedText } from '@/components/ThemedText';
+import { ThemedView } from '@/components/ThemedView';
+import { useRipple } from '@/components/useRipple';
+import { HEADING_FONT, LABEL_FONT, Spacing, useTheme } from '@/core/theme';
 import { useMaintenanceItems } from '@/db/hooks';
 import { MaintenanceRow } from '@/features/maintenance/components/MaintenanceRow';
 import {
@@ -35,6 +37,7 @@ function editReminders(item: MaintenanceItem) {
 /** Service schedule across every item, live from SQLite. */
 export default function MaintenanceScreen() {
   const colors = useTheme();
+  const ripple = useRipple();
   const { data, error, isLoading } = useMaintenanceItems();
   const items = data ?? NO_ITEMS;
   const summary = summarizeMaintenance(items);
@@ -53,21 +56,36 @@ export default function MaintenanceScreen() {
           { label: 'Completed', value: String(summary.completed) },
         ]}
       />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Recall watch"
-        onPress={() => router.push('/recalls')}
-        style={[styles.coverageLink, { borderColor: colors.border }]}>
-        <View style={styles.coverageText}>
-          <ThemedText style={styles.coverageTitle}>Recall watch</ThemedText>
-          <ThemedText themeColor="textSecondary" style={styles.coverageSub}>
-            Product notices that may match an item you own
-          </ThemedText>
-        </View>
-        <ThemedText themeColor="textMuted" style={styles.coverageChevron}>
-          ›
-        </ThemedText>
-      </Pressable>
+      <View style={styles.links}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Coverage"
+          android_ripple={ripple}
+          onPress={() => router.push('/coverage')}
+          style={({ pressed }) => [styles.coverageLink, { borderColor: colors.border, opacity: pressed ? 0.7 : 1 }]}>
+          <View style={styles.coverageText}>
+            <ThemedText style={styles.coverageTitle}>Coverage</ThemedText>
+            <ThemedText themeColor="textSecondary" style={styles.coverageSub}>
+              Warranty standing and expiring cover across your items
+            </ThemedText>
+          </View>
+          <SymbolView name={{ ios: 'chevron.right', android: 'chevron_right' }} tintColor={colors.textMuted} size={16} />
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Recall watch"
+          android_ripple={ripple}
+          onPress={() => router.push('/recalls')}
+          style={({ pressed }) => [styles.coverageLink, { borderColor: colors.border, opacity: pressed ? 0.7 : 1 }]}>
+          <View style={styles.coverageText}>
+            <ThemedText style={styles.coverageTitle}>Recall watch</ThemedText>
+            <ThemedText themeColor="textSecondary" style={styles.coverageSub}>
+              Product notices that may match an item you own
+            </ThemedText>
+          </View>
+          <SymbolView name={{ ios: 'chevron.right', android: 'chevron_right' }} tintColor={colors.textMuted} size={16} />
+        </Pressable>
+      </View>
     </View>
   );
 
@@ -127,16 +145,17 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.four,
     paddingBottom: Spacing.two + 2,
   },
+  links: { gap: Spacing.two },
   coverageLink: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: Spacing.two,
     marginHorizontal: Spacing.three,
     borderWidth: StyleSheet.hairlineWidth,
     padding: Spacing.three,
   },
   coverageText: { flex: 1, gap: 2 },
-  coverageTitle: { fontSize: 16, fontWeight: '600' },
+  coverageTitle: { fontFamily: HEADING_FONT, fontSize: 15, lineHeight: 20 },
   coverageSub: { fontSize: 13, lineHeight: 18 },
-  coverageChevron: { fontSize: 24 },
   rowWrapper: { paddingHorizontal: Spacing.three, paddingBottom: Spacing.two + 2 },
 });

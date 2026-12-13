@@ -2,8 +2,6 @@ import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Radius, Spacing, useTheme } from '@/core/theme';
-import { haptics } from '@/lib/haptics';
-
 import {
   describeOffset,
   formatTimeLabel,
@@ -11,7 +9,9 @@ import {
   MAX_STAGES,
   stageRoles,
   type ReminderSchedule,
-} from '../reminderSchedule';
+} from '@/domain/reminders/reminderSchedule';
+import { haptics } from '@/lib/haptics';
+
 import { TimeField } from './TimeField';
 
 /** Day counts always offered as a tap, so the common cadences never need typing. Others a service has are added. */

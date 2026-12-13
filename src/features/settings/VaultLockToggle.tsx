@@ -5,7 +5,8 @@ import { Alert } from 'react-native';
 import { SettingRow } from '@/components/SettingRow';
 import { useVaultLockRequired } from '@/db/hooks';
 import { setVaultLockRequired } from '@/db/repositories/preferences';
-import { authenticate, getDeviceSecurity } from '@/services/biometricService';
+import { errorMessage } from '@/lib/errorMessage';
+import { authenticate, getDeviceSecurity } from '@/services/auth/biometricService';
 
 /**
  * "Require Face ID / Fingerprint for Vault", stored in SQLite. Turning it on needs a device screen lock
@@ -37,7 +38,7 @@ export function VaultLockToggle() {
       }
       await setVaultLockRequired(db, next);
     } catch (error) {
-      Alert.alert('Could not save', error instanceof Error ? error.message : String(error));
+      Alert.alert('Could not save', errorMessage(error));
     } finally {
       setIsBusy(false);
     }

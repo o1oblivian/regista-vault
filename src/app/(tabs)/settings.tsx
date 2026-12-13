@@ -7,28 +7,32 @@ import { Alert, ScrollView, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { SettingGroup, SettingRow } from '@/components/SettingRow';
-import { ThemedView } from '@/components/themed-view';
+import { ThemedView } from '@/components/ThemedView';
 import { Spacing, useTheme } from '@/core/theme';
-import { useActiveSubscription, useBusinessProfile, useLedger, useLibraryCounts } from '@/db/hooks';
+import { useAssets, useBusinessProfile, useLibraryCounts } from '@/db/hooks';
+import { findTier, formatTierPrice } from '@/domain/subscription/tiers';
 import { useAuth } from '@/features/auth/AuthContext';
-import { CustomiseGroup } from '@/features/settings/CustomiseGroup';
-import { ProfileHeader } from '@/features/settings/ProfileHeader';
 import { HouseholdSection } from '@/features/household/HouseholdSection';
 import { useHousehold } from '@/features/household/useHousehold';
+import type { ScopeFilter } from '@/features/records/recordScope';
 import { AccountSection, DeleteAccountSection, SyncBackupSection } from '@/features/settings/AccountSection';
-import { planSubtitle } from '@/features/settings/planSummary';
+import { CollectionExportSheet } from '@/features/settings/CollectionExportSheet';
+import { CustomiseGroup } from '@/features/settings/CustomiseGroup';
+import { ProfileHeader } from '@/features/settings/ProfileHeader';
 import { ReminderScheduleRow } from '@/features/settings/ReminderScheduleRow';
 import { ReminderToggle } from '@/features/settings/ReminderToggle';
 import { VaultLockToggle } from '@/features/settings/VaultLockToggle';
+import { planSubtitle } from '@/features/settings/planSummary';
+import { useActiveSubscription, useLedger } from '@/features/subscription/usePlan';
 import { formatShortDate } from '@/lib/dates';
+import { errorMessage } from '@/lib/errorMessage';
 import { formatBytes } from '@/lib/format';
 import { haptics } from '@/lib/haptics';
-import { confirmOwner } from '@/services/biometricService';
+import { confirmOwner } from '@/services/auth/biometricService';
 import { supportAvailable } from '@/services/contactSupport';
-import { shareCollectionCsv } from '@/services/exportService';
-import { importCollectionFromFile } from '@/services/importService';
+import { shareCollectionCsv } from '@/services/export/exportService';
+import { importCollectionFromFile } from '@/services/export/importService';
 import { purchasesAvailable } from '@/services/purchases/purchasesService';
-import { findTier, formatTierPrice } from '@/services/subscriptionService';
 
 /**
  * Settings, in the order people reach for them: who you are, how the app looks, what it tells you, how it is
@@ -44,10 +48,12 @@ export default function SettingsScreen() {
   const householdSource = useHousehold();
   const commercial = useLedger() === 'business';
   const profile = useBusinessProfile();
+  const { data: assets } = useAssets();
+  const [exportOpen, setExportOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
 
-  const exportCsv = async () => {
+  const exportCsv = async (filter: ScopeFilter) => {
     const owner = await confirmOwner('Confirm it is you to export your collection');
     if (!owner.ok) {
       if (owner.reason === 'failed') Alert.alert('Not exported', owner.message);
@@ -55,11 +61,14 @@ export default function SettingsScreen() {
     }
     setIsExporting(true);
     try {
-      const exported = await shareCollectionCsv(db);
-      if (exported === 0) Alert.alert('Nothing to export', 'Add an item to your collection first.');
-      else haptics.success();
+      const exported = await shareCollectionCsv(db, filter);
+      if (exported === 0) Alert.alert('Nothing to export', 'No items match this choice.');
+      else {
+        haptics.success();
+        setExportOpen(false);
+      }
     } catch (error) {
-      Alert.alert('Could not export', error instanceof Error ? error.message : String(error));
+      Alert.alert('Could not export', errorMessage(error));
     } finally {
       setIsExporting(false);
     }
@@ -88,7 +97,7 @@ export default function SettingsScreen() {
       if (summary.imported > 0) haptics.success();
       Alert.alert(summary.imported > 0 ? 'Import finished' : 'Nothing imported', lines.join('\n'));
     } catch (error) {
-      Alert.alert('Could not import', error instanceof Error ? error.message : String(error));
+      Alert.alert('Could not import', errorMessage(error));
     } finally {
       setIsImporting(false);
     }
@@ -151,8 +160,7 @@ export default function SettingsScreen() {
               icon={{ ios: 'square.and.arrow.up', android: 'upload' }}
               title="Export to CSV"
               subtitle={storage}
-              onPress={exportCsv}
-              loading={isExporting}
+              onPress={() => setExportOpen(true)}
             />
             <SettingRow
               icon={{ ios: 'percent', android: 'receipt_long' }}
@@ -202,6 +210,13 @@ export default function SettingsScreen() {
 
           <Text style={[styles.version, { color: colors.textMuted }]}>Regista {version}</Text>
         </ScrollView>
+        <CollectionExportSheet
+          visible={exportOpen}
+          onClose={() => setExportOpen(false)}
+          assets={assets ?? []}
+          exporting={isExporting}
+          onExport={(filter) => void exportCsv(filter)}
+        />
       </SafeAreaView>
     </ThemedView>
   );

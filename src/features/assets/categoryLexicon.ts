@@ -1,4 +1,4 @@
-import { CATEGORY_KEYWORDS } from '@/features/catalog/logic/specHeuristics';
+import { CATEGORY_KEYWORDS } from '@/features/catalog/logic/categoryKeywords';
 import type { AssetCategory } from '@/types/asset';
 
 /**

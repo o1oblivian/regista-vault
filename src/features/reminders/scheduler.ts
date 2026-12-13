@@ -1,19 +1,17 @@
 import { isRunningInExpoGo } from 'expo';
-import Storage from 'expo-sqlite/kv-store';
 import { Platform } from 'react-native';
 
-import { withTimeout } from '@/lib/with-timeout';
+import { keyValueStore } from '@/lib/keyValueStore';
+import { withTimeout } from '@/lib/withTimeout';
 
-import { getBackgroundNotifications, getNotifications } from './notificationsModule';
-import type { PlannedReminder } from './reminderPlan';
-import { isManagedId, ledgerOf, parseLedger, reconcile, type ScheduleLedger } from './reminderLedger';
+import { getBackgroundNotifications, getNotifications, type LocalNotifications } from './notificationsModule';
 import type { CategorySpec } from './reminderActions';
+import { isManagedId, ledgerOf, parseLedger, reconcile, type ScheduleLedger } from './reminderLedger';
+import type { PlannedReminder } from './reminderPlan';
 
 const CHANNEL_ID = 'reminders';
 /** Where the record of scheduled notification ids is kept. It is read and written without the database. */
 const LEDGER_KEY = 'regista.reminders.scheduled';
-
-type Notifications = NonNullable<ReturnType<typeof getNotifications>>;
 
 /** True once this install has a reminder channel. Expo Go's channel call crashes, and then the fallback channel is used. */
 let channelReady = false;
@@ -46,7 +44,7 @@ export function configureNotificationHandler(): void {
   }
 }
 
-async function ensureAndroidChannel(Notifications: Notifications): Promise<void> {
+async function ensureAndroidChannel(Notifications: LocalNotifications): Promise<void> {
   if (Platform.OS !== 'android' || channelReady) return;
   // Expo Go's channel manager is null and the call throws a NullPointerException. Reminders still
   // schedule on the fallback channel when this stays unset.
@@ -68,13 +66,12 @@ async function ensureAndroidChannel(Notifications: Notifications): Promise<void>
 }
 
 function reminderTrigger(
-  Notifications: Notifications,
   trigger: { type: string; date?: Date; seconds?: number }
 ): { type: string; date?: Date; seconds?: number; channelId?: string } {
   return channelReady ? { ...trigger, channelId: CHANNEL_ID } : trigger;
 }
 
-function isGranted(Notifications: Notifications, settings: Awaited<ReturnType<Notifications['getPermissionsAsync']>>) {
+function isGranted(Notifications: LocalNotifications, settings: Awaited<ReturnType<LocalNotifications['getPermissionsAsync']>>) {
   return settings.granted || settings.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL;
 }
 
@@ -97,7 +94,7 @@ export async function requestReminderPermission(): Promise<boolean> {
 
 function readLedger(): ScheduleLedger {
   try {
-    return parseLedger(Storage.getItemSync(LEDGER_KEY));
+    return parseLedger(keyValueStore.getItemSync(LEDGER_KEY));
   } catch {
     return {};
   }
@@ -105,16 +102,11 @@ function readLedger(): ScheduleLedger {
 
 function writeLedger(ledger: ScheduleLedger): void {
   try {
-    Storage.setItemSync(LEDGER_KEY, JSON.stringify(ledger));
+    keyValueStore.setItemSync(LEDGER_KEY, JSON.stringify(ledger));
   } catch (error) {
     // Losing the record only means the next run schedules everything again.
     console.warn('Could not save the reminder record', error);
   }
-}
-
-/** The ids this phone was last told to deliver, for display and for tests of the live app. */
-export function scheduledReminderIds(): string[] {
-  return Object.keys(readLedger());
 }
 
 // ------------------------------------------------------------------------------------- buttons
@@ -138,7 +130,7 @@ export async function enableBackgroundActions(taskName: string): Promise<boolean
   return backgroundActionsReady;
 }
 
-async function ensureCategory(Notifications: Notifications, category: CategorySpec): Promise<boolean> {
+async function ensureCategory(Notifications: LocalNotifications, category: CategorySpec): Promise<boolean> {
   if (registeredCategories.has(category.identifier)) return true;
   if (failedCategories.has(category.identifier)) return false;
   try {
@@ -186,7 +178,7 @@ export function cancelAllReminders(): Promise<void> {
 }
 
 /** The reminder ids the system holds right now, or `undefined` when it cannot be asked. */
-async function pendingIds(Notifications: Notifications): Promise<string[] | undefined> {
+async function pendingIds(Notifications: LocalNotifications): Promise<string[] | undefined> {
   try {
     const pending = await withTimeout(() => Notifications.getAllScheduledNotificationsAsync(), 'notifications.pending');
     return pending.map((request) => request.identifier).filter(isManagedId);
@@ -195,7 +187,7 @@ async function pendingIds(Notifications: Notifications): Promise<string[] | unde
   }
 }
 
-async function scheduleOne(Notifications: Notifications, reminder: PlannedReminder): Promise<void> {
+async function scheduleOne(Notifications: LocalNotifications, reminder: PlannedReminder): Promise<void> {
   const hasButtons = reminder.category ? await ensureCategory(Notifications, reminder.category) : false;
   // JSON round trip drops `undefined` fields, which the native bridge does not accept.
   const data = JSON.parse(JSON.stringify({ assetId: reminder.assetId, ...reminder.data })) as Record<string, unknown>;
@@ -210,7 +202,7 @@ async function scheduleOne(Notifications: Notifications, reminder: PlannedRemind
           data,
           ...(hasButtons && reminder.category ? { categoryIdentifier: reminder.category.identifier } : {}),
         },
-        trigger: reminderTrigger(Notifications, {
+        trigger: reminderTrigger({
           type: Notifications.SchedulableTriggerInputTypes.DATE,
           date: reminder.fireAt,
         }),

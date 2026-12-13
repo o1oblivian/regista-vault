@@ -1,5 +1,6 @@
-import { RECORD_CLASS_LABELS } from '@/features/records/recordClass';
-import { regionLabel, taxBlurb, taxRegionFor, taxTitle } from '@/features/tax/taxRegions';
+import { RECORD_CLASS_LABELS } from '@/domain/records/recordClass';
+import { regionLabel, taxBlurb, taxRegionFor, taxTitle } from '@/domain/tax/taxRegions';
+import type { RecordClass } from '@/types/asset';
 
 import type { InfoContent } from './components/InfoButton';
 
@@ -59,16 +60,50 @@ export function filedAsInfo(regionCode: string): InfoContent {
   const tax = taxTitle(region.name);
   return {
     title: 'File this record as',
-    message: `${RECORD_CLASS_LABELS.personal}, ${RECORD_CLASS_LABELS.school} and ${RECORD_CLASS_LABELS.collectible} are your own files. ${RECORD_CLASS_LABELS.work} is the file for a purchase you may claim${inCountry(region.country)}, including the ${tax} on the receipt. Choosing ${RECORD_CLASS_LABELS.work} is what shows the claim switch. The choice decides which list the record appears in.`,
+    message: `${RECORD_CLASS_LABELS.personal} and ${RECORD_CLASS_LABELS.collectible} are your own files. ${RECORD_CLASS_LABELS.work} is the file for a purchase you may claim${inCountry(region.country)}, including the ${tax} on the receipt. ${RECORD_CLASS_LABELS.school} is the file for kids' and school items, which you can also mark as claimable, for example for school rebates, education credits, health/NDIS or insurance. Choosing ${RECORD_CLASS_LABELS.work} or ${RECORD_CLASS_LABELS.school} is what shows the claim switch. The choice decides which list the record appears in.`,
   };
 }
 
 /** What the "i" beside "Tax deductible / claimable" says. The tax name follows the selected currency. */
-export function claimableInfo(regionCode: string): InfoContent {
+export function claimableInfo(regionCode: string, recordClass: RecordClass | '' = ''): InfoContent {
   const region = taxRegionFor(regionCode);
   const code = region.code === '' ? 'your currency' : region.code;
+  const summary = `The Tax summary lists every item you turn on, in ${code}.`;
+  const purpose =
+    recordClass === 'school'
+      ? 'for school rebates, education credits, health/NDIS or insurance. School use is the share used for school or family claims, as a whole number from 1 to 100. Use 100 when it is all for that.'
+      : 'as a work expense. Business use is the share used for work, as a whole number from 1 to 100. Use 100 when it is all for work.';
   return {
     title: 'Tax deductible / claimable',
-    message: `Turn this on when you plan to claim this item, or the ${region.name} on it${inCountry(region.country)}, as a work expense. Business use is the share used for work, as a whole number from 1 to 100. Use 100 when it is all for work. The Tax summary lists every item you turn on, in ${code}.`,
+    message: `Turn this on when you plan to claim this item, or the ${region.name} on it${inCountry(region.country)}, ${purpose} ${summary}`,
+  };
+}
+
+/** The line under the "Tax deductible / claimable" switch. A School / Kids file speaks of family claims, every other file of work ones. */
+export function claimHint(recordClass: RecordClass | '', taxName: string): string {
+  return recordClass === 'school'
+    ? 'Turn on if you plan to claim this item for school rebates, education credits, health/NDIS, or insurance.'
+    : `Turn on if you plan to claim this item, or the ${taxName} on it, as a business or work expense.`;
+}
+
+/** The share-of-use field under the claim switch, worded for the file the record is in. */
+export function claimUseCopy(recordClass: RecordClass | ''): { label: string; info: InfoContent } {
+  if (recordClass === 'school') {
+    return {
+      label: 'School use (%)',
+      info: {
+        title: 'School use',
+        message:
+          'The share of this item that is used for school or family claims, as a whole number from 1 to 100. Use 100 when it is all for that, and a lower number when you also use it for something else. Your accountant or adviser decides how it applies.',
+      },
+    };
+  }
+  return {
+    label: 'Business use (%)',
+    info: {
+      title: 'Business use',
+      message:
+        'The share of this item that is used for work or business, as a whole number from 1 to 100. Use 100 when it is all for work, and a lower number when you also use it personally. Your accountant decides how it applies.',
+    },
   };
 }

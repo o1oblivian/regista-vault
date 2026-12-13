@@ -1,10 +1,10 @@
+import { isPackClass, recordClassLabel, workUseOf } from '@/domain/records/recordClass';
 import { claimValuesOf } from '@/features/claims/valuation';
+import { kindLabel } from '@/features/registry/registry';
 import { toCsv, type CsvCell } from '@/lib/csv';
 import { todayIso } from '@/lib/dates';
-import { kindLabel } from '@/features/registry/registry';
 
 import { PACK_DISCLAIMER } from '../disclaimers';
-import { recordClassLabel, workUseOf } from '../recordClass';
 import type { PackItem } from './packItems';
 
 const HEADER: readonly string[] = [
@@ -14,7 +14,7 @@ const HEADER: readonly string[] = [
   'Serial number',
   'Type',
   'Record class (owner-chosen)',
-  'Work use % (owner-recorded)',
+  'Work / school use % (owner-recorded)',
   'Purchase date',
   'Purchased from',
   'Purchase price',
@@ -47,7 +47,7 @@ export function buildPackCsv(items: readonly PackItem[], today: string = todayIs
       asset.serialNumber,
       kindLabel(asset),
       recordClassLabel(asset),
-      asset.recordClass === 'work' ? workUseOf(asset) : null,
+      isPackClass(asset.recordClass) ? workUseOf(asset) : null,
       asset.purchaseDate,
       asset.store,
       asset.originalPrice ?? asset.purchasePrice,

@@ -1,4 +1,4 @@
-export { ThemeProvider, THEME_PREFERENCES, type ThemePreference } from '@/context/ThemeContext';
+export { ThemeProvider, THEME_PREFERENCES, type ThemePreference } from './ThemeContext';
 export { NavigationThemeProvider } from './NavigationThemeProvider';
 export { ThemedStatusBar } from './ThemedStatusBar';
 export { useBrandFonts } from './fonts';

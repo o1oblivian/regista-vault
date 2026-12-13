@@ -1,15 +1,12 @@
+import { CATEGORY_LABELS } from '@/domain/assets/categories';
 import { rightsNoteFor } from '@/features/claims/consumerRights';
 import { rollUp, type RollupRow } from '@/features/claims/valuation';
-import { CATEGORY_LABELS } from '@/features/assets/categories';
+import { escapeHtml as esc } from '@/lib/htmlText';
 import { formatMoney } from '@/lib/money';
 import type { Asset } from '@/types/asset';
 
 /** Rows kept per table; the rest are added together so the page always fits. */
 export const SUMMARY_ROWS = 8;
-
-function esc(value: string | number): string {
-  return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
 
 /** The largest rows, with everything else added into one "All other" row. */
 export function limitRows(rows: readonly RollupRow[], limit: number = SUMMARY_ROWS): RollupRow[] {

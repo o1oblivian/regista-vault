@@ -4,22 +4,24 @@ import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BottomSheet } from '@/components/BottomSheet';
-import { PrimaryButton } from '@/components/primary-button';
+import { PrimaryButton } from '@/components/PrimaryButton';
 import { LABEL_FONT, Spacing, useTheme } from '@/core/theme';
 import { createDocument } from '@/db/repositories/documents';
 import { SERVICE_KINDS, logServiceEntry, type ServiceKind } from '@/db/repositories/maintenance';
-import { daysForDueDate, dueDateForDays } from '@/features/assets/detail/dueEntry';
-import { ChoiceChips } from '@/features/assets/form/components/ChoiceChips';
-import { DateField } from '@/features/assets/form/components/DateField';
-import { FormField } from '@/features/assets/form/components/FormField';
 import { captureWithFeedback } from '@/features/media/acquireImage';
 import { pickDocument } from '@/features/media/documents';
 import { isValidIsoDate, todayIso } from '@/lib/dates';
+import { errorMessage } from '@/lib/errorMessage';
 import { formatBytes } from '@/lib/format';
 import { haptics } from '@/lib/haptics';
 import { parseMoneyInput } from '@/lib/money';
 import { workAttachmentTitle } from '@/lib/workRecord';
 import type { Asset } from '@/types/asset';
+
+import { ChoiceChips } from '../form/components/ChoiceChips';
+import { DateField } from '../form/components/DateField';
+import { FormField } from '../form/components/FormField';
+import { daysForDueDate, dueDateForDays } from './dueEntry';
 
 /** Days offered as one-tap choices for "next due", chosen for how trades and studios actually schedule checks. */
 const NEXT_DUE_CHOICES = [
@@ -111,7 +113,7 @@ export function LogServiceSheet({ asset, visible, onClose }: { asset: Asset; vis
         nextDueInDays: days,
       });
     } catch (error) {
-      Alert.alert('Could not log it', error instanceof Error ? error.message : String(error));
+      Alert.alert('Could not log it', errorMessage(error));
       setSaving(false);
       return;
     }

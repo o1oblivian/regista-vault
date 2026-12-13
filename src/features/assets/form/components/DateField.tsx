@@ -14,13 +14,26 @@ interface DateFieldProps {
   error?: string;
   /** Allows clearing the date, for optional fields. */
   clearable?: boolean;
+  /**
+   * Lets the screen open the calendar itself, for a choice that needs a date the moment it is picked. Without these
+   * the field opens and closes its own calendar when tapped.
+   */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** Days before this one cannot be picked. For a date that has to be today or later. */
+  minDate?: string;
 }
 
 /** Opens the in-app calendar. The day you tap is the day that is saved. */
-export function DateField({ label, value, onChange, error, clearable = false }: DateFieldProps) {
+export function DateField({ label, value, onChange, error, clearable = false, open: openProp, onOpenChange, minDate }: DateFieldProps) {
   const colors = useTheme();
   const hasDate = isValidIsoDate(value);
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = openProp ?? ownOpen;
+  const setOpen = (next: boolean) => {
+    setOwnOpen(next);
+    onOpenChange?.(next);
+  };
 
   return (
     <View style={styles.container}>
@@ -46,6 +59,7 @@ export function DateField({ label, value, onChange, error, clearable = false }: 
         visible={open}
         label={label}
         value={hasDate ? value : ''}
+        minDate={minDate}
         onClose={() => setOpen(false)}
         onSelect={(iso) => {
           onChange(iso);

@@ -6,10 +6,15 @@ import { useRemindersEnabled } from '@/db/hooks';
 import { pruneReminderOverrides } from '@/db/repositories/reminderSettings';
 
 import { getNotifications, type NativeNotificationResponse } from './notificationsModule';
-import { reminderPlanSignature } from './reminderPlan';
 import { REMINDER_ACTION_TASK } from './reminderBackground';
+import { reminderPlanSignature } from './reminderPlan';
 import { handleReminderResponse, type ResponseOutcome } from './reminderResponder';
-import { applyReminderPlan, cancelAllReminders, configureNotificationHandler, enableBackgroundActions } from './scheduler';
+import {
+  applyReminderPlan,
+  cancelAllReminders,
+  configureNotificationHandler,
+  enableBackgroundActions,
+} from './scheduler';
 import { useReminderPlanState } from './useReminderPlan';
 
 configureNotificationHandler();

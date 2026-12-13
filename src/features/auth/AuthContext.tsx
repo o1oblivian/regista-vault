@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
+import type { AccountUser } from '@/services/auth/authService';
 import { getSupabase } from '@/services/supabase/client';
-import type { AccountUser } from '@/services/authService';
 
 interface AuthState {
   /** `loading` until the saved session has been read, so screens never flash the wrong state. */

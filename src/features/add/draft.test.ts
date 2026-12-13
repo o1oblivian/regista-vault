@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { emptyFormValues } from '../assets/form/formValues';
+import { emptyFormValues } from '@/features/assets/form/formValues';
+
 import { applyDraft, draftFromProduct, draftFromTypedName } from './draft';
 
 const PRODUCT = {

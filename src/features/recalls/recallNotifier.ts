@@ -1,9 +1,9 @@
 import { isRunningInExpoGo } from 'expo';
 import { Platform } from 'react-native';
 
-import { getNotifications } from '@/features/reminders/notificationsModule';
+import { getNotifications, type LocalNotifications } from '@/features/reminders/notificationsModule';
 import { requestReminderPermission } from '@/features/reminders/scheduler';
-import { withTimeout } from '@/lib/with-timeout';
+import { withTimeout } from '@/lib/withTimeout';
 
 import type { RecallAlert } from './recallAlerts';
 
@@ -12,9 +12,7 @@ const CHANNEL_ID = 'recall-alerts';
 
 let channelReady = false;
 
-type Notifications = NonNullable<ReturnType<typeof getNotifications>>;
-
-async function ensureChannel(Notifications: Notifications): Promise<void> {
+async function ensureChannel(Notifications: LocalNotifications): Promise<void> {
   if (Platform.OS !== 'android' || channelReady) return;
   // Expo Go's channel manager is null. The alert still goes out on the fallback channel.
   if (isRunningInExpoGo()) return;

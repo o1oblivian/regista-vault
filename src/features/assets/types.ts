@@ -1,7 +1,5 @@
 import type { AssetCategory } from '@/types/asset';
 
-export type CategoryFilterId = 'all' | AssetCategory;
-
 /** One category's share of the portfolio. */
 export interface CategorySlice {
   category: AssetCategory;
@@ -11,14 +9,6 @@ export interface CategorySlice {
   value: number;
   /** Whole-number share; every slice together adds up to 100. */
   percent: number;
-}
-
-/** The collection's running cost total as of one purchase date. */
-export interface GrowthPoint {
-  /** ISO `YYYY-MM-DD`. */
-  date: string;
-  /** Cumulative purchase price up to and including this date, in whole currency units. */
-  total: number;
 }
 
 /** Share of assets whose ownership is fully evidenced. */
@@ -45,8 +35,6 @@ export interface PortfolioStats {
   totalValue: number;
   /** Assets with a service overdue or due within the alert window. */
   alertCount: number;
-  /** Cumulative spend by purchase date, oldest first. */
-  growth: GrowthPoint[];
   proofCoverage: ProofCoverage;
   nextExpiry: WarrantyExpiry | null;
 }

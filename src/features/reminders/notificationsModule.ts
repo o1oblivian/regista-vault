@@ -63,47 +63,38 @@ export interface LocalNotifications {
 }
 
 export const getNotifications = optionalModule((): LocalNotifications => {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const schedule = require('expo-notifications/build/scheduleNotificationAsync') as Pick<
     LocalNotifications,
     'scheduleNotificationAsync'
   >;
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const cancel = require('expo-notifications/build/cancelAllScheduledNotificationsAsync') as Pick<
     LocalNotifications,
     'cancelAllScheduledNotificationsAsync'
   >;
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const cancelOne = require('expo-notifications/build/cancelScheduledNotificationAsync') as Pick<
     LocalNotifications,
     'cancelScheduledNotificationAsync'
   >;
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const pending = require('expo-notifications/build/getAllScheduledNotificationsAsync') as Pick<
     LocalNotifications,
     'getAllScheduledNotificationsAsync'
   >;
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const category = require('expo-notifications/build/setNotificationCategoryAsync') as Pick<
     LocalNotifications,
     'setNotificationCategoryAsync'
   >;
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const permissions = require('expo-notifications/build/NotificationPermissions') as Pick<
     LocalNotifications,
     'getPermissionsAsync' | 'requestPermissionsAsync'
   >;
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const handler = require('expo-notifications/build/NotificationsHandler') as Pick<
     LocalNotifications,
     'setNotificationHandler'
   >;
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const channel = require('expo-notifications/build/setNotificationChannelAsync') as Pick<
     LocalNotifications,
     'setNotificationChannelAsync'
   >;
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const emitter = require('expo-notifications/build/NotificationsEmitter') as Pick<
     LocalNotifications,
     | 'addNotificationResponseReceivedListener'
@@ -111,17 +102,14 @@ export const getNotifications = optionalModule((): LocalNotifications => {
     | 'clearLastNotificationResponseAsync'
     | 'DEFAULT_ACTION_IDENTIFIER'
   >;
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const types = require('expo-notifications/build/Notifications.types') as Pick<
     LocalNotifications,
     'SchedulableTriggerInputTypes'
   >;
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const channelTypes = require('expo-notifications/build/NotificationChannelManager.types') as Pick<
     LocalNotifications,
     'AndroidImportance'
   >;
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const permissionTypes = require('expo-notifications/build/NotificationPermissions.types') as Pick<
     LocalNotifications,
     'IosAuthorizationStatus'
@@ -152,7 +140,6 @@ export interface BackgroundNotifications {
 }
 
 export const getBackgroundNotifications = optionalModule((): BackgroundNotifications => {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   return require('expo-notifications/build/registerTaskAsync') as BackgroundNotifications;
 });
 

@@ -29,7 +29,7 @@ export const darkPalette: ThemePalette = {
   onInverse: '#000000',
 
   danger: '#FF5A5F',
-  warning: '#B8B8B8',
+  warning: '#D4A84B',
   success: '#FFFFFF',
 
   scrim: 'rgba(0,0,0,0.7)',
@@ -53,9 +53,9 @@ export const darkPalette: ThemePalette = {
       border: '#2B2B2B',
     },
     warning: {
-      foreground: '#B8B8B8',
+      foreground: '#D4A84B',
       background: '#1A1A1A',
-      border: '#2B2B2B',
+      border: 'rgba(212,168,75,0.45)',
     },
     danger: {
       foreground: '#FF7A7E',
@@ -134,7 +134,7 @@ export const lightPalette: ThemePalette = {
   onInverse: '#FFFFFF',
 
   danger: '#C8102E',
-  warning: '#6B6B6B',
+  warning: '#8A6200',
   success: '#000000',
 
   scrim: 'rgba(0,0,0,0.5)',
@@ -158,9 +158,9 @@ export const lightPalette: ThemePalette = {
       border: '#D9D9D9',
     },
     warning: {
-      foreground: '#6B6B6B',
+      foreground: '#8A6200',
       background: '#F2F2F2',
-      border: '#D9D9D9',
+      border: 'rgba(138,98,0,0.38)',
     },
     danger: {
       foreground: '#C8102E',

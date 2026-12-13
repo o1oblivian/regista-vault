@@ -1,24 +1,17 @@
 import { DOSSIER_COLORS as C } from '@/core/theme/palettes';
+import { RECORD_CLASS_LABELS, isPackClass, recordClassLabel, shareHeading, workUseOf } from '@/domain/records/recordClass';
 import { kindLabel } from '@/features/registry/registry';
 import { formatShortDate, toIsoDate } from '@/lib/dates';
+import { escapeHtml as esc } from '@/lib/htmlText';
 import { formatMoney } from '@/lib/money';
 
 import { PACK_DISCLAIMER } from '../disclaimers';
-import { RECORD_CLASS_LABELS, recordClassLabel, workUseOf } from '../recordClass';
 import { summarisePack, type PackItem, type PackReceipt } from './packItems';
 import { valueSummaryHtml } from './packValueSummary';
 
 /** Schedule rows that fit under the cover block on the first page, and on every later schedule page. */
 export const ROWS_FIRST_PAGE = 10;
 export const ROWS_NEXT_PAGE = 14;
-
-function esc(value: string | number | undefined | null): string {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
 
 /** Splits the schedule rows across pages: a shorter first page (it carries the cover), then full pages. */
 export function chunkRows<T>(rows: readonly T[]): T[][] {
@@ -67,7 +60,7 @@ function scheduleRow(item: PackItem, number: number): string {
     <td><div class="clip">${esc(formatShortDate(asset.purchaseDate))}</div><div class="sub clip">${esc(asset.store ?? '')}</div></td>
     <td class="num">${esc(money)}</td>
     <td><div class="cls">${esc(recordClassLabel(asset))}</div>${
-      asset.recordClass === 'work' ? `<div class="sub">Work use ${workUseOf(asset)}%</div>` : ''
+      isPackClass(asset.recordClass) ? `<div class="sub">${shareHeading(asset.recordClass)} ${workUseOf(asset)}%</div>` : ''
     }</td>
     <td>${receiptCell(item)}</td>
   </tr>`;

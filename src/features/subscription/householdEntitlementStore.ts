@@ -2,7 +2,8 @@ import { useSyncExternalStore } from 'react';
 
 import { useAuth } from '@/features/auth/AuthContext';
 import type { HouseholdSeat } from '@/features/settings/planSummary';
-import { loadMemberPlans } from '@/services/householdInviteService';
+import { createListeners } from '@/lib/listeners';
+import { loadMemberPlans } from '@/services/household/householdInviteService';
 import type { SubscriptionTierId } from '@/types/subscription';
 
 import { coveringTierId, hasHouseholdMembership } from './householdEntitlement';
@@ -15,34 +16,25 @@ interface HouseholdEntitlement {
 
 let generation = 0;
 let current: HouseholdEntitlement | null = null;
-const listeners = new Set<() => void>();
-
-function notify(): void {
-  for (const listener of listeners) listener();
-}
+const changes = createListeners();
 
 export function getHouseholdEntitlement(): HouseholdEntitlement | null {
   return current;
 }
 
-export function subscribeHouseholdEntitlement(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
+export const subscribeHouseholdEntitlement = changes.subscribe;
 
 /** Replaces the inherited plan from seats this phone already loaded. */
 export function publishHouseholdMemberships(userId: string, seats: readonly HouseholdSeat[]): void {
   generation += 1;
   current = { userId, tierId: coveringTierId(seats), hasMembership: hasHouseholdMembership(seats) };
-  notify();
+  changes.notify();
 }
 
 export function clearHouseholdEntitlement(): void {
   generation += 1;
   current = null;
-  notify();
+  changes.notify();
 }
 
 /** The inherited tier already loaded for this account, or null when it is unknown or there is none. */
@@ -58,12 +50,12 @@ export async function refreshHouseholdEntitlement(userId: string): Promise<void>
     const seats = await loadMemberPlans(userId);
     if (ticket !== generation) return;
     current = { userId, tierId: coveringTierId(seats), hasMembership: hasHouseholdMembership(seats) };
-    notify();
+    changes.notify();
   } catch {
     if (ticket !== generation) return;
     if (current?.userId === userId) return;
     current = { userId, tierId: null, hasMembership: false };
-    notify();
+    changes.notify();
   }
 }
 

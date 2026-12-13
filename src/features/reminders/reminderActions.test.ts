@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { stageRoles } from '@/domain/reminders/reminderSchedule';
+
 import {
   categoryForStage,
   parseActionId,
@@ -10,7 +12,6 @@ import {
   TWO_HOURS_MS,
   type ReduceContext,
 } from './reminderActions';
-import { stageRoles } from './reminderSchedule';
 
 const DEFAULT_ID = 'expo.modules.notifications.actions.DEFAULT';
 const NOW = new Date(2026, 5, 10, 9, 0, 0);

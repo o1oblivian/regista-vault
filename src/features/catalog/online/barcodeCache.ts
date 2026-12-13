@@ -1,11 +1,16 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { dbFirst, dbRun } from '@/db/query';
+import { gtinKey } from '@/lib/identifiers';
 
 import { cleanListing } from './productSource';
 import { fillProduct, type OnlineProduct } from './upcItemDb';
 
-const key = (barcode: string) => `barcode:${barcode.trim()}`;
+/**
+ * One entry per product, however the pack prints it: a UPC-A and the same number as an EAN-13 with a leading zero
+ * share a key, so a product scanned on one phone's reader is not asked for again when another reports it the other way.
+ */
+const key = (barcode: string) => `barcode:${gtinKey(barcode) || barcode.trim()}`;
 
 function parseProduct(raw: string | undefined): OnlineProduct | null {
   try {
@@ -26,7 +31,9 @@ function parseProduct(raw: string | undefined): OnlineProduct | null {
 }
 
 export async function getCachedProduct(db: SQLiteDatabase, barcode: string): Promise<OnlineProduct | null> {
-  const row = await dbFirst<{ value: string }>(db, 'SELECT value FROM app_meta WHERE key = ?', [key(barcode)]);
+  const read = (k: string) => dbFirst<{ value: string }>(db, 'SELECT value FROM app_meta WHERE key = ?', [k]);
+  // Entries saved before keys were normalised sit under the number exactly as it was scanned.
+  const row = (await read(key(barcode))) ?? (await read(`barcode:${barcode.trim()}`));
   // A product saved before entities were decoded still holds `&amp;` and a shop's search text. Clean it on the way out.
   const saved = parseProduct(row?.value);
   return saved ? cleanListing(saved) : null;

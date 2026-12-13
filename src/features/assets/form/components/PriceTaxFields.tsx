@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { LABEL_FONT, Spacing, useTheme } from '@/core/theme';
-import { TAX_REGIONS, regionLabel, taxRegionFor, taxTitle } from '@/features/tax/taxRegions';
+import { TAX_REGIONS, regionLabel, taxRegionFor, taxTitle } from '@/domain/tax/taxRegions';
 
 import { taxInfo } from '../fieldInfo';
 import type { PriceTaxMode } from '../formValues';

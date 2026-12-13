@@ -147,16 +147,24 @@ export function findMerchant(text: string): string | undefined {
   return undefined;
 }
 
-const SERIAL_LABEL =
-  /\b(?:serial\s*(?:no\.?|number|num|#)?|s\/n|ser\.?\s*no\.?|sn)\b\s*[:#.\-]?\s*([A-Z0-9][A-Z0-9\-]{4,29})\b/i;
+/**
+ * Every way a plate words "serial number": `Serial No.`, `Serial Number`, `Serial#`, `S/N`, `S.N.`, `Ser. No.`, `SER`, `SN`.
+ * The word must end where a letter or digit would continue it, so `SNOW` and `SN12345678` are not keywords. A plain
+ * `\b` is wrong here: after the dot in `No.` there is no word boundary, so `Serial No.: X` would never match.
+ */
+const SERIAL_WORD = String.raw`(?:serial\s*(?:no\.?|number|num|#)?|s\/n|s\.n\.?|ser\.?\s*no\.?|ser\.?|sn)(?![A-Za-z0-9])`;
+/** What may sit between a keyword and its value: a colon, dot, hash or dash, in any mix, with spaces around them. */
+const LABEL_GAP = String.raw`(?:\s*[:#.\-]){0,3}\s*`;
+const MODEL_WORD = String.raw`(?:model\s*(?:no\.?|number|num|#|name)?|mod\.?|type\s*no\.?|part\s*(?:no\.?|number))(?![A-Za-z0-9])`;
+
+const SERIAL_LABEL = new RegExp(String.raw`\b${SERIAL_WORD}${LABEL_GAP}([A-Z0-9][A-Z0-9\-]{4,29})\b`, 'i');
 const IMEI_LABEL = /\bimei\s*\d?\s*[:#.\-]?\s*((?:\d[ \t-]?){14}\d)(?!\d)/i;
 /** A serial keyword with nothing after it on the line: the number is on the next line, or in the next cell. */
-const SERIAL_KEY_ALONE = /\b(?:serial\s*(?:no\.?|number|num|#)?|s\/n|ser\.?\s*no\.?|sn)\s*[:#.\-]?\s*$/i;
+const SERIAL_KEY_ALONE = new RegExp(String.raw`\b${SERIAL_WORD}(?:\s*[:#.\-])*\s*$`, 'i');
 const SERIAL_VALUE_LINE = /^([A-Z0-9][A-Z0-9\-]{4,29})\b/i;
-const MODEL_KEY_ALONE = /\b(?:model\s*(?:no\.?|number|num|#|name)?|mod\.?|type\s*no\.?|part\s*(?:no\.?|number))\s*[:#.\-]?\s*$/i;
+const MODEL_KEY_ALONE = new RegExp(String.raw`\b${MODEL_WORD}(?:\s*[:#.\-])*\s*$`, 'i');
 const MODEL_VALUE_LINE = /^([A-Z0-9][A-Z0-9\-/.]{2,24})\b/i;
-const MODEL_LABEL =
-  /\b(?:model\s*(?:no\.?|number|num|#|name)?|mod\.?|type\s*no\.?|part\s*(?:no\.?|number))\b\s*[:#.\-]?\s*([A-Z0-9][A-Z0-9\-/.]{2,24})\b/i;
+const MODEL_LABEL = new RegExp(String.raw`\b${MODEL_WORD}${LABEL_GAP}([A-Z0-9][A-Z0-9\-/.]{2,24})\b`, 'i');
 const BRAND_LABEL = /\b(?:brand|manufacturer|mfr\.?|made\s+by)\b\s*[:\-]\s*([A-Za-z][A-Za-z0-9 &.'-]{1,28})$/i;
 
 /** A real serial has at least one digit; this keeps "SERIAL NUMBER" or "SN-LABEL" words from being read as one. */

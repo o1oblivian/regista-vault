@@ -1,11 +1,11 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { PrimaryButton } from '@/components/primary-button';
+import { PrimaryButton } from '@/components/PrimaryButton';
 import { SettingGroup, SettingRow } from '@/components/SettingRow';
 import { Spacing, useTheme } from '@/core/theme';
-import type { PlanChange } from '@/features/subscription/planLayout';
 import type { PlanGroup, SubscriptionTierId } from '@/types/subscription';
 
+import type { PlanChange } from '../planLayout';
 import { PlanDeviceLine, PlanSummary } from './PlanSummary';
 
 interface PlanManagerProps {

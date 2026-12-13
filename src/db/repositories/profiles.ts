@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { EMPTY_PROFILE_FIELDS, parseProfileFields, type ProfileFields } from '@/features/onboarding/profileFields';
+import { EMPTY_PROFILE_FIELDS, parseProfileFields, type ProfileFields } from '@/domain/account/profileFields';
 
 import { dbFirst, dbRun } from '../query';
 

@@ -1,18 +1,21 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { PrimaryButton } from '@/components/primary-button';
-import { ThemedView } from '@/components/themed-view';
+import { PrimaryButton } from '@/components/PrimaryButton';
+import { ThemedView } from '@/components/ThemedView';
 import { Spacing, useTheme } from '@/core/theme';
 import { FormField } from '@/features/assets/form/components/FormField';
 import { useAuth } from '@/features/auth/AuthContext';
 import { validateSupportForm, type SupportFormErrors } from '@/features/settings/supportContact';
+import { errorMessage } from '@/lib/errorMessage';
 import { sendSupportMessage } from '@/services/contactSupport';
 
 /** Write to support from inside the app. The message goes to the server, so no email address is shown or shipped. */
 export default function ContactSupportScreen() {
   const colors = useTheme();
+  const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const [message, setMessage] = useState('');
   const [email, setEmail] = useState(user?.email ?? '');
@@ -34,7 +37,7 @@ export default function ContactSupportScreen() {
       );
       router.back();
     } catch (error) {
-      setFailure(error instanceof Error ? error.message : String(error));
+      setFailure(errorMessage(error));
     } finally {
       setBusy(false);
     }
@@ -43,7 +46,9 @@ export default function ContactSupportScreen() {
   return (
     <ThemedView style={styles.screen}>
       <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          contentContainerStyle={[styles.content, { paddingBottom: Spacing.five + insets.bottom }]}
+          keyboardShouldPersistTaps="handled">
           <Text style={[styles.lede, { color: colors.textSecondary }]}>
             Tell us what happened or what you need. We attach your app version and phone model so you do not have to.
           </Text>

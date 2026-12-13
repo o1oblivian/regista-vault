@@ -3,16 +3,17 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 
-import { PrimaryButton } from '@/components/primary-button';
+import { PrimaryButton } from '@/components/PrimaryButton';
 import { Spacing, Typography, useTheme } from '@/core/theme';
-import { useActiveSubscription } from '@/db/hooks';
-import { CREW_LABELS, tradeLabel } from '@/features/account/businessProfile';
+import { CREW_LABELS, tradeLabel } from '@/domain/account/businessProfile';
+import { findTier, groupOfTier } from '@/domain/subscription/tiers';
 import { useAuth } from '@/features/auth/AuthContext';
 import { StepScreen } from '@/features/onboarding/components/StepScreen';
 import { finishSetup } from '@/features/onboarding/finishSetup';
 import { missingStepForPlan, readOnboardingAnswers } from '@/features/onboarding/onboardingParams';
 import { STARTER_ITEM_LIMIT } from '@/features/subscription/planGate';
-import { findTier, groupOfTier } from '@/services/subscriptionService';
+import { useActiveSubscription } from '@/features/subscription/usePlan';
+import { errorMessage } from '@/lib/errorMessage';
 
 /**
  * Kept for a direct link. The plan step is what normally finishes setup and opens the vault. This screen shows the
@@ -43,7 +44,7 @@ export default function CompleteStep() {
       await finishSetup(db, userId, answers, tierId);
       router.replace('/(tabs)');
     } catch (error) {
-      Alert.alert('Could not finish setup', error instanceof Error ? error.message : String(error));
+      Alert.alert('Could not finish setup', errorMessage(error));
       setIsSaving(false);
     }
   };

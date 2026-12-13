@@ -2,7 +2,8 @@ import { File } from 'expo-file-system';
 import * as Print from 'expo-print';
 import { Alert } from 'react-native';
 
-import { withTimeout } from '@/lib/with-timeout';
+import { errorMessage } from '@/lib/errorMessage';
+import { withTimeout } from '@/lib/withTimeout';
 
 import { isPdfDocument } from './documents';
 
@@ -32,7 +33,7 @@ export async function printDocument(uri: string, mimeType?: string): Promise<voi
       await Print.printAsync({ html: await imageHtml(uri, mimeType) });
     }
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorMessage(error);
     // iOS rejects when the print sheet is dismissed without printing; that is not a failure.
     if (/did not complete|cancel/i.test(message)) return;
     Alert.alert('Could not print', message);

@@ -3,11 +3,13 @@ import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useRipple } from '@/components/useRipple';
 import { LABEL_FONT, Spacing, useTheme } from '@/core/theme';
 import { useAssetDocuments, useAssetMaintenance, useAssetPhotos } from '@/db/hooks';
 import { recordIssuedDossier } from '@/db/repositories/dossiers';
+import { errorMessage } from '@/lib/errorMessage';
 import { haptics } from '@/lib/haptics';
-import { shareAssetDossier } from '@/services/dossierService';
+import { shareAssetDossier } from '@/services/dossier/dossierService';
 import type { Asset } from '@/types/asset';
 
 /**
@@ -17,6 +19,7 @@ import type { Asset } from '@/types/asset';
 export function DossierRow({ asset }: { asset: Asset }) {
   const db = useSQLiteContext();
   const colors = useTheme();
+  const ripple = useRipple();
   const { data: maintenance } = useAssetMaintenance(asset.id);
   const { data: documents } = useAssetDocuments(asset.id);
   const { data: photos } = useAssetPhotos(asset.id);
@@ -43,7 +46,7 @@ export function DossierRow({ asset }: { asset: Asset }) {
       );
       haptics.success();
     } catch (error) {
-      Alert.alert('Could not create the dossier', error instanceof Error ? error.message : String(error));
+      Alert.alert('Could not create the dossier', errorMessage(error));
     } finally {
       setIsBuilding(false);
     }
@@ -54,6 +57,7 @@ export function DossierRow({ asset }: { asset: Asset }) {
       accessibilityRole="button"
       accessibilityLabel="Export dossier"
       accessibilityState={{ disabled: !isReady, busy: isBuilding }}
+      android_ripple={ripple}
       disabled={!isReady || isBuilding}
       onPress={() => void exportDossier()}
       style={({ pressed }) => [

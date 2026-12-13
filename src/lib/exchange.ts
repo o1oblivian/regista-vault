@@ -27,10 +27,6 @@ export interface RateTable {
 
 let table: RateTable = { asOf: null, rates: BUILT_IN_RATES };
 
-export function getRateTable(): RateTable {
-  return table;
-}
-
 export function setRateTable(next: RateTable): void {
   table = { asOf: next.asOf, rates: { ...BUILT_IN_RATES, ...next.rates } };
 }

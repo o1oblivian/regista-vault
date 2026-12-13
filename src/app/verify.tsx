@@ -1,11 +1,12 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HeaderTextButton } from '@/components/HeaderTextButton';
 import { InfoRow } from '@/components/InfoRow';
 import { SectionCard } from '@/components/SectionCard';
-import { ThemedView } from '@/components/themed-view';
+import { ThemedView } from '@/components/ThemedView';
 import { Radius, Spacing, Typography, useTheme, type ToneName } from '@/core/theme';
 import { useIssuedDossier } from '@/db/hooks';
 
@@ -48,6 +49,7 @@ function close() {
 /** Opened by the QR code printed on an Insurance Dossier (`regista://verify?d=...&h=...`). */
 export default function VerifyDossierScreen() {
   const colors = useTheme();
+  const insets = useSafeAreaInsets();
   const { d, h } = useLocalSearchParams<{ d?: string; h?: string }>();
   const id = d ?? '';
   const hash = (h ?? '').toUpperCase();
@@ -70,7 +72,7 @@ export default function VerifyDossierScreen() {
       {isLoading && isWellFormed ? (
         <ActivityIndicator style={styles.screen} color={colors.accent} />
       ) : (
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView contentContainerStyle={[styles.content, { paddingBottom: Spacing.six + insets.bottom }]}>
           <View style={[styles.verdict, { backgroundColor: tone.background, borderColor: tone.border }]}>
             <SymbolView name={copy.symbol} tintColor={tone.foreground} size={34} />
             <Text style={[styles.title, { color: colors.text }]}>{copy.title}</Text>

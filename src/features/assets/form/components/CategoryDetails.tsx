@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { LABEL_FONT, useTheme } from '@/core/theme';
-import { CATEGORY_LABELS } from '@/features/assets/categories';
+import { CATEGORY_LABELS } from '@/domain/assets/categories';
 import { categoryFieldsFor, specValue, withSpecValue, type CategoryField } from '@/features/assets/categoryFields';
 import type { AssetCategory } from '@/types/asset';
 

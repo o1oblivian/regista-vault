@@ -1,4 +1,4 @@
-import { ThemedView } from '@/components/themed-view';
+import { ThemedView } from '@/components/ThemedView';
 import { SubscriptionModal } from '@/features/subscription/components/SubscriptionModal';
 
 /** Plan chooser, presented as a modal from Settings. */

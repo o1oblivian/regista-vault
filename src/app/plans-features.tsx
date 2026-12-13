@@ -1,4 +1,4 @@
-import { ThemedView } from '@/components/themed-view';
+import { ThemedView } from '@/components/ThemedView';
 import { PlanBrowse } from '@/features/subscription/components/PlanBrowse';
 
 /** Read-only comparison of every plan. Nothing on this screen can buy, change, or end a plan. */

@@ -1,3 +1,4 @@
+import { gtinKey } from '@/lib/identifiers';
 import type { Asset } from '@/types/asset';
 
 /** Lowercase letters and digits only, so "SN-12 34" and "sn1234" compare equal. */
@@ -5,7 +6,16 @@ function squash(text: string): string {
   return text.toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
-export type FindReason = 'serial' | 'serial-in-code' | 'model' | 'partial' | 'text';
+/** The spec a scan stores a product's barcode under. */
+const BARCODE_SPEC = 'barcode';
+
+/** True when the item was filed from a scan of this product number, however the pack prints it (UPC-A or EAN-13). */
+function hasBarcode(asset: Asset, key: string): boolean {
+  if (key === '') return false;
+  return Object.entries(asset.specs ?? {}).some(([name, value]) => name.trim().toLowerCase() === BARCODE_SPEC && gtinKey(value) === key);
+}
+
+export type FindReason = 'serial' | 'serial-in-code' | 'barcode' | 'model' | 'partial' | 'text';
 
 export interface FindResult {
   asset: Asset;
@@ -30,6 +40,8 @@ export function findAssets(assets: readonly Asset[], query: string): FindResult[
   const code = squash(query);
   if (code === '') return [];
   const text = query.trim().toLowerCase();
+  // A bare product number (a UPC or EAN) is also compared with the barcode each item was filed under.
+  const barcode = /^\d{7,14}$/.test(text.replace(/\s/g, '')) ? gtinKey(text) : '';
   const results: FindResult[] = [];
 
   for (const asset of assets) {
@@ -39,6 +51,7 @@ export function findAssets(assets: readonly Asset[], query: string): FindResult[
 
     if (serial !== '' && serial === code) match = { score: 100, reason: 'serial' };
     else if (serial.length >= MIN_SERIAL_IN_CODE && code.length > serial.length && code.includes(serial)) match = { score: 90, reason: 'serial-in-code' };
+    else if (hasBarcode(asset, barcode)) match = { score: 85, reason: 'barcode' };
     else if (model !== '' && model === code) match = { score: 80, reason: 'model' };
     else if (code.length >= 3 && serial.includes(code)) match = { score: 60, reason: 'partial' };
     else if (code.length >= 3 && model.includes(code)) match = { score: 50, reason: 'partial' };
@@ -64,6 +77,7 @@ export function singleConfidentMatch(results: readonly FindResult[]): Asset | nu
 export const REASON_LABELS: Record<FindReason, string> = {
   serial: 'Serial match',
   'serial-in-code': 'Serial found in code',
+  barcode: 'Barcode match',
   model: 'Model match',
   partial: 'Partial match',
   text: 'Name or place',

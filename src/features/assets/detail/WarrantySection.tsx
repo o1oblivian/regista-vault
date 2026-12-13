@@ -5,6 +5,7 @@ import { InfoRow } from '@/components/InfoRow';
 import { useAssetDocuments } from '@/db/hooks';
 import { useAuth } from '@/features/auth/AuthContext';
 import { formatShortDate } from '@/lib/dates';
+import { errorMessage } from '@/lib/errorMessage';
 import { draftWarrantyClaimEmail } from '@/services/claimEmailService';
 import type { Asset } from '@/types/asset';
 
@@ -20,7 +21,7 @@ export function WarrantySection({ asset }: { asset: Asset }) {
     try {
       await draftWarrantyClaimEmail(asset, documents ?? [], user?.name);
     } catch (error) {
-      Alert.alert('Could not start the claim email', error instanceof Error ? error.message : String(error));
+      Alert.alert('Could not start the claim email', errorMessage(error));
     }
   };
 

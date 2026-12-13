@@ -1,8 +1,7 @@
-import { CATEGORY_LABELS } from '@/features/assets/categories';
+import { CATEGORY_LABELS } from '@/domain/assets/categories';
+import { workUseOf } from '@/domain/records/recordClass';
 import { toCsv, type CsvCell } from '@/lib/csv';
 import type { Asset } from '@/types/asset';
-
-import { workUseOf } from '../recordClass';
 
 /**
  * The purchase cost, net of GST, below which an item is labelled "Instant Asset Write-Off Eligible" in the
@@ -13,6 +12,11 @@ export const INSTANT_WRITE_OFF_THRESHOLD_AUD = 20_000;
 
 export const ELIGIBLE_LABEL = 'Instant Asset Write-Off Eligible';
 export const DEPRECIATION_LABEL = 'Capital Depreciation Asset';
+/**
+ * The write-off threshold test is for business assets, so a School / Kids item is not run through it. The cell
+ * says so instead of showing a label that would be wrong for a family record.
+ */
+export const NOT_ASSESSED_LABEL = 'Not assessed (school / family record)';
 
 export const SCHEDULE_DISCLAIMER =
   'IMPORTANT: These figures are calculated by Regista from the prices, work-use percentages, GST amounts and receipts entered by the owner. GST is the amount entered on the item, or total price / 11 when none was entered. Regista does not provide tax advice and has not determined that any amount can be claimed. GST credits apply only to GST-registered businesses. The write-off label is a threshold test against a net cost of AUD ' +
@@ -26,9 +30,9 @@ export const SCHEDULE_HEADER: readonly string[] = [
   'Store / Supplier',
   'Total Purchase Price AUD (Gross)',
   'GST Paid (entered, or Total Price / 11 when blank)',
-  'Business / Sole Trader Use %',
-  'Claimable GST Credit (GST Paid * Business Use %)',
-  'Net Depreciable Basis / Tax Deduction ((Total Price - GST Paid) * Business Use %)',
+  'Business / Sole Trader / School Use %',
+  'Claimable GST Credit (GST Paid * Use %)',
+  'Net Depreciable Basis / Tax Deduction ((Total Price - GST Paid) * Use %)',
   'Tax Classification',
   'Receipt / Invoice File Reference',
   'Australian Financial Year (1 Jul - 30 Jun)',
@@ -72,7 +76,7 @@ export interface ScheduleFigures {
 }
 
 export function scheduleFigures(
-  asset: Pick<Asset, 'purchasePrice' | 'originalPrice' | 'workUsePct' | 'gstPaid'>
+  asset: Pick<Asset, 'purchasePrice' | 'originalPrice' | 'workUsePct' | 'gstPaid' | 'recordClass'>
 ): ScheduleFigures {
   const grossCents = Math.round((asset.originalPrice ?? asset.purchasePrice) * 100);
   const estimated = Math.round(grossCents / 11);
@@ -86,7 +90,12 @@ export function scheduleFigures(
     usePct,
     gstCreditCents: Math.round((gstCents * usePct) / 100),
     basisCents: Math.round((netCents * usePct) / 100),
-    classification: netCents < INSTANT_WRITE_OFF_THRESHOLD_AUD * 100 ? ELIGIBLE_LABEL : DEPRECIATION_LABEL,
+    classification:
+      asset.recordClass === 'school'
+        ? NOT_ASSESSED_LABEL
+        : netCents < INSTANT_WRITE_OFF_THRESHOLD_AUD * 100
+          ? ELIGIBLE_LABEL
+          : DEPRECIATION_LABEL,
   };
 }
 

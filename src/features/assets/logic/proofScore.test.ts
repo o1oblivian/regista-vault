@@ -4,7 +4,6 @@ import { describe, it } from 'node:test';
 import { makeAsset } from '@/test/factories';
 import type { VaultDocument } from '@/types/asset';
 
-import { buildWarrantyClaimMessage, isWarrantyActive } from './claimMessage';
 import { computeProofScore, didReachClaimReady, proofTierFor } from './proofScore';
 
 describe('didReachClaimReady', () => {
@@ -89,39 +88,5 @@ describe('proofTierFor', () => {
     assert.equal(proofTierFor(70), 'strong');
     assert.equal(proofTierFor(89), 'strong');
     assert.equal(proofTierFor(90), 'claim-ready');
-  });
-});
-
-describe('warranty claim message', () => {
-  const today = '2026-06-01';
-
-  it('states recorded facts and flags missing ones honestly', () => {
-    const message = buildWarrantyClaimMessage(
-      makeAsset({ name: 'Laptop', brand: 'Apple', modelNumber: 'A1', purchasePrice: 1799, warrantyEndDate: '2026-06-11' }),
-      [],
-      today
-    );
-    assert.ok(message.startsWith('Warranty claim request'));
-    assert.ok(message.includes('Product: Laptop'));
-    assert.ok(message.includes('Serial number: not recorded'));
-    assert.ok(message.includes('10 days remaining'));
-    assert.ok(message.includes('Proof of purchase: not on file'));
-    assert.ok(message.endsWith('Fault description:\n'));
-  });
-
-  it('says the warranty ended rather than implying cover', () => {
-    const message = buildWarrantyClaimMessage(makeAsset({ warrantyEndDate: '2026-01-01' }), [], today);
-    assert.ok(message.includes('ended'));
-    assert.ok(!message.includes('remaining'));
-  });
-
-  it('mentions proof of purchase only when a receipt exists', () => {
-    const message = buildWarrantyClaimMessage(makeAsset(), [doc('receipt')], today);
-    assert.ok(message.includes('Proof of purchase: available'));
-  });
-
-  it('treats the last day as still covered', () => {
-    assert.equal(isWarrantyActive({ warrantyEndDate: today }, today), true);
-    assert.equal(isWarrantyActive({ warrantyEndDate: '2026-05-31' }, today), false);
   });
 });

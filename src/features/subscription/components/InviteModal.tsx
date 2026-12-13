@@ -2,18 +2,24 @@ import * as Crypto from 'expo-crypto';
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { Alert, Modal, Pressable, Share, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Alert, Share, StyleSheet, Text, View } from 'react-native';
 
-import { PrimaryButton } from '@/components/primary-button';
+import { PrimaryButton } from '@/components/PrimaryButton';
 import { RedRule } from '@/components/RedRule';
+import { SheetModal } from '@/components/SheetModal';
 import { ENV } from '@/config/env';
 import { DISPLAY_FONT, Spacing, Typography, useTheme } from '@/core/theme';
 import { useAuth } from '@/features/auth/AuthContext';
-import { inviteShareMessage, redemptionIsInactive, seatsOpen, type InviteRole } from '@/features/household/inviteMessage';
-import { publishInvite, type StoredInvite } from '@/services/householdInviteService';
-import { runSync } from '@/services/syncService';
-import { activeWorkspaceId } from '@/services/workspaceService';
+import {
+  inviteShareMessage,
+  redemptionIsInactive,
+  seatsOpen,
+  type InviteRole,
+} from '@/features/household/inviteMessage';
+import { errorMessage } from '@/lib/errorMessage';
+import { publishInvite, type StoredInvite } from '@/services/household/householdInviteService';
+import { runSync } from '@/services/sync/syncService';
+import { activeWorkspaceId } from '@/services/sync/workspaceService';
 
 export type InviteKind = InviteRole;
 
@@ -40,7 +46,6 @@ const COPY: Record<InviteKind, { title: string; lede: string; button: string }> 
 /** The invite sheet: stores a code for this household, then hands the code and the app links to the share sheet. */
 export function InviteModal({ kind, onClose }: { kind: InviteKind | null; onClose: () => void }) {
   const colors = useTheme();
-  const insets = useSafeAreaInsets();
   const db = useSQLiteContext();
   const { status, user } = useAuth();
   const [stored, setStored] = useState<StoredInvite | null>(null);
@@ -97,7 +102,7 @@ export function InviteModal({ kind, onClose }: { kind: InviteKind | null; onClos
       .catch((error: unknown) => {
         if (!active) return;
         setStored(null);
-        const message = error instanceof Error ? error.message : String(error);
+        const message = errorMessage(error);
         if (redemptionIsInactive(message)) {
           setLocalCode(newInviteCode());
           setNote('This code is held on this device. Invite redemption is not switched on for the server yet, so another account cannot join.');
@@ -124,47 +129,49 @@ export function InviteModal({ kind, onClose }: { kind: InviteKind | null; onClos
         message: inviteShareMessage(shown, kind, { origin: ENV.inviteOrigin, appleId: ENV.appStoreId }),
       });
     } catch (error) {
-      Alert.alert('Could not share the invite', error instanceof Error ? error.message : String(error));
+      Alert.alert('Could not share the invite', errorMessage(error));
     }
   };
 
+  const header = (
+    <View style={styles.header}>
+      <Text style={[styles.heading, { color: colors.text }]} accessibilityRole="header">
+        {copy.title}
+      </Text>
+      <RedRule />
+    </View>
+  );
+
   return (
-    <Modal visible={kind !== null} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <View style={styles.root}>
-        <Pressable accessibilityLabel="Close invite" style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]} onPress={onClose} />
-        <View style={[styles.sheet, { backgroundColor: colors.backgroundSheet, paddingBottom: Math.max(insets.bottom, Spacing.three) }]}>
-          <Text style={[styles.heading, { color: colors.text }]} accessibilityRole="header">
-            {copy.title}
+    <SheetModal visible={kind !== null} onClose={onClose} closeLabel="Close invite" header={header}>
+      <View style={styles.body}>
+        <Text style={[styles.lede, { color: colors.textSecondary }]}>{copy.lede}</Text>
+        {shown ? (
+          <Text selectable style={[styles.code, Typography.tabular, { color: colors.text, borderColor: colors.border }]}>
+            {shown}
           </Text>
-          <RedRule />
-          <Text style={[styles.lede, { color: colors.textSecondary }]}>{copy.lede}</Text>
-          {shown ? (
-            <Text selectable style={[styles.code, Typography.tabular, { color: colors.text, borderColor: colors.border }]}>
-              {shown}
-            </Text>
-          ) : null}
-          {note ? <Text style={[styles.note, { color: colors.textMuted }]}>{note}</Text> : null}
-          {signedIn ? (
-            <PrimaryButton label={copy.button} onPress={() => void share()} disabled={!canShare} loading={busy} />
-          ) : (
-            <PrimaryButton
-              label="Sign in"
-              onPress={() => {
-                onClose();
-                router.push('/account');
-              }}
-            />
-          )}
-          <PrimaryButton label="Done" variant="secondary" onPress={onClose} />
-        </View>
+        ) : null}
+        {note ? <Text style={[styles.note, { color: colors.textMuted }]}>{note}</Text> : null}
+        {signedIn ? (
+          <PrimaryButton label={copy.button} onPress={() => void share()} disabled={!canShare} loading={busy} />
+        ) : (
+          <PrimaryButton
+            label="Sign in"
+            onPress={() => {
+              onClose();
+              router.push('/account');
+            }}
+          />
+        )}
+        <PrimaryButton label="Done" variant="secondary" onPress={onClose} />
       </View>
-    </Modal>
+    </SheetModal>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, justifyContent: 'flex-end' },
-  sheet: { padding: Spacing.three, gap: Spacing.three },
+  header: { gap: Spacing.three, marginBottom: Spacing.three },
+  body: { gap: Spacing.three },
   heading: { fontFamily: DISPLAY_FONT, fontSize: 16, letterSpacing: 2, textTransform: 'uppercase' },
   lede: { fontSize: 14, lineHeight: 20 },
   code: { fontSize: 44, letterSpacing: 10, textAlign: 'center', paddingVertical: Spacing.three, borderWidth: StyleSheet.hairlineWidth },

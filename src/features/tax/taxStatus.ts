@@ -1,7 +1,7 @@
+import { shareNoun } from '@/domain/records/recordClass';
+import { itemTaxRegion, taxTitle } from '@/domain/tax/taxRegions';
 import { formatMoney } from '@/lib/money';
 import type { Asset } from '@/types/asset';
-
-import { itemTaxRegion, taxTitle } from './taxRegions';
 
 type TaxFields = Pick<Asset, 'taxRegion' | 'originalCurrency' | 'currency' | 'gstPaid' | 'priceTax' | 'taxClaimable' | 'workUsePct'>;
 
@@ -10,7 +10,7 @@ export function taxAmountOf(asset: Pick<Asset, 'gstPaid'>): number | undefined {
   return asset.gstPaid !== undefined && asset.gstPaid > 0 ? asset.gstPaid : undefined;
 }
 
-/** The share of business use for a claimable item. 100 when none was recorded. */
+/** The share of business or school use for a claimable item. 100 when none was recorded. */
 export function businessUseOf(asset: Pick<Asset, 'workUsePct'>): number {
   return asset.workUsePct ?? 100;
 }
@@ -37,11 +37,10 @@ export function taxLine(asset: TaxFields): string {
   return parts.join(' · ');
 }
 
-/** "Claimable · 70% business use", or '' when the owner has not marked the item. */
-export function claimLine(asset: Pick<Asset, 'taxClaimable' | 'workUsePct'>): string {
+/** "Claimable · 70% business use" (or "school use" for a School / Kids item), or '' when the owner has not marked the item. */
+export function claimLine(asset: Pick<Asset, 'taxClaimable' | 'workUsePct' | 'recordClass'>): string {
   if (!isClaimable(asset)) return '';
-  const use = businessUseOf(asset);
-  return use === 100 ? 'Claimable · 100% business use' : `Claimable · ${use}% business use`;
+  return `Claimable · ${businessUseOf(asset)}% ${shareNoun(asset.recordClass)}`;
 }
 
 /** One line for a list row: the claim mark and the tax. '' when nothing was recorded. */

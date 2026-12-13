@@ -1,7 +1,23 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { cleanText, decodeEntities } from './htmlText';
+import { cleanText, decodeEntities, escapeHtml } from './htmlText';
+
+describe('escapeHtml', () => {
+  it('escapes the characters that can open a tag or close an attribute', () => {
+    assert.equal(escapeHtml(`<b class="x">Tom & Jerry</b>`), '&lt;b class=&quot;x&quot;&gt;Tom &amp; Jerry&lt;/b&gt;');
+  });
+
+  it('escapes an ampersand once, before the entities it adds', () => {
+    assert.equal(escapeHtml('A &amp; B'), 'A &amp;amp; B');
+  });
+
+  it('turns numbers into text and null or undefined into nothing', () => {
+    assert.equal(escapeHtml(42), '42');
+    assert.equal(escapeHtml(null), '');
+    assert.equal(escapeHtml(undefined), '');
+  });
+});
 
 describe('decodeEntities', () => {
   it('decodes the references a store page sends in a product title', () => {

@@ -1,9 +1,11 @@
+import { isPackClass, parseWorkUse } from '@/domain/records/recordClass';
+import { isTaxRegionCode, taxRegionFor } from '@/domain/tax/taxRegions';
 import { addDaysIso, addMonthsIso, isValidIsoDate, todayIso } from '@/lib/dates';
 import { createId } from '@/lib/ids';
 import { getActiveCurrency, parseMoneyInput } from '@/lib/money';
-import { parseWorkUse } from '@/features/records/recordClass';
-import { isTaxRegionCode, taxRegionFor } from '@/features/tax/taxRegions';
 import type { Asset, AssetCategory, NewAssetInput, RecordClass } from '@/types/asset';
+
+import { WARRANTY_OPTIONS } from './formChoices';
 
 export type PriceTaxMode = 'included' | 'extra' | 'hidden';
 
@@ -29,9 +31,9 @@ export interface AssetFormValues {
   itemType: string;
   /** The owner's own filing label, or '' when they have not chosen one. */
   recordClass: RecordClass | '';
-  /** Share of business use, as typed. Only read when `recordClass` is 'work' or `taxClaimable` is on. */
+  /** Share of business or school use, as typed. Only read when `recordClass` is 'work' or 'school', or `taxClaimable` is on. */
   workUsePct: string;
-  /** The owner intends to claim this as a business or work expense. Off until they turn it on. */
+  /** The owner intends to claim this, as a business or work expense or for school and family claims. Off until they turn it on. */
   taxClaimable: boolean;
   /** Currency code of the country whose tax applies, or '' to follow the currency. */
   taxRegion: string;
@@ -107,6 +109,21 @@ export function emptyFormValues(): AssetFormValues {
   };
 }
 
+/**
+ * The fields that change when the purchase date does. A warranty end date that sits one of the standard terms after
+ * the old purchase date moves with it, so correcting the date never leaves a warranty that ended before it began.
+ * An end date the owner typed in, or copied from a card, is not one of those terms and stays as it is.
+ */
+export function purchaseDatePatch(
+  current: Pick<AssetFormValues, 'purchaseDate' | 'warrantyEndDate'>,
+  purchaseDate: string
+): Pick<AssetFormValues, 'purchaseDate' | 'warrantyEndDate'> {
+  const { purchaseDate: previous, warrantyEndDate } = current;
+  if (!isValidIsoDate(previous) || !isValidIsoDate(purchaseDate)) return { purchaseDate, warrantyEndDate };
+  const term = WARRANTY_OPTIONS.find((option) => addMonthsIso(previous, option.value) === warrantyEndDate);
+  return { purchaseDate, warrantyEndDate: term ? addMonthsIso(purchaseDate, term.value) : warrantyEndDate };
+}
+
 export function valuesFromAsset(asset: Asset): AssetFormValues {
   const specs = Object.entries(asset.specs).map(([key, value]) => newSpecRow(key, value));
   return {
@@ -154,9 +171,12 @@ function optionalAmount(text: string): number | undefined {
   return text.trim() === '' ? undefined : (parseMoneyInput(text) ?? undefined);
 }
 
-/** The business-use share only means something for a work item or one the owner marked as claimable. */
+/**
+ * The share of use (business use for Work, school use for School / Kids) only means something for a record in
+ * one of those files, or one the owner marked as claimable.
+ */
 export function usesBusinessShare(values: Pick<AssetFormValues, 'recordClass' | 'taxClaimable'>): boolean {
-  return values.recordClass === 'work' || values.taxClaimable;
+  return isPackClass(values.recordClass) || values.taxClaimable;
 }
 
 export function formErrors(values: AssetFormValues): FormErrors {
@@ -196,6 +216,11 @@ export function formErrors(values: AssetFormValues): FormErrors {
     errors.nextServiceDate = 'Pick a valid date.';
   }
   return errors;
+}
+
+/** The first message in `errors`, or undefined when there is none. The order is the one the checks run in. */
+export function firstErrorMessage(errors: FormErrors): string | undefined {
+  return Object.values(errors).find((message): message is string => Boolean(message));
 }
 
 export type FormResult = { ok: true; input: NewAssetInput } | { ok: false; errors: FormErrors };

@@ -2,20 +2,22 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useMemo } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HeaderTextButton } from '@/components/HeaderTextButton';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
+import { ThemedText } from '@/components/ThemedText';
+import { ThemedView } from '@/components/ThemedView';
+import { useRipple } from '@/components/useRipple';
 import { Spacing, useTheme } from '@/core/theme';
 import { useMaintenanceItem, useReminderOverrides, useReminderSchedule, useRemindersEnabled } from '@/db/hooks';
 import { updateReminderOverride } from '@/db/repositories/reminderSettings';
-import { ReminderScheduleEditor } from '@/features/reminders/components/ReminderScheduleEditor';
 import {
   DEFAULT_SCHEDULE,
   diffOverride,
   draftFromOverride,
   type ReminderSchedule,
-} from '@/features/reminders/reminderSchedule';
+} from '@/domain/reminders/reminderSchedule';
+import { ReminderScheduleEditor } from '@/features/reminders/components/ReminderScheduleEditor';
 import { useSavedDraft } from '@/features/reminders/useSavedDraft';
 import { formatShortDate } from '@/lib/dates';
 import { haptics } from '@/lib/haptics';
@@ -28,6 +30,8 @@ import { haptics } from '@/lib/haptics';
 export default function ReminderTimesScreen() {
   const db = useSQLiteContext();
   const colors = useTheme();
+  const ripple = useRipple();
+  const insets = useSafeAreaInsets();
   const { id, focus } = useLocalSearchParams<{ id: string; focus?: string }>();
   const { data: item, isLoading } = useMaintenanceItem(id);
   const { data: global } = useReminderSchedule();
@@ -67,7 +71,9 @@ export default function ReminderTimesScreen() {
           This service is no longer pending, so it has no reminders.
         </ThemedText>
       ) : (
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          contentContainerStyle={[styles.content, { paddingBottom: Spacing.five + insets.bottom }]}
+          keyboardShouldPersistTaps="handled">
           <ThemedText type="subtitle">{item.assetName}</ThemedText>
           <ThemedText themeColor="textSecondary">
             {item.title}, due {formatShortDate(item.dueDate)}
@@ -83,7 +89,7 @@ export default function ReminderTimesScreen() {
             focusOffset={focus === undefined ? undefined : draft.offsets[draft.offsets.length - 1]}
           />
           {isOwn ? (
-            <Pressable accessibilityRole="button" onPress={resetToDefaults} style={styles.reset}>
+            <Pressable accessibilityRole="button" android_ripple={ripple} onPress={resetToDefaults} style={styles.reset}>
               <Text style={[styles.resetLabel, { color: colors.accent }]}>Use my default schedule</Text>
             </Pressable>
           ) : (

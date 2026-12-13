@@ -2,10 +2,10 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { AssetPhoto } from '@/components/AssetPhoto';
 import { HEADING_FONT, Spacing, Typography, useTheme } from '@/core/theme';
+import { CATEGORY_ICONS, CATEGORY_LABELS } from '@/domain/assets/categories';
+import { RECORD_CLASS_LABELS } from '@/domain/records/recordClass';
 import { standInFor } from '@/features/add/itemPhoto';
 import { categoryStandInImage } from '@/features/add/photoChoice';
-import { CATEGORY_ICONS, CATEGORY_LABELS } from '@/features/assets/categories';
-import { RECORD_CLASS_LABELS } from '@/features/records/recordClass';
 import { formatShortDate } from '@/lib/dates';
 import { formatMoney, parseMoneyInput } from '@/lib/money';
 

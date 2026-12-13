@@ -2,13 +2,13 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { PrimaryButton } from '@/components/primary-button';
+import { PrimaryButton } from '@/components/PrimaryButton';
 import { RedRule } from '@/components/RedRule';
-import { ThemedView } from '@/components/themed-view';
+import { ThemedView } from '@/components/ThemedView';
 import { Spacing, Typography, useTheme } from '@/core/theme';
 import { FormField } from '@/features/assets/form/components/FormField';
 import { MIN_PASSWORD_LENGTH } from '@/features/auth/validate';
-import { updatePassword } from '@/services/authService';
+import { updatePassword } from '@/services/auth/authService';
 
 /** The last step of a password reset: opened from the emailed link once it has signed the person in. */
 export default function NewPasswordScreen() {

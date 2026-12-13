@@ -2,19 +2,22 @@ import { addDatabaseChangeListener, useSQLiteContext } from 'expo-sqlite';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
+import { activateAccount } from '@/db/accountScope';
 import { useAutoSync } from '@/db/hooks';
 import { useAuth } from '@/features/auth/AuthContext';
-import { clearHouseholdEntitlement, refreshHouseholdEntitlement } from '@/features/subscription/householdEntitlementStore';
-import { SYNCED_TABLES } from '@/services/syncChanges';
-import { consecutiveSyncFailures, isSyncRunning, lastSyncFinishedAt, runSync } from '@/services/syncService';
+import {
+  clearHouseholdEntitlement,
+  refreshHouseholdEntitlement,
+} from '@/features/subscription/householdEntitlementStore';
+import { SYNCED_TABLES } from '@/services/sync/syncChanges';
+import { consecutiveSyncFailures, isSyncRunning, lastSyncFinishedAt, runSync } from '@/services/sync/syncService';
 import {
   SYNC_EDIT_DEBOUNCE_MS,
   SYNC_MIN_GAP_MS,
   nextSyncDelay,
   setSyncState,
-} from '@/services/syncStatus';
-import { activateAccount } from '@/db/accountScope';
-import { deactivateWorkspace } from '@/services/workspaceService';
+} from '@/services/sync/syncStatus';
+import { deactivateWorkspace } from '@/services/sync/workspaceService';
 
 const warn = (error: unknown) => console.warn('Could not switch sync off', error);
 const isSyncedTable = (name: string) => (SYNCED_TABLES as readonly string[]).includes(name);

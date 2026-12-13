@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AssetPhoto } from '@/components/AssetPhoto';
 import { DISPLAY_FONT, LABEL_FONT, Spacing, useTheme } from '@/core/theme';
-import { CATEGORY_ICONS } from '@/features/assets/categories';
+import { CATEGORY_ICONS } from '@/domain/assets/categories';
 import { CategoryPill } from '@/features/assets/components/CategoryPill';
 import { haptics } from '@/lib/haptics';
 import type { Asset } from '@/types/asset';

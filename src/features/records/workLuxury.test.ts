@@ -2,24 +2,45 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { isLuxuryAsset, luxuryAssets, provenanceGaps, provenanceOf, summariseLuxury } from '@/features/vault/luxury';
+import type { Asset } from '@/types/asset';
 
-import { summariseWork, workAssets } from './workSummary';
+import { recordAssets, showRecords, summariseRecords } from './recordsSummary';
 
 const base = { id: 'a', purchaseDate: '2026-01-01', purchasePrice: 1000, category: 'tech' as const };
 
-describe('work records', () => {
+describe('work and school records', () => {
+  const items = [
+    { ...base, id: 'a', recordClass: 'work' as const, purchaseDate: '2026-01-01' },
+    { ...base, id: 'b', recordClass: 'personal' as const },
+    { ...base, id: 'c', recordClass: 'work' as const, purchaseDate: '2026-06-01' },
+    { ...base, id: 'd' },
+    { ...base, id: 'e', recordClass: 'school' as const, purchaseDate: '2026-02-01' },
+    { ...base, id: 'f', recordClass: 'school' as const, purchaseDate: '2026-08-01' },
+  ];
+
   it('lists only items filed as work, newest purchase first', () => {
-    const items = [
-      { ...base, id: 'a', recordClass: 'work' as const, purchaseDate: '2026-01-01' },
-      { ...base, id: 'b', recordClass: 'personal' as const },
-      { ...base, id: 'c', recordClass: 'work' as const, purchaseDate: '2026-06-01' },
-      { ...base, id: 'd' },
+    assert.deepEqual(recordAssets(items, 'work').map((item) => item.id), ['c', 'a']);
+  });
+
+  it('lists only items filed as school, newest purchase first, with none of the work items', () => {
+    assert.deepEqual(recordAssets(items, 'school').map((item) => item.id), ['f', 'e']);
+  });
+
+  it('narrows a list to the claimable items for either file, and keeps the order', () => {
+    const marked: (typeof base & Pick<Asset, 'recordClass' | 'taxClaimable'>)[] = [
+      { ...base, id: 'w1', recordClass: 'work', taxClaimable: true },
+      { ...base, id: 'w2', recordClass: 'work' },
+      { ...base, id: 's1', recordClass: 'school', taxClaimable: true },
+      { ...base, id: 's2', recordClass: 'school', taxClaimable: false },
+      { ...base, id: 's3', recordClass: 'school', taxClaimable: true, purchaseDate: '2027-01-01' },
     ];
-    assert.deepEqual(workAssets(items).map((item) => item.id), ['c', 'a']);
+    assert.deepEqual(showRecords(recordAssets(marked, 'work'), 'claimable').map((item) => item.id), ['w1']);
+    assert.deepEqual(showRecords(recordAssets(marked, 'school'), 'claimable').map((item) => item.id), ['s3', 's1']);
+    assert.deepEqual(showRecords(recordAssets(marked, 'school'), 'all').map((item) => item.id), ['s3', 's1', 's2']);
   });
 
   it('adds up what the owner recorded and counts receipts, without calculating anything else', () => {
-    const summary = summariseWork(
+    const summary = summariseRecords(
       [
         { id: 'a', purchasePrice: 1099.95, gstPaid: 99.99 },
         { id: 'b', purchasePrice: 500.1, gstPaid: undefined },
@@ -31,7 +52,7 @@ describe('work records', () => {
   });
 
   it('handles an empty list', () => {
-    assert.deepEqual(summariseWork([], new Set()), { count: 0, totalSpend: 0, gstRecorded: 0, gstEntered: 0, withReceipt: 0 });
+    assert.deepEqual(summariseRecords([], new Set()), { count: 0, totalSpend: 0, gstRecorded: 0, gstEntered: 0, withReceipt: 0 });
   });
 });
 

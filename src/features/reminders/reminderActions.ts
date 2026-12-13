@@ -7,7 +7,7 @@ import {
   timeToken,
   type ItemReminderOverride,
   type Stage,
-} from './reminderSchedule';
+} from '@/domain/reminders/reminderSchedule';
 
 /**
  * The buttons on a reminder notification, and what each one does. Categories are fixed lists of buttons that the
@@ -187,9 +187,4 @@ export function reduceOverride(
   }
 
   return sanitizeOverride(next) ?? undefined;
-}
-
-/** True once the override holds nothing worth keeping. */
-export function isEmptyOverride(override: ItemReminderOverride | undefined): boolean {
-  return override === undefined || sanitizeOverride(override) === null;
 }

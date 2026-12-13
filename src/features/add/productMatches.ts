@@ -1,5 +1,6 @@
-import { modelDisplayName, type ModelSpec } from '@/data/modelCatalog';
 import { normalizeText, searchCatalog } from '@/features/catalog/logic/fuzzySearch';
+import { modelDisplayName } from '@/features/catalog/models/modelCatalog';
+import { type ModelSpec } from '@/features/catalog/models/modelTypes';
 import type { OnlineProduct } from '@/features/catalog/online/upcItemDb';
 import { catalogIdentity } from '@/services/productCatalogSearch';
 

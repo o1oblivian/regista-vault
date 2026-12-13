@@ -4,10 +4,9 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AssetPhoto } from '@/components/AssetPhoto';
 import { useRipple } from '@/components/useRipple';
 import { HEADING_FONT, Typography, useTheme } from '@/core/theme';
+import { CATEGORY_ICONS, listProofLabel } from '@/domain/assets/categories';
 import { formatMoney, getActiveCurrency } from '@/lib/money';
 import type { Asset } from '@/types/asset';
-
-import { CATEGORY_ICONS, listProofLabel } from '../categories';
 
 interface AssetTileProps {
   asset: Asset;

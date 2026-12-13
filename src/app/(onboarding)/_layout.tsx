@@ -1,6 +1,6 @@
 import { Stack } from 'expo-router';
 
-export const unstable_settings = { initialRouteName: 'intro' };
+export const unstable_settings = { anchor: 'intro' };
 
 /**
  * The setup sequence, after the auth screen: intro, account type, (Commercial only) trade and crew, then plans.

@@ -1,6 +1,7 @@
-import { categoryAllowed, type AccountType } from '@/features/account/accountType';
-import { applyResolvedScan, type ResolvedScan } from '@/features/catalog/online/scanResolution';
-import { downloadPhotoOrKeepUrl } from '@/lib/media-storage';
+import { categoryAllowed, type AccountType } from '@/domain/account/accountType';
+import { applyResolvedScan } from '@/features/scan/scanForm';
+import { type ResolvedScan } from '@/features/scan/scanTypes';
+import { downloadPhotoOrKeepUrl } from '@/lib/mediaStorage';
 import type { AssetCategory } from '@/types/asset';
 
 import type { AssetFormState } from './useAssetForm';

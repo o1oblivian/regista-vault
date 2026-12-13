@@ -1,6 +1,6 @@
 import type { SQLiteBindParams, SQLiteDatabase } from 'expo-sqlite';
 
-import { withTimeout } from '@/lib/with-timeout';
+import { withTimeout } from '@/lib/withTimeout';
 
 /**
  * Timeout-wrapped query helpers. Use these instead of calling the `db`

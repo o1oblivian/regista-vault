@@ -1,7 +1,7 @@
 import { File, Paths } from 'expo-file-system';
 
 import { createId } from '@/lib/ids';
-import { withTimeout } from '@/lib/with-timeout';
+import { withTimeout } from '@/lib/withTimeout';
 import type { Asset, VaultDocument } from '@/types/asset';
 
 import { imageMimeType, isoFromTimestamp } from './format';

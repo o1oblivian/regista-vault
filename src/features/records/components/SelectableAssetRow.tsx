@@ -2,11 +2,10 @@ import { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { LABEL_FONT, Spacing, useTheme } from '@/core/theme';
+import type { ReceiptFileState } from '@/domain/records/recordClass';
 import { AssetCard } from '@/features/assets/components/AssetCard';
 import { haptics } from '@/lib/haptics';
 import type { Asset } from '@/types/asset';
-
-import type { ReceiptFileState } from '../recordClass';
 
 interface SelectableAssetRowProps {
   asset: Asset;
@@ -16,7 +15,7 @@ interface SelectableAssetRowProps {
   onToggle: (asset: Asset) => void;
 }
 
-/** A work row. Tap or long-press picks it. Only a missing receipt is called out; the header already counts the rest. A selected row takes a short accent rule and a quiet fill, with no checkbox column. */
+/** A row in a Work / Business or School / Kids list. Tap or long-press picks it. Only a missing receipt is called out; the header already counts the rest. A selected row takes a short accent rule and a quiet fill, with no checkbox column. */
 function SelectableAssetRowComponent({ asset, isSelected, receipt, onToggle }: SelectableAssetRowProps) {
   const colors = useTheme();
 

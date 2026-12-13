@@ -5,7 +5,7 @@ import { makeAsset } from '@/test/factories';
 
 import { computePortfolioStats, filterAssets, warrantyTermDays } from './assetSelectors';
 import { computeCategoryBreakdown } from './categoryBreakdown';
-import { computeCollectionGrowth, computeProofCoverage, findNextWarrantyExpiry, growthDrawsALine, spendByYear } from './portfolioInsights';
+import { computeProofCoverage, findNextWarrantyExpiry } from './portfolioInsights';
 
 describe('computeCategoryBreakdown', () => {
   it('is empty when there is no value', () => {
@@ -50,62 +50,6 @@ describe('computeCategoryBreakdown', () => {
       slices.map((slice) => slice.category),
       ['watches', 'bags']
     );
-  });
-});
-
-describe('computeCollectionGrowth', () => {
-  it('accumulates spend in date order regardless of input order', () => {
-    const growth = computeCollectionGrowth([
-      makeAsset({ purchaseDate: '2026-03-01', purchasePrice: 300 }),
-      makeAsset({ purchaseDate: '2026-01-01', purchasePrice: 100 }),
-      makeAsset({ purchaseDate: '2026-02-01', purchasePrice: 200 }),
-    ]);
-    assert.deepEqual(growth, [
-      { date: '2026-01-01', total: 100 },
-      { date: '2026-02-01', total: 300 },
-      { date: '2026-03-01', total: 600 },
-    ]);
-  });
-
-  it('collapses same-day purchases into one point', () => {
-    const growth = computeCollectionGrowth([
-      makeAsset({ purchaseDate: '2026-01-01', purchasePrice: 100 }),
-      makeAsset({ purchaseDate: '2026-01-01', purchasePrice: 50 }),
-    ]);
-    assert.deepEqual(growth, [{ date: '2026-01-01', total: 150 }]);
-  });
-
-  it('is empty for an empty collection', () => {
-    assert.deepEqual(computeCollectionGrowth([]), []);
-  });
-
-  it('draws a line only when a purchase sits in the middle of the span', () => {
-    const spread = computeCollectionGrowth([
-      makeAsset({ purchaseDate: '2026-01-01', purchasePrice: 100 }),
-      makeAsset({ purchaseDate: '2026-06-01', purchasePrice: 100 }),
-      makeAsset({ purchaseDate: '2026-12-01', purchasePrice: 100 }),
-    ]);
-    const piledAtTheEnd = computeCollectionGrowth([
-      makeAsset({ purchaseDate: '2025-09-18', purchasePrice: 1299 }),
-      makeAsset({ purchaseDate: '2026-12-08', purchasePrice: 1699 }),
-      makeAsset({ purchaseDate: '2026-12-09', purchasePrice: 120 }),
-      makeAsset({ purchaseDate: '2026-12-12', purchasePrice: 328 }),
-    ]);
-    assert.equal(growthDrawsALine(spread), true);
-    assert.equal(growthDrawsALine(piledAtTheEnd), false);
-    assert.equal(growthDrawsALine(spread.slice(0, 2)), false);
-  });
-
-  it('splits the running total into what was paid each year', () => {
-    const growth = computeCollectionGrowth([
-      makeAsset({ purchaseDate: '2025-09-18', purchasePrice: 1299 }),
-      makeAsset({ purchaseDate: '2026-12-08', purchasePrice: 1699 }),
-      makeAsset({ purchaseDate: '2026-12-12', purchasePrice: 328 }),
-    ]);
-    assert.deepEqual(spendByYear(growth), [
-      { year: '2025', total: 1299 },
-      { year: '2026', total: 2027 },
-    ]);
   });
 });
 

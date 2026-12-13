@@ -3,9 +3,10 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { dbFirst, dbRun } from '@/db/query';
 import { deactivateSubscriptions, getActiveSubscription } from '@/db/repositories/subscriptions';
 import { inheritedPlanRow, type HouseholdSeat } from '@/features/settings/planSummary';
-import { publishPlan } from '@/features/subscription/planRefresh';
-import { subscribeToTier } from '@/services/subscriptionService';
+import { subscribeToTier } from '@/services/purchases/subscriptionService';
 import type { SubscriptionTierId } from '@/types/subscription';
+
+import { publishPlan } from './planRefresh';
 
 const inheritedKey = (userId: string) => `sync.inherited_plan.${userId}`;
 

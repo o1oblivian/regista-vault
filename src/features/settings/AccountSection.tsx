@@ -5,8 +5,8 @@ import { Alert } from 'react-native';
 import { SettingGroup, SettingRow } from '@/components/SettingRow';
 import { useAuth } from '@/features/auth/AuthContext';
 import { SyncControls } from '@/features/sync/SyncControls';
-import { ACCOUNTS_AVAILABLE, deleteAccount, signOut } from '@/services/authService';
-import { confirmOwner } from '@/services/biometricService';
+import { ACCOUNTS_AVAILABLE, deleteAccount, signOut } from '@/services/auth/authService';
+import { confirmOwner } from '@/services/auth/biometricService';
 
 import { BackupControls } from './BackupControls';
 

@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { recallByQuery, recallProduct, type RememberedProduct } from '@/db/repositories/productMemory';
-import { CATEGORY_LABELS } from '@/features/assets/categories';
+import { CATEGORY_LABELS } from '@/domain/assets/categories';
 
 import { getCachedProduct } from './barcodeCache';
 import type { OnlineProduct } from './upcItemDb';

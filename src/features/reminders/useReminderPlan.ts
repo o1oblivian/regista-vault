@@ -1,11 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 
-import { useAssets, useMaintenanceItems, useReminderOverrides, useReminderSchedule, useWarrantyReminderLeads } from '@/db/hooks';
+import {
+  useAssets,
+  useMaintenanceItems,
+  useReminderOverrides,
+  useReminderSchedule,
+  useWarrantyReminderLeads,
+} from '@/db/hooks';
+import { DEFAULT_SCHEDULE } from '@/domain/reminders/reminderSchedule';
 import type { Asset, MaintenanceItem } from '@/types/asset';
 
 import { buildReminderPlan, type PlannedReminder } from './reminderPlan';
-import { DEFAULT_SCHEDULE } from './reminderSchedule';
 
 const NO_ASSETS: Asset[] = [];
 const NO_MAINTENANCE: MaintenanceItem[] = [];

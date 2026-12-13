@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { LINK_HIT_SLOP } from '@/components/hitSlop';
 import { Spacing, Typography, useTheme, useThemeScheme } from '@/core/theme';
 import { includedTone, planTone } from '@/features/subscription/planAccents';
 import { PLAN_DEVICE_LINE } from '@/features/subscription/planLayout';
@@ -53,7 +54,7 @@ export function PlanDeviceLine() {
   const colors = useTheme();
 
   return (
-    <Pressable accessibilityRole="link" onPress={() => router.push('/privacy')}>
+    <Pressable accessibilityRole="link" hitSlop={LINK_HIT_SLOP} onPress={() => router.push('/privacy')}>
       <Text style={[styles.device, { color: colors.textSecondary }]}>{PLAN_DEVICE_LINE}</Text>
     </Pressable>
   );
@@ -74,5 +75,5 @@ const styles = StyleSheet.create({
   rule: { height: StyleSheet.hairlineWidth, marginVertical: Spacing.one },
   line: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },
   lineText: { flex: 1, fontSize: 15, lineHeight: 21 },
-  device: { fontSize: 14, lineHeight: 20 },
+  device: { fontSize: 14, lineHeight: 20, textDecorationLine: 'underline' },
 });

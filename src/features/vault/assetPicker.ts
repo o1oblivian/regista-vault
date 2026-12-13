@@ -1,4 +1,4 @@
-import { CATEGORY_LABELS, CATEGORY_SHORT_LABELS } from '@/features/assets/categories';
+import { CATEGORY_LABELS, CATEGORY_SHORT_LABELS } from '@/domain/assets/categories';
 import type { ExtractedFields } from '@/features/capture/extract/parseDocumentText';
 import type { Asset, AssetCategory } from '@/types/asset';
 

@@ -4,8 +4,8 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 import { InfoRow } from '@/components/InfoRow';
 import { LINK_HIT_SLOP } from '@/components/hitSlop';
 import { LABEL_FONT, useTheme } from '@/core/theme';
-import { RECORD_CLASS_LABELS } from '@/features/records/recordClass';
-import { itemTaxRegion, taxTitle } from '@/features/tax/taxRegions';
+import { RECORD_CLASS_LABELS, isPackClass, shareHeading } from '@/domain/records/recordClass';
+import { itemTaxRegion, taxTitle } from '@/domain/tax/taxRegions';
 import { businessUseOf, claimLine, taxLine } from '@/features/tax/taxStatus';
 import { formatMoney } from '@/lib/money';
 import type { Asset } from '@/types/asset';
@@ -34,8 +34,8 @@ export function DetailsSection({ asset }: { asset: Asset }) {
     ['Filed as', asset.recordClass ? RECORD_CLASS_LABELS[asset.recordClass] : 'Not filed yet'],
     [taxTitle(region.name), taxLine(asset) || NOT_RECORDED],
     ['Tax deductible / claimable', claim || NOT_RECORDED],
-    // A claimable item already states its business use in the row above.
-    ['Work use', asset.recordClass === 'work' && !asset.taxClaimable ? `${businessUseOf(asset)}%` : ''],
+    // A claimable item already states its share of use in the row above.
+    [shareHeading(asset.recordClass), isPackClass(asset.recordClass) && !asset.taxClaimable ? `${businessUseOf(asset)}%` : ''],
     ['Replacement cost', asset.replacementValue != null ? formatMoney(asset.replacementValue, asset.currency) : ''],
     ['Worth today (ACV)', asset.actualCashValue != null ? formatMoney(asset.actualCashValue, asset.currency) : ''],
     ...Object.entries(asset.specs),

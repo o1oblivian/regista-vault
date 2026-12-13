@@ -1,4 +1,4 @@
-import { formatTierAmount, findTier, tiersForGroup } from '@/services/subscriptionService';
+import { formatTierAmount, findTier, tiersForGroup } from '@/domain/subscription/tiers';
 import { UNLIMITED_SCREENS, type SubscriptionTierId } from '@/types/subscription';
 
 /** One status line for a partner or technician. The seat count is the same one Household uses. */

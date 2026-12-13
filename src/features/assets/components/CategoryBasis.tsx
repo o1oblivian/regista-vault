@@ -1,12 +1,13 @@
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useRipple } from '@/components/useRipple';
 import { HEADING_FONT, Spacing, Typography, useTheme } from '@/core/theme';
+import { CATEGORY_SHORT_LABELS } from '@/domain/assets/categories';
 import { haptics } from '@/lib/haptics';
 import { formatMoney } from '@/lib/money';
 import type { Asset, AssetCategory } from '@/types/asset';
 
-import { CATEGORY_SHORT_LABELS } from '../categories';
 import { computeCategoryBreakdown } from '../logic/categoryBreakdown';
 
 function itemCount(count: number): string {
@@ -27,6 +28,7 @@ export function CategoryBasis({
   onSelect: (category: AssetCategory) => void;
 }) {
   const colors = useTheme();
+  const ripple = useRipple();
   const slices = useMemo(() => computeCategoryBreakdown(assets), [assets]);
   const top = slices[0];
   if (!top) return null;
@@ -43,11 +45,12 @@ export function CategoryBasis({
             key={slice.category}
             accessibilityRole="button"
             accessibilityLabel={`${label}, ${count}, ${slice.percent} percent, ${amount}. Show these items.`}
+            android_ripple={ripple}
             onPress={() => {
               haptics.select();
               onSelect(slice.category);
             }}
-            style={styles.row}>
+            style={({ pressed }) => [styles.row, { opacity: pressed ? 0.7 : 1 }]}>
             <View style={styles.line}>
               <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
                 {label}
@@ -69,7 +72,7 @@ export function CategoryBasis({
 const styles = StyleSheet.create({
   block: { gap: Spacing.two, marginTop: Spacing.three },
   heading: { ...Typography.micro },
-  row: { gap: 6 },
+  row: { gap: 6, minHeight: 44, justifyContent: 'center' },
   line: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two },
   name: { flex: 1, fontSize: 15, lineHeight: 20 },
   share: { fontSize: 12, lineHeight: 16 },

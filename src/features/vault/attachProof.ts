@@ -3,6 +3,7 @@ import { Alert } from 'react-native';
 
 import { createDocument } from '@/db/repositories/documents';
 import { acquireImage } from '@/features/media/acquireImage';
+import { errorMessage } from '@/lib/errorMessage';
 import { haptics } from '@/lib/haptics';
 import type { Asset, DocumentKind } from '@/types/asset';
 
@@ -47,39 +48,7 @@ export async function attachImageToAsset(
     return true;
   } catch (error) {
     haptics.error();
-    Alert.alert('Could not save document', error instanceof Error ? error.message : String(error));
+    Alert.alert('Could not save document', errorMessage(error));
     return false;
   }
-}
-
-/** Asks which kind of document is being added, resolving null when the user cancels. */
-export function chooseDocumentKind(): Promise<Extract<AttachableKind, 'warranty' | 'other'> | null> {
-  return new Promise((resolve) => {
-    Alert.alert(
-      'Add document',
-      'What are you adding?',
-      [
-        { text: 'Warranty card', onPress: () => resolve('warranty') },
-        { text: 'Manual or other', onPress: () => resolve('other') },
-        { text: 'Cancel', style: 'cancel', onPress: () => resolve(null) },
-      ],
-      { cancelable: true, onDismiss: () => resolve(null) }
-    );
-  });
-}
-
-/** Asks which proof is being scanned, resolving null when the user cancels. */
-export function chooseProofKind(assetName: string): Promise<Extract<AttachableKind, 'receipt' | 'warranty'> | null> {
-  return new Promise((resolve) => {
-    Alert.alert(
-      'Scan proof',
-      `What are you attaching to ${assetName}?`,
-      [
-        { text: 'Receipt or invoice', onPress: () => resolve('receipt') },
-        { text: 'Warranty card', onPress: () => resolve('warranty') },
-        { text: 'Cancel', style: 'cancel', onPress: () => resolve(null) },
-      ],
-      { cancelable: true, onDismiss: () => resolve(null) }
-    );
-  });
 }

@@ -1,6 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { dbFirst, dbRun } from '@/db/query';
+import { gtinKey } from '@/lib/identifiers';
 import { ASSET_CATEGORIES, type AssetCategory } from '@/types/asset';
 
 /**
@@ -21,8 +22,8 @@ const PREFIX = 'mine:';
 
 /** A barcode as digits, so `0194252098431` and `194252098431` are the same product. Empty when it is not one. */
 function barcodeKey(barcode: string | undefined): string {
-  const digits = (barcode ?? '').replace(/\D/g, '').replace(/^0+/, '');
-  return digits.length >= 7 && digits.length <= 14 ? `${PREFIX}code:${digits}` : '';
+  const digits = gtinKey(barcode);
+  return digits !== '' ? `${PREFIX}code:${digits}` : '';
 }
 
 /** A model number with its punctuation and case removed. Needs a digit and four characters to be worth keying on. */

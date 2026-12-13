@@ -1,4 +1,4 @@
-import { isTaxRegionCode } from '@/features/tax/taxRegions';
+import { isTaxRegionCode } from '@/domain/tax/taxRegions';
 import { convertAmount } from '@/lib/exchange';
 import { fromCents, getActiveCurrency } from '@/lib/money';
 import type {

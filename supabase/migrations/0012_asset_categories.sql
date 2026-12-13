@@ -4,7 +4,7 @@
 -- item in the same sync.
 --
 -- This replaces the check with the full list in src/types/asset.ts (PERSONAL_CATEGORY_IDS then BUSINESS_CATEGORY_IDS).
--- src/services/syncCategories.test.ts reads this file and fails if the two lists drift apart, so add a new category
+-- src/services/sync/syncCategories.test.ts reads this file and fails if the two lists drift apart, so add a new category
 -- here, in a new migration, in the same change that adds it to the app.
 --
 -- Safe to run more than once, and safe on existing rows: every id the old check allowed is still allowed.

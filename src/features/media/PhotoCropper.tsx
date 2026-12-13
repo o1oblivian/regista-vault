@@ -6,9 +6,9 @@ import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanima
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LABEL_FONT, SIGNAL_RED, Spacing } from '@/core/theme';
+import { errorMessage } from '@/lib/errorMessage';
 
 import { cropCapturedImage, type CapturedImage } from './capture';
-import { polishCaptured } from './polishImage';
 import {
   CROP_ASPECTS,
   centeredPan,
@@ -24,6 +24,7 @@ import {
   type CropAspect,
   type Rect,
 } from './cropFrame';
+import { polishCaptured } from './polishImage';
 
 const DIM = 'rgba(0,0,0,0.62)';
 
@@ -136,7 +137,7 @@ export function PhotoCropper({ image, onCancel, onConfirm, enhance = false, onUn
       onConfirm(enhance && enhanceOn ? await polishCaptured(saved) : saved);
     } catch (error) {
       setBusy(false);
-      Alert.alert('Could not crop the photo', error instanceof Error ? error.message : String(error));
+      Alert.alert('Could not crop the photo', errorMessage(error));
     }
   };
 

@@ -4,13 +4,13 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AssetPhoto } from '@/components/AssetPhoto';
 import { Card } from '@/components/Card';
+import { LINK_HIT_SLOP } from '@/components/hitSlop';
 import { HEADING_FONT, LABEL_FONT, Spacing, Typography, useTheme } from '@/core/theme';
 import { binDaysLeft } from '@/db/repositories/bin';
 import { isImageDocument } from '@/features/media/documents';
+import { kindLabel } from '@/features/registry/registry';
+import { DOCUMENT_KIND_LABELS } from '@/features/vault/documentKinds';
 import type { BinnedAsset, BinnedDocument } from '@/types/asset';
-
-import { kindLabel } from '../registry/registry';
-import { DOCUMENT_KIND_LABELS } from '../vault/documentKinds';
 
 /** "12 days left", "1 day left", or "Clears today" on the last day. */
 export function formatBinCountdown(daysLeft: number): string {
@@ -50,13 +50,13 @@ const BinRow = memo(function BinRow({ title, subtitle, deletedAt, imageUri, onRe
         </Text>
         <Text style={[styles.countdown, { color: colors.textMuted }]}>{formatBinCountdown(binDaysLeft(deletedAt))}</Text>
         <View style={styles.actions}>
-          <Pressable accessibilityRole="button" accessibilityLabel={`Restore ${title}`} hitSlop={8} onPress={onRestore}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Restore ${title}`} hitSlop={LINK_HIT_SLOP} onPress={onRestore}>
             <Text style={[styles.action, { color: colors.text }]}>Restore</Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Delete ${title} forever`}
-            hitSlop={8}
+            hitSlop={LINK_HIT_SLOP}
             onPress={onDeleteForever}>
             <Text style={[styles.action, { color: colors.danger }]}>Delete forever</Text>
           </Pressable>

@@ -2,6 +2,7 @@ import { SymbolView } from 'expo-symbols';
 import type { ComponentProps } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useRipple } from '@/components/useRipple';
 import { LABEL_FONT, Spacing, useTheme } from '@/core/theme';
 import { haptics } from '@/lib/haptics';
 
@@ -24,6 +25,7 @@ export function ListToolbar({
   onChangeViewMode,
 }: ListToolbarProps) {
   const colors = useTheme();
+  const ripple = useRipple();
 
   return (
     <View style={styles.row}>
@@ -31,6 +33,7 @@ export function ListToolbar({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Menu, ${filterLabel} selected`}
+          android_ripple={ripple}
           onPress={() => {
             haptics.tap();
             onOpenMenu();
@@ -79,12 +82,14 @@ function ModeButton({
   symbol: ComponentProps<typeof SymbolView>['name'];
 }) {
   const colors = useTheme();
+  const ripple = useRipple(true);
 
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ selected: isActive }}
+      android_ripple={ripple}
       hitSlop={8}
       onPress={() => {
         haptics.select();

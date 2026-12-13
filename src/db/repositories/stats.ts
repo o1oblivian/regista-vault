@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { getMediaStorageBytes } from '@/lib/media-storage';
+import { getMediaStorageBytes } from '@/lib/mediaStorage';
 
 import { assetVisible, documentVisible } from '../accountScope';
 import { dbFirst } from '../query';

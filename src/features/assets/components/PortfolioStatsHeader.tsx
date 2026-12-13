@@ -1,56 +1,81 @@
 import { useRouter } from 'expo-router';
-import { memo } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { NoirPanel } from '@/components/NoirPanel';
-import { Spacing, Typography, useTheme } from '@/core/theme';
+import { withAlpha } from '@/components/useRipple';
+import { Colors, Spacing, Typography, useTheme } from '@/core/theme';
 import { useActiveCurrency } from '@/db/hooks';
+import { formatMoney } from '@/lib/money';
+import type { AssetCategory } from '@/types/asset';
 
+import { buildRibbon, ribbonCaption, ribbonSpokenSummary, type RibbonKey, type RibbonSegment } from '../logic/allocationRibbon';
 import type { PortfolioStats } from '../types';
-import { CollectionGrowthChart } from './CollectionGrowthChart';
+import { AllocationRibbon, ribbonTitle } from './AllocationRibbon';
 import { CostBasisTotal } from './CostBasisTotal';
 
 /**
  * Cost basis at a glance, on the black panel: the total of recorded purchase prices, the basis line, and
- * the step chart. The whole panel opens the holdings list. The figure counts up once as the view appears.
+ * the category ribbon that shows where it sits. Dragging across the ribbon turns the headline into that category.
+ * The rest of the panel opens the holdings list. The figure counts up once as the view appears.
  */
 export const PortfolioStatsHeader = memo(function PortfolioStatsHeader({ stats }: { stats: PortfolioStats }) {
   const router = useRouter();
+  const currency = useActiveCurrency();
+  const segments = useMemo(() => buildRibbon(stats.breakdown), [stats.breakdown]);
+  const [focusedKey, setFocusedKey] = useState<RibbonKey | null>(null);
+  const focused = focusedKey === null ? null : (segments.find((segment) => segment.key === focusedKey) ?? null);
 
+  const split = segments.length > 0 ? ` ${ribbonSpokenSummary(segments, ribbonTitle)}.` : '';
+  const openHoldings = (category: AssetCategory | null) =>
+    router.push(category ? { pathname: '/value', params: { category } } : '/value');
+
+  // The panel's own tap is a layer behind the content, not a wrapper around it: the legend rows are buttons too,
+  // and buttons inside a button are invalid on the web and hidden from VoiceOver on iOS.
   return (
-    <Pressable
-      onPress={() => router.push('/value')}
-      accessibilityRole="button"
-      accessibilityLabel="Cost basis. Based on recorded purchase cost. See every holding."
-      style={({ pressed }) => pressed && { opacity: 0.85 }}>
-      <NoirPanel style={styles.ledger}>
-        <Headline value={stats.totalValue} />
-        <CollectionGrowthChart points={stats.growth} />
-      </NoirPanel>
-    </Pressable>
+    <NoirPanel style={styles.ledger}>
+      <Pressable
+        onPress={() => router.push('/value')}
+        accessibilityRole="button"
+        accessibilityLabel={`Cost basis ${formatMoney(stats.totalValue, currency)}.${split} Based on recorded purchase cost. See every holding.`}
+        style={({ pressed }) => [StyleSheet.absoluteFill, pressed && styles.pressed]}
+      />
+      <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Headline value={stats.totalValue} focused={focused} />
+      </View>
+      <AllocationRibbon segments={segments} focusedKey={focusedKey} onFocusChange={setFocusedKey} onOpen={openHoldings} />
+    </NoirPanel>
   );
 });
 
-function Headline({ value }: { value: number }) {
+function Headline({ value, focused }: { value: number; focused: RibbonSegment | null }) {
   const colors = useTheme();
   const currency = useActiveCurrency();
 
   return (
     <View style={styles.headline}>
-      <Text style={[styles.ledgerLabel, { color: colors.textSecondary }]}>Cost basis</Text>
-      <CostBasisTotal
-        value={value}
-        currency={currency}
-        valueStyle={[styles.ledgerValue, { color: colors.text }]}
-        codeStyle={[styles.currency, { color: colors.textSecondary }]}
-      />
-      <Text style={[styles.basis, { color: colors.textMuted }]}>Based on recorded purchase cost</Text>
+      <Text style={[styles.ledgerLabel, { color: colors.textSecondary }]}>{focused ? ribbonTitle(focused) : 'Cost basis'}</Text>
+      {focused ? (
+        <Text style={[styles.ledgerValue, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+          {formatMoney(Math.round(focused.value), currency)}
+          <Text style={[styles.currency, { color: colors.textSecondary }]}>{` ${currency}`}</Text>
+        </Text>
+      ) : (
+        <CostBasisTotal
+          value={value}
+          currency={currency}
+          valueStyle={[styles.ledgerValue, { color: colors.text }]}
+          codeStyle={[styles.currency, { color: colors.textSecondary }]}
+        />
+      )}
+      <Text style={[styles.basis, { color: colors.textMuted }]}>{focused ? ribbonCaption(focused) : 'Based on recorded purchase cost'}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   ledger: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.four, gap: Spacing.three },
+  pressed: { backgroundColor: withAlpha(Colors.dark.text, 0.06) },
   headline: { gap: Spacing.one },
   ledgerLabel: { ...Typography.serif, fontSize: 17 },
   ledgerValue: { ...Typography.display, fontSize: 36, lineHeight: 44, letterSpacing: 0.5 },

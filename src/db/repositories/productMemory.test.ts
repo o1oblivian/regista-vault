@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { rememberedListing, rememberedListingsFor } from '@/features/catalog/online/rememberedListings';
-import { resolveScan } from '@/features/catalog/online/scanResolution';
+import { resolveScan } from '@/features/scan/scanResolution';
 import { createTestDb } from '@/test/sqliteTestDb';
 
 import { runMigrations } from '../connection';
@@ -24,6 +24,14 @@ describe('product memory', () => {
     assert.deepEqual(await recallProduct(db, { barcode: '0194252098431' }), SHOE);
     assert.deepEqual(await recallProduct(db, { barcode: '194252098431' }), SHOE);
     assert.equal(await recallProduct(db, { barcode: '0194252098432' }), null);
+  });
+
+  it('recalls a product scanned as a UPC-A when the next scan reports it as an EAN-13, and the reverse', async () => {
+    const db = await freshDb();
+    await rememberProduct(db, { barcode: '036000291452' }, SHOE);
+    assert.deepEqual(await recallProduct(db, { barcode: '0036000291452' }), SHOE);
+    await rememberProduct(db, { barcode: '04006381333931' }, { ...SHOE, name: 'Other' });
+    assert.equal((await recallProduct(db, { barcode: '4006381333931' }))?.name, 'Other');
   });
 
   it('recalls a product by its model number, however it is punctuated or cased', async () => {

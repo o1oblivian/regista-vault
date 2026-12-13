@@ -1,4 +1,4 @@
-import type { ThemeScheme } from '@/core/theme';
+import { GILT, type ThemeScheme } from '@/core/theme';
 import type { PlanGroup } from '@/types/subscription';
 
 /** A quiet category color: label and checkmarks, plus the card's top edge. Never a card fill. */
@@ -20,8 +20,8 @@ const RESIDENTIAL: Record<ThemeScheme, PlanTone> = {
 };
 
 const INDUSTRIAL: Record<ThemeScheme, PlanTone> = {
-  dark: { label: '#E0C48A', edge: 'rgba(224, 196, 138, 0.75)', mark: '#E0C48A' },
-  light: { label: '#7A5B22', edge: 'rgba(122, 91, 34, 0.5)', mark: '#7A5B22' },
+  dark: { label: GILT.dark, edge: 'rgba(201, 162, 75, 0.78)', mark: GILT.dark },
+  light: { label: GILT.light, edge: 'rgba(138, 106, 34, 0.55)', mark: GILT.light },
 };
 
 const INCLUDED: Record<ThemeScheme, IncludedTone> = {

@@ -1,9 +1,8 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Radius, Spacing, useTheme } from '@/core/theme';
+import { formatTimeLabel, parseTime, toTime } from '@/domain/reminders/reminderSchedule';
 import { haptics } from '@/lib/haptics';
-
-import { formatTimeLabel, parseTime, toTime } from '../reminderSchedule';
 
 const MINUTE_STEP = 5;
 

@@ -1,11 +1,22 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Linking,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { LINK_HIT_SLOP } from '@/components/hitSlop';
-import { ThemedView } from '@/components/themed-view';
+import { ThemedView } from '@/components/ThemedView';
 import { ToneBadge } from '@/components/ToneBadge';
-import { Spacing, Typography, useTheme } from '@/core/theme';
+import { LINK_HIT_SLOP } from '@/components/hitSlop';
+import { useRipple } from '@/components/useRipple';
+import { HEADING_FONT, LABEL_FONT, Spacing, Typography, useTheme } from '@/core/theme';
 import { useAssets } from '@/db/hooks';
 import { pairKey } from '@/features/recalls/recallAlerts';
 import { agencyLabel, describeChecked, type RecallMatch } from '@/features/recalls/recalls';
@@ -23,6 +34,7 @@ interface MatchCardProps {
 
 function MatchCard({ match, acknowledged, onDismiss, onAcknowledge }: MatchCardProps) {
   const colors = useTheme();
+  const ripple = useRipple();
   const { asset, recall } = match;
   const model = recall.products.find((product) => product.model)?.model;
   const isLikely = match.confidence === 'likely';
@@ -49,6 +61,8 @@ function MatchCard({ match, acknowledged, onDismiss, onAcknowledge }: MatchCardP
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Open ${asset.name}`}
+        android_ripple={ripple}
+        hitSlop={LINK_HIT_SLOP}
         onPress={() => router.push({ pathname: '/asset/[id]', params: { id: asset.id } })}>
         <Text style={[styles.itemName, { color: colors.text }]}>{asset.name}</Text>
       </Pressable>
@@ -84,6 +98,7 @@ function MatchCard({ match, acknowledged, onDismiss, onAcknowledge }: MatchCardP
  */
 export default function RecallsScreen() {
   const colors = useTheme();
+  const insets = useSafeAreaInsets();
   const { data, isLoading } = useAssets();
   const watch = useRecallWatch(data ?? NO_ASSETS, true);
   const [now] = useState(() => Date.now());
@@ -93,7 +108,7 @@ export default function RecallsScreen() {
   return (
     <ThemedView style={styles.screen}>
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: Spacing.six + insets.bottom }]}
         refreshControl={<RefreshControl refreshing={watch.checking} onRefresh={() => void watch.refresh()} tintColor={colors.accent} />}>
         <Text style={[styles.headline, { color: colors.text }]}>
           {watch.matches.length === 0 ? 'No matching recalls' : `${watch.matches.length} possible ${watch.matches.length === 1 ? 'recall' : 'recalls'}`}
@@ -139,12 +154,12 @@ const styles = StyleSheet.create({
   card: { borderWidth: StyleSheet.hairlineWidth, padding: Spacing.three, gap: Spacing.two },
   cardHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   source: { fontSize: 12 },
-  itemName: { fontSize: 17, fontWeight: '600' },
+  itemName: { fontFamily: HEADING_FONT, fontSize: 17, lineHeight: 22 },
   title: { fontSize: 15, lineHeight: 21 },
   line: { fontSize: 13, lineHeight: 18 },
   why: { fontSize: 12, lineHeight: 17 },
   actions: { flexDirection: 'row', gap: Spacing.four, paddingTop: Spacing.two },
-  action: { fontSize: 12, fontWeight: '700', letterSpacing: 1.4 },
+  action: { fontFamily: LABEL_FONT, fontSize: 12, letterSpacing: 1.4 },
   empty: { fontSize: 14, lineHeight: 20 },
   fine: { fontSize: 12, lineHeight: 17 },
 });

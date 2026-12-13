@@ -5,9 +5,10 @@ import { Alert } from 'react-native';
 import { SettingRow } from '@/components/SettingRow';
 import { useAutoSync } from '@/db/hooks';
 import { setAutoSync } from '@/db/repositories/preferences';
-import type { AccountUser } from '@/services/authService';
-import { runSync } from '@/services/syncService';
-import { describeSync } from '@/services/syncStatus';
+import { errorMessage } from '@/lib/errorMessage';
+import type { AccountUser } from '@/services/auth/authService';
+import { runSync } from '@/services/sync/syncService';
+import { describeSync } from '@/services/sync/syncStatus';
 
 import { useSyncStatus } from './useSyncStatus';
 
@@ -26,7 +27,7 @@ export function SyncControls({ user }: { user: AccountUser }) {
 
   const change = (next: boolean) => {
     setAutoSync(db, next).catch((error: unknown) =>
-      Alert.alert('Could not save', error instanceof Error ? error.message : String(error))
+      Alert.alert('Could not save', errorMessage(error))
     );
   };
 

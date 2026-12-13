@@ -2,15 +2,15 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 
+import { PrimaryButton } from '@/components/PrimaryButton';
 import { LINK_HIT_SLOP } from '@/components/hitSlop';
-import { PrimaryButton } from '@/components/primary-button';
 import { LABEL_FONT, useTheme } from '@/core/theme';
-import type { AccountType } from '@/features/account/accountType';
+import type { AccountType } from '@/domain/account/accountType';
 import { AccountTypeSelector } from '@/features/account/AccountTypeSelector';
 import { useAuth } from '@/features/auth/AuthContext';
 import { setLocalOnly } from '@/features/auth/localOnly';
 import { StepScreen } from '@/features/onboarding/components/StepScreen';
-import { signOut } from '@/services/authService';
+import { signOut } from '@/services/auth/authService';
 
 /** Slice 2: Residential or Commercial. Residential goes straight to the plans; Commercial asks about the trade first. */
 export default function AccountTypeStep() {
@@ -31,7 +31,7 @@ export default function AccountTypeStep() {
   return (
     <StepScreen
       step={1}
-      total={account === 'business' ? 4 : 3}
+      total={account === 'business' ? 3 : 2}
       title="What will you keep on record?"
       body="Residential is for your home. Commercial is for a trade or business. This sets your categories and the plans you can choose."
       footer={

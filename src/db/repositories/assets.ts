@@ -1,10 +1,11 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { deriveAssetStatus } from '@/lib/asset-status';
+import { deriveAssetStatus } from '@/lib/assetStatus';
+import { errorMessage } from '@/lib/errorMessage';
 import { createId } from '@/lib/ids';
-import { deleteMedia, downloadPhotoOrKeepUrl, persistMedia } from '@/lib/media-storage';
+import { deleteMedia, downloadPhotoOrKeepUrl, persistMedia } from '@/lib/mediaStorage';
 import { toCents } from '@/lib/money';
-import type { Asset, NewAssetInput, RecordClass } from '@/types/asset';
+import type { Asset, NewAssetInput } from '@/types/asset';
 
 import { assetVisible } from '../accountScope';
 import { rowToAsset } from '../mappers';
@@ -192,7 +193,7 @@ async function learnFrom(
   try {
     await rememberFromItem(db, item);
   } catch (error) {
-    console.log('[memory] could not remember the product', error instanceof Error ? error.message : String(error));
+    console.log('[memory] could not remember the product', errorMessage(error));
   }
 }
 
@@ -322,18 +323,4 @@ export async function deleteAssetForever(db: SQLiteDatabase, id: string): Promis
 
   const files = new Set([asset.photo_uri, asset.receipt_uri, ...documents.map((doc) => doc.file_uri)]);
   files.forEach((uri) => deleteMedia(uri ?? undefined));
-}
-
-/**
- * Moves an item to another file (Work, Personal, School / Kids, Collectible) without opening the whole form.
- * An item always sits in one file. Business use resets to 100 when the item leaves Work, unless the owner has
- * marked it as claimable, in which case the share they recorded is kept.
- */
-export async function setItemFiling(db: SQLiteDatabase, id: string, filedAs: RecordClass): Promise<void> {
-  await dbRun(
-    db,
-    `UPDATE assets SET filed_as = ?,
-       work_use_pct = CASE WHEN ? = 'work' OR tax_claimable = 1 THEN work_use_pct ELSE 100 END, updated_at = ? WHERE id = ?`,
-    [filedAs, filedAs, Date.now(), id]
-  );
 }

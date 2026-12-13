@@ -1,15 +1,17 @@
 import { SymbolView } from 'expo-symbols';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Radius, Spacing, Typography, useTheme, useThemeScheme } from '@/core/theme';
-import { useActiveCurrency, useActiveSubscription } from '@/db/hooks';
-import { useHouseholdTier } from '@/features/subscription/householdEntitlementStore';
-import { includedTone, planTone } from '@/features/subscription/planAccents';
-import { PLAN_BIOMETRIC_NOTE, planBrowseStatus, planScope } from '@/features/subscription/planLayout';
-import { useStorePrices } from '@/features/subscription/useStorePrices';
+import { useActiveCurrency } from '@/db/hooks';
+import { SUBSCRIPTION_TIERS, formatTierAmount } from '@/domain/subscription/tiers';
 import { offeringCurrency, priceDisplay } from '@/services/purchases/storePricing';
-import { SUBSCRIPTION_TIERS, formatTierAmount } from '@/services/subscriptionService';
 
+import { useHouseholdTier } from '../householdEntitlementStore';
+import { includedTone, planTone } from '../planAccents';
+import { PLAN_BIOMETRIC_NOTE, planBrowseStatus, planScope } from '../planLayout';
+import { useActiveSubscription } from '../usePlan';
+import { useStorePrices } from '../useStorePrices';
 import { PlanDeviceLine } from './PlanSummary';
 import { PriceContextLine } from './PriceContextLine';
 
@@ -19,6 +21,7 @@ import { PriceContextLine } from './PriceContextLine';
 export function PlanBrowse() {
   const colors = useTheme();
   const scheme = useThemeScheme();
+  const insets = useSafeAreaInsets();
   const included = includedTone(scheme);
   const currency = useActiveCurrency();
   const pricing = useStorePrices();
@@ -28,7 +31,7 @@ export function PlanBrowse() {
   const tagsReady = inherited !== undefined && !planLoading;
 
   return (
-    <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+    <ScrollView contentContainerStyle={[styles.content, { paddingBottom: Spacing.six + insets.bottom }]} showsVerticalScrollIndicator={false}>
       {pricing.status === 'loading' ? null : <PriceContextLine currency={storeCode ?? currency} viaStore={storeCode !== null} />}
 
       {SUBSCRIPTION_TIERS.map((tier, index) => {

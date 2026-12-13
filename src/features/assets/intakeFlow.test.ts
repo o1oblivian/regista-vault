@@ -3,12 +3,17 @@ import { describe, it } from 'node:test';
 
 import { runMigrations } from '@/db/connection';
 import { MIGRATIONS } from '@/db/migrations';
-import { scheduleRecurringService, clearRecurringService, updatePurchaseDetails } from '@/db/repositories/intake';
+import {
+  scheduleRecurringService,
+  clearRecurringService,
+  serviceDateProblem,
+  updatePurchaseDetails,
+} from '@/db/repositories/intake';
+import { lookupWithCache } from '@/features/catalog/online/barcodeCache';
 import { addDaysIso, todayIso } from '@/lib/dates';
 import { createTestDb } from '@/test/sqliteTestDb';
 import type { Asset } from '@/types/asset';
 
-import { lookupWithCache } from '../catalog/online/barcodeCache';
 import { brandSupportEmail, buildClaimEmail, claimFiles, claimRecipients } from './logic/claimEmail';
 import {
   addResaleEstimate,
@@ -239,5 +244,41 @@ describe('guided intake saves', () => {
 
     await clearRecurringService(db, 'a1');
     assert.deepEqual({ ...asset() }, { i: null, n: null });
+  });
+
+  it('starts a custom schedule on the date the owner picked, then repeats at the interval', async () => {
+    const { db, raw } = await freshDb();
+    const picked = addDaysIso(todayIso(), 45);
+    const due = await scheduleRecurringService(db, 'a1', 60, picked);
+    assert.equal(due, picked);
+    const asset = () =>
+      raw.prepare('SELECT maintenance_interval_days AS i, next_service_date AS n FROM assets WHERE id = ?').get('a1') as {
+        i: number | null;
+        n: string | null;
+      };
+    assert.deepEqual({ ...asset() }, { i: 60, n: picked });
+    // One pending service, moved rather than doubled, when the date is picked again.
+    const later = addDaysIso(todayIso(), 100);
+    await scheduleRecurringService(db, 'a1', 60, later);
+    assert.equal((raw.prepare('SELECT COUNT(*) AS n FROM maintenance_records WHERE asset_id = ?').get('a1') as { n: number }).n, 1);
+    assert.equal(asset().n, later);
+  });
+
+  it('allows a first service today, and refuses a date that has passed or is not a date', async () => {
+    const { db } = await freshDb();
+    assert.equal(await scheduleRecurringService(db, 'a1', 30, todayIso()), todayIso());
+    await assert.rejects(() => scheduleRecurringService(db, 'a1', 30, addDaysIso(todayIso(), -1)), /already passed/);
+    await assert.rejects(() => scheduleRecurringService(db, 'a1', 30, '2026-02-31'), /calendar/);
+    await assert.rejects(() => scheduleRecurringService(db, 'a1', 30, ''), /calendar/);
+  });
+});
+
+describe('serviceDateProblem', () => {
+  it('accepts today and later, and says why anything else cannot be used', () => {
+    assert.equal(serviceDateProblem('2026-12-13', '2026-12-13'), undefined);
+    assert.equal(serviceDateProblem('2027-06-01', '2026-12-13'), undefined);
+    assert.match(serviceDateProblem('2026-12-12', '2026-12-13') ?? '', /already passed/);
+    assert.match(serviceDateProblem('13/12/2026', '2026-12-13') ?? '', /calendar/);
+    assert.match(serviceDateProblem('', '2026-12-13') ?? '', /calendar/);
   });
 });

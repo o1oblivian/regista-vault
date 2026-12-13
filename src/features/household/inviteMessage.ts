@@ -28,11 +28,6 @@ export function inviteCode(value: string | null | undefined): string {
   return digits.length === 6 ? digits : '';
 }
 
-/** Opens Regista on a phone that already has it, with the code filled in. */
-export function joinAppUrl(code: string, role: InviteRole): string {
-  return `regista://join?code=${code}&role=${role}`;
-}
-
 /** An https origin, or the public Regista host when nothing usable was configured. */
 export function resolveInviteOrigin(explicit?: string): string {
   const trimmed = explicit?.trim().replace(/\/$/, '');

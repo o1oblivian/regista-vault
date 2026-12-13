@@ -10,7 +10,6 @@ import { chunked, secureWithLegacy, type KeyValueStore } from './authStorage';
 
 // Loaded lazily so a binary without the native storage module degrades to "stay signed in until restart".
 const getAsyncStorage = optionalModule(
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   () => (require('@react-native-async-storage/async-storage') as { default: KeyValueStore }).default
 );
 
@@ -22,7 +21,6 @@ type SecureStoreModule = {
 };
 
 const getSecureStore = optionalModule(
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   () => require('expo-secure-store') as SecureStoreModule
 );
 

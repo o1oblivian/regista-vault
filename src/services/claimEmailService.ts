@@ -7,7 +7,6 @@ import type { Asset, VaultDocument } from '@/types/asset';
 import { shareFile, stageForSharing } from './shareFile';
 
 const getMail = optionalModule(
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   () => require('expo-mail-composer') as typeof import('expo-mail-composer')
 );
 

@@ -22,10 +22,24 @@ describe('register tabs', () => {
     assert.equal(registerTabs({ commercial: true, workCount: 0, schoolCount: 0 }).some((tab) => tab.id === 'work'), true);
   });
 
-  it('shows School only when a school item exists', () => {
+  it('shows School only when a school item exists, between Work and Luxury', () => {
     assert.deepEqual(
       registerTabs({ commercial: false, workCount: 2, schoolCount: 1 }).map((tab) => tab.id),
-      ['all', 'work', 'luxury', 'school']
+      ['all', 'work', 'school', 'luxury']
+    );
+  });
+
+  it('puts School before Luxury even when there is no Work tab', () => {
+    assert.deepEqual(
+      registerTabs({ commercial: false, workCount: 0, schoolCount: 3 }).map((tab) => tab.id),
+      ['all', 'school', 'luxury']
+    );
+  });
+
+  it('labels the tabs All, Work, School and Luxury', () => {
+    assert.deepEqual(
+      registerTabs({ commercial: true, workCount: 1, schoolCount: 1 }).map((tab) => tab.label),
+      ['All', 'Work', 'School', 'Luxury']
     );
   });
 });

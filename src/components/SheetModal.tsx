@@ -13,12 +13,18 @@ const DISMISS_VELOCITY = 0.8;
 interface SheetModalProps {
   visible: boolean;
   onClose: () => void;
+  /** Runs on Android hardware back when a sheet steps back through internal views before closing. Defaults to `onClose`. */
+  onRequestClose?: () => void;
+  /** Runs once the native modal finishes presenting (for focusing a search box inside it). */
+  onShow?: () => void;
   /** What a screen reader hears for the dimmed area behind the sheet. */
   closeLabel: string;
   /** Sits under the grabber. Dragging anywhere on it, or on the grabber, pulls the sheet down. */
   header?: ReactNode;
   children: ReactNode;
   maxHeight?: DimensionValue;
+  /** Explicit height when the content inside is a flex-1 list rather than a self-sizing scroll view. */
+  height?: DimensionValue;
   /** Insets the content 16px from each side. Pass false for rows that run edge to edge. */
   padded?: boolean;
 }
@@ -28,7 +34,18 @@ interface SheetModalProps {
  * header that can be pulled down to dismiss, and the content below. The content scrolls on its own, so it never
  * competes with the pull.
  */
-export function SheetModal({ visible, onClose, closeLabel, header, children, maxHeight = '86%', padded = true }: SheetModalProps) {
+export function SheetModal({
+  visible,
+  onClose,
+  onRequestClose,
+  onShow,
+  closeLabel,
+  header,
+  children,
+  maxHeight = '86%',
+  height,
+  padded = true,
+}: SheetModalProps) {
   const colors = useTheme();
   const insets = useSafeAreaInsets();
   const offset = useSharedValue(0);
@@ -55,7 +72,13 @@ export function SheetModal({ visible, onClose, closeLabel, header, children, max
   const sheetMotion = useAnimatedStyle(() => ({ transform: [{ translateY: offset.get() }] }));
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="slide"
+      onRequestClose={onRequestClose ?? onClose}
+      onShow={onShow}
+      statusBarTranslucent>
       {/* Padding on Android too: a modal with a translucent status bar is not resized by the keyboard, so without it the
           keyboard covers the lower fields and the button. Where the window does resize, no extra padding is added. */}
       <KeyboardAvoidingView style={styles.root} behavior="padding">
@@ -65,6 +88,7 @@ export function SheetModal({ visible, onClose, closeLabel, header, children, max
             {
               backgroundColor: colors.backgroundSheet,
               maxHeight,
+              ...(height !== undefined ? { height } : null),
               paddingHorizontal: padded ? Spacing.three : 0,
               paddingBottom: Math.max(insets.bottom, Spacing.three),
             },

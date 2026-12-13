@@ -1,6 +1,19 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import {
+  PACK_CLASSES,
+  assetIdsWithReceipt,
+  isPackClass,
+  receiptFileStates,
+  matchesRecordFilter,
+  parseWorkUse,
+  recordClassLabel,
+  tallyByRecordClass,
+  shareHeading,
+  shareNoun,
+  workUseOf,
+} from '@/domain/records/recordClass';
 import { emptyFormValues, toAssetInput } from '@/features/assets/form/formValues';
 import { parseCsv } from '@/lib/csv';
 import type { Asset, VaultDocument } from '@/types/asset';
@@ -9,15 +22,6 @@ import { EXPORT_NOTICE, PACK_DISCLAIMER } from './disclaimers';
 import { buildPackCsv } from './pack/packCsv';
 import { ROWS_FIRST_PAGE, ROWS_NEXT_PAGE, buildPackHtml, chunkRows } from './pack/packHtml';
 import { receiptFileKind, receiptRefsFor, sortForPack, summarisePack, type PackItem } from './pack/packItems';
-import {
-  assetIdsWithReceipt,
-  receiptFileStates,
-  matchesRecordFilter,
-  parseWorkUse,
-  recordClassLabel,
-  tallyByRecordClass,
-  workUseOf,
-} from './recordClass';
 
 function asset(overrides: Partial<Asset> = {}): Asset {
   return {
@@ -68,6 +72,31 @@ describe('record class helpers', () => {
     assert.equal(items.filter((a) => matchesRecordFilter(a, 'work')).length, 2);
     assert.equal(items.filter((a) => matchesRecordFilter(a, 'unclassified')).length, 1);
     assert.equal(items.filter((a) => matchesRecordFilter(a, 'all')).length, 4);
+  });
+
+  it('filter and tally School / Kids the same way as Work', () => {
+    const items = [
+      asset({ recordClass: 'school' }),
+      asset({ recordClass: 'school' }),
+      asset({ recordClass: 'school' }),
+      asset({ recordClass: 'work' }),
+      asset(),
+    ];
+    assert.deepEqual(tallyByRecordClass(items), { all: 5, work: 1, personal: 0, school: 3, collectible: 0, unclassified: 1 });
+    assert.equal(items.filter((a) => matchesRecordFilter(a, 'school')).length, 3);
+    assert.equal(recordClassLabel(asset({ recordClass: 'school' })), 'School / Kids');
+  });
+
+  it('name the files that carry a claim switch, a share of use and a records pack', () => {
+    assert.deepEqual([...PACK_CLASSES], ['work', 'school']);
+    assert.ok(isPackClass('work'));
+    assert.ok(isPackClass('school'));
+    for (const other of ['personal', 'collectible', '', undefined] as const) assert.ok(!isPackClass(other), String(other));
+    assert.equal(shareNoun('school'), 'school use');
+    assert.equal(shareNoun('work'), 'business use');
+    assert.equal(shareNoun(undefined), 'business use');
+    assert.equal(shareHeading('school'), 'School use');
+    assert.equal(shareHeading('work'), 'Work use');
   });
 
   it('parse work use as a whole number from 1 to 100 only', () => {
@@ -150,6 +179,23 @@ describe('record class in the form', () => {
     assert.ok(result.ok);
     assert.equal(result.input.recordClass, 'work');
     assert.equal(result.input.workUsePct, 70);
+  });
+
+  it('treats a School / Kids record exactly like a Work one: it keeps its share of use and its claim mark', () => {
+    const result = toAssetInput({ ...filled(), recordClass: 'school', workUsePct: '60', taxClaimable: true });
+    assert.ok(result.ok);
+    assert.equal(result.input.recordClass, 'school');
+    assert.equal(result.input.workUsePct, 60);
+    assert.equal(result.input.taxClaimable, true);
+
+    const unmarked = toAssetInput({ ...filled(), recordClass: 'school', workUsePct: '75' });
+    assert.ok(unmarked.ok);
+    assert.equal(unmarked.input.workUsePct, 75, 'the share is kept even when the record is not marked claimable');
+    assert.equal(unmarked.input.taxClaimable, undefined);
+
+    const bad = toAssetInput({ ...filled(), recordClass: 'school', workUsePct: '150' });
+    assert.ok(!bad.ok);
+    assert.equal(bad.errors.workUsePct, 'Enter a whole number from 1 to 100.');
   });
 
   it('rejects an invalid work-use percentage only for work items', () => {
@@ -266,9 +312,23 @@ describe('PDF pack', () => {
     assert.equal(html.split('data:image/jpeg;base64,AAAA').length - 1, 1);
   });
 
+  it('shows the School / Kids file and its use share on the schedule, with the receipt embedded', () => {
+    const html = buildPackHtml({
+      items: [item({ name: 'School laptop', recordClass: 'school', workUsePct: 80 }, [IMAGE_RECEIPT])],
+      generatedAt,
+    });
+    assert.match(html, /School \/ Kids/);
+    assert.match(html, /School use 80%/);
+    assert.doesNotMatch(html, /Work use/);
+    assert.match(html, /Owner-chosen record classes: School \/ Kids 1/);
+    assert.equal(html.split('data:image/jpeg;base64,AAAA').length - 1, 1);
+  });
+
   it('never presents a deduction or claim amount', () => {
-    const html = buildPackHtml({ items: [item({ recordClass: 'work', workUsePct: 70 })], generatedAt });
-    assert.doesNotMatch(html.replaceAll(PACK_DISCLAIMER, ''), /claimable|deductible|GST|depreciation/i);
+    for (const recordClass of ['work', 'school'] as const) {
+      const html = buildPackHtml({ items: [item({ recordClass, workUsePct: 70 })], generatedAt });
+      assert.doesNotMatch(html.replaceAll(PACK_DISCLAIMER, ''), /claimable|deductible|GST|depreciation/i, recordClass);
+    }
   });
 
   it('chunks rows with a shorter first page', () => {
@@ -293,6 +353,23 @@ describe('CSV pack', () => {
     assert.equal(rows[1]?.[11], '1');
     assert.equal(rows[0]?.[14], 'Replacement cost');
     assert.match(rows[1]?.[15] ?? '', /^(Owner-stated|Purchase price used|Estimate)$/);
+    assert.equal(rows[rows.length - 1]?.[0], PACK_DISCLAIMER);
+  });
+
+  it('lists School / Kids items with their share of use and their receipts, like Work items', () => {
+    const rows = parseCsv(
+      buildPackCsv([
+        item({ name: 'School laptop', recordClass: 'school', workUsePct: 80 }, [IMAGE_RECEIPT]),
+        item({ id: 'a2', name: 'Uniform', recordClass: 'school' }),
+        item({ id: 'a3', name: 'Sofa', recordClass: 'personal' }),
+      ])
+    );
+    assert.equal(rows[0]?.[6], 'Work / school use % (owner-recorded)');
+    assert.equal(rows[1]?.[5], 'School / Kids');
+    assert.equal(rows[1]?.[6], '80');
+    assert.equal(rows[1]?.[11], '1');
+    assert.equal(rows[2]?.[6], '100', 'an unset share reads as the default 100');
+    assert.equal(rows[3]?.[6], '', 'a personal item has no share of use');
     assert.equal(rows[rows.length - 1]?.[0], PACK_DISCLAIMER);
   });
 

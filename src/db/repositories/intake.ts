@@ -29,15 +29,29 @@ export async function updatePurchaseDetails(db: SQLiteDatabase, assetId: string,
 }
 
 /**
- * Turns on recurring servicing: stores the interval on the item and makes sure it has a pending first service
- * `days` from today. The reminder schedule follows from that record, so the notification dates appear with it.
- * Service history lives in `maintenance_records`.
+ * Why a first service date cannot be used, or undefined when it can. Today counts: its reminder fires that day.
+ * A date in the past never fires, so it is refused rather than saved as an overdue service nobody asked for.
  */
-export async function scheduleRecurringService(db: SQLiteDatabase, assetId: string, days: number): Promise<string> {
+export function serviceDateProblem(isoDate: string, today: string = todayIso()): string | undefined {
+  if (!isValidIsoDate(isoDate)) return 'Pick the service date from the calendar.';
+  if (isoDate < today) return 'That date has already passed, so no reminder could fire. Pick today or a later day.';
+  return undefined;
+}
+
+/**
+ * Turns on recurring servicing: stores the interval on the item and makes sure it has a pending first service.
+ * The first service is `firstDue` when the owner picked a date, otherwise `days` from today. The reminder schedule
+ * follows from that record, so the notification dates appear with it. Service history lives in `maintenance_records`.
+ */
+export async function scheduleRecurringService(db: SQLiteDatabase, assetId: string, days: number, firstDue?: string): Promise<string> {
   if (!Number.isInteger(days) || days < 1 || days > MAX_SERVICE_INTERVAL_DAYS) {
     throw new Error(`Enter a whole number of days from 1 to ${MAX_SERVICE_INTERVAL_DAYS}.`);
   }
-  const due = addDaysIso(todayIso(), days);
+  if (firstDue !== undefined) {
+    const problem = serviceDateProblem(firstDue);
+    if (problem) throw new Error(problem);
+  }
+  const due = firstDue ?? addDaysIso(todayIso(), days);
   await dbTransaction(db, async () => {
     await dbRun(db, 'UPDATE assets SET maintenance_interval_days = ?, updated_at = ? WHERE id = ?', [days, Date.now(), assetId]);
     await applyScheduledService(db, assetId, due, ROUTINE_SERVICE_TITLE);

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
+import { taxRegionFor } from '@/domain/tax/taxRegions';
 import type { AssetFormState } from '@/features/assets/form/useAssetForm';
-import { taxRegionFor } from '@/features/tax/taxRegions';
 import { todayIso } from '@/lib/dates';
 
 import { applyExtraction } from './applyExtraction';

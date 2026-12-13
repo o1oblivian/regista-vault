@@ -1,13 +1,13 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { LOCAL_PROFILE_ID } from '@/db/repositories/profiles';
 import { setBusinessTrade, setCrewSize } from '@/db/repositories/preferences';
-import { preferenceTradeFor } from '@/features/account/businessProfile';
-import { completeOnboarding } from '@/services/profileService';
+import { LOCAL_PROFILE_ID } from '@/db/repositories/profiles';
+import { preferenceTradeFor } from '@/domain/account/businessProfile';
+import { buildProfileFields } from '@/domain/account/profileFields';
+import { completeOnboarding } from '@/services/auth/profileService';
 import type { SubscriptionTierId } from '@/types/subscription';
 
 import type { OnboardingAnswers } from './onboardingParams';
-import { buildProfileFields } from './profileFields';
 
 /**
  * Saves the setup answers and marks it finished, then the caller opens the vault.

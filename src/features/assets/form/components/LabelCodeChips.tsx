@@ -2,7 +2,7 @@ import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { LABEL_FONT, useTheme } from '@/core/theme';
 import { CategoryPill } from '@/features/assets/components/CategoryPill';
-import { labelCodeCandidates } from '@/features/catalog/online/labelText';
+import { labelCodeCandidates } from '@/features/scan/label/codes';
 
 export type LabelCodeField = 'modelNumber' | 'serialNumber' | 'batch';
 

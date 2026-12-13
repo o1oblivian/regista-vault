@@ -2,6 +2,7 @@ import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
+import { useRipple } from '@/components/useRipple';
 import { accentSwitchTrack, LABEL_FONT, useTheme } from '@/core/theme';
 import { haptics } from '@/lib/haptics';
 
@@ -57,6 +58,7 @@ export function SettingRow({
   children,
 }: SettingRowProps) {
   const colors = useTheme();
+  const ripple = useRipple();
   const isSwitch = switchValue !== undefined;
   const tint = destructive ? colors.danger : colors.accent;
 
@@ -112,7 +114,7 @@ export function SettingRow({
             haptics.tap();
             onPress();
           }}
-          android_ripple={{ color: colors.backgroundSelected }}
+          android_ripple={ripple}
           style={({ pressed }) => [styles.row, { opacity: pressed ? 0.7 : 1 }]}>
           {content}
         </Pressable>

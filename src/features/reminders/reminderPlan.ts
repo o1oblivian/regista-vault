@@ -1,7 +1,3 @@
-import { addDaysIso, daysBetweenIso, formatShortDate, toIsoDate } from '@/lib/dates';
-import type { Asset, MaintenanceItem } from '@/types/asset';
-
-import { categoryForStage, type CategorySpec } from './reminderActions';
 import {
   DEFAULT_SCHEDULE,
   resolveSchedule,
@@ -11,7 +7,12 @@ import {
   type ItemReminderOverride,
   type ReminderSchedule,
   type Stage,
-} from './reminderSchedule';
+} from '@/domain/reminders/reminderSchedule';
+import { WARRANTY_LEAD_DAYS } from '@/domain/reminders/warrantyReminders';
+import { addDaysIso, daysBetweenIso, formatShortDate, toIsoDate } from '@/lib/dates';
+import type { Asset, MaintenanceItem } from '@/types/asset';
+
+import { categoryForStage, type CategorySpec } from './reminderActions';
 
 export interface PlannedReminder {
   /** Stable across runs, so the same fact always yields the same reminder. */
@@ -42,9 +43,6 @@ export interface ReminderPlanInput {
   /** iOS keeps at most 64 pending local notifications, so the plan stays under that. */
   limit?: number;
 }
-
-/** Days before a warranty ends that the owner is reminded. */
-export const WARRANTY_LEAD_DAYS: readonly number[] = [14, 3];
 
 export const MAX_PENDING_REMINDERS = 60;
 

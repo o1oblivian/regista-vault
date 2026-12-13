@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { findGtinInText, findImei, findMac, gtinCheckDigit, isValidGtin, isValidImei, luhnValid, normalizeImei, normalizeMac, normalizeVin } from './identifiers';
+import { catalogCode, expandUpcE, findGtinInText, findImei, findMac, gtinCheckDigit, gtinKey, isValidGtin, isValidImei, luhnValid, normalizeImei, normalizeMac, normalizeVin } from './identifiers';
 
 describe('IMEI', () => {
   it('passes the check digit for a real IMEI and fails when one digit is off', () => {
@@ -101,5 +101,56 @@ describe('findGtinInText', () => {
   it('finds nothing in text with no long number', () => {
     assert.equal(findGtinInText('Progrid Omni 9 S101835-1003'), undefined);
     assert.equal(findGtinInText(''), undefined);
+  });
+});
+
+describe('expandUpcE', () => {
+  it('expands the zero-suppressed code to the UPC-A catalogs list', () => {
+    // The worked examples for each of the ways a UPC-E compresses its UPC-A.
+    assert.equal(expandUpcE('04252614'), '042100005264');
+    assert.equal(expandUpcE('01234565'), '012345000065');
+    assert.equal(expandUpcE('01234505'), '012000003455');
+  });
+
+  it('returns nothing when the digits are not a UPC-E', () => {
+    // Number system 2 to 9 is not used by UPC-E.
+    assert.equal(expandUpcE('24252614'), undefined);
+    // The check digit of the expanded UPC-A is wrong, so this is a misread.
+    assert.equal(expandUpcE('04252615'), undefined);
+    assert.equal(expandUpcE('0425261'), undefined);
+    assert.equal(expandUpcE('042526144'), undefined);
+    assert.equal(expandUpcE('0425261A'), undefined);
+  });
+});
+
+describe('catalogCode', () => {
+  it('expands a number only when the camera said it was a UPC-E', () => {
+    assert.equal(catalogCode('04252614', 'upc_e'), '042100005264');
+    assert.equal(catalogCode('04252614', 'UPC-E'), '042100005264');
+    assert.equal(catalogCode('04252614', 'ean8'), '04252614');
+    assert.equal(catalogCode('04252614'), '04252614');
+  });
+
+  it('leaves a UPC-E that does not expand exactly as it was read', () => {
+    assert.equal(catalogCode('04252615', 'upc_e'), '04252615');
+    assert.equal(catalogCode('4006381333931', 'ean13'), '4006381333931');
+  });
+});
+
+describe('gtinKey', () => {
+  it('gives one key to a product however many leading zeros its barcode was printed with', () => {
+    assert.equal(gtinKey('036000291452'), '36000291452');
+    assert.equal(gtinKey('0036000291452'), '36000291452');
+    assert.equal(gtinKey('00036000291452'), '36000291452');
+    assert.equal(gtinKey(' 036000291452 '), '36000291452');
+    assert.equal(gtinKey('4006381333931'), '4006381333931');
+  });
+
+  it('gives nothing for text that is not a barcode number', () => {
+    assert.equal(gtinKey(undefined), '');
+    assert.equal(gtinKey(''), '');
+    assert.equal(gtinKey('DB351SDANZ'), '');
+    assert.equal(gtinKey('123456'), '');
+    assert.equal(gtinKey('123456789012345'), '');
   });
 });

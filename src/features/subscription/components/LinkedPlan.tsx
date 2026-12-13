@@ -1,10 +1,10 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Spacing, useTheme } from '@/core/theme';
-import { linkedPlanNotice, linkedPlanPays, linkedPlanStatus, planIncludes } from '@/features/subscription/planLayout';
-import { findTier } from '@/services/subscriptionService';
+import { findTier } from '@/domain/subscription/tiers';
 import type { SubscriptionTierId } from '@/types/subscription';
 
+import { linkedPlanNotice, linkedPlanPays, linkedPlanStatus, planIncludes } from '../planLayout';
 import { PlanDeviceLine, PlanSummary } from './PlanSummary';
 
 interface LinkedPlanProps {

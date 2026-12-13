@@ -3,22 +3,23 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { Alert, Platform, StyleSheet, Text, View } from 'react-native';
 
-import { PrimaryButton } from '@/components/primary-button';
+import { PrimaryButton } from '@/components/PrimaryButton';
 import { Spacing, Typography, useTheme } from '@/core/theme';
-import { useActiveSubscription } from '@/db/hooks';
 import { getActiveSubscription } from '@/db/repositories/subscriptions';
-import { planForCrew } from '@/features/account/businessProfile';
+import { planForCrew } from '@/domain/account/businessProfile';
+import { groupOfTier, tiersForGroup } from '@/domain/subscription/tiers';
 import { useAuth } from '@/features/auth/AuthContext';
 import { StepScreen } from '@/features/onboarding/components/StepScreen';
 import { finishSetup } from '@/features/onboarding/finishSetup';
 import { missingStepForPlan, readOnboardingAnswers } from '@/features/onboarding/onboardingParams';
 import { PlanCard } from '@/features/subscription/components/PlanCard';
-import { useChoosePlan } from '@/features/subscription/useChoosePlan';
 import { STARTER_ITEM_LIMIT } from '@/features/subscription/planGate';
+import { useChoosePlan } from '@/features/subscription/useChoosePlan';
+import { useActiveSubscription } from '@/features/subscription/usePlan';
 import { useStorePrices } from '@/features/subscription/useStorePrices';
-import { billingNote } from '@/services/purchases/storePricing';
+import { errorMessage } from '@/lib/errorMessage';
 import { restorePurchases, syncSubscription } from '@/services/purchases/purchasesService';
-import { groupOfTier, tiersForGroup } from '@/services/subscriptionService';
+import { billingNote } from '@/services/purchases/storePricing';
 import type { SubscriptionTier } from '@/types/subscription';
 
 /**
@@ -57,7 +58,7 @@ export default function PlanStep() {
       await finishSetup(db, userId, answers, tierId);
       router.replace('/(tabs)');
     } catch (error) {
-      Alert.alert('Could not finish setup', error instanceof Error ? error.message : String(error));
+      Alert.alert('Could not finish setup', errorMessage(error));
       setIsFinishing(false);
     }
   };
@@ -81,7 +82,7 @@ export default function PlanStep() {
       if (await getActiveSubscription(db, picker.ownerId)) await goToFinish();
       else Alert.alert('No plan found', 'There is no plan on your store account to restore. Choose a plan above.');
     } catch (error) {
-      Alert.alert('Could not restore purchases', error instanceof Error ? error.message : String(error));
+      Alert.alert('Could not restore purchases', errorMessage(error));
     } finally {
       setIsRestoring(false);
     }
@@ -92,7 +93,7 @@ export default function PlanStep() {
   return (
     <StepScreen
       step={commercial ? 3 : 2}
-      total={commercial ? 4 : 3}
+      total={commercial ? 3 : 2}
       title={commercial ? 'Choose a Commercial plan' : 'Choose a Residential plan'}
       body={
         commercial

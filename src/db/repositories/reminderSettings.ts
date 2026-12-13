@@ -8,8 +8,8 @@ import {
   sanitizeSchedule,
   type ItemReminderOverride,
   type ReminderSchedule,
-} from '@/features/reminders/reminderSchedule';
-import { isStandardWarrantyLeads, parseWarrantyReminderLeads } from '@/features/reminders/warrantyReminders';
+} from '@/domain/reminders/reminderSchedule';
+import { isStandardWarrantyLeads, parseWarrantyReminderLeads } from '@/domain/reminders/warrantyReminders';
 
 import { getTextPreference, PREFERENCE_KEYS, setTextPreference } from './preferences';
 

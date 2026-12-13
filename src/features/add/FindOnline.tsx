@@ -1,42 +1,44 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useEffect, useRef, useState, type ComponentType, type Ref } from 'react';
-import { ActivityIndicator, Alert, BackHandler, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  BackHandler,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { WebView as WebViewInstance, WebViewMessageEvent, WebViewProps } from 'react-native-webview';
+import type { WebView as WebViewInstance, WebViewMessageEvent } from 'react-native-webview';
 
-import { PrimaryButton } from '@/components/primary-button';
-import { ThemedView } from '@/components/themed-view';
+import { PrimaryButton } from '@/components/PrimaryButton';
+import { ThemedView } from '@/components/ThemedView';
 import { LINK_HIT_SLOP } from '@/components/hitSlop';
 import { LABEL_FONT, SERIF_FONT, Spacing, useTheme } from '@/core/theme';
-import { rememberItemPhoto, stagePendingFormPhoto } from '@/features/add/itemPhoto';
 import { downloadPageImage } from '@/features/catalog/online/downloadPageImage';
 import {
-  COLLECT_IMAGES_SCRIPT,
-  PAGE_DETAILS_SCRIPT,
   fieldsFromPage,
   parsePageMessage,
   pickBestImage,
-  pickModeScript,
   searchPhrase,
   webAddress,
   type PageDetails,
 } from '@/features/catalog/online/pageImage';
-import { itemNameFromQuery } from '@/features/catalog/online/scanWebFallback';
-import type { CapturedImage } from '@/features/media/capture';
+import { COLLECT_IMAGES_SCRIPT, PAGE_DETAILS_SCRIPT, pickModeScript } from '@/features/catalog/online/pageScripts';
 import { PhotoCropper } from '@/features/media/PhotoCropper';
+import type { CapturedImage } from '@/features/media/capture';
+import { itemNameFromQuery } from '@/features/scan/scanWebFallback';
 import { haptics } from '@/lib/haptics';
-import { persistMedia } from '@/lib/media-storage';
-import { optionalModule } from '@/lib/optionalModule';
+import { persistMedia } from '@/lib/mediaStorage';
+import { getWebView } from '@/lib/webView';
 
-/** The package types its component as a generic class whose default makes every prop `never`, so it is typed here by hand. */
-type BrowserProps = WebViewProps & { ref?: Ref<WebViewInstance> };
+import { rememberItemPhoto, stagePendingFormPhoto } from './itemPhoto';
 
-const getWebView = optionalModule(
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  () => require('react-native-webview').WebView as ComponentType<BrowserProps>
-);
 const Browser = getWebView();
 
 const USER_AGENT = Platform.select({

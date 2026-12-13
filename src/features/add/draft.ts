@@ -1,14 +1,14 @@
-import { modelDisplayName, type ModelSpec } from '@/data/modelCatalog';
+import { DEFAULT_WARRANTY_MONTHS, newSpecRow, type AssetFormValues } from '@/features/assets/form/formValues';
+import { DEFAULT_LOCATIONS } from '@/features/catalog/logic/defaultLocations';
+import { inferSpec } from '@/features/catalog/logic/specHeuristics';
+import { modelDisplayName } from '@/features/catalog/models/modelCatalog';
+import { type ModelSpec } from '@/features/catalog/models/modelTypes';
+import { findKnownWarranty } from '@/features/catalog/online/knownWarranties';
+import { onlineProductToSpec } from '@/features/catalog/online/onlineProductToSpec';
+import type { OnlineProduct } from '@/features/catalog/online/upcItemDb';
 import { addMonthsIso, isValidIsoDate } from '@/lib/dates';
 import { parseMoneyInput } from '@/lib/money';
-import { inferSpec } from '../catalog/logic/specHeuristics';
-import { findKnownWarranty } from '../catalog/online/knownWarranties';
 import { ASSET_CATEGORIES, type AssetCategory } from '@/types/asset';
-
-import { DEFAULT_WARRANTY_MONTHS, newSpecRow, type AssetFormValues } from '../assets/form/formValues';
-import { DEFAULT_LOCATIONS } from '../catalog/logic/defaultLocations';
-import { onlineProductToSpec } from '../catalog/online/onlineProductToSpec';
-import type { OnlineProduct } from '../catalog/online/upcItemDb';
 
 /**
  * What the Add screen hands to the item form. Route params can only be strings, so every field is one;

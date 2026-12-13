@@ -1,8 +1,9 @@
 import { File, FileMode, Paths } from 'expo-file-system';
 
+import { errorMessage } from '@/lib/errorMessage';
 import { createId } from '@/lib/ids';
 import { optionalModule } from '@/lib/optionalModule';
-import { withTimeout } from '@/lib/with-timeout';
+import { withTimeout } from '@/lib/withTimeout';
 
 import type { CapturedImage } from './capture';
 import { EXIF_READ_BYTES, exifOrientation } from './exifOrientation';
@@ -12,7 +13,6 @@ type SkiaModule = typeof import('@shopify/react-native-skia');
 
 // The graphics library is native-backed. A build without it simply skips polishing; nothing else changes.
 const getSkia = optionalModule(
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   () => require('@shopify/react-native-skia') as SkiaModule
 );
 
@@ -101,7 +101,7 @@ export async function polishPhoto(uri: string): Promise<string> {
   try {
     return (await withTimeout(() => render(uri), 'photo.polish', POLISH_TIMEOUT_MS)) ?? uri;
   } catch (error) {
-    console.log('[photo] polish skipped', error instanceof Error ? error.message : String(error));
+    console.log('[photo] polish skipped', errorMessage(error));
     return uri;
   }
 }

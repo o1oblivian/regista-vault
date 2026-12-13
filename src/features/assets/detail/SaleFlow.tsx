@@ -9,9 +9,9 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { PrimaryButton } from '@/components/primary-button';
+import { PrimaryButton } from '@/components/PrimaryButton';
 import { DISPLAY_FONT, LABEL_FONT, SERIF_FONT, Spacing, useTheme } from '@/core/theme';
-import { LISTING_PLATFORM_NAME, parseSalePrice, saleDelta } from '@/features/assets/resale/saleCheck';
+import { LISTING_PLATFORM_NAME, parseSalePrice, saleDelta } from '@/domain/assets/saleCheck';
 import { formatMoney } from '@/lib/money';
 import type { Asset } from '@/types/asset';
 

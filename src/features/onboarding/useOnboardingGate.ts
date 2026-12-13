@@ -1,11 +1,11 @@
 import { useSQLiteContext, type SQLiteDatabase } from 'expo-sqlite';
 import { useCallback, useEffect, useState } from 'react';
 
-import { useLiveQuery } from '@/db/useLiveQuery';
 import { LOCAL_PROFILE_ID, ensureLocalProfile, getLocalProfile, setLocalOnboarding } from '@/db/repositories/profiles';
+import { useLiveQuery } from '@/db/useLiveQuery';
 import { useAuth } from '@/features/auth/AuthContext';
 import { setLocalOnly, useLocalOnly } from '@/features/auth/localOnly';
-import { applyRemoteProfile, fetchRemoteProfile, markRemoteProfile } from '@/services/profileService';
+import { applyRemoteProfile, fetchRemoteProfile, markRemoteProfile } from '@/services/auth/profileService';
 
 import { decideGate, type OnboardingGate, type RemoteOnboarding } from './onboardingGate';
 

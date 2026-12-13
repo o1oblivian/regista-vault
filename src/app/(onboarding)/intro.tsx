@@ -12,10 +12,10 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { LINK_HIT_SLOP } from '@/components/hitSlop';
-import { PrimaryButton } from '@/components/primary-button';
+import { PrimaryButton } from '@/components/PrimaryButton';
 import { RedRule } from '@/components/RedRule';
-import { ThemedView } from '@/components/themed-view';
+import { ThemedView } from '@/components/ThemedView';
+import { LINK_HIT_SLOP } from '@/components/hitSlop';
 import { LABEL_FONT, Spacing, Typography, useTheme } from '@/core/theme';
 import { SlideMark } from '@/features/onboarding/components/SlideMark';
 import { WELCOME_STEPS, type WelcomeStep } from '@/features/onboarding/welcomeSteps';

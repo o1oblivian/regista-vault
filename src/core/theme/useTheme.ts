@@ -1,7 +1,6 @@
 import { useContext } from 'react';
 
-import { ThemeContext, type ThemeContextValue, type ThemePreference } from '@/context/ThemeContext';
-
+import { ThemeContext, type ThemeContextValue, type ThemePreference } from './ThemeContext';
 import type { AccentId } from './accents';
 import { GILT } from './palettes';
 import type { ThemePalette, ThemeScheme } from './tokens';

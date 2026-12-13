@@ -1,6 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 
-import { GuidedAdd, type GuidedParams } from '@/features/add/GuidedAdd';
+import { GuidedAdd } from '@/features/add/GuidedAdd';
+import { type GuidedParams } from '@/features/add/guidedParams';
 import { RequirePlan } from '@/features/subscription/RequirePlan';
 
 /** A scanned product on its way into the portfolio: product, receipt, warranty card, then the details form. */

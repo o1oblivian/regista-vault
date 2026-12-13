@@ -1,8 +1,9 @@
 import { memo, useEffect } from 'react';
 import { Text, type StyleProp, type TextStyle } from 'react-native';
 
-import { useCountUp } from '@/hooks/use-count-up';
 import { formatMoney } from '@/lib/money';
+
+import { useCountUp } from './useCountUp';
 
 const COUNT_MS = 700;
 

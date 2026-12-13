@@ -2,6 +2,7 @@ import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useRipple } from '@/components/useRipple';
 import { useTheme } from '@/core/theme';
 import { useAssetDocuments } from '@/db/hooks';
 import { previewKind } from '@/features/media/documentPreview';
@@ -43,6 +44,7 @@ function ProofBadge({ isDone }: { isDone: boolean }) {
  */
 export function ProofSection({ asset }: { asset: Asset }) {
   const colors = useTheme();
+  const ripple = useRipple();
   const { data } = useAssetDocuments(asset.id);
   const documents = data ?? NO_DOCUMENTS;
   const proof = useMemo(() => computeProofScore(asset, documents), [asset, documents]);
@@ -84,6 +86,7 @@ export function ProofSection({ asset }: { asset: Asset }) {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={proof.next.hint}
+          android_ripple={ripple}
           onPress={() => proof.next && go(proof.next.key)}
           style={({ pressed }) => [styles.next, { opacity: pressed ? 0.6 : 1 }]}>
           <Text style={[styles.nextText, { color: colors.text }]}>{proof.next.hint}</Text>
@@ -105,6 +108,7 @@ export function ProofSection({ asset }: { asset: Asset }) {
                 key={item.key}
                 accessibilityRole="button"
                 accessibilityLabel={`${item.label}, ${item.isDone ? 'on file' : 'missing'}. ${action}`}
+                android_ripple={ripple}
                 onPress={() => go(item.key)}
                 style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}>
                 <ProofBadge isDone={item.isDone} />
@@ -137,10 +141,10 @@ export function ProofSection({ asset }: { asset: Asset }) {
 }
 
 const styles = StyleSheet.create({
-  next: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 28 },
+  next: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 44 },
   nextText: { flex: 1, fontSize: 15, fontWeight: '500' },
   done: { fontSize: 14, lineHeight: 20 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 40 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
   label: { flex: 1, fontSize: 14 },
   status: { fontSize: 13 },
 });

@@ -1,4 +1,4 @@
-import { CREW_LABELS, tradeLabel, type CrewSize } from '@/features/account/businessProfile';
+import { CREW_LABELS, tradeLabel, type CrewSize } from '@/domain/account/businessProfile';
 import type { SubscriptionTierId } from '@/types/subscription';
 
 /** What the current plan lets the owner keep, in one line. Household plans keep household categories only. */

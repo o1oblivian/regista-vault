@@ -1,3 +1,4 @@
+import { createListeners } from '@/lib/listeners';
 import type { Subscription } from '@/types/subscription';
 
 /**
@@ -10,21 +11,16 @@ export interface PublishedPlan {
 }
 
 let published: PublishedPlan | null = null;
-const listeners = new Set<() => void>();
+const changes = createListeners();
 
 export function getPublishedPlan(): PublishedPlan | null {
   return published;
 }
 
-export function subscribePublishedPlan(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
+export const subscribePublishedPlan = changes.subscribe;
 
 /** Replaces what every mounted screen treats as this account's active plan. */
 export function publishPlan(ownerId: string, plan: Subscription | null): void {
   published = { ownerId, plan };
-  for (const listener of listeners) listener();
+  changes.notify();
 }

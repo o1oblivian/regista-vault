@@ -3,7 +3,7 @@ import * as LegacyFS from 'expo-file-system/legacy';
 import * as Print from 'expo-print';
 
 import { optionalModule } from '@/lib/optionalModule';
-import { withTimeout } from '@/lib/with-timeout';
+import { withTimeout } from '@/lib/withTimeout';
 
 /**
  * `expo-sharing`, or null when this build does not include its native part. Importing it at the top of a
@@ -11,7 +11,6 @@ import { withTimeout } from '@/lib/with-timeout';
  * message the caller can handle (usually by falling back to the print and preview sheet).
  */
 const getSharing = optionalModule(
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   () => require('expo-sharing') as typeof import('expo-sharing')
 );
 

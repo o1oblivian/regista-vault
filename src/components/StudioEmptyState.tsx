@@ -1,8 +1,9 @@
 import { SymbolView } from 'expo-symbols';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { PrimaryButton } from '@/components/primary-button';
 import { Spacing, Typography, useTheme } from '@/core/theme';
+
+import { PrimaryButton } from './PrimaryButton';
 
 interface StudioEmptyStateProps {
   title: string;
@@ -12,16 +13,18 @@ interface StudioEmptyStateProps {
   onAction?: () => void;
 }
 
-const BADGE = 76;
+const BADGE = 64;
 
-/** Empty list placeholder: a soft icon badge, two lines of copy and at most one pill button. */
+/** Empty list placeholder: a square hairline frame, two lines of copy and at most one action button. */
 export function StudioEmptyState({ title, hint, actionLabel, onAction }: StudioEmptyStateProps) {
   const colors = useTheme();
 
   return (
     <View style={styles.container}>
-      <View style={[styles.badge, { backgroundColor: colors.backgroundSelected }]} accessible={false}>
-        <SymbolView name={{ ios: 'tray', android: 'inbox' }} tintColor={colors.textSecondary} size={30} />
+      <View
+        style={[styles.badge, { backgroundColor: colors.backgroundElement, borderColor: colors.border }]}
+        accessible={false}>
+        <SymbolView name={{ ios: 'tray', android: 'inbox' }} tintColor={colors.textSecondary} size={26} />
       </View>
       <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
       <Text style={[styles.hint, { color: colors.textSecondary }]}>{hint}</Text>
@@ -43,7 +46,7 @@ const styles = StyleSheet.create({
   badge: {
     width: BADGE,
     height: BADGE,
-    borderRadius: BADGE / 2,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },

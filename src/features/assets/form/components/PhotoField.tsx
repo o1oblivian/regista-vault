@@ -4,17 +4,25 @@ import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 
 import { AssetPhoto } from '@/components/AssetPhoto';
-import { PrimaryButton } from '@/components/primary-button';
-import { LABEL_FONT, Radius, SIGNAL_RED, Spacing, useTheme } from '@/core/theme';
+import { PrimaryButton } from '@/components/PrimaryButton';
+import { LABEL_FONT, Radius, SIGNAL_RED, Spacing, useTheme, useThemeScheme } from '@/core/theme';
+import { PhotoCropper } from '@/features/media/PhotoCropper';
 import { captureWithFeedback, chooseCaptureSource } from '@/features/media/acquireImage';
 import type { CapturedImage, CaptureSource } from '@/features/media/capture';
 import { previewFrame } from '@/features/media/cropFrame';
-import { PhotoCropper } from '@/features/media/PhotoCropper';
+
+import { HolographicVaultShimmer } from './HolographicVaultShimmer';
 
 const CAPTURE = { quality: 0.9 };
-/** The app icon, quiet enough to sit on the empty frame and still read as the Regista mark. */
-const REGISTA_MARK = require('../../../../../assets/icon.png') as number;
-const MARK_OPACITY = 0.3;
+/**
+ * The Regista Vault shield with its black field taken out (see scripts/assets/build-vault-mark.ps1): just the gold, so it
+ * sits on the card's own surface in either theme, with no dark square behind it.
+ */
+const VAULT_MARK = require('../../../../../assets/vault-mark.png') as number;
+/** The same shield in a deeper gold, so its thin lines stay crisp on the light card. */
+const VAULT_MARK_LIGHT = require('../../../../../assets/vault-mark-light.png') as number;
+const MARK_OPACITY = 1;
+const MARK_COMPACT_OPACITY = 0.35;
 
 export interface PhotoFieldHandle {
   /** Keeps a photo that is only previewed so far. Returns true when one was waiting. */
@@ -221,16 +229,18 @@ function LoadPercent({ active }: { active: boolean }) {
   );
 }
 
-/** Empty-frame watermark. A chosen photo replaces the whole mark. */
+/** Empty-frame watermark with a holographic dot-matrix shimmer wave. A chosen photo unmounts the whole mark. */
 function RegistaMark({ compact = false }: { compact?: boolean }) {
   const colors = useTheme();
+  const scheme = useThemeScheme();
   return (
     <View
       pointerEvents="none"
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       style={[styles.photo, styles.markWrap, { backgroundColor: colors.backgroundElement }]}>
-      <Image source={REGISTA_MARK} contentFit="contain" style={compact ? styles.markCompact : styles.mark} />
+      <Image source={scheme === 'dark' ? VAULT_MARK : VAULT_MARK_LIGHT} contentFit="contain" style={compact ? styles.markCompact : styles.mark} />
+      {compact ? null : <HolographicVaultShimmer />}
     </View>
   );
 }
@@ -270,7 +280,7 @@ const styles = StyleSheet.create({
   photo: { ...StyleSheet.absoluteFill },
   markWrap: { alignItems: 'center', justifyContent: 'center' },
   mark: { width: '72%', aspectRatio: 1, opacity: MARK_OPACITY },
-  markCompact: { width: '78%', aspectRatio: 1, opacity: MARK_OPACITY },
+  markCompact: { width: '78%', aspectRatio: 1, opacity: MARK_COMPACT_OPACITY },
   compactPill: { bottom: 6, paddingHorizontal: 10, paddingVertical: 4 },
   pill: {
     position: 'absolute',

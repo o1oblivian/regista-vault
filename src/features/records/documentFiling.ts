@@ -1,4 +1,4 @@
-import { itemTaxRegion, taxTitle } from '@/features/tax/taxRegions';
+import { itemTaxRegion, taxTitle } from '@/domain/tax/taxRegions';
 import { DOCUMENT_KIND_LABELS } from '@/features/vault/documentKinds';
 import { formatMoney, getActiveCurrency } from '@/lib/money';
 import type { Asset, VaultDocument } from '@/types/asset';
@@ -15,16 +15,16 @@ export interface Filing {
   tag: string;
   /** One sentence for the person adding the document, saying where it lands and why. */
   hint: string;
-  /** True when the document is embedded in a Work records pack: a receipt on a Work / Business item. */
-  inWorkPack: boolean;
+  /** True when the document is embedded in a records pack: a receipt on a Work / Business or School / Kids item. */
+  inRecordsPack: boolean;
 }
 
 /**
  * The single rule that files every document, whichever way it was added:
- * - It lands wherever its item is filed. The owner files the item (Work / Business, Personal or Collectible /
- *   Luxury); the document inherits that.
- * - Only receipts on a Work / Business item go into a Work records pack, and they count as "receipt on file".
- *   Other work documents stay with the item.
+ * - It lands wherever its item is filed. The owner files the item (Work / Business, School / Kids, Personal or
+ *   Collectible / Luxury); the document inherits that.
+ * - Only receipts on a Work / Business or School / Kids item go into that file's records pack, and they count as
+ *   "receipt on file". Other documents on those items stay with the item.
  * - A document with no item, or whose item has no record class yet, is not part of any records pack.
  * This is a filing rule for collating records. It never says what anyone may claim; that stays with the owner
  * and their accountant.
@@ -38,7 +38,7 @@ export function fileDocument(
       destination: 'unlinked',
       tag: 'Unfiled',
       hint: 'Not linked to an item, so it is in no record. Link it to an item to file it.',
-      inWorkPack: false,
+      inRecordsPack: false,
     };
   }
 
@@ -51,7 +51,18 @@ export function fileDocument(
         hint: isReceipt
           ? `Work records. Counts as a receipt on file for ${asset.name} and goes into its records pack.`
           : `Work records. Kept with ${asset.name}; only receipts go into the pack.`,
-        inWorkPack: isReceipt,
+        inRecordsPack: isReceipt,
+      };
+    }
+    case 'school': {
+      const isReceipt = document.kind === 'receipt';
+      return {
+        destination: 'school',
+        tag: 'School',
+        hint: isReceipt
+          ? `School / Kids records. Counts as a receipt on file for ${asset.name} and goes into its records pack.`
+          : `School / Kids records. Kept with ${asset.name}; only receipts go into the pack.`,
+        inRecordsPack: isReceipt,
       };
     }
     case 'collectible':
@@ -59,21 +70,14 @@ export function fileDocument(
         destination: 'collectible',
         tag: 'Luxury',
         hint: `Luxury. Kept with ${asset.name} as part of its provenance.`,
-        inWorkPack: false,
+        inRecordsPack: false,
       };
     case 'personal':
       return {
         destination: 'personal',
         tag: 'Personal',
-        hint: `Personal. Kept with ${asset.name}; it is not part of a Work records pack.`,
-        inWorkPack: false,
-      };
-    case 'school':
-      return {
-        destination: 'school',
-        tag: 'School',
-        hint: `School / Kids. Kept with ${asset.name}.`,
-        inWorkPack: false,
+        hint: `Personal. Kept with ${asset.name}; it is not part of a records pack.`,
+        inRecordsPack: false,
       };
     default: {
       const kind = DOCUMENT_KIND_LABELS[document.kind];
@@ -81,7 +85,7 @@ export function fileDocument(
         destination: 'unclassified',
         tag: kind,
         hint: `${asset.name} is not in a folder yet. This ${kind.toLowerCase()} stays with the item until you file the item.`,
-        inWorkPack: false,
+        inRecordsPack: false,
       };
     }
   }

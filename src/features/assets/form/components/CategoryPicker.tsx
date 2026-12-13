@@ -2,7 +2,7 @@ import { SymbolView } from 'expo-symbols';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { LABEL_FONT, Spacing, useTheme } from '@/core/theme';
-import { CATEGORY_ICONS } from '@/features/assets/categories';
+import { CATEGORY_ICONS } from '@/domain/assets/categories';
 import type { CategorySuggestion } from '@/features/assets/categorySuggestions';
 import { haptics } from '@/lib/haptics';
 import type { AssetCategory } from '@/types/asset';

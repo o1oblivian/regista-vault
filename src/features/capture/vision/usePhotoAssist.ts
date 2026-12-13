@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react';
 
 import { confidentCategory } from '@/features/assets/categorySuggestions';
+import type { AssetFormState } from '@/features/assets/form/useAssetForm';
 import { DEFAULT_LOCATIONS } from '@/features/catalog/logic/defaultLocations';
 import { searchProducts } from '@/features/catalog/online/products';
 import type { AssetCategory } from '@/types/asset';
 
 import { extractFromImage } from '../extract/extractFromImage';
-import type { AssetFormState } from '../../assets/form/useAssetForm';
 import { labelImage } from './labelImage';
 import { ocrHint } from './photoStatus';
 import { pickSuggestedName, productQuery, queryFromName } from './productName';

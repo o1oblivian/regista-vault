@@ -3,10 +3,10 @@ import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text } from 'react-native';
 
-import { PrimaryButton } from '@/components/primary-button';
-import { ThemedView } from '@/components/themed-view';
+import { PrimaryButton } from '@/components/PrimaryButton';
+import { ThemedView } from '@/components/ThemedView';
 import { Spacing, Typography, useTheme } from '@/core/theme';
-import { completeAuthLink } from '@/services/authService';
+import { completeAuthLink } from '@/services/auth/authService';
 
 /**
  * Where email confirmation and password reset links land. Signs the person in from the link, then sends a

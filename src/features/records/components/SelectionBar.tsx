@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { PrimaryButton } from '@/components/primary-button';
+import { PrimaryButton } from '@/components/PrimaryButton';
 import { LINK_HIT_SLOP } from '@/components/hitSlop';
 import { LABEL_FONT, Spacing, useTheme } from '@/core/theme';
 

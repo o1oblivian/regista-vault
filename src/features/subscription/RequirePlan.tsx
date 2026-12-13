@@ -3,14 +3,15 @@ import { useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { HeaderTextButton } from '@/components/HeaderTextButton';
-import { ThemedView } from '@/components/themed-view';
+import { ThemedView } from '@/components/ThemedView';
 import { Spacing, useTheme } from '@/core/theme';
-import { useAssets, useBusinessProfile, useEffectiveTierId } from '@/db/hooks';
+import { useAssets, useBusinessProfile } from '@/db/hooks';
 import { useAuth } from '@/features/auth/AuthContext';
 
 import { SubscriptionModal } from './components/SubscriptionModal';
 import { STARTER_ITEM_LIMIT, planGate, starterItemCount } from './planGate';
 import { planChoiceMode } from './useChoosePlan';
+import { useEffectiveTierId } from './usePlan';
 
 /**
  * Wraps a screen that adds an item. A signed-in account with no plan can add until its own starter allowance is

@@ -3,13 +3,12 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useRipple } from '@/components/useRipple';
 import { DISPLAY_FONT, Spacing, useTheme } from '@/core/theme';
-
 import {
   ACCOUNT_TYPES,
   ACCOUNT_TYPE_DESCRIPTIONS,
   ACCOUNT_TYPE_LABELS,
   type AccountType,
-} from './accountType';
+} from '@/domain/account/accountType';
 
 export const ACCOUNT_TYPE_SYMBOLS: Record<AccountType, SymbolViewProps['name']> = {
   personal: { ios: 'person', android: 'person' },

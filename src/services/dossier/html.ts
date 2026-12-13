@@ -1,23 +1,16 @@
 import { DOSSIER_COLORS as C } from '@/core/theme/palettes';
+import type { RightsNote } from '@/features/claims/consumerRights';
+import type { ClaimValues } from '@/features/claims/valuation';
 import { kindLabel } from '@/features/registry/registry';
 import { DOCUMENT_KIND_LABELS } from '@/features/vault/documentKinds';
 import { formatShortDate } from '@/lib/dates';
+import { escapeHtml as esc } from '@/lib/htmlText';
 import { formatMoney } from '@/lib/money';
 import { qrCodeSvg } from '@/lib/qr';
-import type { RightsNote } from '@/features/claims/consumerRights';
-import type { ClaimValues } from '@/features/claims/valuation';
 import type { Asset, MaintenanceRecord } from '@/types/asset';
 
 import { groupHash } from './format';
 import type { Attachment } from './types';
-
-function esc(value: string | number | undefined | null): string {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
 
 function money(amount: number, currency: string): string {
   return `${formatMoney(amount, currency, true)} ${currency}`;

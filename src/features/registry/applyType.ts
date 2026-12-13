@@ -1,6 +1,6 @@
+import { newSpecRow, type AssetFormValues } from '@/features/assets/form/formValues';
 import { addMonthsIso } from '@/lib/dates';
 
-import { newSpecRow, type AssetFormValues } from '../assets/form/formValues';
 import { findGroup, type RegistryType } from './registry';
 
 /**

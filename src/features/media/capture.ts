@@ -1,11 +1,11 @@
 import * as ImagePicker from 'expo-image-picker';
 
+import { errorMessage } from '@/lib/errorMessage';
 import { optionalModule } from '@/lib/optionalModule';
 
 import { isWholeImage, type CropPixels } from './cropFrame';
 
 const getImageManipulator = optionalModule(
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   () => require('expo-image-manipulator') as typeof import('expo-image-manipulator')
 );
 
@@ -100,7 +100,7 @@ export async function captureImage(
 
     return { status: 'ok', image: await downscale(asset, quality) };
   } catch (error) {
-    return { status: 'error', message: error instanceof Error ? error.message : String(error) };
+    return { status: 'error', message: errorMessage(error) };
   }
 }
 

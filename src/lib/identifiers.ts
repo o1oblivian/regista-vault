@@ -80,6 +80,54 @@ export function isValidGtin(code: string): boolean {
 }
 
 /**
+ * The 12-digit UPC-A a UPC-E (the 8-digit "zero-suppressed" code on small packs) stands for. Catalogs list the
+ * UPC-A, so a UPC-E that is looked up as it was scanned finds nothing. Undefined when the digits are not a UPC-E:
+ * the number system is not 0 or 1, or the expanded number has the wrong check digit.
+ */
+export function expandUpcE(code: string): string | undefined {
+  if (!/^[01]\d{7}$/.test(code)) return undefined;
+  const system = code[0] as string;
+  const body = code.slice(1, 7);
+  const check = code[7] as string;
+  const [d1, d2, d3, d4, d5, d6] = body.split('') as [string, string, string, string, string, string];
+  let manufacturer: string;
+  let product: string;
+  if (d6 === '0' || d6 === '1' || d6 === '2') {
+    manufacturer = `${d1}${d2}${d6}00`;
+    product = `00${d3}${d4}${d5}`;
+  } else if (d6 === '3') {
+    manufacturer = `${d1}${d2}${d3}00`;
+    product = `000${d4}${d5}`;
+  } else if (d6 === '4') {
+    manufacturer = `${d1}${d2}${d3}${d4}0`;
+    product = `0000${d5}`;
+  } else {
+    manufacturer = `${d1}${d2}${d3}${d4}${d5}`;
+    product = `0000${d6}`;
+  }
+  const expanded = `${system}${manufacturer}${product}${check}`;
+  return isValidGtin(expanded) ? expanded : undefined;
+}
+
+/**
+ * A GTIN as digits with its leading zeros dropped, so the same product compares equal however it was printed:
+ * `036000291452` (UPC-A) and `0036000291452` (EAN-13) are one key. Empty when the text is not 7 to 14 digits.
+ */
+export function gtinKey(code: string | undefined): string {
+  const digits = (code ?? '').replace(/\D/g, '').replace(/^0+/, '');
+  return digits.length >= 7 && digits.length <= 14 ? digits : '';
+}
+
+/**
+ * A barcode number read from a UPC-E symbol, in the form catalogs list it (UPC-A). Any other number, or text that
+ * is not a UPC-E, comes back as it was.
+ */
+export function catalogCode(code: string, symbology?: string): string {
+  const upcE = /upc[-_ ]?e/i.test(symbology ?? '');
+  return upcE ? (expandUpcE(code) ?? code) : code;
+}
+
+/**
  * A barcode number printed as digits under its bars (`4 006381 333931`, `0 36000 29145 2`), read from text. Only a
  * run of 12 to 14 digits whose check digit is right counts, since a misread digit breaks it. Used when the bars
  * themselves would not scan but the label's text was read.

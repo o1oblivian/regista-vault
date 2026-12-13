@@ -2,8 +2,6 @@ import { SymbolView } from 'expo-symbols';
 import { memo, useCallback, useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
   FlatList,
-  KeyboardAvoidingView,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,12 +10,13 @@ import {
   View,
   type ListRenderItem,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AssetPhoto } from '@/components/AssetPhoto';
 import { RedRule } from '@/components/RedRule';
+import { SheetModal } from '@/components/SheetModal';
+import { useRipple } from '@/components/useRipple';
 import { DISPLAY_FONT, Spacing, useTheme } from '@/core/theme';
-import { CATEGORY_ICONS, CATEGORY_SHORT_LABELS } from '@/features/assets/categories';
+import { CATEGORY_ICONS, CATEGORY_SHORT_LABELS } from '@/domain/assets/categories';
 import { CategoryPill } from '@/features/assets/components/CategoryPill';
 import { formatShortDate } from '@/lib/dates';
 import type { Asset } from '@/types/asset';
@@ -42,12 +41,14 @@ interface RowProps {
 
 const Row = memo(function Row({ asset, isSelected, onPress }: RowProps) {
   const colors = useTheme();
+  const ripple = useRipple();
   const subtitle = assetSubtitle(asset);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected: isSelected }}
       accessibilityLabel={`${asset.name}, ${subtitle}`}
+      android_ripple={ripple}
       onPress={() => onPress(asset)}
       style={({ pressed }) => [
         styles.row,
@@ -74,7 +75,7 @@ const Row = memo(function Row({ asset, isSelected, onPress }: RowProps) {
  */
 export function AssetPickerSheet({ visible, onClose, assets, selectedId, onSelect }: AssetPickerSheetProps) {
   const colors = useTheme();
-  const insets = useSafeAreaInsets();
+  const ripple = useRipple();
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<CategoryFilter>('all');
@@ -111,6 +112,7 @@ export function AssetPickerSheet({ visible, onClose, assets, selectedId, onSelec
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected: selectedId === null }}
+      android_ripple={ripple}
       onPress={() => choose(null)}
       style={({ pressed }) => [
         styles.row,
@@ -127,106 +129,98 @@ export function AssetPickerSheet({ visible, onClose, assets, selectedId, onSelec
     </Pressable>
   );
 
+  const header = (
+    <View>
+      <View style={styles.top}>
+        <Text style={[styles.heading, { color: colors.text }]} accessibilityRole="header">
+          Belongs to
+        </Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Close" hitSlop={10} onPress={onClose} style={styles.close}>
+          <Text style={[styles.closeLabel, { color: colors.text }]}>Close</Text>
+        </Pressable>
+      </View>
+      <RedRule style={styles.rule} />
+    </View>
+  );
+
   return (
-    <Modal
+    <SheetModal
       visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
+      onClose={onClose}
       onShow={() => inputRef.current?.focus()}
-      statusBarTranslucent>
-      <KeyboardAvoidingView behavior="padding" style={styles.root}>
-        <Pressable accessibilityLabel="Close item list" style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]} onPress={onClose} />
-        <View
-          style={[
-            styles.sheet,
-            { backgroundColor: colors.backgroundSheet, paddingTop: Math.max(insets.top, Spacing.three), paddingBottom: Math.max(insets.bottom, Spacing.two) },
-          ]}>
-          <View style={[styles.handle, { backgroundColor: colors.sheetHandle }]} />
-          <View style={styles.top}>
-            <Text style={[styles.heading, { color: colors.text }]} accessibilityRole="header">
-              Belongs to
+      closeLabel="Close item list"
+      header={header}
+      height="94%"
+      maxHeight="94%">
+      <View style={[styles.search, { borderColor: colors.border, backgroundColor: colors.backgroundElement }]}>
+        <SymbolView name={{ ios: 'magnifyingglass', android: 'search' }} tintColor={colors.textMuted} size={16} />
+        <TextInput
+          ref={inputRef}
+          value={query}
+          onChangeText={setQuery}
+          autoFocus
+          autoCorrect={false}
+          autoCapitalize="none"
+          returnKeyType="search"
+          placeholder="Search name, brand, model, serial or room"
+          placeholderTextColor={colors.textMuted}
+          selectionColor={colors.accent}
+          accessibilityLabel="Search items"
+          style={[styles.input, { color: colors.text }]}
+        />
+        {query !== '' ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={10} onPress={() => setQuery('')}>
+            <SymbolView name={{ ios: 'xmark.circle.fill', android: 'cancel' }} tintColor={colors.textMuted} size={18} />
+          </Pressable>
+        ) : null}
+      </View>
+
+      {categories.length > 1 ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          style={styles.pillScroll}
+          contentContainerStyle={styles.pills}>
+          <CategoryPill label="All" isSelected={category === 'all'} onPress={() => setCategory('all')} />
+          {categories.map((id) => (
+            <CategoryPill key={id} label={CATEGORY_SHORT_LABELS[id]} isSelected={category === id} onPress={() => setCategory(id)} />
+          ))}
+        </ScrollView>
+      ) : null}
+
+      <Text style={[styles.count, { color: colors.textMuted }]} accessibilityLiveRegion="polite">
+        {isFiltering ? `${results.length} of ${assets.length} items` : `${assets.length} ${assets.length === 1 ? 'item' : 'items'}`}
+      </Text>
+
+      <FlatList
+        data={results}
+        keyExtractor={(asset) => asset.id}
+        renderItem={renderItem}
+        ListHeaderComponent={isFiltering ? undefined : noneRow}
+        ListEmptyComponent={
+          <View style={styles.empty}>
+            <Text style={[styles.emptyTitle, { color: colors.text }]}>No matching items</Text>
+            <Text style={[styles.emptyBody, { color: colors.textSecondary }]}>
+              Try a different word, a shorter serial number, or switch the category to All.
             </Text>
-            <Pressable accessibilityRole="button" accessibilityLabel="Close" hitSlop={10} onPress={onClose} style={styles.close}>
-              <Text style={[styles.closeLabel, { color: colors.text }]}>Close</Text>
-            </Pressable>
           </View>
-          <RedRule style={styles.rule} />
-
-          <View style={[styles.search, { borderColor: colors.border, backgroundColor: colors.backgroundElement }]}>
-            <SymbolView name={{ ios: 'magnifyingglass', android: 'search' }} tintColor={colors.textMuted} size={16} />
-            <TextInput
-              ref={inputRef}
-              value={query}
-              onChangeText={setQuery}
-              autoFocus
-              autoCorrect={false}
-              autoCapitalize="none"
-              returnKeyType="search"
-              placeholder="Search name, brand, model, serial or room"
-              placeholderTextColor={colors.textMuted}
-              selectionColor={colors.accent}
-              accessibilityLabel="Search items"
-              style={[styles.input, { color: colors.text }]}
-            />
-            {query !== '' ? (
-              <Pressable accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={10} onPress={() => setQuery('')}>
-                <SymbolView name={{ ios: 'xmark.circle.fill', android: 'cancel' }} tintColor={colors.textMuted} size={18} />
-              </Pressable>
-            ) : null}
-          </View>
-
-          {categories.length > 1 ? (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-              style={styles.pillScroll}
-              contentContainerStyle={styles.pills}>
-              <CategoryPill label="All" isSelected={category === 'all'} onPress={() => setCategory('all')} />
-              {categories.map((id) => (
-                <CategoryPill key={id} label={CATEGORY_SHORT_LABELS[id]} isSelected={category === id} onPress={() => setCategory(id)} />
-              ))}
-            </ScrollView>
-          ) : null}
-
-          <Text style={[styles.count, { color: colors.textMuted }]} accessibilityLiveRegion="polite">
-            {isFiltering ? `${results.length} of ${assets.length} items` : `${assets.length} ${assets.length === 1 ? 'item' : 'items'}`}
-          </Text>
-
-          <FlatList
-            data={results}
-            keyExtractor={(asset) => asset.id}
-            renderItem={renderItem}
-            ListHeaderComponent={isFiltering ? undefined : noneRow}
-            ListEmptyComponent={
-              <View style={styles.empty}>
-                <Text style={[styles.emptyTitle, { color: colors.text }]}>No matching items</Text>
-                <Text style={[styles.emptyBody, { color: colors.textSecondary }]}>
-                  Try a different word, a shorter serial number, or switch the category to All.
-                </Text>
-              </View>
-            }
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
-            showsVerticalScrollIndicator={false}
-            initialNumToRender={14}
-            windowSize={9}
-            style={styles.list}
-          />
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
+        }
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        showsVerticalScrollIndicator={false}
+        initialNumToRender={14}
+        windowSize={9}
+        style={styles.list}
+      />
+    </SheetModal>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, justifyContent: 'flex-end' },
-  sheet: { height: '94%', paddingHorizontal: Spacing.three },
-  handle: { alignSelf: 'center', width: 36, height: 3, marginBottom: Spacing.two },
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 40 },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
   heading: { fontFamily: DISPLAY_FONT, fontSize: 16, letterSpacing: 2, textTransform: 'uppercase' },
-  close: { minHeight: 40, justifyContent: 'center' },
+  close: { minHeight: 44, justifyContent: 'center' },
   closeLabel: { fontFamily: DISPLAY_FONT, fontSize: 11, letterSpacing: 1.5, textTransform: 'uppercase' },
   rule: { marginTop: Spacing.two, marginBottom: Spacing.three },
   search: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: Spacing.three, minHeight: 48 },

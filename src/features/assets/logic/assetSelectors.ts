@@ -1,11 +1,11 @@
 import { daysBetweenIso, todayIso } from '@/lib/dates';
 import type { Asset } from '@/types/asset';
 
-import type { CategoryChoice } from './categoryCounts';
 import type { PortfolioStats } from '../types';
 import { computeCategoryBreakdown } from './categoryBreakdown';
+import type { CategoryChoice } from './categoryCounts';
 import { isAlertDue } from './dueStatus';
-import { computeCollectionGrowth, computeProofCoverage, findNextWarrantyExpiry } from './portfolioInsights';
+import { computeProofCoverage, findNextWarrantyExpiry } from './portfolioInsights';
 
 /** Owned items only. A sold record stays in the archive and out of the cost basis. */
 export function ownedAssets(assets: readonly Asset[]): Asset[] {
@@ -20,7 +20,6 @@ export function computePortfolioStats(assets: readonly Asset[], today: string = 
     totalValue: owned.reduce((sum, asset) => sum + asset.purchasePrice, 0),
     alertCount: owned.filter(isAlertDue).length,
     breakdown: computeCategoryBreakdown(owned),
-    growth: computeCollectionGrowth(owned),
     proofCoverage: computeProofCoverage(owned),
     nextExpiry: findNextWarrantyExpiry(owned, today),
   };

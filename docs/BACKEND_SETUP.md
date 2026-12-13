@@ -6,12 +6,12 @@ tested against a live project yet, so run the checks at the end of each section.
 
 All keys go in `.env` for local runs (copy `.env.example`) and in EAS environment variables for cloud builds
 (`npx eas-cli@latest env:create`). Only public keys are used by the app. Never put a Supabase `service_role` key,
-a Stripe secret key or an Apple private key in the app or in `.env`.
+or a Stripe secret key in the app or in `.env`.
 
 ## 1. Supabase (accounts and cloud backup)
 
 1. Create a project at supabase.com. Copy **Project URL** and the **publishable key** (Project settings > API) into
-   `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_KEY`.
+   `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` (`EXPO_PUBLIC_SUPABASE_KEY` is read as a fallback).
 2. SQL Editor: run `supabase/migrations/0001_backup_bucket.sql`. It creates the private `gearos-backups` bucket and
    limits each person to their own folder.
 3. Deploy the delete-account function (the App Store requires in-app account deletion):
@@ -24,10 +24,7 @@ a Stripe secret key or an Apple private key in the app or in `.env`.
    - `regista://auth/callback` (installed builds)
    - `exp://**` (Expo Go while testing)
 5. Authentication > Providers:
-   - **Email**: on. Keep "Confirm email" on for production.
-   - **Google**: create an OAuth client (Web application) in Google Cloud Console, add the callback URL Supabase
-     shows you, paste the client id and secret into Supabase.
-   - **Apple**: see section 3.
+   - **Email**: on. Keep "Confirm email" on for production. Email and password is the only sign-in the app offers.
 6. Authentication > SMTP Settings: Supabase's built-in email is heavily rate limited. For real use add an SMTP
    provider (Resend, Postmark, or a Gmail/Workspace app password). Without it, confirmation emails will stall.
 
@@ -61,15 +58,7 @@ only for something sold outside the app, for example a website.
 
 Check: with a sandbox tester, buy a plan, see it in Settings > Plans, then "Restore purchases" on a second install.
 
-## 3. Apple
-
-- Apple Developer account, App ID `com.regista.vault` with the **Sign in with Apple** capability. EAS adds it from
-  `app.json` (`usesAppleSignIn`) when it builds.
-- Sign in with Apple is required by the App Store because the app also offers Google sign in.
-- Supabase > Providers > Apple: add the bundle id `com.regista.vault` under authorized client ids.
-- Native sign in works in a development or production build, not in Expo Go.
-
-## 4. Google Play
+## 3. Google Play
 
 - Create the app in Play Console with package `com.regista.vault`, upload the first build (internal testing) so
   subscriptions can be created, then link the Play service account in RevenueCat.
@@ -82,11 +71,14 @@ every answer in Supabase, so a product anyone has looked up once is instant afte
 
 1. Run `supabase/migrations/0002_product_cache.sql` (SQL Editor, or `supabase db push`). The table has row level
    security on and no policies, so only the function can touch it.
-2. Deploy: `supabase functions deploy product-lookup`.
+2. Deploy both functions. The app calls them for different requests:
+   - `supabase functions deploy product-lookup`: barcode lookups, cached in the table above.
+   - `supabase functions deploy lookup-product`: typed names and product photos. It needs no table and no key; it
+     shares its search code with the phone (`src/services/productCatalogSearch.ts`), so that file must keep its path.
 3. Optional, for a higher daily limit and better results: buy a UPCitemdb plan and run
    `supabase secrets set UPCITEMDB_USER_KEY=<your key>`. The key stays on the server.
-4. Nothing to set in the app. When `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_KEY` are set, it uses the
-   function first and the direct lookup only if the function cannot answer.
+4. Nothing to set in the app. When `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` are set, it uses
+   the functions first and the direct lookup only if a function cannot answer.
 
 To add a provider, write a function that returns `Product[]` in `supabase/functions/product-lookup/index.ts` and put
 it in the list in `ask(...)`. Check a provider's terms before caching its data; this is why no marketplace listing
@@ -134,11 +126,11 @@ from public.support_requests where notified_at is null order by created_at;
 Set `status` to `answered` or `closed` on a row as you work through them. For a real support address, use a shared
 mailbox on your own domain (for example support@your-domain) as `SUPPORT_INBOX` rather than a personal one.
 
-## 5. Before submitting
+## 4. Before submitting
 
 - The privacy policy and terms open inside the app (`src/features/legal`). Both stores also want a public privacy
   policy URL for the listing: publish `public/privacy.html`, which carries the same sentences.
 - Set up the support inbox (the "Support inbox" section above).
-- Replace the template icon and splash artwork in `assets/images` (they are still the Expo defaults).
+- Confirm the final icon, adaptive icon and splash artwork in `assets/` (`icon.png`, `adaptive-icon.png`, `splash.png`).
 - Build with `npx eas-cli@latest build --profile development --platform all` to test Apple sign in and purchases,
   then `--profile production`.

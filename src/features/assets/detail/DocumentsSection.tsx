@@ -5,19 +5,21 @@ import { memo, useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AssetPhoto } from '@/components/AssetPhoto';
+import { useRipple } from '@/components/useRipple';
 import { LABEL_FONT, Spacing, useTheme } from '@/core/theme';
 import { useAssetDocuments } from '@/db/hooks';
 import { deleteDocument } from '@/db/repositories/documentBin';
 import { createDocument } from '@/db/repositories/documents';
 import { acquireImage } from '@/features/media/acquireImage';
+import { previewKind } from '@/features/media/documentPreview';
 import { isImageDocument, shareDocument } from '@/features/media/documents';
 import { printDocument } from '@/features/media/printDocument';
-import { previewKind } from '@/features/media/documentPreview';
 import { documentStatusLine } from '@/features/records/documentFiling';
 import { DocumentLightbox } from '@/features/vault/components/DocumentLightbox';
 import { DOCUMENT_KIND_LABELS } from '@/features/vault/documentKinds';
 import { isLooseReceipt, looseReceipt } from '@/features/vault/looseReceipt';
 import { openDocument } from '@/features/vault/openDocument';
+import { errorMessage } from '@/lib/errorMessage';
 import { haptics } from '@/lib/haptics';
 import type { Asset, VaultDocument } from '@/types/asset';
 
@@ -66,6 +68,7 @@ const Thumb = memo(function Thumb({
 export function DocumentsSection({ asset }: { asset: Asset }) {
   const db = useSQLiteContext();
   const colors = useTheme();
+  const ripple = useRipple();
   const { data } = useAssetDocuments(asset.id);
   const documents = data ?? NO_DOCUMENTS;
   const withFiles = documents.filter((document) => document.fileUri.trim() !== '');
@@ -102,7 +105,7 @@ export function DocumentsSection({ asset }: { asset: Asset }) {
       haptics.success();
     } catch (error) {
       haptics.error();
-      Alert.alert('Could not save the warranty card', error instanceof Error ? error.message : String(error));
+      Alert.alert('Could not save the warranty card', errorMessage(error));
     }
   };
 
@@ -124,6 +127,7 @@ export function DocumentsSection({ asset }: { asset: Asset }) {
             <Pressable
               key={option.label}
               accessibilityRole="button"
+              android_ripple={ripple}
               onPress={choose(option.run)}
               style={({ pressed }) => [styles.option, { borderColor: colors.border, opacity: pressed ? 0.6 : 1 }]}>
               <Text style={[styles.optionLabel, { color: colors.text }]}>{option.label}</Text>
@@ -137,6 +141,7 @@ export function DocumentsSection({ asset }: { asset: Asset }) {
           key={document.id}
           accessibilityRole="button"
           accessibilityLabel={`${DOCUMENT_KIND_LABELS[document.kind]}. Add the file.`}
+          android_ripple={ripple}
           onPress={choose(document.kind === 'warranty' ? saveWarranty : document.kind === 'receipt' ? scanReceipt : options[2].run)}
           style={styles.missing}>
           <Text style={[styles.missingLabel, { color: colors.textSecondary }]}>

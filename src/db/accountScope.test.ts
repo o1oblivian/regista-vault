@@ -5,7 +5,7 @@ import { runMigrations } from '@/db/connection';
 import { MIGRATIONS } from '@/db/migrations';
 import { listMaintenance } from '@/db/repositories/maintenance';
 import { getAccountType, setAccountType } from '@/db/repositories/preferences';
-import { assignWorkspace } from '@/services/workspaceService';
+import { assignWorkspace } from '@/services/sync/workspaceService';
 import { createTestDb } from '@/test/sqliteTestDb';
 
 import { activateAccount, assetVisible, documentVisible } from './accountScope';

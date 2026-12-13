@@ -1,5 +1,5 @@
 import { optionalModule } from '@/lib/optionalModule';
-import { withTimeout } from '@/lib/with-timeout';
+import { withTimeout } from '@/lib/withTimeout';
 
 /** Ignore a label the model is not reasonably sure about. */
 const MIN_CONFIDENCE = 0.6;
@@ -15,7 +15,6 @@ export type LabelImage = (uri: string) => Promise<ImageLabel[]>;
 type LabelModule = typeof import('@react-native-ml-kit/image-labeling');
 
 const getModule = optionalModule(
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   () => require('@react-native-ml-kit/image-labeling') as LabelModule
 );
 

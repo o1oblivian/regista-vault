@@ -4,10 +4,16 @@ import { Alert } from 'react-native';
 
 import { SettingRow } from '@/components/SettingRow';
 import { haptics } from '@/lib/haptics';
+import { confirmOwner } from '@/services/auth/biometricService';
 import { describeBackupMoment, describeBackupResult, describeBackupTime } from '@/services/backup/backupCopy';
-import { backupErrorMessage, backupNow, fetchBackupEnvelope, getBackupInfo, restoreBackup } from '@/services/backup/backupService';
 import type { BackupEnvelope } from '@/services/backup/backupCrypto';
-import { confirmOwner } from '@/services/biometricService';
+import {
+  backupErrorMessage,
+  backupNow,
+  fetchBackupEnvelope,
+  getBackupInfo,
+  restoreBackup,
+} from '@/services/backup/backupService';
 
 const SIGN_IN = 'Sign in to enable cloud backup.';
 

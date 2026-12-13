@@ -4,12 +4,12 @@ import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { HeaderTextButton } from '@/components/HeaderTextButton';
-import { ThemedView } from '@/components/themed-view';
+import { ThemedView } from '@/components/ThemedView';
 import { createAsset } from '@/db/repositories/assets';
 import { AssetWizard } from '@/features/assets/form/AssetWizard';
 import { buildInitialValues, type NewAssetParams } from '@/features/assets/form/newItemValues';
-import { RequirePlan } from '@/features/subscription/RequirePlan';
 import { findType } from '@/features/registry/registry';
+import { RequirePlan } from '@/features/subscription/RequirePlan';
 import type { NewAssetInput } from '@/types/asset';
 
 function firstParam(value: string | string[] | undefined): string | undefined {

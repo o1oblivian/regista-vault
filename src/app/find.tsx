@@ -2,14 +2,16 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { PrimaryButton } from '@/components/primary-button';
-import { ThemedView } from '@/components/themed-view';
+import { PrimaryButton } from '@/components/PrimaryButton';
+import { ThemedView } from '@/components/ThemedView';
 import { Spacing, useTheme } from '@/core/theme';
 import { useAssets } from '@/db/hooks';
 import { AssetCard } from '@/features/assets/components/AssetCard';
-import { LOCAL_SCAN_DEPS, paramsForNewItem, resolveScan } from '@/features/catalog/online/scanResolution';
 import { REASON_LABELS, findAssets, singleConfidentMatch } from '@/features/find/findAssets';
-import { SerialScanModal } from '@/features/intake/components/SerialScanModal';
+import { SerialScanModal } from '@/features/scan/components/SerialScanModal';
+import { paramsForNewItem } from '@/features/scan/scanForm';
+import { LOCAL_SCAN_DEPS, resolveScan } from '@/features/scan/scanResolution';
+import { verifyLinkFromScan } from '@/features/scan/scanVerdict';
 import type { Asset } from '@/types/asset';
 
 const NO_ASSETS: Asset[] = [];
@@ -32,6 +34,12 @@ export default function FindScreen() {
 
   const onScan = (code: string) => {
     setScanning(false);
+    // The QR on a Regista dossier is not something to search for. It opens the check that the dossier is genuine.
+    const dossier = verifyLinkFromScan(code);
+    if (dossier) {
+      router.push({ pathname: '/verify', params: { d: dossier.id, h: dossier.hash } });
+      return;
+    }
     setQuery(code);
     setScanned(code);
     const exact = singleConfidentMatch(findAssets(assets, code));

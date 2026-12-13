@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { AssetPhoto } from '@/components/AssetPhoto';
-import { PrimaryButton } from '@/components/primary-button';
+import { PrimaryButton } from '@/components/PrimaryButton';
 import { ScanSweep } from '@/components/ScanSweep';
 import { useCaptureSweep } from '@/components/useCaptureSweep';
 import { Radius, useTheme } from '@/core/theme';

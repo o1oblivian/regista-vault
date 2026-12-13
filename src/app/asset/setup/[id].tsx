@@ -2,24 +2,46 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { SymbolView } from 'expo-symbols';
 import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Linking,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HeaderTextButton } from '@/components/HeaderTextButton';
-import { PrimaryButton } from '@/components/primary-button';
-import { ThemedView } from '@/components/themed-view';
-import { LABEL_FONT, Spacing, useTheme } from '@/core/theme';
-import { useAsset, useAssetDocuments } from '@/db/hooks';
+import { PrimaryButton } from '@/components/PrimaryButton';
+import { ThemedView } from '@/components/ThemedView';
+import { LINK_HIT_SLOP } from '@/components/hitSlop';
+import { useRipple } from '@/components/useRipple';
+import { HEADING_FONT, LABEL_FONT, Spacing, useTheme } from '@/core/theme';
+import { useAsset, useAssetDocuments, useReminderSchedule, useRemindersEnabled } from '@/db/hooks';
 import {
   MAX_SERVICE_INTERVAL_DAYS,
   clearRecurringService,
   scheduleRecurringService,
+  serviceDateProblem,
   updatePurchaseDetails,
 } from '@/db/repositories/intake';
+import { DEFAULT_SCHEDULE } from '@/domain/reminders/reminderSchedule';
 import { leaveAddFlow } from '@/features/add/addFlowNav';
 import { DateField } from '@/features/assets/form/components/DateField';
+import { FormField } from '@/features/assets/form/components/FormField';
 import { parseDollars } from '@/features/assets/resale/resale';
+import { areRemindersSupported } from '@/features/reminders/notificationsModule';
+import { reminderWhenText, serviceReminderMessage } from '@/features/reminders/reminderReadiness';
+import { turnOnReminders } from '@/features/reminders/turnOnReminders';
 import { attachImageToAsset } from '@/features/vault/attachProof';
-import { formatShortDate } from '@/lib/dates';
+import { daysBetweenIso, todayIso } from '@/lib/dates';
+import { errorMessage } from '@/lib/errorMessage';
 import { haptics } from '@/lib/haptics';
 import type { Asset } from '@/types/asset';
 
@@ -39,20 +61,6 @@ function StepCard({ step, title, done, children }: { step: number; title: string
       </View>
       <Text style={[styles.cardTitle, { color: colors.text }]}>{title}</Text>
       {children}
-    </View>
-  );
-}
-
-function Field({ label, ...props }: { label: string } & React.ComponentProps<typeof TextInput>) {
-  const colors = useTheme();
-  return (
-    <View style={styles.field}>
-      <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>{label}</Text>
-      <TextInput
-        placeholderTextColor={colors.textMuted}
-        {...props}
-        style={[styles.input, { color: colors.text, borderColor: colors.border }]}
-      />
     </View>
   );
 }
@@ -78,7 +86,7 @@ function ReceiptDetails({ asset }: { asset: Asset }) {
       haptics.success();
     } catch (error) {
       haptics.error();
-      Alert.alert('Could not save', error instanceof Error ? error.message : String(error));
+      Alert.alert('Could not save', errorMessage(error));
     }
   };
 
@@ -87,9 +95,14 @@ function ReceiptDetails({ asset }: { asset: Asset }) {
       <Text style={[styles.note, { color: colors.textSecondary }]}>
         Check these against the receipt. Regista does not read the receipt for you.
       </Text>
-      <Field label={`Total paid (${currency})`} value={price} onChangeText={(v) => { setPrice(v); setSaved(false); }} keyboardType="decimal-pad" />
+      <FormField
+        label={`Total paid (${currency})`}
+        value={price}
+        onChangeText={(v) => { setPrice(v); setSaved(false); }}
+        keyboardType="decimal-pad"
+      />
       <DateField label="Date of purchase" value={date} onChange={(iso) => { setDate(iso); setSaved(false); }} />
-      <Field label="Store" value={store} onChangeText={(v) => { setStore(v); setSaved(false); }} autoCapitalize="words" />
+      <FormField label="Store" value={store} onChangeText={(v) => { setStore(v); setSaved(false); }} autoCapitalize="words" />
       <PrimaryButton label={saved ? 'Details confirmed' : 'Confirm details'} variant={saved ? 'secondary' : 'primary'} onPress={() => void confirm()} />
     </View>
   );
@@ -98,15 +111,56 @@ function ReceiptDetails({ asset }: { asset: Asset }) {
 function ServiceSetup({ asset }: { asset: Asset }) {
   const db = useSQLiteContext();
   const colors = useTheme();
+  const ripple = useRipple();
   const existing = asset.maintenanceIntervalDays;
   const [enabled, setEnabled] = useState(existing !== undefined);
   const [days, setDays] = useState<number | 'custom'>(
     existing === undefined ? 180 : PRESETS.some((p) => p.days === existing) ? existing : 'custom'
   );
   const [custom, setCustom] = useState(existing !== undefined && !PRESETS.some((p) => p.days === existing) ? String(existing) : '');
+  // Custom is the one choice that asks for a date: the calendar opens the moment it is picked.
+  const [firstDate, setFirstDate] = useState('');
+  const [calendarOpen, setCalendarOpen] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const { data: schedule } = useReminderSchedule();
+  const { data: remindersOn } = useRemindersEnabled();
+  const canNotify = areRemindersSupported();
+  const cadence = schedule ?? DEFAULT_SCHEDULE;
+  const remindersOff = canNotify && remindersOn === false;
+
+  const dateProblem = days === 'custom' && firstDate !== '' ? serviceDateProblem(firstDate) : undefined;
+  // Nothing is shown, and nothing can be saved, for an item that has no service and is not asked to have one.
+  const nothingToSave = !enabled && existing === undefined;
+
+  const pickDate = (iso: string) => {
+    setFirstDate(iso);
+    setMessage(null);
+    // The days between services follow from the date the first time, and stay the owner's to change.
+    if (custom.trim() === '') {
+      const gap = daysBetweenIso(todayIso(), iso);
+      if (gap >= 1 && gap <= MAX_SERVICE_INTERVAL_DAYS) setCustom(String(gap));
+    }
+  };
+
+  /**
+   * A saved date only rings the phone once notifications are allowed and reminders are on, so both are settled here
+   * and the owner is told what will happen, rather than being promised a reminder that cannot fire.
+   */
+  const settleReminders = async (due: string) => {
+    const readiness = await turnOnReminders(db);
+    setMessage(serviceReminderMessage({ due, schedule: cadence, now: new Date(), readiness }));
+    if (readiness === 'denied') {
+      Alert.alert('Notifications are off', 'Allow notifications for Regista in your phone settings to get service reminders.', [
+        { text: 'Not now', style: 'cancel' },
+        { text: 'Open Settings', onPress: () => void Linking.openSettings() },
+      ]);
+    }
+  };
 
   const save = async () => {
+    if (busy) return;
+    setBusy(true);
     try {
       if (!enabled) {
         await clearRecurringService(db, asset.id);
@@ -114,12 +168,25 @@ function ServiceSetup({ asset }: { asset: Asset }) {
         return;
       }
       const interval = days === 'custom' ? Number(custom) : days;
-      const due = await scheduleRecurringService(db, asset.id, interval);
+      const due = await scheduleRecurringService(db, asset.id, interval, days === 'custom' && firstDate !== '' ? firstDate : undefined);
       haptics.success();
-      setMessage(`First service due ${formatShortDate(due)}. A reminder is set for 3 days before and on the day.`);
+      await settleReminders(due);
     } catch (error) {
       haptics.error();
-      Alert.alert('Could not save the schedule', error instanceof Error ? error.message : String(error));
+      Alert.alert('Could not save the schedule', errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** For a service saved earlier (the item form sets one) when reminders are still off. */
+  const turnOn = async () => {
+    if (busy || !asset.nextServiceDate) return;
+    setBusy(true);
+    try {
+      await settleReminders(asset.nextServiceDate);
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -145,6 +212,7 @@ function ServiceSetup({ asset }: { asset: Asset }) {
                 key={preset.days}
                 accessibilityRole="button"
                 accessibilityState={{ selected: days === preset.days }}
+                android_ripple={ripple}
                 onPress={() => { haptics.select(); setDays(preset.days); setMessage(null); }}
                 style={[styles.chip, { borderColor: days === preset.days ? colors.text : colors.border, backgroundColor: days === preset.days ? colors.text : 'transparent' }]}>
                 <Text style={[styles.chipLabel, { color: days === preset.days ? colors.background : colors.text }]}>{preset.label}</Text>
@@ -154,18 +222,55 @@ function ServiceSetup({ asset }: { asset: Asset }) {
             <Pressable
               accessibilityRole="button"
               accessibilityState={{ selected: days === 'custom' }}
-              onPress={() => { haptics.select(); setDays('custom'); setMessage(null); }}
+              android_ripple={ripple}
+              onPress={() => { haptics.select(); setDays('custom'); setMessage(null); setCalendarOpen(true); }}
               style={[styles.chip, { borderColor: days === 'custom' ? colors.text : colors.border, backgroundColor: days === 'custom' ? colors.text : 'transparent' }]}>
               <Text style={[styles.chipLabel, { color: days === 'custom' ? colors.background : colors.text }]}>Custom</Text>
               <Text style={[styles.chipNote, { color: days === 'custom' ? colors.background : colors.textMuted }]}>Your own interval</Text>
             </Pressable>
           </View>
           {days === 'custom' ? (
-            <Field label={`Days between services (1 to ${MAX_SERVICE_INTERVAL_DAYS})`} value={custom} onChangeText={setCustom} keyboardType="number-pad" />
+            <>
+              <DateField
+                label="First service date"
+                value={firstDate}
+                onChange={pickDate}
+                error={dateProblem}
+                minDate={todayIso()}
+                clearable
+                open={calendarOpen}
+                onOpenChange={setCalendarOpen}
+              />
+              <FormField label={`Days between services (1 to ${MAX_SERVICE_INTERVAL_DAYS})`} value={custom} onChangeText={(text) => { setCustom(text); setMessage(null); }} keyboardType="number-pad" />
+              <Text style={[styles.note, { color: colors.textMuted }]}>
+                {firstDate === ''
+                  ? 'Pick a date, or leave it empty to count from today.'
+                  : `You will be reminded ${reminderWhenText(cadence.offsets)}.`}
+              </Text>
+            </>
+          ) : null}
+          {!canNotify ? (
+            <Text style={[styles.note, { color: colors.textMuted }]}>
+              This version of the app cannot show notifications, so the dates are saved but no alerts will fire.
+            </Text>
+          ) : remindersOff ? (
+            <Text style={[styles.note, { color: colors.textMuted }]}>
+              Reminders are off on this phone. Saving asks to allow notifications and turns them on.
+            </Text>
           ) : null}
         </>
       ) : null}
-      <PrimaryButton label="Save schedule" onPress={() => void save()} disabled={enabled && days === 'custom' && custom.trim() === ''} />
+      {nothingToSave ? null : (
+        <PrimaryButton
+          label={enabled ? 'Save schedule' : 'Remove schedule'}
+          onPress={() => void save()}
+          loading={busy}
+          disabled={enabled && days === 'custom' && (custom.trim() === '' || dateProblem !== undefined)}
+        />
+      )}
+      {enabled && remindersOff && existing !== undefined && asset.nextServiceDate ? (
+        <PrimaryButton label="Turn on reminders" variant="secondary" onPress={() => void turnOn()} disabled={busy} />
+      ) : null}
       {message ? <Text style={[styles.note, { color: colors.textSecondary }]}>{message}</Text> : null}
     </View>
   );
@@ -178,6 +283,7 @@ function ServiceSetup({ asset }: { asset: Asset }) {
 export default function AssetSetupScreen() {
   const db = useSQLiteContext();
   const colors = useTheme();
+  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: asset, isLoading } = useAsset(id);
   const { data: documents } = useAssetDocuments(id);
@@ -211,43 +317,52 @@ export default function AssetSetupScreen() {
       {isLoading ? (
         <ActivityIndicator style={styles.screen} />
       ) : asset ? (
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-          <Text style={[styles.lede, { color: colors.text }]}>{`${asset.name} is saved. Add its proof while you have the paperwork in hand.`}</Text>
+        <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <ScrollView
+            contentContainerStyle={[styles.content, { paddingBottom: Spacing.six + insets.bottom }]}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}>
+            <Text style={[styles.lede, { color: colors.text }]}>{`${asset.name} is saved. Add its proof while you have the paperwork in hand.`}</Text>
 
-          <StepCard step={1} title="Scan tax receipt / invoice" done={hasReceipt}>
-            <Text style={[styles.note, { color: colors.textSecondary }]}>
-              The receipt or invoice from the shop. It is the proof of when you bought it and what you paid.
-            </Text>
-            <PrimaryButton
-              label={hasReceipt ? 'Scan another receipt' : 'Scan receipt'}
-              variant={hasReceipt ? 'secondary' : 'primary'}
-              loading={busy === 'receipt'}
-              onPress={() => void attach('receipt')}
-            />
-            {hasReceipt ? <ReceiptDetails asset={asset} /> : null}
-          </StepCard>
+            <StepCard step={1} title="Scan tax receipt / invoice" done={hasReceipt}>
+              <Text style={[styles.note, { color: colors.textSecondary }]}>
+                The receipt or invoice from the shop. It is the proof of when you bought it and what you paid.
+              </Text>
+              <PrimaryButton
+                label={hasReceipt ? 'Scan another receipt' : 'Scan receipt'}
+                variant={hasReceipt ? 'secondary' : 'primary'}
+                loading={busy === 'receipt'}
+                onPress={() => void attach('receipt')}
+              />
+              {hasReceipt ? <ReceiptDetails asset={asset} /> : null}
+            </StepCard>
 
-          <StepCard step={2} title="Scan warranty card" done={hasWarranty}>
-            <Text style={[styles.note, { color: colors.textSecondary }]}>
-              The warranty sheet, guarantee certificate or serial card that came in the box.
-            </Text>
-            <PrimaryButton
-              label={hasWarranty ? 'Scan another card' : 'Scan warranty card'}
-              variant={hasWarranty ? 'secondary' : 'primary'}
-              loading={busy === 'warranty'}
-              onPress={() => void attach('warranty')}
-            />
-          </StepCard>
+            <StepCard step={2} title="Scan warranty card" done={hasWarranty}>
+              <Text style={[styles.note, { color: colors.textSecondary }]}>
+                The warranty sheet, guarantee certificate or serial card that came in the box.
+              </Text>
+              <PrimaryButton
+                label={hasWarranty ? 'Scan another card' : 'Scan warranty card'}
+                variant={hasWarranty ? 'secondary' : 'primary'}
+                loading={busy === 'warranty'}
+                onPress={() => void attach('warranty')}
+              />
+            </StepCard>
 
-          <StepCard step={3} title="Maintenance & reminders" done={asset.maintenanceIntervalDays !== undefined}>
-            <ServiceSetup asset={asset} />
-          </StepCard>
+            <StepCard step={3} title="Maintenance & reminders" done={asset.maintenanceIntervalDays !== undefined}>
+              <ServiceSetup asset={asset} />
+            </StepCard>
 
-          <PrimaryButton label="Done" onPress={finish} />
-          <Pressable accessibilityRole="button" hitSlop={8} onPress={() => leaveAddFlow(router, { pathname: '/asset/[id]', params: { id } })} style={styles.view}>
-            <Text style={[styles.viewLabel, { color: colors.textSecondary }]}>View the item</Text>
-          </Pressable>
-        </ScrollView>
+            <PrimaryButton label="Done" onPress={finish} />
+            <Pressable
+              accessibilityRole="button"
+              hitSlop={LINK_HIT_SLOP}
+              onPress={() => leaveAddFlow(router, { pathname: '/asset/[id]', params: { id } })}
+              style={styles.view}>
+              <Text style={[styles.viewLabel, { color: colors.textSecondary }]}>View the item</Text>
+            </Pressable>
+          </ScrollView>
+        </KeyboardAvoidingView>
       ) : (
         <Text style={[styles.note, { color: colors.textSecondary, padding: Spacing.four }]}>This item no longer exists.</Text>
       )}
@@ -257,22 +372,19 @@ export default function AssetSetupScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { padding: Spacing.three, gap: Spacing.three, paddingBottom: Spacing.six },
+  content: { padding: Spacing.three, gap: Spacing.three },
   lede: { fontSize: 18, lineHeight: 26 },
   card: { borderWidth: StyleSheet.hairlineWidth, padding: Spacing.three, gap: Spacing.three },
   cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   step: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.8, textTransform: 'uppercase' },
-  cardTitle: { fontSize: 18, fontWeight: '600' },
+  cardTitle: { fontFamily: HEADING_FONT, fontSize: 18, lineHeight: 24 },
   stack: { gap: Spacing.three },
   note: { fontSize: 13, lineHeight: 19 },
-  field: { gap: 4 },
-  fieldLabel: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.4, textTransform: 'uppercase' },
-  input: { borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: Spacing.three, minHeight: 48, fontSize: 16 },
   switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three },
   switchLabel: { flex: 1, fontSize: 15, lineHeight: 21 },
   chips: { gap: Spacing.two },
   chip: { borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2, gap: 2 },
-  chipLabel: { fontSize: 15, fontWeight: '600' },
+  chipLabel: { fontFamily: HEADING_FONT, fontSize: 15, lineHeight: 20 },
   chipNote: { fontSize: 12 },
   view: { alignSelf: 'center', paddingVertical: Spacing.two },
   viewLabel: { fontSize: 13, textDecorationLine: 'underline' },

@@ -3,22 +3,26 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { Alert, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { PrimaryButton } from '@/components/primary-button';
+import { PrimaryButton } from '@/components/PrimaryButton';
 import { Spacing, Typography, useTheme, useThemeScheme } from '@/core/theme';
-import { planTone } from '@/features/subscription/planAccents';
-import { useActiveCurrency, useActiveSubscription, useBusinessProfile } from '@/db/hooks';
+import { useActiveCurrency, useBusinessProfile } from '@/db/hooks';
 import { setAccountType } from '@/db/repositories/preferences';
 import { getActiveSubscription } from '@/db/repositories/subscriptions';
-import { type BusinessTrade } from '@/features/account/businessProfile';
+import { type BusinessTrade } from '@/domain/account/businessProfile';
+import { findTier, formatTierAmount, groupOfTier, tiersForGroup } from '@/domain/subscription/tiers';
 import { useHousehold } from '@/features/household/useHousehold';
 import { formatShortDate } from '@/lib/dates';
-import { billingNote, offeringCurrency, planPriceLabel } from '@/services/purchases/storePricing';
+import { errorMessage } from '@/lib/errorMessage';
 import { manageSubscription, restorePurchases, syncSubscription } from '@/services/purchases/purchasesService';
-import { cancelActivePlan, findTier, formatTierAmount, groupOfTier, tiersForGroup } from '@/services/subscriptionService';
+import { billingNote, offeringCurrency, planPriceLabel } from '@/services/purchases/storePricing';
+import { cancelActivePlan } from '@/services/purchases/subscriptionService';
 import type { PlanGroup, SubscriptionTier, SubscriptionTierId } from '@/types/subscription';
 
 import { useHouseholdTier } from '../householdEntitlementStore';
+import { planTone } from '../planAccents';
+import { STARTER_ITEM_LIMIT } from '../planGate';
 import {
   changePlanWarning,
   endPlanWarning,
@@ -27,8 +31,8 @@ import {
   planHasLinkedAccount,
   planIncludes,
 } from '../planLayout';
-import { STARTER_ITEM_LIMIT } from '../planGate';
 import { useChoosePlan } from '../useChoosePlan';
+import { useActiveSubscription } from '../usePlan';
 import { useStorePrices } from '../useStorePrices';
 import { TradePrompt } from './CommercialFit';
 import { LinkedPlan } from './LinkedPlan';
@@ -65,6 +69,8 @@ export function SubscriptionModal({ onChosen, defaultGroup }: SubscriptionModalP
   const db = useSQLiteContext();
   const colors = useTheme();
   const scheme = useThemeScheme();
+  const insets = useSafeAreaInsets();
+  const contentStyle = [styles.content, { paddingBottom: Spacing.six + insets.bottom }];
   const { data: active, isLoading: planLoading } = useActiveSubscription();
   const currency = useActiveCurrency();
   const inherited = useHouseholdTier();
@@ -119,7 +125,7 @@ export function SubscriptionModal({ onChosen, defaultGroup }: SubscriptionModalP
         Alert.alert('No plan found', 'There is no active plan on this store account.');
       }
     } catch (error) {
-      Alert.alert('Could not restore purchases', error instanceof Error ? error.message : String(error));
+      Alert.alert('Could not restore purchases', errorMessage(error));
     } finally {
       setOtherBusy(null);
     }
@@ -132,7 +138,7 @@ export function SubscriptionModal({ onChosen, defaultGroup }: SubscriptionModalP
       await setAccountType(db, 'personal');
       router.back();
     } catch (error) {
-      Alert.alert('Could not end the plan', error instanceof Error ? error.message : String(error));
+      Alert.alert('Could not end the plan', errorMessage(error));
     } finally {
       setOtherBusy(null);
     }
@@ -192,7 +198,7 @@ export function SubscriptionModal({ onChosen, defaultGroup }: SubscriptionModalP
 
   if (pendingTrade) {
     return (
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={contentStyle} showsVerticalScrollIndicator={false}>
         <TradePrompt
           planName={pendingTrade.name}
           trade={tradePick}
@@ -207,7 +213,7 @@ export function SubscriptionModal({ onChosen, defaultGroup }: SubscriptionModalP
 
   if (inherited) {
     return (
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={contentStyle} showsVerticalScrollIndicator={false}>
         {priceContext}
         <LinkedPlan tierId={inherited} seatLine={seatLine} priceLine={priceTag(inherited)} />
       </ScrollView>
@@ -217,7 +223,7 @@ export function SubscriptionModal({ onChosen, defaultGroup }: SubscriptionModalP
   if (active) {
     const tier = findTier(active.tierId);
     return (
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={contentStyle} showsVerticalScrollIndicator={false}>
         {priceContext}
         <PlanManager
           name={active.name}
@@ -248,7 +254,7 @@ export function SubscriptionModal({ onChosen, defaultGroup }: SubscriptionModalP
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+    <ScrollView contentContainerStyle={contentStyle} showsVerticalScrollIndicator={false}>
       {priceContext}
       <PlanSegmentedControl selected={group} onSelect={setPickedGroup} />
 

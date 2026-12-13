@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { nextListingCheckAt } from '@/features/assets/resale/saleCheck';
+import { nextListingCheckAt } from '@/domain/assets/saleCheck';
 import { toCents } from '@/lib/money';
 import type { ListingPlatform } from '@/types/asset';
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { SUBSCRIPTION_TIERS, formatTierAmount } from '@/services/subscriptionService';
+import { SUBSCRIPTION_TIERS, formatTierAmount } from '@/domain/subscription/tiers';
 
 import { TIER_PRODUCT } from './entitlements';
 import {

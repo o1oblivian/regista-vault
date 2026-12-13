@@ -1,7 +1,5 @@
-import { parseCommercialTrade, parseCrewSize, type CrewSize } from '@/features/account/businessProfile';
-
-/** Residential is stored as `personal` and Commercial as `business`, the same ids the ledger uses. */
-export type OnboardingAccount = 'personal' | 'business';
+import { parseCommercialTrade, parseCrewSize, type CrewSize } from '@/domain/account/businessProfile';
+import type { OnboardingAccount } from '@/domain/account/profileFields';
 
 export interface OnboardingAnswers {
   account: OnboardingAccount | null;

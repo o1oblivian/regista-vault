@@ -4,7 +4,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
 
-import { PrimaryButton } from '@/components/primary-button';
+import { PrimaryButton } from '@/components/PrimaryButton';
 import { useTheme } from '@/core/theme';
 import { useDocument } from '@/db/hooks';
 import { BIN_RETENTION_DAYS } from '@/db/repositories/bin';
@@ -12,6 +12,7 @@ import { deleteDocument } from '@/db/repositories/documentBin';
 import { shareDocument } from '@/features/media/documents';
 import { printDocument } from '@/features/media/printDocument';
 import { DocumentLightbox } from '@/features/vault/components/DocumentLightbox';
+import { errorMessage } from '@/lib/errorMessage';
 import type { VaultDocument } from '@/types/asset';
 
 /** Studio Lightbox: opens a vault document full screen. Sharing, printing and deleting are explicit actions. */
@@ -36,7 +37,7 @@ export default function DocumentLightboxScreen() {
           deleteDocument(db, target.id).then(
             () => router.back(),
             (error: unknown) =>
-              Alert.alert('Could not delete', error instanceof Error ? error.message : String(error))
+              Alert.alert('Could not delete', errorMessage(error))
           );
         },
       },

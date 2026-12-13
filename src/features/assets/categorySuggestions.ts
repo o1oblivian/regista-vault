@@ -1,8 +1,8 @@
+import { CATEGORY_SHORT_LABELS } from '@/domain/assets/categories';
 import { normalizeText } from '@/features/catalog/logic/fuzzySearch';
 import { findType } from '@/features/registry/registry';
 import { ASSET_CATEGORIES, type AssetCategory } from '@/types/asset';
 
-import { CATEGORY_SHORT_LABELS } from './categories';
 import { LINE_PATTERNS, WEAK_NOUNS, cuesFor } from './categoryLexicon';
 
 /**

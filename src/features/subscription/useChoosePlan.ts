@@ -2,13 +2,14 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { Alert } from 'react-native';
 
-import { getActiveSubscription } from '@/db/repositories/subscriptions';
 import { setAccountType, setBusinessTrade, setCrewSize } from '@/db/repositories/preferences';
-import { ledgerForTier } from '@/features/account/accountType';
-import { preferenceTradeFor, type CrewSize } from '@/features/account/businessProfile';
+import { getActiveSubscription } from '@/db/repositories/subscriptions';
+import { ledgerForTier } from '@/domain/account/accountType';
+import { preferenceTradeFor, type CrewSize } from '@/domain/account/businessProfile';
 import { useAuth } from '@/features/auth/AuthContext';
+import { errorMessage } from '@/lib/errorMessage';
 import { purchaseTier, purchasesAvailable, syncSubscription } from '@/services/purchases/purchasesService';
-import { subscribeToTier } from '@/services/subscriptionService';
+import { subscribeToTier } from '@/services/purchases/subscriptionService';
 import type { SubscriptionTier, SubscriptionTierId } from '@/types/subscription';
 
 export interface BusinessAnswers {
@@ -76,7 +77,7 @@ export function useChoosePlan() {
       }
       return true;
     } catch (error) {
-      Alert.alert('Could not change plan', error instanceof Error ? error.message : String(error));
+      Alert.alert('Could not change plan', errorMessage(error));
       return false;
     } finally {
       setBusyTier(null);

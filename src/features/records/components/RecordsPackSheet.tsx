@@ -1,4 +1,3 @@
-import { useActiveCurrency } from '@/db/hooks';
 import { useSQLiteContext } from 'expo-sqlite';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
@@ -16,22 +15,24 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FactStrip } from '@/components/FactStrip';
+import { PrimaryButton } from '@/components/PrimaryButton';
 import { RedRule } from '@/components/RedRule';
-import { PrimaryButton } from '@/components/primary-button';
 import { DISPLAY_FONT, SERIF_FONT, Spacing, useTheme } from '@/core/theme';
+import { useActiveCurrency } from '@/db/hooks';
+import type { PackClass } from '@/domain/records/recordClass';
 import { FormField } from '@/features/assets/form/components/FormField';
+import { errorMessage } from '@/lib/errorMessage';
+import { isFileOnDevice } from '@/lib/mediaStorage';
 import { formatMoney } from '@/lib/money';
 import {
   collectRecordsPack,
   previewRecordsPackPdf,
   shareAccountantSchedule,
   shareRecordsPackCsv,
-} from '@/services/recordsPackService';
+} from '@/services/export/recordsPackService';
 import type { Asset, VaultDocument } from '@/types/asset';
 
 import { EXPORT_NOTICE } from '../disclaimers';
-import { isFileOnDevice } from '@/lib/media-storage';
-
 import { receiptRefsFor } from '../pack/packItems';
 
 interface RecordsPackSheetProps {
@@ -40,6 +41,8 @@ interface RecordsPackSheetProps {
   /** The items the owner picked. */
   assets: readonly Asset[];
   documents: readonly VaultDocument[];
+  /** The file the items come from. It names the exported files, so a forwarded schedule says what it holds. */
+  recordClass: PackClass;
 }
 
 type Busy = 'preview' | 'csv' | 'schedule' | null;
@@ -77,7 +80,7 @@ function confirmMissingReceipts(failed: readonly { readError?: string }[], outco
  * The export sheet. It says what is in the pack, then hands the file to the system share sheet so the owner
  * decides where it goes. The notice under the buttons is the mandatory record-keeping disclaimer.
  */
-export function RecordsPackSheet({ visible, onClose, assets, documents }: RecordsPackSheetProps) {
+export function RecordsPackSheet({ visible, onClose, assets, documents, recordClass }: RecordsPackSheetProps) {
   const colors = useTheme();
   const currency = useActiveCurrency();
   const db = useSQLiteContext();
@@ -100,7 +103,7 @@ export function RecordsPackSheet({ visible, onClose, assets, documents }: Record
     try {
       if (kind === 'schedule') {
         if (missingFiles > 0 && !(await confirmMissingReceipts(new Array(missingFiles).fill({}), 'schedule'))) return;
-        await shareAccountantSchedule(assets, documents, db);
+        await shareAccountantSchedule(assets, documents, db, recordClass);
         return;
       }
       const pack = await collectRecordsPack(assets, documents);
@@ -110,10 +113,10 @@ export function RecordsPackSheet({ visible, onClose, assets, documents }: Record
         await previewRecordsPackPdf(pack, preparedFor);
       } else {
         if (pack.summary.missingFiles > 0 && !(await confirmMissingReceipts(new Array(pack.summary.missingFiles).fill({}), 'csv'))) return;
-        await shareRecordsPackCsv(pack);
+        await shareRecordsPackCsv(pack, recordClass);
       }
     } catch (error) {
-      Alert.alert('Could not create the pack', error instanceof Error ? error.message : String(error));
+      Alert.alert('Could not create the pack', errorMessage(error));
     } finally {
       setBusy(null);
     }

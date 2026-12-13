@@ -2,12 +2,14 @@ import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useMemo } from 'react';
 import { ActivityIndicator, Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { StatPanel } from '@/components/StatPanel';
 import { StudioEmptyState } from '@/components/StudioEmptyState';
-import { ThemedView } from '@/components/themed-view';
+import { ThemedView } from '@/components/ThemedView';
 import { ToneBadge } from '@/components/ToneBadge';
-import { Spacing, Typography, useTheme, type ToneName } from '@/core/theme';
+import { useRipple } from '@/components/useRipple';
+import { HEADING_FONT, Spacing, Typography, useTheme, type ToneName } from '@/core/theme';
 import { useAssets } from '@/db/hooks';
 import { rankCoverage, summarizeCoverage, type CoverageRow } from '@/features/coverage/coverageStatus';
 import { useRecallWatch } from '@/features/recalls/useRecallWatch';
@@ -40,11 +42,13 @@ const SERVICE_TONE = { overdue: 'danger', soon: 'warning', ok: 'accent', none: '
 
 function CoverageItem({ row }: { row: CoverageRow }) {
   const colors = useTheme();
+  const ripple = useRipple();
   const { asset, status } = row;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${asset.name}. ${status.warrantyLabel}. ${status.serviceLabel}`}
+      android_ripple={ripple}
       onPress={() => router.push({ pathname: '/asset/[id]', params: { id: asset.id } })}
       style={({ pressed }) => [
         styles.row,
@@ -64,6 +68,8 @@ function CoverageItem({ row }: { row: CoverageRow }) {
 /** Every item's warranty and service standing, most urgent first, plus a quiet door to recall watch. */
 export default function CoverageScreen() {
   const colors = useTheme();
+  const ripple = useRipple();
+  const insets = useSafeAreaInsets();
   const { data, isLoading } = useAssets();
   const assets = useMemo(() => data ?? [], [data]);
   const rows = useMemo(() => rankCoverage(assets, todayIso()), [assets]);
@@ -81,15 +87,19 @@ export default function CoverageScreen() {
         caption="Warranties ending within 90 days, and services due within 30 days or overdue."
         stats={[
           { label: 'Ending soon', value: String(summary.ending), color: summary.ending > 0 ? colors.warning : undefined },
-          { label: 'Service overdue', value: String(summary.serviceOverdue), color: summary.serviceOverdue > 0 ? colors.danger : undefined },
+          { label: 'Overdue', value: String(summary.serviceOverdue), color: summary.serviceOverdue > 0 ? colors.danger : undefined },
           { label: 'Covered', value: String(summary.covered) },
         ]}
       />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={recalls.matches.length > 0 ? `Recall watch, ${recalls.matches.length} possible matches` : 'Recall watch'}
+        android_ripple={ripple}
         onPress={() => router.push('/recalls')}
-        style={[styles.recall, { backgroundColor: colors.backgroundElement, borderColor: colors.border }]}>
+        style={({ pressed }) => [
+          styles.recall,
+          { backgroundColor: colors.backgroundElement, borderColor: colors.border, opacity: pressed ? 0.75 : 1 },
+        ]}>
         <View style={styles.recallText}>
           <Text style={[styles.recallTitle, { color: colors.text }]}>Recall watch</Text>
           <Text style={[styles.recallSub, { color: recalls.matches.length > 0 ? colors.danger : colors.textSecondary }]}>
@@ -121,7 +131,7 @@ export default function CoverageScreen() {
         ListHeaderComponent={header}
         ListEmptyComponent={<StudioEmptyState title="No items yet" hint="Add an item and its warranty and service dates are tracked here." />}
         stickySectionHeadersEnabled={false}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: Spacing.five + insets.bottom }]}
         showsVerticalScrollIndicator={false}
       />
     </ThemedView>
@@ -135,10 +145,10 @@ const styles = StyleSheet.create({
   section: { ...Typography.heading, fontSize: 18, paddingTop: Spacing.four, paddingBottom: Spacing.two },
   rowWrap: { paddingBottom: Spacing.two },
   row: { borderWidth: StyleSheet.hairlineWidth, padding: Spacing.three, gap: Spacing.two },
-  name: { fontSize: 16, fontWeight: '600' },
+  name: { fontFamily: HEADING_FONT, fontSize: 15, lineHeight: 20 },
   badges: { gap: Spacing.one + 2 },
-  recall: { flexDirection: 'row', alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, padding: Spacing.three },
+  recall: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: StyleSheet.hairlineWidth, padding: Spacing.three },
   recallText: { flex: 1, gap: 2 },
-  recallTitle: { fontSize: 16, fontWeight: '600' },
+  recallTitle: { fontFamily: HEADING_FONT, fontSize: 15, lineHeight: 20 },
   recallSub: { fontSize: 13, lineHeight: 18 },
 });

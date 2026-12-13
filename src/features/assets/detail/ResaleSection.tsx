@@ -1,21 +1,31 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BottomSheet } from '@/components/BottomSheet';
-import { PrimaryButton } from '@/components/primary-button';
-import { LABEL_FONT, Spacing, useTheme } from '@/core/theme';
+import { PrimaryButton } from '@/components/PrimaryButton';
+import { useRipple } from '@/components/useRipple';
+import { HEADING_FONT, LABEL_FONT, Spacing, Typography, useTheme } from '@/core/theme';
 import { useActiveCurrency } from '@/db/hooks';
-import { addResaleEstimate, estimateResale, getResaleHistory, isResaleCategory, parseDollars, type ResaleEstimate } from '@/features/assets/resale/resale';
 import { RESALE_NOTICE } from '@/features/records/disclaimers';
 import { todayIso } from '@/lib/dates';
+import { errorMessage } from '@/lib/errorMessage';
 import { haptics } from '@/lib/haptics';
 import { formatMoney } from '@/lib/money';
 import type { Asset } from '@/types/asset';
 
-import { ListBuilder } from './ListBuilder';
+import { FormField } from '../form/components/FormField';
+import {
+  addResaleEstimate,
+  estimateResale,
+  getResaleHistory,
+  isResaleCategory,
+  parseDollars,
+  type ResaleEstimate,
+} from '../resale/resale';
 import { ListingSection } from './ListingSection';
 import { Section } from './Section';
+import { ListBuilder } from './listBuilder/ListBuilder';
 
 /**
  * The estimated resale sits on the item. Edit and List stay closed until the owner asks for them.
@@ -24,6 +34,7 @@ import { Section } from './Section';
 export function ResaleSection({ asset }: { asset: Asset }) {
   const db = useSQLiteContext();
   const colors = useTheme();
+  const ripple = useRipple();
   const currency = useActiveCurrency();
   const [history, setHistory] = useState<ResaleEstimate[]>([]);
   const [editOpen, setEditOpen] = useState(false);
@@ -60,7 +71,7 @@ export function ResaleSection({ asset }: { asset: Asset }) {
       return true;
     } catch (error) {
       haptics.error();
-      Alert.alert('Could not save the estimate', error instanceof Error ? error.message : String(error));
+      Alert.alert('Could not save the estimate', errorMessage(error));
       return false;
     }
   };
@@ -76,6 +87,7 @@ export function ResaleSection({ asset }: { asset: Asset }) {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Edit resale value"
+          android_ripple={ripple}
           onPress={() => {
             haptics.tap();
             setInput(shown > 0 ? String(shown) : '');
@@ -88,6 +100,7 @@ export function ResaleSection({ asset }: { asset: Asset }) {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="List on a marketplace"
+            android_ripple={ripple}
             onPress={() => {
               haptics.tap();
               setListOpen(true);
@@ -104,15 +117,12 @@ export function ResaleSection({ asset }: { asset: Asset }) {
         title="Edit resale"
         onClose={() => setEditOpen(false)}>
         <Text style={[styles.caption, { color: colors.textSecondary }]}>{RESALE_NOTICE}</Text>
-        <Text style={[styles.label, { color: colors.textSecondary }]}>Estimated resale ({currency})</Text>
-        <TextInput
+        <FormField
+          label={`Estimated resale (${currency})`}
           value={input}
           onChangeText={setInput}
           keyboardType="decimal-pad"
           placeholder="e.g. 420"
-          placeholderTextColor={colors.textMuted}
-          accessibilityLabel="Estimated resale"
-          style={[styles.input, { color: colors.text, borderColor: colors.border }]}
         />
         <PrimaryButton
           label="Save"
@@ -133,11 +143,9 @@ export function ResaleSection({ asset }: { asset: Asset }) {
 }
 
 const styles = StyleSheet.create({
-  figure: { fontSize: 28, lineHeight: 34 },
+  figure: { fontFamily: HEADING_FONT, ...Typography.tabular, fontSize: 28, lineHeight: 34 },
   caption: { fontSize: 14, lineHeight: 20 },
   actions: { flexDirection: 'row', gap: Spacing.two },
   action: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
   actionLabel: { fontFamily: LABEL_FONT, fontSize: 12, letterSpacing: 1.6, textTransform: 'uppercase' },
-  label: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.6, textTransform: 'uppercase' },
-  input: { borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: Spacing.three, minHeight: 48, fontSize: 16 },
 });

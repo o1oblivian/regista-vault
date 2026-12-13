@@ -1,6 +1,7 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { Alert } from 'react-native';
 
+import { errorMessage } from '@/lib/errorMessage';
 import { ShareUnavailableError, shareFile } from '@/services/shareFile';
 
 import { previewKind } from './documentPreview';
@@ -28,7 +29,7 @@ export async function pickDocument(): Promise<PickedDocument | null> {
     if (!asset) return null;
     return { uri: asset.uri, name: asset.name, mimeType: asset.mimeType, sizeBytes: asset.size };
   } catch (error) {
-    Alert.alert('Could not open the file picker', error instanceof Error ? error.message : String(error));
+    Alert.alert('Could not open the file picker', errorMessage(error));
     return null;
   }
 }
@@ -42,7 +43,7 @@ export async function shareDocument(uri: string, mimeType?: string): Promise<voi
       Alert.alert('Cannot share file', 'Sharing is not available on this device.');
       return;
     }
-    Alert.alert('Could not share file', error instanceof Error ? error.message : String(error));
+    Alert.alert('Could not share file', errorMessage(error));
   }
 }
 

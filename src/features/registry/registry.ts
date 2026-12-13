@@ -1,6 +1,5 @@
+import { CATEGORY_LABELS } from '@/domain/assets/categories';
 import type { Asset, AssetCategory } from '@/types/asset';
-
-import { CATEGORY_LABELS } from '../assets/categories';
 
 /** Who owns it: the household, or a business. Each has its own groups, so the two never mix in one list. */
 export type Segment = 'home' | 'business';

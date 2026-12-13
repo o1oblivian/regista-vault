@@ -1,7 +1,16 @@
 import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeIn, FadeOut, ReduceMotion, useAnimatedStyle, useSharedValue, withSequence, withSpring } from 'react-native-reanimated';
-import { PrimaryButton } from '@/components/primary-button';
+import Animated, {
+  FadeIn,
+  FadeOut,
+  ReduceMotion,
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withSpring,
+} from 'react-native-reanimated';
+
+import { PrimaryButton } from '@/components/PrimaryButton';
 import { Spacing, Typography, useTheme } from '@/core/theme';
 
 import { VaultCrest } from './VaultCrest';

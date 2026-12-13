@@ -1,12 +1,12 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { DEFAULT_ACCOUNT_TYPE, parseAccountType, type AccountType } from '@/features/account/accountType';
+import { DEFAULT_ACCOUNT_TYPE, parseAccountType, type AccountType } from '@/domain/account/accountType';
 import {
   parseBusinessTrade,
   parseCrewSize,
   type BusinessTrade,
   type CrewSize,
-} from '@/features/account/businessProfile';
+} from '@/domain/account/businessProfile';
 
 import { ACTIVE_USER_KEY, NULL_OWNER_KEY } from '../accountScope';
 import { dbFirst, dbRun } from '../query';
@@ -17,7 +17,6 @@ const PREFIX = 'pref.';
 export const PREFERENCE_KEYS = {
   vaultBiometricLock: 'vault_biometric_lock',
   remindersEnabled: 'reminders_enabled',
-  welcomeSeen: 'welcome_slides_v2',
   accountType: 'account_type',
   businessTrade: 'business_trade',
   crewSize: 'crew_size',
@@ -73,15 +72,6 @@ export function getAutoSync(db: SQLiteDatabase): Promise<boolean> {
 
 export function setAutoSync(db: SQLiteDatabase, enabled: boolean): Promise<void> {
   return setBooleanPreference(db, PREFERENCE_KEYS.autoSync, enabled);
-}
-
-/** Whether the first-run welcome has been shown (and finished or skipped). */
-export function getWelcomeSeen(db: SQLiteDatabase): Promise<boolean> {
-  return getBooleanPreference(db, PREFERENCE_KEYS.welcomeSeen, false);
-}
-
-export function setWelcomeSeen(db: SQLiteDatabase, seen = true): Promise<void> {
-  return setBooleanPreference(db, PREFERENCE_KEYS.welcomeSeen, seen);
 }
 
 /** Account type, trade and crew belong to one account. The phone's lock, reminders and sync choice stay shared. */

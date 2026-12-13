@@ -145,3 +145,12 @@ export function cleanText(value: string): string {
     .replace(/\s+/g, ' ')
     .trim();
 }
+
+/** Text that is safe inside an HTML element or a double-quoted attribute. Null and undefined become empty. */
+export function escapeHtml(value: string | number | null | undefined): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}

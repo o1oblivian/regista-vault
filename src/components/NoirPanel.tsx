@@ -1,7 +1,7 @@
 import { useContext, useMemo, type ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { ThemeContext } from '@/context/ThemeContext';
+import { ThemeContext } from '@/core/theme/ThemeContext';
 import { applyAccent } from '@/core/theme/accents';
 import { Colors } from '@/core/theme/tokens';
 

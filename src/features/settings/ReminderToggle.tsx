@@ -5,9 +5,10 @@ import { Alert, Linking } from 'react-native';
 import { SettingRow } from '@/components/SettingRow';
 import { useRemindersEnabled } from '@/db/hooks';
 import { setRemindersEnabled } from '@/db/repositories/preferences';
-import { useReminderPlan } from '@/features/reminders/useReminderPlan';
 import { areRemindersSupported } from '@/features/reminders/notificationsModule';
 import { requestReminderPermission } from '@/features/reminders/scheduler';
+import { useReminderPlan } from '@/features/reminders/useReminderPlan';
+import { errorMessage } from '@/lib/errorMessage';
 import { haptics } from '@/lib/haptics';
 
 /** Opt-in switch for warranty and service reminders. Turning it on asks the system for notification permission. */
@@ -32,7 +33,7 @@ export function ReminderToggle() {
       await setRemindersEnabled(db, next);
       if (next) haptics.success();
     } catch (error) {
-      Alert.alert('Could not save', error instanceof Error ? error.message : String(error));
+      Alert.alert('Could not save', errorMessage(error));
     } finally {
       setIsBusy(false);
     }

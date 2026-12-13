@@ -6,14 +6,14 @@ import { SettingRow } from '@/components/SettingRow';
 import { Radius, Spacing, useTheme } from '@/core/theme';
 import { useReminderSchedule, useRemindersEnabled } from '@/db/hooks';
 import { setReminderSchedule } from '@/db/repositories/reminderSettings';
-import { areRemindersSupported } from '@/features/reminders/notificationsModule';
-import { ReminderScheduleEditor } from '@/features/reminders/components/ReminderScheduleEditor';
 import {
   cloneSchedule,
   DEFAULT_SCHEDULE,
   summarizeOffsets,
   type ReminderSchedule,
-} from '@/features/reminders/reminderSchedule';
+} from '@/domain/reminders/reminderSchedule';
+import { ReminderScheduleEditor } from '@/features/reminders/components/ReminderScheduleEditor';
+import { areRemindersSupported } from '@/features/reminders/notificationsModule';
 import { useSavedDraft } from '@/features/reminders/useSavedDraft';
 import { haptics } from '@/lib/haptics';
 

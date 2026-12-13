@@ -1,7 +1,7 @@
+import { RECORD_CLASS_LABELS, parseWorkUse } from '@/domain/records/recordClass';
+import { taxRegionFor } from '@/domain/tax/taxRegions';
 import { formatShortDate, isValidIsoDate } from '@/lib/dates';
 
-import { RECORD_CLASS_LABELS, parseWorkUse } from '../../records/recordClass';
-import { taxRegionFor } from '../../tax/taxRegions';
 import { usesBusinessShare, type AssetFormValues } from './formValues';
 
 const NOTHING_YET = 'Optional';

@@ -2,30 +2,49 @@ import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import {
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
 
 import type { ViewMode } from '@/components/ListToolbar';
-import { ThemedText } from '@/components/themed-text';
+import { ThemedText } from '@/components/ThemedText';
+import { useRipple } from '@/components/useRipple';
 import { DISPLAY_FONT, Spacing, useTheme } from '@/core/theme';
-import { useLedger, useMaintenanceItems } from '@/db/hooks';
-import { scanDeps } from '@/features/catalog/online/scanDeps';
-import type { ScanRouteKind } from '@/features/catalog/online/scannedCode';
-import { SerialScanModal } from '@/features/intake/components/SerialScanModal';
-import { routeScannedCode } from '@/features/intake/routeScan';
+import { useMaintenanceItems } from '@/db/hooks';
+import { CATEGORY_LABELS } from '@/domain/assets/categories';
+import { SerialScanModal } from '@/features/scan/components/SerialScanModal';
+import { routeScannedCode } from '@/features/scan/routeScan';
+import { scanDeps } from '@/features/scan/scanDeps';
+import { FETCHING_PRODUCT_DETAILS } from '@/features/scan/scanTypes';
+import type { ScanRouteKind } from '@/features/scan/scannedCode';
+import { useLedger } from '@/features/subscription/usePlan';
 import { todayIso } from '@/lib/dates';
 import type { Asset, MaintenanceItem, VaultDocument } from '@/types/asset';
 
-import { CATEGORY_LABELS } from '../categories';
 import { AssetCard } from '../components/AssetCard';
-import { AssetsEmptyState } from '../components/AssetsEmptyState';
 import { AssetTile } from '../components/AssetTile';
-import { CollectionToolbar } from '../components/CollectionToolbar';
+import { AssetsEmptyState } from '../components/AssetsEmptyState';
 import { CategorySheet } from '../components/CategorySheet';
+import { CollectionToolbar } from '../components/CollectionToolbar';
 import { NextMovesCarousel } from '../components/NextMovesCarousel';
 import { PortfolioStatsHeader } from '../components/PortfolioStatsHeader';
 import { computePortfolioStats, filterAssets } from '../logic/assetSelectors';
 import { countByCategory, type CategoryChoice } from '../logic/categoryCounts';
-import { LIST_ROW_HEIGHT, mapCollectionScroll, tilePairs, tileRowHeight, type TilePair } from '../logic/collectionScroll';
+import {
+  LIST_ROW_HEIGHT,
+  mapCollectionScroll,
+  tilePairs,
+  tileRowHeight,
+  type TilePair,
+} from '../logic/collectionScroll';
 import { selectNextMoves } from '../logic/nextBestMove';
 
 const NO_MAINTENANCE: MaintenanceItem[] = [];
@@ -51,8 +70,11 @@ export function AllAssetsView({ assets, documents, error }: AllAssetsViewProps) 
   const [query, setQuery] = useState('');
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const [scanning, setScanning] = useState(false);
+  /** A scanned code is being looked up. The scanner has closed, so without this the screen would look idle. */
+  const [resolving, setResolving] = useState(false);
   const scanGeneration = useRef(0);
   const colors = useTheme();
+  const ripple = useRipple();
   const [viewMode, setViewMode] = useState<ViewMode>('list');
   const { width: windowWidth } = useWindowDimensions();
   const { data: maintenanceItems } = useMaintenanceItems();
@@ -194,6 +216,8 @@ export function AllAssetsView({ assets, documents, error }: AllAssetsViewProps) 
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Reset to all categories"
+          android_ripple={ripple}
+          hitSlop={{ top: 7, bottom: 7, left: 4, right: 4 }}
           onPress={() => setCategory('all')}
           style={[styles.badge, { borderColor: colors.text }]}
         >
@@ -242,11 +266,18 @@ export function AllAssetsView({ assets, documents, error }: AllAssetsViewProps) 
           const generation = scanGeneration.current + 1;
           scanGeneration.current = generation;
           setScanning(false);
-          void routeScannedCode(code, assets, () => scanGeneration.current === generation, label, labelProblem, scanDeps(db), symbol, companionUrl);
+          setResolving(true);
+          void routeScannedCode(code, assets, () => scanGeneration.current === generation, label, labelProblem, scanDeps(db), symbol, companionUrl).finally(
+            () => {
+              // A newer scan, or Cancel, has already taken over the banner.
+              if (scanGeneration.current === generation) setResolving(false);
+            }
+          );
         }}
         onClose={() => {
           scanGeneration.current += 1;
           setScanning(false);
+          setResolving(false);
         }}
         onManual={(name) => {
           setScanning(false);
@@ -254,6 +285,27 @@ export function AllAssetsView({ assets, documents, error }: AllAssetsViewProps) 
         }}
         hint="Point at the barcode or QR code"
       />
+      {resolving ? (
+        <View pointerEvents="box-none" style={styles.resolvingDock}>
+          <View
+            accessibilityLiveRegion="polite"
+            style={[styles.resolving, { backgroundColor: colors.backgroundElement, borderColor: colors.border }]}>
+            <ActivityIndicator color={colors.accent} />
+            <Text style={[styles.resolvingText, { color: colors.text }]}>{FETCHING_PRODUCT_DETAILS}</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Cancel the lookup"
+              hitSlop={10}
+              onPress={() => {
+                // The next result is ignored, and the lookup that was running finishes unseen.
+                scanGeneration.current += 1;
+                setResolving(false);
+              }}>
+              <Text style={[styles.resolvingCancel, { color: colors.accent }]}>Cancel</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
       <CategorySheet
         visible={isSheetOpen}
         onClose={() => setIsSheetOpen(false)}
@@ -273,6 +325,18 @@ const styles = StyleSheet.create({
   title: { paddingHorizontal: Spacing.three },
   listContent: { paddingBottom: Spacing.six + Spacing.four },
   cardWrapper: { paddingHorizontal: Spacing.three },
+  resolvingDock: { position: 'absolute', left: 0, right: 0, bottom: Spacing.four, alignItems: 'center', paddingHorizontal: Spacing.three },
+  resolving: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 24,
+  },
+  resolvingText: { fontSize: 14 },
+  resolvingCancel: { fontSize: 14, fontWeight: '600' },
   badge: {
     alignSelf: 'flex-start',
     flexDirection: 'row',

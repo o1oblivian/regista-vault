@@ -1,25 +1,33 @@
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Rect } from 'react-native-svg';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
-import { PrimaryButton } from '@/components/primary-button';
+import { PrimaryButton } from '@/components/PrimaryButton';
 import { SheetModal } from '@/components/SheetModal';
-import { ThemedView } from '@/components/themed-view';
+import { ThemedView } from '@/components/ThemedView';
+import { LINK_HIT_SLOP } from '@/components/hitSlop';
 import { useRipple } from '@/components/useRipple';
 import { HEADING_FONT, LABEL_FONT, Spacing, Typography, useTheme } from '@/core/theme';
 import { useActiveCurrency, useAssets } from '@/db/hooks';
+import { CATEGORY_SHORT_LABELS } from '@/domain/assets/categories';
 import { AssetCard } from '@/features/assets/components/AssetCard';
 import { CategoryBasis } from '@/features/assets/components/CategoryBasis';
 import { CostBasisTotal } from '@/features/assets/components/CostBasisTotal';
 import { YearStrip } from '@/features/assets/components/YearStrip';
-import { CATEGORY_SHORT_LABELS } from '@/features/assets/categories';
 import { ownedAssets } from '@/features/assets/logic/assetSelectors';
 import { computeCategoryBreakdown } from '@/features/assets/logic/categoryBreakdown';
-import { bandsByYear, costBasisYears, inCategory, inCostBasisYear, type CostBasisYear } from '@/features/assets/logic/costBasisView';
+import {
+  bandsByYear,
+  costBasisYears,
+  inCategory,
+  inCostBasisYear,
+  type CostBasisYear,
+} from '@/features/assets/logic/costBasisView';
 import { haptics } from '@/lib/haptics';
 import { formatMoney } from '@/lib/money';
-import type { Asset, AssetCategory } from '@/types/asset';
+import { ASSET_CATEGORIES, type Asset, type AssetCategory } from '@/types/asset';
 
 type Order = 'high' | 'low' | 'new' | 'name';
 
@@ -42,6 +50,12 @@ function sortAssets(assets: readonly Asset[], order: Order): Asset[] {
     case 'name':
       return list.sort((a, b) => a.name.localeCompare(b.name));
   }
+}
+
+/** The category a link asked for (`/value?category=watches`), or null when the link names none or an unknown one. */
+function categoryFromParam(param: string | string[] | undefined): AssetCategory | null {
+  const value = Array.isArray(param) ? param[0] : param;
+  return ASSET_CATEGORIES.find((category) => category === value) ?? null;
 }
 
 function itemCount(count: number): string {
@@ -77,14 +91,16 @@ function SortIcon({ color }: { color: string }) {
 export default function ValueScreen() {
   const colors = useTheme();
   const ripple = useRipple();
+  const insets = useSafeAreaInsets();
   const router = useRouter();
+  const params = useLocalSearchParams<{ category?: string }>();
   const { data: assets, isLoading } = useAssets();
   const currency = useActiveCurrency();
   const [order, setOrder] = useState<Order>('high');
   const [isSortOpen, setIsSortOpen] = useState(false);
   const [pending, setPending] = useState<Order>('high');
   const [year, setYear] = useState<CostBasisYear>('all');
-  const [category, setCategory] = useState<AssetCategory | null>(null);
+  const [category, setCategory] = useState<AssetCategory | null>(() => categoryFromParam(params.category));
   const listRef = useRef<FlatList<BasisRow>>(null);
 
   const openSort = () => {
@@ -124,7 +140,7 @@ export default function ValueScreen() {
         ref={listRef}
         data={rows}
         keyExtractor={(row) => row.key}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: Spacing.five + insets.bottom }]}
         showsVerticalScrollIndicator={false}
         ListHeaderComponent={
           <View style={styles.header}>
@@ -148,7 +164,7 @@ export default function ValueScreen() {
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="All categories"
-                  hitSlop={8}
+                  hitSlop={LINK_HIT_SLOP}
                   onPress={() => {
                     haptics.select();
                     setCategory(null);
@@ -198,8 +214,7 @@ export default function ValueScreen() {
             </Text>
             <Pressable accessibilityRole="button" accessibilityLabel="Close" hitSlop={12} onPress={() => setIsSortOpen(false)} style={styles.sheetClose}>
               <Svg width={22} height={22} viewBox="0 0 22 22">
-                <Rect x={-2} y={10} width={26} height={2} fill={colors.text} rotation={45} origin="11, 11" />
-                <Rect x={-2} y={10} width={26} height={2} fill={colors.text} rotation={-45} origin="11, 11" />
+                <Path d="M4 4 L18 18 M18 4 L4 18" stroke={colors.text} strokeWidth={2} strokeLinecap="square" />
               </Svg>
             </Pressable>
           </View>

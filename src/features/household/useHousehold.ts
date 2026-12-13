@@ -3,13 +3,23 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
 
 import { useAuth } from '@/features/auth/AuthContext';
-import { coveringPlanRow, hasHouseholdMembership, sharedHouseholdId } from '@/features/subscription/householdEntitlement';
+import {
+  coveringPlanRow,
+  hasHouseholdMembership,
+  sharedHouseholdId,
+} from '@/features/subscription/householdEntitlement';
 import { publishHouseholdMemberships, useHouseholdTier } from '@/features/subscription/householdEntitlementStore';
 import { inheritedPlanLabel, readInheritedTier } from '@/features/subscription/inheritedPlan';
-import { cacheHousehold, readCachedHousehold } from '@/services/householdCache';
-import { loadHousehold, loadMemberPlans, type HouseholdSnapshot, type MemberPlan } from '@/services/householdInviteService';
-import { syncWorkspace } from '@/services/syncEngine';
-import { activeWorkspaceId, adoptWorkspace } from '@/services/workspaceService';
+import { errorMessage } from '@/lib/errorMessage';
+import { cacheHousehold, readCachedHousehold } from '@/services/household/householdCache';
+import {
+  loadHousehold,
+  loadMemberPlans,
+  type HouseholdSnapshot,
+  type MemberPlan,
+} from '@/services/household/householdInviteService';
+import { syncWorkspace } from '@/services/sync/syncEngine';
+import { activeWorkspaceId, adoptWorkspace } from '@/services/sync/workspaceService';
 
 /** The household this phone is syncing, refreshed whenever Settings is opened again. */
 export function useHousehold() {
@@ -45,7 +55,7 @@ export function useHousehold() {
         activeWorkspaceId(db),
         loadMemberPlans(userId).then(
           (plans) => ({ plans, error: null as string | null }),
-          (error: unknown) => ({ plans: null as MemberPlan[] | null, error: error instanceof Error ? error.message : String(error) }),
+          (error: unknown) => ({ plans: null as MemberPlan[] | null, error: errorMessage(error) }),
         ),
       ])
         .then(async ([activeId, membership]) => {
@@ -79,7 +89,7 @@ export function useHousehold() {
           } catch (error) {
             if (!active) return;
             setHousehold(await readCachedHousehold(db, workspaceId));
-            setProblem(membership.error ?? (error instanceof Error ? error.message : String(error)));
+            setProblem(membership.error ?? (errorMessage(error)));
             return;
           }
           setProblem(membership.error);
@@ -87,7 +97,7 @@ export function useHousehold() {
         .catch((error: unknown) => {
           if (!active) return;
           setHousehold(null);
-          setProblem(error instanceof Error ? error.message : String(error));
+          setProblem(errorMessage(error));
         })
         .finally(() => {
           if (active) setLoading(false);
@@ -95,6 +105,7 @@ export function useHousehold() {
       return () => {
         active = false;
       };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `tick` is not read inside; bumping it is how reload() re-runs this.
     }, [db, status, user, tick])
   );
 

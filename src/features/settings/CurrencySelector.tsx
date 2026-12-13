@@ -4,7 +4,8 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Spacing, useTheme } from '@/core/theme';
 import { useCurrency, useRatesDate } from '@/db/hooks';
 import { changeCurrency } from '@/db/repositories/currency';
-import { taxRegionFor, taxTitle } from '@/features/tax/taxRegions';
+import { taxRegionFor, taxTitle } from '@/domain/tax/taxRegions';
+import { errorMessage } from '@/lib/errorMessage';
 import { haptics } from '@/lib/haptics';
 import { CURRENCY_OPTIONS, DEFAULT_CURRENCY } from '@/lib/money';
 
@@ -23,7 +24,7 @@ export function CurrencySelector() {
     if (code === current) return;
     haptics.select();
     changeCurrency(db, code).catch((error: unknown) => {
-      Alert.alert('Could not change it', error instanceof Error ? error.message : String(error));
+      Alert.alert('Could not change it', errorMessage(error));
     });
   };
 

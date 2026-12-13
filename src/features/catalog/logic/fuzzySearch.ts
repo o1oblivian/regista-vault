@@ -1,6 +1,6 @@
-import { MODEL_CATALOG, type ModelSpec } from '@/data/modelCatalog';
-
 import type { CatalogFilterId } from '../filters';
+import { MODEL_CATALOG } from '../models/modelCatalog';
+import { type ModelSpec } from '../models/modelTypes';
 
 /** Lower-case, accent-free, letters and digits only: "Hermès Birkin-25" -> "hermes birkin 25". */
 export function normalizeText(text: string): string {

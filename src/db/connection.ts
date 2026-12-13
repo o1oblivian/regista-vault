@@ -1,7 +1,8 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { errorMessage } from '@/lib/errorMessage';
 import { retry } from '@/lib/retry';
-import { withTimeout } from '@/lib/with-timeout';
+import { withTimeout } from '@/lib/withTimeout';
 
 /**
  * How long SQLite waits for another connection to release a lock before failing with "database is locked".
@@ -11,7 +12,7 @@ export const BUSY_TIMEOUT_MS = 8_000;
 
 /** True for SQLite's transient lock errors, which clear on their own once the other connection lets go. */
 export function isDatabaseBusy(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : String(error);
+  const message = errorMessage(error);
   return /database is locked|database table is locked|SQLITE_BUSY|SQLITE_LOCKED/i.test(message);
 }
 

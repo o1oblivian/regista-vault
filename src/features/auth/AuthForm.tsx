@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { PrimaryButton } from '@/components/primary-button';
+import { PrimaryButton } from '@/components/PrimaryButton';
 import { RedRule } from '@/components/RedRule';
 import { LINK_HIT_SLOP } from '@/components/hitSlop';
 import { LABEL_FONT, Spacing, Typography, useTheme } from '@/core/theme';
 import { FormField } from '@/features/assets/form/components/FormField';
-import { ACCOUNTS_AVAILABLE, sendPasswordReset, signIn, signUp, type AuthResult } from '@/services/authService';
+import { ACCOUNTS_AVAILABLE, sendPasswordReset, signIn, signUp, type AuthResult } from '@/services/auth/authService';
 
 import { hasErrors, isValidEmail, validateSignIn, validateSignUp, type CredentialErrors } from './validate';
 
@@ -58,7 +58,7 @@ export function AuthForm({ mode, onChangeMode, onSuccess, onSkip, skipLabel = 'C
     onChangeMode(isSignUp ? 'sign-in' : 'sign-up');
   };
 
-  /** Runs one attempt and reports the outcome; a cancelled sheet says nothing. */
+  /** Runs one attempt and reports the outcome. */
   const attempt = async (run: () => Promise<AuthResult>, onOk?: (result: AuthResult) => boolean) => {
     setMessage(null);
     setIsSubmitting(true);
@@ -66,7 +66,7 @@ export function AuthForm({ mode, onChangeMode, onSuccess, onSkip, skipLabel = 'C
       const result = await run();
       if (result.ok) {
         if (!onOk?.(result)) onSuccess();
-      } else if (!result.cancelled) {
+      } else {
         setMessage(result.message);
       }
     } finally {

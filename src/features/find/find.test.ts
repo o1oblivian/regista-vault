@@ -39,6 +39,41 @@ describe('findAssets', () => {
   });
 });
 
+describe('findAssets by product barcode', () => {
+  const kettle = makeAsset({ id: 'k', name: 'Kettle', modelNumber: 'KT100', serialNumber: 'SER-1', specs: { Barcode: '036000291452' } });
+  const toaster = makeAsset({ id: 't', name: 'Toaster', modelNumber: 'TS200', serialNumber: 'SER-2', specs: { Barcode: '4006381333931' } });
+  const owned = [kettle, toaster];
+
+  it('finds an item that was filed from a scan of the same barcode', () => {
+    const [first] = findAssets(owned, '036000291452');
+    assert.equal(first?.asset.id, 'k');
+    assert.equal(first?.reason, 'barcode');
+  });
+
+  it('treats a UPC-A and its EAN-13 form as the same product', () => {
+    assert.equal(findAssets(owned, '0036000291452')[0]?.asset.id, 'k');
+    assert.equal(findAssets([toaster], '04006381333931')[0]?.asset.id, 't');
+  });
+
+  it('ranks a serial above a barcode above a model', () => {
+    const both = makeAsset({ id: 'b', modelNumber: '036000291452', specs: { Barcode: '036000291452' } });
+    const serialled = makeAsset({ id: 's', serialNumber: '036000291452' });
+    const results = findAssets([both, serialled], '036000291452');
+    assert.deepEqual(results.map((result) => result.reason), ['serial', 'barcode']);
+  });
+
+  it('counts a barcode match as confident, and only when there is exactly one', () => {
+    assert.equal(singleConfidentMatch(findAssets(owned, '036000291452'))?.id, 'k');
+    const second = makeAsset({ id: 'k2', specs: { Barcode: '036000291452' } });
+    assert.equal(singleConfidentMatch(findAssets([kettle, second], '036000291452')), null);
+  });
+
+  it('ignores anything that is not a barcode number, and an item with no stored barcode', () => {
+    assert.deepEqual(findAssets([makeAsset({ id: 'n', name: 'Lamp' })], '036000291452'), []);
+    assert.deepEqual(findAssets(owned, '999999999999'), []);
+  });
+});
+
 describe('singleConfidentMatch', () => {
   it('opens straight to one clear match', () => {
     assert.equal(singleConfidentMatch(findAssets(assets, 'AB99887'))?.id, 's');

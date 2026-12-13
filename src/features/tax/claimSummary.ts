@@ -1,9 +1,10 @@
+import { PACK_CLASSES, RECORD_CLASS_LABELS, isPackClass, type PackClass } from '@/domain/records/recordClass';
+import { itemTaxRegion, regionLabel, taxTitle, type TaxRegion } from '@/domain/tax/taxRegions';
+import { PACK_DISCLAIMER } from '@/features/records/disclaimers';
+import type { RecordScope } from '@/features/records/recordScope';
 import { toCsv, type CsvCell } from '@/lib/csv';
 import type { Asset } from '@/types/asset';
 
-import { PACK_DISCLAIMER } from '../records/disclaimers';
-import { RECORD_CLASS_LABELS } from '../records/recordClass';
-import { itemTaxRegion, regionLabel, taxTitle, type TaxRegion } from './taxRegions';
 import { businessUseOf, isClaimable, taxAmountOf } from './taxStatus';
 
 /** One claimable item, with the figures worked from what the owner entered. Nothing here is a ruling on a claim. */
@@ -13,12 +14,13 @@ export interface ClaimLine {
   /** The currency the item was bought in. Amounts are never converted, so a group never mixes currencies. */
   currency: string;
   paid: number;
+  /** The owner's share of business or school use, from 1 to 100. */
   businessUse: number;
-  /** The price paid times the business-use share. */
+  /** The price paid times the share of use. */
   claimableSpend: number;
   /** The tax printed on the receipt, when the owner entered it. */
   taxAmount?: number;
-  /** That tax times the business-use share. */
+  /** That tax times the share of use. */
   claimableTax?: number;
   hasReceipt: boolean;
 }
@@ -42,8 +44,8 @@ export interface ClaimSummary {
   groups: ClaimGroup[];
   /** Items marked claimable across every group. */
   itemCount: number;
-  /** Items filed as Work that are not marked claimable, so a total that looks short is explained. */
-  workNotMarked: number;
+  /** Items filed as Work or School / Kids that are not marked claimable, so a total that looks short is explained. */
+  unmarked: Record<PackClass, number>;
 }
 
 const round2 = (value: number): number => Math.round(value * 100) / 100;
@@ -73,10 +75,10 @@ function lineFor(asset: Asset, hasReceipt: boolean): ClaimLine {
 export function buildClaimSummary(assets: readonly Asset[], receiptAssetIds: ReadonlySet<string>): ClaimSummary {
   const groups = new Map<string, ClaimGroup>();
   let itemCount = 0;
-  let workNotMarked = 0;
+  const unmarked: Record<PackClass, number> = { work: 0, school: 0 };
   for (const asset of assets) {
     if (!isClaimable(asset)) {
-      if (asset.recordClass === 'work') workNotMarked += 1;
+      if (isPackClass(asset.recordClass)) unmarked[asset.recordClass] += 1;
       continue;
     }
     itemCount += 1;
@@ -121,7 +123,22 @@ export function buildClaimSummary(assets: readonly Asset[], receiptAssetIds: Rea
       claimableTax: round2(group.claimableTax),
     }))
     .sort((a, b) => a.region.country.localeCompare(b.region.country) || a.currency.localeCompare(b.currency));
-  return { groups: ordered, itemCount, workNotMarked };
+  return { groups: ordered, itemCount, unmarked };
+}
+
+/**
+ * The note under the totals that explains why they may look short: items filed as Work or School / Kids (the
+ * ones in the chosen scope) that the owner has not marked claimable. '' when there are none.
+ */
+export function unmarkedNote(unmarked: Record<PackClass, number>, scope: RecordScope): string {
+  const inScope: readonly PackClass[] = scope === 'all' ? PACK_CLASSES : [scope];
+  const classes = inScope.filter((recordClass) => unmarked[recordClass] > 0);
+  const count = classes.reduce((sum, recordClass) => sum + unmarked[recordClass], 0);
+  if (count === 0) return '';
+  const files = classes.map((recordClass) => RECORD_CLASS_LABELS[recordClass]).join(' or ');
+  return `${count} ${count === 1 ? 'item is' : 'items are'} filed as ${files} but not marked claimable, so ${
+    count === 1 ? 'it is' : 'they are'
+  } not counted here.`;
 }
 
 const MODE_LABELS = { included: 'Included in price', extra: 'On top of price', hidden: 'Not shown' } as const;
@@ -140,7 +157,7 @@ const ITEM_HEADER: readonly string[] = [
   'Price paid',
   'Tax on receipt',
   'Tax amount',
-  'Business use %',
+  'Use % (owner-recorded)',
   'Claimable amount',
   'Claimable tax',
   'Receipt on file',

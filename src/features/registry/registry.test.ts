@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { deckOf } from '../assets/categories';
-import { emptyFormValues, toAssetInput } from '../assets/form/formValues';
+import { deckOf } from '@/domain/assets/categories';
+import { emptyFormValues, toAssetInput } from '@/features/assets/form/formValues';
 import { ASSET_CATEGORIES, type Asset, type AssetCategory } from '@/types/asset';
 
 import { applyRegistryType } from './applyType';

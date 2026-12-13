@@ -1,9 +1,8 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { LABEL_FONT, useTheme } from '@/core/theme';
-
-import { PROOF_TIER_LABELS } from '../../logic/proofScore';
-import type { ProofScore } from '../../logic/proofScore';
+import { PROOF_TIER_LABELS } from '@/features/assets/logic/proofScore';
+import type { ProofScore } from '@/features/assets/logic/proofScore';
 
 /** Live record strength on the add form, in one line: the score and the best next step. */
 export function FormProofMeter({ proof }: { proof: ProofScore }) {

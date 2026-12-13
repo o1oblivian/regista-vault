@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Keyboard, StyleSheet, Text, TextInput } from 'react-native';
 
-import { PrimaryButton } from '@/components/primary-button';
+import { PrimaryButton } from '@/components/PrimaryButton';
 import { Spacing, Typography, useTheme } from '@/core/theme';
 import {
   BUSINESS_TRADES,
@@ -13,7 +13,7 @@ import {
   tradeForContinue,
   type BusinessTrade,
   type CrewSize,
-} from '@/features/account/businessProfile';
+} from '@/domain/account/businessProfile';
 import { ChoiceChips } from '@/features/assets/form/components/ChoiceChips';
 import { StepScreen } from '@/features/onboarding/components/StepScreen';
 
@@ -43,7 +43,7 @@ export default function TradeStep() {
   return (
     <StepScreen
       step={2}
-      total={4}
+      total={3}
       title="Tell us about the business"
       body="Pick the trade and who will use Regista. We use it to suggest Commercial Solo or Commercial Fleet."
       footer={

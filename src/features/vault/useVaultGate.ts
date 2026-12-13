@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { haptics } from '@/lib/haptics';
-import { authenticate, getDeviceSecurity, VAULT_PROMPT, type DeviceSecurity } from '@/services/biometricService';
+import { authenticate, getDeviceSecurity, VAULT_PROMPT, type DeviceSecurity } from '@/services/auth/biometricService';
 
 import { shouldRelock } from './relock';
 

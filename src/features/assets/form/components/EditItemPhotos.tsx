@@ -1,13 +1,23 @@
 import { useSQLiteContext } from 'expo-sqlite';
+import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AssetPhoto } from '@/components/AssetPhoto';
+import { LINK_HIT_SLOP } from '@/components/hitSlop';
 import { LABEL_FONT, Spacing, useTheme } from '@/core/theme';
 import { useAsset, useAssetPhotos } from '@/db/hooks';
+import {
+  addAssetPhoto,
+  listAssetPhotos,
+  makeCoverPhoto,
+  removeAssetPhoto,
+  removeCoverPhoto,
+  shiftGalleryPhoto,
+} from '@/db/repositories/assetPhotos';
 import { keepLast } from '@/features/assets/keepLast';
-import { addAssetPhoto, listAssetPhotos, makeCoverPhoto, removeAssetPhoto, removeCoverPhoto, shiftGalleryPhoto } from '@/db/repositories/assetPhotos';
 import { acquireImage } from '@/features/media/acquireImage';
+import { errorMessage } from '@/lib/errorMessage';
 import { haptics } from '@/lib/haptics';
 
 const NO_PHOTOS: never[] = [];
@@ -42,7 +52,7 @@ export function EditItemPhotos({ assetId, coverUri, onCoverChange }: EditItemPho
   const selected = pages[current];
 
   const fail = (title: string) => (error: unknown) =>
-    Alert.alert(title, error instanceof Error ? error.message : String(error));
+    Alert.alert(title, errorMessage(error));
 
   const add = async () => {
     if (busy) return;
@@ -171,7 +181,7 @@ export function EditItemPhotos({ assetId, coverUri, onCoverChange }: EditItemPho
                         hitSlop={6}
                         onPress={() => void shift(-1)}
                         style={styles.move}>
-                        <Text style={styles.moveText}>‹</Text>
+                        <SymbolView name={{ ios: 'chevron.left', android: 'chevron_left' }} tintColor="#FFFFFF" size={13} />
                       </Pressable>
                     ) : (
                       <View style={styles.moveSpacer} />
@@ -184,7 +194,7 @@ export function EditItemPhotos({ assetId, coverUri, onCoverChange }: EditItemPho
                         hitSlop={6}
                         onPress={() => void shift(1)}
                         style={styles.move}>
-                        <Text style={styles.moveText}>›</Text>
+                        <SymbolView name={{ ios: 'chevron.right', android: 'chevron_right' }} tintColor="#FFFFFF" size={13} />
                       </Pressable>
                     ) : (
                       <View style={styles.moveSpacer} />
@@ -220,7 +230,7 @@ function PhotoAction({
 }) {
   const colors = useTheme();
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ disabled }} hitSlop={8} onPress={onPress} disabled={disabled}>
+    <Pressable accessibilityRole="button" accessibilityState={{ disabled }} hitSlop={LINK_HIT_SLOP} onPress={onPress} disabled={disabled}>
       <Text style={[styles.action, { color: danger ? colors.danger : colors.text }, disabled && styles.actionDisabled]}>{label}</Text>
     </Pressable>
   );
@@ -237,7 +247,6 @@ const styles = StyleSheet.create({
   moveBar: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', justifyContent: 'space-between' },
   move: { width: 22, height: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.55)' },
   moveSpacer: { width: 22, height: 22 },
-  moveText: { color: '#fff', fontSize: 16, lineHeight: 18 },
   mainTagText: { fontFamily: LABEL_FONT, fontSize: 10, letterSpacing: 1, textTransform: 'uppercase' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
   action: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.4, textTransform: 'uppercase' },

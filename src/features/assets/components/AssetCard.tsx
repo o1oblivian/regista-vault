@@ -4,11 +4,11 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AssetPhoto } from '@/components/AssetPhoto';
 import { useRipple } from '@/components/useRipple';
 import { HEADING_FONT, subtleAccent, Typography, useTheme, useThemeScheme } from '@/core/theme';
+import { CATEGORY_ICONS, listProofLabel } from '@/domain/assets/categories';
 import { daysUntil, formatShortDate } from '@/lib/dates';
 import { formatMoney, getActiveCurrency } from '@/lib/money';
 import type { Asset } from '@/types/asset';
 
-import { CATEGORY_ICONS, listProofLabel } from '../categories';
 import { ledgerItemTitle, ledgerMeta } from '../logic/ledgerLine';
 import { describeWarranty } from '../logic/warrantyCountdown';
 

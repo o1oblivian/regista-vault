@@ -7,17 +7,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Typography, useTheme } from '@/core/theme';
 import { previewKind } from '@/features/media/documentPreview';
-import { optionalModule } from '@/lib/optionalModule';
+import { getWebView } from '@/lib/webView';
 import type { VaultDocument } from '@/types/asset';
 
 import { DOCUMENT_KIND_LABELS } from '../documentKinds';
 import { LightboxControls } from './LightboxControls';
 import { ZoomableImage } from './ZoomableImage';
 
-const getWebView = optionalModule(
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  () => require('react-native-webview').WebView as typeof import('react-native-webview').WebView
-);
 const PdfWebView = getWebView();
 
 function fileIsPresent(uri: string): boolean {

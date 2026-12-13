@@ -1,7 +1,7 @@
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 
-import { safeNative } from '@/lib/with-timeout';
+import { safeNative } from '@/lib/withTimeout';
 
 /** Same black as the native splash and the Android window, so no frame between them shows another colour. */
 export const SPLASH_BACKGROUND = '#000000';

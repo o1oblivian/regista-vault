@@ -2,16 +2,18 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HeaderTextButton } from '@/components/HeaderTextButton';
-import { PrimaryButton } from '@/components/primary-button';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
+import { PrimaryButton } from '@/components/PrimaryButton';
+import { ThemedText } from '@/components/ThemedText';
+import { ThemedView } from '@/components/ThemedView';
 import { Spacing, useTheme } from '@/core/theme';
 import { useAsset, useMaintenanceItem, useActiveCurrency } from '@/db/hooks';
 import { completeMaintenance } from '@/db/repositories/maintenance';
 import { FormField } from '@/features/assets/form/components/FormField';
 import { addDaysIso, formatShortDate, todayIso } from '@/lib/dates';
+import { errorMessage } from '@/lib/errorMessage';
 import { parseMoneyInput } from '@/lib/money';
 
 /** Confirms a service as done today, with optional cost and notes, and schedules the next one. */
@@ -19,6 +21,7 @@ export default function CompleteMaintenanceScreen() {
   const currency = useActiveCurrency();
   const db = useSQLiteContext();
   const colors = useTheme();
+  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: item, isLoading } = useMaintenanceItem(id);
   const { data: asset } = useAsset(item?.assetId ?? '');
@@ -37,7 +40,7 @@ export default function CompleteMaintenanceScreen() {
       await completeMaintenance(db, id, { cost: costValue, notes });
       router.back();
     } catch (error) {
-      Alert.alert('Could not complete service', error instanceof Error ? error.message : String(error));
+      Alert.alert('Could not complete service', errorMessage(error));
       setIsSaving(false);
     }
   };
@@ -55,7 +58,9 @@ export default function CompleteMaintenanceScreen() {
         </ThemedText>
       ) : (
         <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <ScrollView
+            contentContainerStyle={[styles.content, { paddingBottom: Spacing.five + insets.bottom }]}
+            keyboardShouldPersistTaps="handled">
             <ThemedText type="subtitle">{item.assetName}</ThemedText>
             <ThemedText themeColor="textSecondary">
               {item.title}, due {formatShortDate(item.dueDate)}

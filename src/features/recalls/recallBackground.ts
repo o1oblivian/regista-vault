@@ -7,8 +7,8 @@ import { todayIso } from '@/lib/dates';
 import { optionalModule } from '@/lib/optionalModule';
 
 import { fetchGlobalFeed } from './globalFeed';
-import { deliverRecallAlerts } from './recallNotifier';
 import { runRecallMonitor } from './recallMonitor';
+import { deliverRecallAlerts } from './recallNotifier';
 
 /** The name the system knows the periodic recall check by. */
 export const RECALL_TASK = 'regista-recall-check';
@@ -21,9 +21,7 @@ const MINIMUM_INTERVAL_SECONDS = 6 * 60 * 60;
 const getTaskModules = optionalModule(() => {
   if (isRunningInExpoGo()) throw new Error('Background fetch is not available in Expo Go');
   return {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
     TaskManager: require('expo-task-manager') as typeof import('expo-task-manager'),
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
     BackgroundFetch: require('expo-background-fetch') as typeof import('expo-background-fetch'),
   };
 });

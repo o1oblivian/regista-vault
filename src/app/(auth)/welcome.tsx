@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { PrimaryButton } from '@/components/primary-button';
+import { PrimaryButton } from '@/components/PrimaryButton';
+import { ThemedView } from '@/components/ThemedView';
 import { LINK_HIT_SLOP } from '@/components/hitSlop';
-import { ThemedView } from '@/components/themed-view';
 import { LABEL_FONT, Spacing, Typography, useTheme } from '@/core/theme';
 import { AuthForm, type AuthMode } from '@/features/auth/AuthForm';
 import { setLocalOnly } from '@/features/auth/localOnly';

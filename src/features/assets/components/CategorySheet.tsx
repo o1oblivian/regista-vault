@@ -7,10 +7,10 @@ import { SegmentedTabs } from '@/components/SegmentedTabs';
 import { SheetModal } from '@/components/SheetModal';
 import { useRipple } from '@/components/useRipple';
 import { DISPLAY_FONT, Spacing, useTheme } from '@/core/theme';
-import { decksFor, type AccountType } from '@/features/account/accountType';
+import { decksFor, type AccountType } from '@/domain/account/accountType';
+import { categoriesInDeck, deckOf, type CategoryDeck } from '@/domain/assets/categories';
 import type { AssetCategory } from '@/types/asset';
 
-import { categoriesInDeck, deckOf, type CategoryDeck } from '../categories';
 import type { CategoryChoice } from '../logic/categoryCounts';
 
 interface CategorySheetProps {

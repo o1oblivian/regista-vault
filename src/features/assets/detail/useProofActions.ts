@@ -5,6 +5,7 @@ import { Alert } from 'react-native';
 import { replaceReceipt } from '@/db/repositories/assets';
 import { acquireImage } from '@/features/media/acquireImage';
 import { attachImageToAsset } from '@/features/vault/attachProof';
+import { errorMessage } from '@/lib/errorMessage';
 import { haptics } from '@/lib/haptics';
 import type { Asset } from '@/types/asset';
 
@@ -23,7 +24,7 @@ export function useProofActions(asset: Asset) {
       haptics.success();
     } catch (error) {
       haptics.error();
-      Alert.alert('Could not save receipt', error instanceof Error ? error.message : String(error));
+      Alert.alert('Could not save receipt', errorMessage(error));
     }
   };
 

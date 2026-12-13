@@ -12,7 +12,6 @@ import { handleReminderResponse, syncRemindersFromDb } from './reminderResponder
 export const REMINDER_ACTION_TASK = 'regista-reminder-actions';
 
 const getTaskManager = optionalModule(
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   () => require('expo-task-manager') as typeof import('expo-task-manager')
 );
 

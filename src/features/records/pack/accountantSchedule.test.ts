@@ -7,6 +7,7 @@ import type { Asset } from '@/types/asset';
 import {
   DEPRECIATION_LABEL,
   ELIGIBLE_LABEL,
+  NOT_ASSESSED_LABEL,
   SCHEDULE_HEADER,
   buildAccountantScheduleCsv,
   ddmmyyyy,
@@ -128,4 +129,43 @@ test('a receipt whose file is gone is listed as missing and is not counted as on
   const flat = rows.map((row) => row.join('|'));
   assert.ok(flat.includes('Count of Receipts on file|1'));
   assert.ok(flat.includes('Items with a receipt|1 of 2'));
+});
+
+test('a School / Kids item gets the same figures and receipts as a Work item, without the write-off label', () => {
+  const school = scheduleFigures({ purchasePrice: 1100, workUsePct: 50, recordClass: 'school' });
+  const work = scheduleFigures({ purchasePrice: 1100, workUsePct: 50, recordClass: 'work' });
+  assert.deepEqual({ ...school, classification: '' }, { ...work, classification: '' });
+  assert.equal(work.classification, ELIGIBLE_LABEL);
+  assert.equal(school.classification, NOT_ASSESSED_LABEL);
+  // A large school purchase is not run through the business threshold either.
+  assert.equal(scheduleFigures({ purchasePrice: 62500, recordClass: 'school' }).classification, NOT_ASSESSED_LABEL);
+});
+
+test('the accountant schedule lists School / Kids items with their receipts, share of use and totals', () => {
+  const csv = buildAccountantScheduleCsv([
+    {
+      asset: asset({ id: 's1', name: 'School laptop', recordClass: 'school', purchasePrice: 1100, workUsePct: 80, serialNumber: 'SL1' }),
+      receipts: [{ fileName: 'laptop.png', sha256: 'DEF' }],
+      lastServiceDate: '2026-09-15',
+    },
+    { asset: asset({ id: 's2', name: 'Uniform', recordClass: 'school', purchasePrice: 220, purchaseDate: '2026-01-02' }), receipts: [] },
+  ]);
+  const rows = parseCsv(csv);
+  assert.deepEqual(rows[0], [...SCHEDULE_HEADER]);
+  assert.equal(rows[1]?.[1], 'Uniform - ILCE-7RM5');
+  assert.equal(rows[1]?.[10], NOT_ASSESSED_LABEL);
+  assert.equal(rows[1]?.[11], 'No receipt on file');
+  assert.equal(rows[2]?.[1], 'School laptop - ILCE-7RM5');
+  assert.equal(rows[2]?.[7], '80');
+  assert.equal(rows[2]?.[8], '80.00');
+  assert.equal(rows[2]?.[9], '800.00');
+  assert.equal(rows[2]?.[10], NOT_ASSESSED_LABEL);
+  assert.match(rows[2]?.[11] ?? '', /laptop\.png \(SHA-256 DEF\)/);
+  assert.equal(rows[2]?.[14], '15/09/2026');
+  const flat = rows.map((row) => row.join('|'));
+  assert.ok(flat.includes('Total Spend (AUD, gross)|1320.00'));
+  assert.ok(flat.includes('Count of Receipts on file|1'));
+  assert.ok(flat.includes('Items with a receipt|1 of 2'));
+  assert.ok(flat.some((line) => line.startsWith('IMPORTANT:')));
+  assert.ok(!flat.some((line) => line.includes(ELIGIBLE_LABEL) || line.includes(DEPRECIATION_LABEL)), 'no business write-off label');
 });

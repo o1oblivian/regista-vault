@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { deriveAssetStatus } from '@/lib/asset-status';
+import { deriveAssetStatus } from '@/lib/assetStatus';
 
 import { dbFirst, dbRun } from '../query';
 

@@ -1,51 +1,42 @@
 import { useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { PrimaryButton } from '@/components/primary-button';
 import { Disclosure } from '@/components/Disclosure';
+import { PrimaryButton } from '@/components/PrimaryButton';
 import { LINK_HIT_SLOP } from '@/components/hitSlop';
 import { LABEL_FONT, Spacing, useTheme } from '@/core/theme';
-import { addMonthsIso } from '@/lib/dates';
-import { useLedger } from '@/db/hooks';
-import { categoryAllowed, categoryChoices, recordChoices } from '@/features/account/accountType';
-import { SerialScanModal } from '@/features/intake/components/SerialScanModal';
-import { FormExtractionNotice } from '@/features/capture/extract/FormExtractionNotice';
+import { categoryAllowed, categoryChoices } from '@/domain/account/accountType';
 import { useFormExtraction } from '@/features/capture/extract/useFormExtraction';
-import { PlateFieldNote, usePlateNumber } from '@/features/capture/extract/usePlateNumber';
+import { SEGMENT_LABELS, findGroup, findType } from '@/features/registry/registry';
+import { SerialScanModal } from '@/features/scan/components/SerialScanModal';
+import { plateName, usePlateNumber } from '@/features/scan/usePlateNumber';
+import { useLedger } from '@/features/subscription/usePlan';
+import { errorMessage } from '@/lib/errorMessage';
 import type { NewAssetInput } from '@/types/asset';
 
-import { SEGMENT_LABELS, findGroup, findType } from '../../registry/registry';
+import { categoryFieldsFor, mergeSpecRows, otherSpecRows } from '../categoryFields';
 import { CategoryPicker } from './components/CategoryPicker';
-import { ChoiceChips } from './components/ChoiceChips';
-import { ClaimFields } from './components/ClaimFields';
 import { DateField } from './components/DateField';
-import { FilingField } from './components/FilingField';
-import { FormField } from './components/FormField';
-import { PriceTaxFields } from './components/PriceTaxFields';
-import { LocationField } from './components/LocationField';
-import { FormProofMeter } from './components/FormProofMeter';
 import { EditItemPhotos } from './components/EditItemPhotos';
+import { FormField } from './components/FormField';
+import { FormProofMeter } from './components/FormProofMeter';
+import { LocationField } from './components/LocationField';
 import { PhotoField } from './components/PhotoField';
-import { ReceiptField } from './components/ReceiptField';
 import { SpecsEditor } from './components/SpecsEditor';
-import { CategoryDetails } from './components/CategoryDetails';
-import { categoryFieldsFor, mergeSpecRows, otherSpecRows } from '@/features/assets/categoryFields';
-import { editFocusOpens, type EditFocus } from './editFocus';
-import { formTaxCode } from './fieldInfo';
+import { type EditFocus } from './editFocus';
+import { WRONG_CATEGORY } from './formChoices';
 import { computeFormProof } from './formProof';
-import { identitySummary, proofSummary, serviceSummary, specsSummary, taxAndClaimSummary, warrantySummary } from './formSummaries';
-import { type AssetFormValues, type PriceTaxMode } from './formValues';
+import { specsSummary } from './formSummaries';
+import { firstErrorMessage, formErrors, purchaseDatePatch, type AssetFormValues } from './formValues';
+import { IdentitySection } from './sections/IdentitySection';
+import { ReceiptSection } from './sections/ReceiptSection';
+import { ServiceSection } from './sections/ServiceSection';
+import { TaxClaimSection } from './sections/TaxClaimSection';
+import { WarrantySection } from './sections/WarrantySection';
 import { useAssetForm } from './useAssetForm';
 import { useCategorySuggestions } from './useCategorySuggestions';
 import { FocusAnchor, useEditFocus, type EditContentHandle, type EditScrollHandle } from './useEditFocus';
-
-const WRONG_CATEGORY = 'That category belongs to the other plan. A Residential plan files household gear. A Commercial plan files business gear.';
-
-const WARRANTY_OPTIONS = [12, 24, 36, 60].map((months) => ({
-  value: months,
-  label: months % 12 === 0 ? `${months / 12} yr` : `${months} mo`,
-}));
 
 interface AssetFormProps {
   initialValues: AssetFormValues;
@@ -90,7 +81,6 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
   const type = findType(values.itemType);
   const group = findGroup(type?.group);
   const registeredType = type && group ? `${SEGMENT_LABELS[group.segment]}  ·  ${group.label}  ·  ${type.label}` : null;
-  const opened = editFocusOpens(focus);
   // The category's own fields (an IMEI, a size) are edited above; the free-form list holds only the rest.
   const detailFields = categoryFieldsFor(values.category, values.itemType);
   const extraSpecs = otherSpecRows(values.specs, detailFields);
@@ -103,22 +93,22 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
   const contentRef = useRef<EditContentHandle>(null);
   const targeting = useEditFocus(focus, scrollRef, contentRef);
 
-  const warrantyMonths = WARRANTY_OPTIONS.find(
-    (option) => addMonthsIso(values.purchaseDate, option.value) === values.warrantyEndDate
-  )?.value;
-
   const save = async () => {
     const input = validate();
-    if (input && !categoryAllowed(account, input.category, initialValues.category)) {
+    if (!input) {
+      // Each field is marked, but the first one may be out of sight further up the page, so the problem is said aloud.
+      Alert.alert('Check the form', firstErrorMessage(formErrors(values)) ?? 'Some details need another look.');
+      return;
+    }
+    if (!categoryAllowed(account, input.category, initialValues.category)) {
       Alert.alert('Category stays on this plan', WRONG_CATEGORY);
       return;
     }
-    if (!input) return;
     setIsSaving(true);
     try {
       await onSubmit(input);
     } catch (error) {
-      Alert.alert('Could not save', error instanceof Error ? error.message : String(error));
+      Alert.alert('Could not save', errorMessage(error));
       setIsSaving(false);
     }
   };
@@ -190,44 +180,7 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
             </Pressable>
           )}
         </FocusAnchor>
-        <Disclosure title="Brand, model & serial" summary={identitySummary(values)} defaultOpen>
-          <FormField label="Brand" value={values.brand} onChangeText={(t) => setValue('brand', t)} />
-          <FormField
-            label="Model number"
-            value={values.modelNumber}
-            onChangeText={(t) => {
-              plate.clear('modelNumber');
-              setValue('modelNumber', t);
-            }}
-            autoCapitalize="characters"
-            pin={{
-              label: 'Scan the model number',
-              onPress: () => plate.pick('modelNumber'),
-              disabled: plate.scanning !== null,
-            }}
-          />
-          <PlateFieldNote field="modelNumber" note={plate.note} />
-          <FocusAnchor name="serialNumber" active={focus === 'serialNumber'} handles={targeting}>
-            <FormField
-              inputRef={targeting.bindInput.serialNumber}
-              label="Serial number"
-              value={values.serialNumber}
-              onChangeText={(t) => {
-                plate.clear('serialNumber');
-                setValue('serialNumber', t);
-              }}
-              autoCapitalize="characters"
-              autoCorrect={false}
-              pin={{
-                label: 'Scan the serial number',
-                onPress: () => plate.pick('serialNumber'),
-                disabled: plate.scanning !== null,
-              }}
-            />
-          </FocusAnchor>
-          <PlateFieldNote field="serialNumber" note={plate.note} />
-          <CategoryDetails category={values.category} itemType={values.itemType} rows={values.specs} onChange={(rows) => setValue('specs', rows)} />
-        </Disclosure>
+        <IdentitySection form={form} focus={focus} targeting={targeting} plate={plate} />
         <FocusAnchor name="price" active={focus === 'price'} handles={targeting}>
           <FormField
             inputRef={targeting.bindInput.price}
@@ -238,7 +191,7 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
             keyboardType="decimal-pad"
           />
         </FocusAnchor>
-        <DateField label="Purchase date" value={values.purchaseDate} onChange={(d) => setValue('purchaseDate', d)} error={errors.purchaseDate} />
+        <DateField label="Purchase date" value={values.purchaseDate} onChange={(d) => form.setMany(purchaseDatePatch(form.current(), d))} error={errors.purchaseDate} />
         <FormField
           label="Purchased from"
           value={values.store}
@@ -246,54 +199,13 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
           autoCapitalize="words"
           placeholder="Store, website or seller"
         />
-        <FocusAnchor name="tax" active={focus === 'tax'} handles={targeting}>
-          <Disclosure
-            title="Tax & claim"
-            summary={taxAndClaimSummary(values)}
-            defaultOpen={opened.tax}
-            forceOpen={
-              errors.gstPaid !== undefined ||
-              errors.workUsePct !== undefined ||
-              errors.recordClass !== undefined ||
-              errors.replacementValue !== undefined ||
-              errors.actualCashValue !== undefined
-            }>
-            <PriceTaxFields
-              currency={values.currency}
-              taxRegion={values.taxRegion}
-              onTaxRegion={(code) => setValue('taxRegion', code)}
-              gstPaid={values.gstPaid}
-              onGst={(text) => setValue('gstPaid', text)}
-              gstError={errors.gstPaid}
-              priceTax={values.priceTax}
-              onTaxMode={(mode: PriceTaxMode) => {
-                setValue('priceTax', mode);
-                if (mode === 'hidden') setValue('gstPaid', '');
-              }}
-            />
-            <FilingField
-              regionCode={formTaxCode(values.currency, values.taxRegion)}
-              options={recordChoices(account, initialValues.recordClass)}
-              selected={values.recordClass === '' ? undefined : values.recordClass}
-              onSelect={(c) => setValue('recordClass', c)}
-              error={errors.recordClass}
-            />
-            <ClaimFields
-              regionCode={formTaxCode(values.currency, values.taxRegion)}
-              claimable={values.taxClaimable}
-              onClaimable={(on) => setValue('taxClaimable', on)}
-              usePct={values.workUsePct}
-              onUsePct={(t) => setValue('workUsePct', t)}
-              usePctError={errors.workUsePct}
-              askUse={values.recordClass === 'work'}
-            />
-            <FormField label={`Replacement cost today (${values.currency})`} value={values.replacementValue} onChangeText={(t) => setValue('replacementValue', t)} error={errors.replacementValue} keyboardType="decimal-pad" />
-            <FormField label={`Worth today, actual cash value (${values.currency})`} value={values.actualCashValue} onChangeText={(t) => setValue('actualCashValue', t)} error={errors.actualCashValue} keyboardType="decimal-pad" />
-            <Text style={[styles.hint, { color: colors.textSecondary }]}>
-              Insurers ask what it would cost to replace this and what it is worth now. Left blank, claim exports show a marked estimate, not an appraisal.
-            </Text>
-          </Disclosure>
-        </FocusAnchor>
+        <TaxClaimSection
+          form={form}
+          focus={focus}
+          targeting={targeting}
+          account={account}
+          initialRecordClass={initialValues.recordClass}
+        />
         <FocusAnchor name="location" active={focus === 'location'} handles={targeting}>
           <LocationField
             accountType={account}
@@ -307,96 +219,11 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
         </FocusAnchor>
 
         <View style={styles.more}>
-          {showReceipt ? (
-            <Disclosure title="Receipt & warranty card" summary={proofSummary(values)} defaultOpen>
-              <ReceiptField
-                uri={values.receiptUri}
-                onChange={(uri) => {
-                  setValue('receiptUri', uri);
-                  extraction.readReceipt(uri);
-                }}
-              />
-              <FormExtractionNotice extraction={extraction} kind="receipt" />
-              <ReceiptField
-                uri={values.warrantyCardUri}
-                onChange={(uri) => setValue('warrantyCardUri', uri)}
-                subject="Warranty card"
-                emptyHint="Add the warranty card. A receipt and a warranty card together make the item Verified."
-                filledHint="Warranty card attached. It is also saved in your Vault."
-                captureLabel="Scan warranty card"
-              />
-            </Disclosure>
-          ) : null}
+          {showReceipt ? <ReceiptSection form={form} extraction={extraction} /> : null}
 
-          <Disclosure
-            title="Warranty"
-            summary={warrantySummary(values)}
-            defaultOpen={opened.warranty}
-            forceOpen={errors.warrantyEndDate !== undefined}>
-            <ChoiceChips options={WARRANTY_OPTIONS} selected={warrantyMonths} onSelect={(m) => setValue('warrantyEndDate', addMonthsIso(values.purchaseDate, m))} />
-            <DateField label="Warranty ends" value={values.warrantyEndDate} onChange={(d) => setValue('warrantyEndDate', d)} error={errors.warrantyEndDate} />
-            <FocusAnchor name="warrantyProvider" active={focus === 'warrantyProvider'} handles={targeting}>
-              <FormField
-                inputRef={targeting.bindInput.warrantyProvider}
-                label="Provider (optional)"
-                value={values.warrantyProvider}
-                onChangeText={(t) => setValue('warrantyProvider', t)}
-                placeholder="Manufacturer, retailer or insurer"
-              />
-            </FocusAnchor>
-            <View style={styles.extended}>
-              <View style={styles.extendedText}>
-                <Text style={[styles.extendedTitle, { color: colors.text }]}>Extended warranty</Text>
-                <Text style={[styles.hint, { color: colors.textSecondary }]}>Only if you bought extra cover.</Text>
-              </View>
-              <Switch
-                accessibilityLabel="Extended warranty"
-                value={values.extendedWarranty}
-                onValueChange={(on) => {
-                  setValue('extendedWarranty', on);
-                  if (!on) setValue('extendedWarrantyNote', '');
-                }}
-                trackColor={{ true: colors.accent }}
-              />
-            </View>
-            {values.extendedWarranty ? (
-              <FormField
-                label="Extended warranty details"
-                value={values.extendedWarrantyNote}
-                onChangeText={(t) => setValue('extendedWarrantyNote', t)}
-                placeholder="Provider and end date, as printed"
-                multiline
-              />
-            ) : null}
-          </Disclosure>
+          <WarrantySection form={form} focus={focus} targeting={targeting} />
 
-          <Disclosure
-            title="Service"
-            summary={serviceSummary(values)}
-            defaultOpen={opened.service}
-            forceOpen={errors.maintenanceIntervalDays !== undefined || errors.nextServiceDate !== undefined}>
-            <FocusAnchor name="service" active={focus === 'service'} handles={targeting}>
-              <FormField
-                inputRef={targeting.bindInput.service}
-                label="Service every (days)"
-                value={values.maintenanceIntervalDays}
-                onChangeText={(t) => setValue('maintenanceIntervalDays', t)}
-                error={errors.maintenanceIntervalDays}
-                keyboardType="number-pad"
-                placeholder="180"
-              />
-            </FocusAnchor>
-            <DateField label="Next service" value={values.nextServiceDate} onChange={(d) => setValue('nextServiceDate', d)} error={errors.nextServiceDate} clearable />
-            <FocusAnchor name="notes" active={focus === 'notes'} handles={targeting}>
-              <FormField
-                inputRef={targeting.bindInput.notes}
-                label="Service notes (optional)"
-                value={values.serviceNotes}
-                onChangeText={(t) => setValue('serviceNotes', t)}
-                multiline
-              />
-            </FocusAnchor>
-          </Disclosure>
+          <ServiceSection form={form} focus={focus} targeting={targeting} />
 
           {specRowsHaveText || addingSpec ? (
             <Disclosure title="Specifications" summary={specsSummary({ ...values, specs: extraSpecs })} defaultOpen={addingSpec}>
@@ -430,6 +257,8 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
         onClose={plate.close}
         readLabel
         readPlate
+        isWanted={plate.wants}
+        wantedName={plateName(plate.scanning)}
         hint={
           plate.scanning === 'serialNumber'
             ? 'Point at the serial number on the item, a plate, paper, or a receipt.'
@@ -443,10 +272,6 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  hint: { fontSize: 12, lineHeight: 17 },
-  extended: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  extendedText: { flex: 1, gap: Spacing.one },
-  extendedTitle: { fontSize: 16 },
   more: { marginTop: Spacing.two },
   typeLine: { fontSize: 11, letterSpacing: 1.6, textTransform: 'uppercase' },
   addLine: { fontFamily: LABEL_FONT, fontSize: 12, letterSpacing: 1.4 },

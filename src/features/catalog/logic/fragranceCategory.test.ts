@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { CATEGORY_SHORT_LABELS, categoriesInDeck } from '@/features/assets/categories';
+import { CATEGORY_SHORT_LABELS, categoriesInDeck } from '@/domain/assets/categories';
 
 import { detectCategoryFromText } from './specHeuristics';
 

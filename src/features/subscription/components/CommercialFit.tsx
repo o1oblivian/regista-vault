@@ -1,8 +1,8 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { PrimaryButton } from '@/components/primary-button';
+import { PrimaryButton } from '@/components/PrimaryButton';
 import { Spacing, Typography, useTheme } from '@/core/theme';
-import { BUSINESS_TRADES, TRADE_LABELS, type BusinessTrade } from '@/features/account/businessProfile';
+import { BUSINESS_TRADES, TRADE_LABELS, type BusinessTrade } from '@/domain/account/businessProfile';
 import { ChoiceChips } from '@/features/assets/form/components/ChoiceChips';
 
 interface TradePromptProps {

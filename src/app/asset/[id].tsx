@@ -6,11 +6,12 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HeaderTextButton } from '@/components/HeaderTextButton';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
+import { ThemedText } from '@/components/ThemedText';
+import { ThemedView } from '@/components/ThemedView';
+import { LINK_HIT_SLOP } from '@/components/hitSlop';
+import { useRipple } from '@/components/useRipple';
 import { LABEL_FONT, Spacing, useTheme } from '@/core/theme';
 import { useAsset } from '@/db/hooks';
-import { keepLast } from '@/features/assets/keepLast';
 import { BIN_RETENTION_DAYS, moveToBin } from '@/db/repositories/bin';
 import { AssetHero } from '@/features/assets/detail/AssetHero';
 import { DetailsSection } from '@/features/assets/detail/DetailsSection';
@@ -21,13 +22,16 @@ import { ReminderSheet } from '@/features/assets/detail/ReminderSheet';
 import { ResaleSection } from '@/features/assets/detail/ResaleSection';
 import { ServiceSection } from '@/features/assets/detail/ServiceSection';
 import { WarrantySection } from '@/features/assets/detail/WarrantySection';
+import { keepLast } from '@/features/assets/keepLast';
 import { RecallAlertBanner } from '@/features/recalls/RecallAlertBanner';
 import { useRecallWatch } from '@/features/recalls/useRecallWatch';
+import { errorMessage } from '@/lib/errorMessage';
 
 /** One item: photo and the three facts first, then proof, warranty, service, documents and details. */
 export default function AssetDetailScreen() {
   const db = useSQLiteContext();
   const colors = useTheme();
+  const iconRipple = useRipple(true);
   const insets = useSafeAreaInsets();
   const [bottomInset, setBottomInset] = useState(insets.bottom);
   if (insets.bottom > bottomInset) setBottomInset(insets.bottom);
@@ -51,7 +55,7 @@ export default function AssetDetailScreen() {
             moveToBin(db, id).then(
               () => router.back(),
               (error: unknown) =>
-                Alert.alert('Could not move to bin', error instanceof Error ? error.message : String(error))
+                Alert.alert('Could not move to bin', errorMessage(error))
             );
           },
         },
@@ -71,6 +75,7 @@ export default function AssetDetailScreen() {
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="Set reminder"
+                    android_ripple={iconRipple}
                     hitSlop={10}
                     onPress={() => setRemindersOpen(true)}
                     style={styles.headerIcon}>
@@ -100,7 +105,7 @@ export default function AssetDetailScreen() {
             <ServiceSection asset={asset} />
             <ResaleSection asset={asset} />
             <DossierRow asset={asset} />
-            <Pressable accessibilityRole="button" onPress={confirmMoveToBin} hitSlop={8} style={styles.bin}>
+            <Pressable accessibilityRole="button" onPress={confirmMoveToBin} hitSlop={LINK_HIT_SLOP} style={styles.bin}>
               <Text style={[styles.binLabel, { color: colors.danger }]}>Move to bin</Text>
             </Pressable>
           </View>

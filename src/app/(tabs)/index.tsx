@@ -4,26 +4,29 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BrandBar } from '@/components/BrandBar';
 import { SegmentedTabs } from '@/components/SegmentedTabs';
-import { ThemedView } from '@/components/themed-view';
+import { ThemedView } from '@/components/ThemedView';
 import { useGilt, useTheme } from '@/core/theme';
-import { useAssets, useDocuments, useLedger } from '@/db/hooks';
+import { useAssets, useDocuments } from '@/db/hooks';
 import { registerTabs } from '@/features/assets/logic/registerTabs';
 import { AllAssetsView } from '@/features/assets/views/AllAssetsView';
 import { RecallAlertBanner } from '@/features/recalls/RecallAlertBanner';
 import { useRecallWatch } from '@/features/recalls/useRecallWatch';
-import { WorkRecordsView } from '@/features/records/WorkRecordsView';
+import { RecordsView } from '@/features/records/RecordsView';
+import { useLedger } from '@/features/subscription/usePlan';
 import { LuxuryVaultView } from '@/features/vault/LuxuryVaultView';
 import type { Asset, VaultDocument } from '@/types/asset';
 
-type RegisterTab = 'all' | 'work' | 'luxury' | 'school';
+type RegisterTab = 'all' | 'work' | 'school' | 'luxury';
 
 const NO_ASSETS: Asset[] = [];
 const NO_DOCUMENTS: VaultDocument[] = [];
 
 /**
- * The register. All is the whole portfolio. Work is every item filed as Work (and is always there on a Commercial
- * plan). Luxury is the high-value pieces. School appears once something is filed as School / Kids. The item's name
- * does not choose a tab. Leaving Luxury unmounts it; the unlock still lasts until the app is closed.
+ * The register, with tabs in the order All, Work, School, Luxury. All is the whole portfolio. Work is every item
+ * filed as Work (and is always there on a Commercial plan). School appears once something is filed as School /
+ * Kids, and works exactly like Work: select items, filter to the claimable ones, and export a records pack.
+ * Luxury is the high-value pieces. The item's name does not choose a tab. Leaving Luxury unmounts it; the unlock
+ * still lasts until the app is closed.
  */
 export default function AssetsScreen() {
   const colors = useTheme();
@@ -36,11 +39,10 @@ export default function AssetsScreen() {
   const documents = documentData ?? NO_DOCUMENTS;
   const recalls = useRecallWatch(assets, false);
   const commercial = useLedger() === 'business';
-  const schoolAssets = assets.filter((asset) => asset.recordClass === 'school');
   const tabs = registerTabs({
     commercial,
     workCount: assets.filter((asset) => asset.recordClass === 'work').length,
-    schoolCount: schoolAssets.length,
+    schoolCount: assets.filter((asset) => asset.recordClass === 'school').length,
   });
   const activeTab = tabs.some((option) => option.id === tab) ? tab : 'all';
 
@@ -62,10 +64,9 @@ export default function AssetsScreen() {
           <ActivityIndicator style={styles.loader} color={colors.accent} />
         ) : activeTab === 'all' ? (
           <AllAssetsView assets={assets} documents={documents} error={error ?? null} />
-        ) : activeTab === 'school' ? (
-          <AllAssetsView key="school" assets={schoolAssets} documents={documents} error={error ?? null} />
-        ) : activeTab === 'work' ? (
-          <WorkRecordsView assets={assets} documents={documents} />
+        ) : activeTab === 'school' || activeTab === 'work' ? (
+          // Work and School are the same view, one file each. The key gives each its own selection and filter.
+          <RecordsView key={activeTab} recordClass={activeTab} assets={assets} documents={documents} />
         ) : (
           <LuxuryVaultView assets={assets} documents={documents} />
         )}

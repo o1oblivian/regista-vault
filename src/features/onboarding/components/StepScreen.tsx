@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { RedRule } from '@/components/RedRule';
-import { ThemedView } from '@/components/themed-view';
+import { ThemedView } from '@/components/ThemedView';
 import { Spacing, Typography, useTheme } from '@/core/theme';
 
 interface StepScreenProps {
@@ -37,19 +37,21 @@ export function StepScreen({ step, total, title, body, children, footer }: StepS
             />
           ))}
         </View>
-        <ScrollView
-          contentContainerStyle={styles.content}
-          keyboardDismissMode="on-drag"
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}>
-          <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">
-            {title}
-          </Text>
-          <RedRule />
-          <Text style={[styles.body, { color: colors.textSecondary }]}>{body}</Text>
-          {children}
-        </ScrollView>
-        <View style={styles.footer}>{footer}</View>
+        <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <ScrollView
+            contentContainerStyle={styles.content}
+            keyboardDismissMode="on-drag"
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}>
+            <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">
+              {title}
+            </Text>
+            <RedRule />
+            <Text style={[styles.body, { color: colors.textSecondary }]}>{body}</Text>
+            {children}
+          </ScrollView>
+          <View style={styles.footer}>{footer}</View>
+        </KeyboardAvoidingView>
       </SafeAreaView>
     </ThemedView>
   );

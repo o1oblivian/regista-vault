@@ -1,4 +1,4 @@
-import { isListingCheckDue } from '@/features/assets/resale/saleCheck';
+import { isListingCheckDue } from '@/domain/assets/saleCheck';
 import { daysBetweenIso, formatShortDate, parseIsoDate } from '@/lib/dates';
 import type { Asset, MaintenanceItem, VaultDocument } from '@/types/asset';
 

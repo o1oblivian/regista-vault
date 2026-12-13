@@ -1,6 +1,5 @@
+import { findType } from '@/features/registry/registry';
 import { ASSET_CATEGORIES, type AssetCategory } from '@/types/asset';
-
-import { findType } from '../registry/registry';
 
 /**
  * Categories used by earlier versions, and where each one lands when nothing else is known about the item.

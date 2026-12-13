@@ -2,12 +2,12 @@ import type { ComponentRef, Ref } from 'react';
 import { StyleSheet, Text, View, type TextInput } from 'react-native';
 
 import { LABEL_FONT, useTheme } from '@/core/theme';
-import type { AccountType } from '@/features/account/accountType';
+import type { AccountType } from '@/domain/account/accountType';
 
-import { FormField } from './FormField';
-import { ChoiceChips } from './ChoiceChips';
-import { InfoButton } from './InfoButton';
 import { locationInfo, placeLabel, placesFor } from '../locationPlaces';
+import { ChoiceChips } from './ChoiceChips';
+import { FormField } from './FormField';
+import { InfoButton } from './InfoButton';
 
 /**
  * Where the item is kept, chosen from a short list. A personal account sees household places.

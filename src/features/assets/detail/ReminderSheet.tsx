@@ -4,20 +4,27 @@ import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native'
 
 import { BottomSheet } from '@/components/BottomSheet';
 import { InfoRow } from '@/components/InfoRow';
-import { PrimaryButton } from '@/components/primary-button';
+import { PrimaryButton } from '@/components/PrimaryButton';
+import { useRipple } from '@/components/useRipple';
 import { Radius, Spacing, useTheme } from '@/core/theme';
 import { useAssetMaintenance, useReminderOverrides, useReminderSchedule, useWarrantyReminderLeads } from '@/db/hooks';
 import { setWarrantyReminderLeads, updateReminderOverride } from '@/db/repositories/reminderSettings';
-import { WARRANTY_LEAD_DAYS } from '@/features/reminders/reminderPlan';
-import { DEFAULT_SCHEDULE, formatTimeLabel, type ItemReminderOverride, type ReminderSchedule } from '@/features/reminders/reminderSchedule';
-import { requestReminderPermission } from '@/features/reminders/scheduler';
+import {
+  DEFAULT_SCHEDULE,
+  formatTimeLabel,
+  type ItemReminderOverride,
+  type ReminderSchedule,
+} from '@/domain/reminders/reminderSchedule';
 import {
   WARRANTY_DAY_CHOICES,
+  WARRANTY_LEAD_DAYS,
   isStandardWarrantyLeads,
   toggleWarrantyLead,
   warrantyLeadsFor,
-} from '@/features/reminders/warrantyReminders';
+} from '@/domain/reminders/warrantyReminders';
+import { requestReminderPermission } from '@/features/reminders/scheduler';
 import { addDaysIso, daysBetweenIso, formatShortDate, todayIso } from '@/lib/dates';
+import { errorMessage } from '@/lib/errorMessage';
 import { haptics } from '@/lib/haptics';
 import type { Asset } from '@/types/asset';
 
@@ -57,6 +64,7 @@ export function reminderRows(
 export function ReminderSheet({ asset, visible, onClose }: { asset: Asset; visible: boolean; onClose: () => void }) {
   const db = useSQLiteContext();
   const colors = useTheme();
+  const ripple = useRipple();
   const { data: schedule } = useReminderSchedule();
   const { data: warrantySaved } = useWarrantyReminderLeads();
   const { data: overrides } = useReminderOverrides();
@@ -76,7 +84,7 @@ export function ReminderSheet({ asset, visible, onClose }: { asset: Asset; visib
       setAllowed(granted);
       if (granted) haptics.success();
     } catch (error) {
-      Alert.alert('Could not turn on reminders', error instanceof Error ? error.message : String(error));
+      Alert.alert('Could not turn on reminders', errorMessage(error));
     } finally {
       setBusy(false);
     }
@@ -87,7 +95,7 @@ export function ReminderSheet({ asset, visible, onClose }: { asset: Asset; visib
     haptics.select();
     const next = toggleWarrantyLead(leads, day);
     setWarrantyReminderLeads(db, asset.id, next).catch((error: unknown) => {
-      Alert.alert('Could not save the reminder', error instanceof Error ? error.message : String(error));
+      Alert.alert('Could not save the reminder', errorMessage(error));
     });
   };
 
@@ -104,7 +112,7 @@ export function ReminderSheet({ asset, visible, onClose }: { asset: Asset; visib
       );
     }
     Promise.all(jobs).catch((error: unknown) => {
-      Alert.alert('Could not reset the reminders', error instanceof Error ? error.message : String(error));
+      Alert.alert('Could not reset the reminders', errorMessage(error));
     });
   };
 
@@ -126,6 +134,7 @@ export function ReminderSheet({ asset, visible, onClose }: { asset: Asset; visib
               accessibilityRole="checkbox"
               accessibilityLabel={`${day} ${day === 1 ? 'day' : 'days'} before the warranty ends`}
               accessibilityState={{ checked: selected, disabled: !ready || locked }}
+              android_ripple={ripple}
               disabled={!ready || locked}
               onPress={() => chooseDay(day)}
               style={[
@@ -145,6 +154,7 @@ export function ReminderSheet({ asset, visible, onClose }: { asset: Asset; visib
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Use my default schedule"
+          android_ripple={ripple}
           disabled={!ready}
           onPress={reset}
           style={styles.reset}>
@@ -173,7 +183,7 @@ export function ReminderSheet({ asset, visible, onClose }: { asset: Asset; visib
 const styles = StyleSheet.create({
   hint: { fontSize: 14, lineHeight: 20, marginBottom: Spacing.one },
   days: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, marginTop: Spacing.two },
-  day: { minHeight: 36, paddingHorizontal: 14, justifyContent: 'center', borderRadius: Radius.pill, borderWidth: 1 },
+  day: { minHeight: 44, paddingHorizontal: 14, justifyContent: 'center', borderRadius: Radius.pill, borderWidth: 1 },
   dayLabel: { fontSize: 13, fontWeight: '600' },
   locked: { opacity: 0.7 },
   note: { fontSize: 13, marginTop: Spacing.two },

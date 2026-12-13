@@ -48,13 +48,19 @@ export function weekdayHeaders(start: number): readonly { letter: string; name: 
   return [...WEEKDAYS.slice(index), ...WEEKDAYS.slice(0, index)];
 }
 
-/** Six Monday-or-locale weeks covering `monthIndex`, including the days that spill in from the neighbours. */
+/**
+ * The whole weeks that hold `monthIndex`, four to six of them. The cells before the 1st and after the last day are
+ * only there to keep the columns lined up with the weekdays: they are `inMonth: false` and are not days to pick.
+ * No week made only of the neighbouring months is included.
+ */
 export function monthCells(year: number, monthIndex: number, start = 1): CalendarCell[] {
   const firstWeekday = new Date(year, monthIndex, 1).getDay();
   const lead = (firstWeekday - start + 7) % 7;
+  const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+  const weeks = Math.ceil((lead + daysInMonth) / 7);
   const gridStart = new Date(year, monthIndex, 1 - lead);
   const cells: CalendarCell[] = [];
-  for (let i = 0; i < 42; i++) {
+  for (let i = 0; i < weeks * 7; i++) {
     const date = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + i);
     cells.push({
       iso: toIsoDate(date),

@@ -67,10 +67,10 @@ workflows:
           else
             export UPDATED_BUILD_NUMBER="${BUILD_NUMBER:-1}"
           fi
-          node scripts/codemagic-android-version.mjs
+          node scripts/ci/codemagic-android-version.mjs
       - name: Sign the release with the upload key
         script: |
-          node scripts/codemagic-android-signing.mjs
+          node scripts/ci/codemagic-android-signing.mjs
           echo "sdk.dir=$ANDROID_SDK_ROOT" > android/local.properties
       - name: Build the Android App Bundle
         script: |
@@ -142,7 +142,7 @@ workflows:
       - name: Install CocoaPods
         script: cd ios && pod install
       - name: Use the App Store signing profile
-        script: bash scripts/codemagic-ios-signing.sh
+        script: bash scripts/ci/codemagic-ios-signing.sh
       - name: Set the build number
         script: |
           set -e

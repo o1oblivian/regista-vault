@@ -2,12 +2,20 @@ import { File, UploadType } from 'expo-file-system';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { Platform } from 'react-native';
 
-import { mediaFile, type MediaFolder } from '@/lib/media-storage';
+import { errorMessage } from '@/lib/errorMessage';
+import { mediaFile, type MediaFolder } from '@/lib/mediaStorage';
 import { optionalModule } from '@/lib/optionalModule';
-import { isOfflineError } from '@/services/syncEngine';
 import { getSupabase } from '@/services/supabase/client';
 
-import { backupKeyBytes, createBackupKey, openSnapshot, parseEnvelope, sealSnapshot, type BackupEnvelope } from './backupCrypto';
+import { isOfflineError } from '../sync/syncEngine';
+import {
+  backupKeyBytes,
+  createBackupKey,
+  openSnapshot,
+  parseEnvelope,
+  sealSnapshot,
+  type BackupEnvelope,
+} from './backupCrypto';
 import {
   SnapshotError,
   applySnapshot,
@@ -22,7 +30,6 @@ import {
 } from './snapshot';
 
 const loadImageManipulator = optionalModule(
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   () => require('expo-image-manipulator') as typeof import('expo-image-manipulator')
 );
 
@@ -81,7 +88,7 @@ function snapshotPath(userId: string): string {
 export function backupErrorMessage(error: unknown): string {
   if (!getSupabase()) return 'Sign in to enable cloud backup.';
   if (isOfflineError(error)) return 'You are offline. Connect to the internet, then try again.';
-  const text = error instanceof Error ? error.message : String(error);
+  const text = errorMessage(error);
   if (/jwt|not authenticated|auth session missing|unauthorized/i.test(text)) return 'Sign in to enable cloud backup.';
   return text;
 }
@@ -184,7 +191,8 @@ async function compressPaper(local: File): Promise<File> {
   }
 }
 
-function discardTemp(temp: File, original: File): void {
+/** Deletes the compressed copy once it is uploaded, unless it is the original file itself. */
+function deleteTempCopy(temp: File, original: File): void {
   if (temp.uri === original.uri) return;
   try {
     if (temp.exists) temp.delete();
@@ -242,12 +250,12 @@ async function uploadPapers(userId: string, snapshot: Snapshot): Promise<PaperUp
           if (error && !/not found/i.test(error.message)) console.warn('Could not remove the original upload', parsed.file, error);
         }
       } finally {
-        discardTemp(compressed, local);
+        deleteTempCopy(compressed, local);
       }
     } catch (error) {
       console.warn('Could not upload backup file', parsed.file, error);
       filesFailed += 1;
-      fileError ??= error instanceof Error ? error.message : String(error);
+      fileError ??= errorMessage(error);
     }
   };
 

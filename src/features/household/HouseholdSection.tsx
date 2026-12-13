@@ -2,13 +2,16 @@ import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 
-import { PrimaryButton } from '@/components/primary-button';
+import { PrimaryButton } from '@/components/PrimaryButton';
 import { SettingGroup, SettingRow } from '@/components/SettingRow';
 import { useAuth } from '@/features/auth/AuthContext';
 import { InviteModal, type InviteKind } from '@/features/subscription/components/InviteModal';
-import { memberLine, seatsOpen } from '@/features/household/inviteMessage';
-import { useHousehold } from '@/features/household/useHousehold';
-import { leaveHousehold } from '@/services/householdInviteService';
+import { errorMessage } from '@/lib/errorMessage';
+import { leaveHousehold } from '@/services/household/householdInviteService';
+import { runSync } from '@/services/sync/syncService';
+
+import { memberLine, seatsOpen } from './inviteMessage';
+import { useHousehold } from './useHousehold';
 
 /**
  * Who is linked to this household. Someone who already owns a household, or who already joined one as a
@@ -54,12 +57,13 @@ export function HouseholdSection({ source }: { source: ReturnType<typeof useHous
     setLeaving(true);
     setProblem(null);
     void leaveHousehold(db, user, household.workspaceId)
+      .then(() => runSync(db, user))
       .then(() => {
         setLeaveOpen(false);
         reload();
       })
       .catch((error: unknown) => {
-        setProblem(error instanceof Error ? error.message : String(error));
+        setProblem(errorMessage(error));
       })
       .finally(() => setLeaving(false));
   };

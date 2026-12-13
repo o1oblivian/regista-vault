@@ -5,7 +5,6 @@ import { makeAsset, makeMaintenanceItem } from '@/test/factories';
 import type { VaultDocument } from '@/types/asset';
 
 import { MAX_MOVES, selectNextMoves, selectUpcomingEvents } from './nextBestMove';
-import { computeSpaces, isInSpace } from './spaces';
 
 const TODAY = '2026-06-15';
 
@@ -192,30 +191,5 @@ describe('selectUpcomingEvents', () => {
         ['Laptop warranty', '12 Dec 2027', false],
       ]
     );
-  });
-});
-describe('computeSpaces', () => {
-  it('groups by location, most valuable first, merging case and spacing differences', () => {
-    const spaces = computeSpaces([
-      makeAsset({ location: 'Office', purchasePrice: 100 }),
-      makeAsset({ location: ' office ', purchasePrice: 50 }),
-      makeAsset({ location: 'Safe', purchasePrice: 900 }),
-      makeAsset({ location: '', purchasePrice: 10 }),
-    ]);
-    assert.deepEqual(spaces, [
-      { name: 'Safe', count: 1, total: 900 },
-      { name: 'Office', count: 2, total: 150 },
-      { name: 'Unsorted', count: 1, total: 10 },
-    ]);
-  });
-
-  it('matches an asset to a space with the same normalisation', () => {
-    assert.equal(isInSpace(makeAsset({ location: ' OFFICE' }), 'Office'), true);
-    assert.equal(isInSpace(makeAsset({ location: 'Safe' }), 'Office'), false);
-    assert.equal(isInSpace(makeAsset({ location: '' }), 'Unsorted'), true);
-  });
-
-  it('returns nothing for an empty collection', () => {
-    assert.deepEqual(computeSpaces([]), []);
   });
 });

@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AssetPhoto } from '@/components/AssetPhoto';
 import { RedRule } from '@/components/RedRule';
+import { useRipple } from '@/components/useRipple';
 import { HEADING_FONT, LABEL_FONT, useTheme } from '@/core/theme';
 import { isImageDocument } from '@/features/media/documents';
 import type { VaultDocument } from '@/types/asset';
@@ -21,12 +22,14 @@ interface DocumentTileProps {
 /** The tile view of one stored file: a portrait preview, then its kind, title and the item it belongs to. */
 function DocumentTileComponent({ document, width, onOpen, filingTag }: DocumentTileProps) {
   const colors = useTheme();
+  const ripple = useRipple();
   const isImage = isImageDocument(document.fileUri, document.mimeType);
 
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Open ${document.title}`}
+      android_ripple={ripple}
       onPress={() => onOpen(document)}
       style={({ pressed }) => [{ width, opacity: pressed ? 0.85 : 1 }]}>
       <View style={[styles.preview, { width, height: width * 1.25, backgroundColor: colors.backgroundSelected }]}>

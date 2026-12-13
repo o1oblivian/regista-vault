@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 
 import { runMigrations } from '@/db/connection';
 import { MIGRATIONS } from '@/db/migrations';
-import { EMPTY_PROFILE_FIELDS } from '@/features/onboarding/profileFields';
+import { EMPTY_PROFILE_FIELDS } from '@/domain/account/profileFields';
 import { createTestDb } from '@/test/sqliteTestDb';
 
 import {

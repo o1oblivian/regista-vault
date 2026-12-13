@@ -3,8 +3,8 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { ActivityIndicator, Keyboard, StyleSheet } from 'react-native';
 
 import { HeaderTextButton } from '@/components/HeaderTextButton';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
+import { ThemedText } from '@/components/ThemedText';
+import { ThemedView } from '@/components/ThemedView';
 import { useAsset } from '@/db/hooks';
 import { updateAsset } from '@/db/repositories/assets';
 import { AssetForm } from '@/features/assets/form/AssetForm';

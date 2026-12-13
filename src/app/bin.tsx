@@ -2,10 +2,11 @@ import { Stack } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useMemo } from 'react';
 import { ActivityIndicator, Alert, SectionList, StyleSheet, Text } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HeaderTextButton } from '@/components/HeaderTextButton';
 import { StudioEmptyState } from '@/components/StudioEmptyState';
-import { ThemedView } from '@/components/themed-view';
+import { ThemedView } from '@/components/ThemedView';
 import { Spacing, Typography, useTheme } from '@/core/theme';
 import { useBinnedAssets, useBinnedDocuments } from '@/db/hooks';
 import { BIN_RETENTION_DAYS, restoreFromBin } from '@/db/repositories/bin';
@@ -13,11 +14,12 @@ import { deleteBinnedAssetForever, emptyBin } from '@/db/repositories/binPurge';
 import { restoreDocument } from '@/db/repositories/documentBin';
 import { deleteDocumentForever } from '@/db/repositories/documents';
 import { BinnedAssetRow, BinnedDocumentRow } from '@/features/bin/BinRow';
+import { errorMessage } from '@/lib/errorMessage';
 import { haptics } from '@/lib/haptics';
 import type { BinnedAsset, BinnedDocument } from '@/types/asset';
 
 function showError(title: string, error: unknown): void {
-  Alert.alert(title, error instanceof Error ? error.message : String(error));
+  Alert.alert(title, errorMessage(error));
 }
 
 type BinEntry = { kind: 'asset'; asset: BinnedAsset } | { kind: 'document'; document: BinnedDocument };
@@ -26,6 +28,7 @@ type BinEntry = { kind: 'asset'; asset: BinnedAsset } | { kind: 'document'; docu
 export default function BinScreen() {
   const db = useSQLiteContext();
   const colors = useTheme();
+  const insets = useSafeAreaInsets();
   const { data: assets, isLoading: assetsLoading } = useBinnedAssets();
   const { data: documents, isLoading: documentsLoading } = useBinnedDocuments();
 
@@ -135,7 +138,7 @@ export default function BinScreen() {
         <SectionList
           sections={sections}
           keyExtractor={(entry) => (entry.kind === 'asset' ? entry.asset.id : entry.document.id)}
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[styles.content, { paddingBottom: Spacing.six + insets.bottom }]}
           showsVerticalScrollIndicator={false}
           stickySectionHeadersEnabled={false}
           ListHeaderComponent={

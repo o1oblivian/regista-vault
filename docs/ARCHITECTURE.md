@@ -7,27 +7,72 @@
 3. **One way in to the database.** Screens use hooks from `src/db/hooks.ts`; hooks use repositories; repositories own SQL. Queries re-run when the tables they watch change (`useLiveQuery`).
 4. **Fail visibly, never hang.** Native calls go through `withTimeout` or `safeNative`; startup retries when the database is briefly locked.
 
+## Layout
+
+```
+src/
+  app/          Routes only (Expo Router). Each file composes a feature.
+  features/     One folder per area of the product (see below). Screens' building blocks, hooks and pure logic.
+  domain/       Pure rules and vocabulary the database also needs: categories, account types and ledgers, plan tiers,
+                reminder schedules, tax regions, record classes. No React, no Expo, no SQL.
+  db/           connection.ts, migrations/ (v1 to v29), repositories/, hooks.ts, useLiveQuery.ts
+  services/     Outside-world work, one folder per concern:
+                  auth/ backup/ dossier/ export/ household/ purchases/ supabase/ sync/
+                  productCatalogSearch.ts stays at the top: the edge functions in supabase/ import it by path.
+  core/         theme/ (palettes, tokens, ThemeContext) and startup/ (splash gate, start-up error screen)
+  lib/          Small helpers with no feature knowledge (money, dates, csv, retry, withTimeout, ...).
+  components/   Shared UI used by more than one feature.
+  config/       Environment flags.     types/  Shared domain types.     test/  Test factories and the node:sqlite helper.
+supabase/       SQL migrations and edge functions (Deno).
+scripts/        ci/ (Codemagic), assets/ (icon builders), dev/ (local tools).
+```
+
+### Which way imports point
+
+```
+app  ->  features  ->  components, services  ->  db  ->  domain  ->  lib, types
+```
+
+- `lib`, `types` and `domain` depend on nothing above them. `db` never reaches into `features` or `services`.
+- `services` and `features` may use each other, but never in a loop. There are no import cycles anywhere.
+- Every file under `src/` is used by a screen. A file nobody imports is dead and gets deleted.
+- Import style: `./x` beside the file, `../x` within the same feature folder, `@/x` for anything else (ESLint enforces the last).
+
+`npm run architecture` checks these rules (`scripts/dev/check-architecture.mjs`) and is part of `npm run check` and CI. The allowed directions are the `ALLOWED` table at the top of that script.
+
+A feature folder holds, as needed, `components/`, `logic/` (pure), hooks named `use*.ts`, and screens' building blocks. Files are named after what they export: `PascalCase.tsx` for components, `camelCase.ts` for everything else, tests beside the file they cover.
+
+A file past 500 lines (blank lines and comments not counted) fails lint (`max-lines`): split it by responsibility. The one exception is `services/productCatalogSearch.ts`, which stays a single file that imports nothing so the Deno edge functions can load it by path. Long screens are split the same way throughout: a thin screen holds state and behaviour, and its steps or sections are components in a sibling folder (`add/components/`, `assets/form/wizard/`, `assets/form/sections/`, `scan/components/`), with their styles beside them.
+
+`src/features/scan/` owns everything that turns a camera frame into an identifier: barcode and QR routing, serial and plate readers, and the scan verdict and fallback logic. Reading a printed label lives in `scan/label/` (`labelText.ts` is the entry; `lines`, `codes`, `address`, `names` and `listings` are the pieces it uses). `src/features/catalog/online/` only holds the provider clients (UPCitemdb, Open Facts, ...) that scanning and search call.
+
 ## Data
 
-`src/db/migrations/` holds one file per schema version (`v1` to `v6`) and `index.ts` lists them. Migrations are forward-only and each runs in a transaction. The app refuses to open a database written by a newer version rather than corrupt it.
+`src/db/migrations/` holds one file per schema version (`v1` to `v29`) and `index.ts` lists them. Migrations are forward-only and each runs in a transaction. The app refuses to open a database written by a newer version rather than corrupt it.
 
-Version 6 makes the data sync-ready without touching any query:
+Version 6 made the data sync-ready without touching any query:
 
 - `updated_at` on `assets`, `maintenance_records` and `documents`, kept current by triggers.
 - `deleted_records` receives a tombstone whenever a row is deleted, including cascade deletes.
 
 `src/db/connection.ts` sets `busy_timeout` before anything else and only switches to WAL when it is not already on. That ordering is what prevents the "database is locked" start-up failure when a previous connection is still open.
 
+`src/db/seed.ts` no longer creates sample data. It only removes the sample collection that older builds installed, once, and `repositories/sampleCurrency.ts` repairs the prices of those sample rows.
+
 ## Features worth knowing
 
 | Feature | Entry points |
 | --- | --- |
 | Proof Passport score | `features/assets/logic/proofScore.ts`: weighted checklist (receipt, serial, warranty card, photo, provider, manual) and the next best step. |
-| Warranty claim draft | `features/assets/logic/claimMessage.ts` builds the text; shared with the OS share sheet. |
+| Warranty claim email | `features/assets/logic/claimEmail.ts` builds the recipients, subject and body; `services/claimEmailService.ts` attaches the files and hands it to the mail app, or to the share sheet when no mail app is set up. |
 | Verifiable dossier | `services/dossier/`: HTML to PDF with a SHA-256 over the content and a QR link. Verification is local to the device that produced it. |
 | Reminders | `features/reminders/`: `reminderPlan.ts` decides what to schedule (pure), `scheduler.ts` talks to `expo-notifications`, `ReminderSync.tsx` keeps them in step with the data. At most 60 are scheduled because iOS keeps 64. |
 | CSV export and import | `lib/csv.ts` (RFC 4180, formula-injection guard), `features/settings/collectionCsv.ts` and `collectionImport.ts`. Import skips rows already present (same name, serial, purchase date). |
 | Photo size | `features/media/capture.ts` scales pictures to 2048px on the long edge before they are stored. |
+| Scanning | `features/scan/routeScan.ts` decides what a scanned code is; `scanResolution.ts` (with `scanTypes.ts`, `scanFields.ts`, `scanPage.ts` and `scanForm.ts`) and `scanVerdict.ts` turn it into a product and a safe-to-trust answer. QR contents are read by `qrPayload.ts` (with `qrFields.ts`, `qrValues.ts` and `qrDisplay.ts`). |
+| Marketplace listings | `features/assets/resale/listing/`: `platforms.ts` holds the marketplaces and their choices, and `defaults.ts`, `copy.ts`, `gaps.ts`, `photos.ts` and `saved.ts` build, check and restore each listing. |
+| Live product search | `features/add/useProductSearch.ts` and `features/catalog/online/products.ts` call the `lookup-product` (typed names) and `product-lookup` (barcodes) edge functions first, then search directly from the phone with `services/productCatalogSearch.ts`. |
+| Sync and households | `services/sync/` (engine, change set, media plan, status) and `services/household/` (invites, cache). |
 
 ## Design system
 
@@ -35,6 +80,6 @@ Version 6 makes the data sync-ready without touching any query:
 
 ## Testing and CI
 
-`npm run check` runs `tsc --noEmit`, ESLint (including `no-floating-promises` and `no-misused-promises`) and the unit tests. `.github/workflows/ci.yml` runs the same plus an Android export.
+`npm run check` runs `tsc --noEmit` (strict, plus `noUnusedLocals`, `noUnusedParameters`, `noImplicitReturns` and `noFallthroughCasesInSwitch`), ESLint with zero warnings allowed (including `no-floating-promises` and `no-misused-promises`), the unit tests and the architecture check. `.github/workflows/ci.yml` runs the same plus an Android export.
 
 Not covered by automated tests: anything that needs a device (camera, biometrics, notifications, PDF rendering, haptics, animation).

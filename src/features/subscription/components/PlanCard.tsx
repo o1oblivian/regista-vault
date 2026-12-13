@@ -1,13 +1,14 @@
 import { SymbolView } from 'expo-symbols';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { PrimaryButton } from '@/components/primary-button';
+import { PrimaryButton } from '@/components/PrimaryButton';
 import { Radius, Spacing, Typography, useTheme, useThemeScheme } from '@/core/theme';
-import { planTone } from '@/features/subscription/planAccents';
 import { useActiveCurrency } from '@/db/hooks';
+import { formatAccounts, formatTierAmount } from '@/domain/subscription/tiers';
 import { priceDisplay, type StorePrice } from '@/services/purchases/storePricing';
-import { formatAccounts, formatTierAmount } from '@/services/subscriptionService';
 import type { SubscriptionTier } from '@/types/subscription';
+
+import { planTone } from '../planAccents';
 
 interface PlanCardProps {
   tier: SubscriptionTier;

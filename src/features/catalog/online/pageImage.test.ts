@@ -2,8 +2,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
-  COLLECT_IMAGES_SCRIPT,
-  PAGE_DETAILS_SCRIPT,
   absoluteImageUrl,
   cleanPageDetails,
   fieldsFromPage,
@@ -11,11 +9,11 @@ import {
   largestImageUrl,
   parsePageMessage,
   pickBestImage,
-  pickModeScript,
   searchPhrase,
   webAddress,
   type PageImage,
 } from './pageImage';
+import { COLLECT_IMAGES_SCRIPT, PAGE_DETAILS_SCRIPT, pickModeScript } from './pageScripts';
 
 test('only a search names the product', () => {
   assert.equal(searchPhrase('  Sony WH-1000XM5 '), 'Sony WH-1000XM5');

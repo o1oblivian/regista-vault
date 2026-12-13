@@ -1,7 +1,7 @@
-import type { ModelSpec } from '@/data/modelCatalog';
 import { ASSET_CATEGORIES } from '@/types/asset';
 
 import { detectCategoryFromText, inferSpec } from '../logic/specHeuristics';
+import type { ModelSpec } from '../models/modelTypes';
 import { findKnownWarranty } from './knownWarranties';
 import { clipAtWord } from './textClean';
 import type { OnlineProduct } from './upcItemDb';

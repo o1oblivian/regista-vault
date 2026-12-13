@@ -5,14 +5,14 @@ import { Platform } from 'react-native';
 import { ENV } from '@/config/env';
 import { setAccountType } from '@/db/repositories/preferences';
 import { deactivateSubscriptions, activateSubscription, getActiveSubscription } from '@/db/repositories/subscriptions';
-import { ledgerForTier } from '@/features/account/accountType';
-import { addMonthsIso, todayIso } from '@/lib/dates';
-import { optionalModule } from '@/lib/optionalModule';
-import { withTimeout } from '@/lib/with-timeout';
-import { SUBSCRIPTION_TIERS, findTier } from '@/services/subscriptionService';
-import type { SubscriptionTierId } from '@/types/subscription';
-
+import { ledgerForTier } from '@/domain/account/accountType';
+import { SUBSCRIPTION_TIERS, findTier } from '@/domain/subscription/tiers';
 import { publishPlan } from '@/features/subscription/planRefresh';
+import { addMonthsIso, todayIso } from '@/lib/dates';
+import { errorMessage } from '@/lib/errorMessage';
+import { optionalModule } from '@/lib/optionalModule';
+import { withTimeout } from '@/lib/withTimeout';
+import type { SubscriptionTierId } from '@/types/subscription';
 
 import { entitlementForTier, isoDay, tierFromActiveEntitlements } from './entitlements';
 import { MISSING_PACKAGE_MESSAGE, describeOfferings, packageForTier } from './offeringLookup';
@@ -25,7 +25,6 @@ type CustomerInfo = Awaited<ReturnType<PurchasesModule['default']['getCustomerIn
 // Native-backed and absent from Expo Go, so it is loaded lazily: without it the Plans screen simply says
 // purchases are unavailable and the rest of the app is untouched.
 const getModule = optionalModule(
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   () => require('react-native-purchases') as PurchasesModule
 );
 
@@ -88,7 +87,7 @@ function fail(error: unknown): PurchaseResult {
   return {
     ok: false,
     cancelled,
-    message: cancelled ? '' : error instanceof Error ? error.message : String(error),
+    message: cancelled ? '' : errorMessage(error),
   };
 }
 

@@ -1,6 +1,6 @@
 import { todayIso } from '@/lib/dates';
 import { optionalModule } from '@/lib/optionalModule';
-import { withTimeout } from '@/lib/with-timeout';
+import { withTimeout } from '@/lib/withTimeout';
 
 import { isEmptyExtraction, parseDocumentText, type DocumentKindHint, type ExtractedFields } from './parseDocumentText';
 import { textByRows } from './textByRows';
@@ -25,7 +25,6 @@ type MlKit = typeof import('@react-native-ml-kit/text-recognition');
 
 // Native-backed: absent from Expo Go and the web preview, so it is loaded lazily and its absence just turns reading off.
 const getMlKit = optionalModule(
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   () => require('@react-native-ml-kit/text-recognition') as MlKit
 );
 
@@ -35,7 +34,6 @@ const getMlKit = optionalModule(
  * its own check is repeated here: look for the module it would call. Expo Go and the web preview have none.
  */
 const hasNativeReader = optionalModule(() =>
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   Boolean((require('react-native') as typeof import('react-native')).NativeModules?.TextRecognition)
 );
 

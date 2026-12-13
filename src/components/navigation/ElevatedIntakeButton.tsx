@@ -2,8 +2,9 @@ import * as Haptics from 'expo-haptics';
 import { SymbolView } from 'expo-symbols';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { useRipple } from '@/components/useRipple';
 import { useTheme } from '@/core/theme';
-import { withTimeout } from '@/lib/with-timeout';
+import { withTimeout } from '@/lib/withTimeout';
 
 import { TAB_BAR_HEIGHT } from './tabBarMetrics';
 
@@ -26,12 +27,14 @@ function playTapHaptic() {
  */
 export function ElevatedIntakeButton({ onPress }: ElevatedIntakeButtonProps) {
   const colors = useTheme();
+  const ripple = useRipple(true);
 
   return (
     <View style={styles.slot}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Add to Regista"
+        android_ripple={ripple}
         onPressIn={playTapHaptic}
         onPress={onPress}
         hitSlop={8}

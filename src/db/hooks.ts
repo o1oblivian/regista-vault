@@ -1,35 +1,26 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback } from 'react';
 
-import { useAuth } from '@/features/auth/AuthContext';
-
-import { getAsset, listAssets } from './repositories/assets';
-import { listAssetPhotos } from './repositories/assetPhotos';
-import { listBinnedAssets } from './repositories/bin';
-import { getIssuedDossier } from './repositories/dossiers';
-import { listBinnedDocuments } from './repositories/documentBin';
-import { getDocument, listAssetDocuments, listDocuments } from './repositories/documents';
-import { getMaintenanceItem, listAssetMaintenance, listMaintenance } from './repositories/maintenance';
 import { getActiveCurrency } from '@/lib/money';
 
+import { listAssetPhotos } from './repositories/assetPhotos';
+import { getAsset, listAssets } from './repositories/assets';
+import { listBinnedAssets } from './repositories/bin';
 import { getCurrency } from './repositories/currency';
+import { listBinnedDocuments } from './repositories/documentBin';
+import { getDocument, listAssetDocuments, listDocuments } from './repositories/documents';
+import { getIssuedDossier } from './repositories/dossiers';
 import { getRatesDate } from './repositories/exchangeRates';
-import { getReminderOverrides, getReminderSchedule, getWarrantyReminderLeads } from './repositories/reminderSettings';
+import { getMaintenanceItem, listAssetMaintenance, listMaintenance } from './repositories/maintenance';
 import {
-  getAccountType,
   getAutoSync,
   getBusinessTrade,
   getCrewSize,
   getRemindersEnabled,
   getVaultLockRequired,
-  getWelcomeSeen,
 } from './repositories/preferences';
+import { getReminderOverrides, getReminderSchedule, getWarrantyReminderLeads } from './repositories/reminderSettings';
 import { getLibraryCounts } from './repositories/stats';
-import { getActiveSubscription } from './repositories/subscriptions';
-import { ledgerForTier, type AccountType } from '@/features/account/accountType';
-import { entitlementForAccount } from '@/features/subscription/householdEntitlement';
-import { useHouseholdTier } from '@/features/subscription/householdEntitlementStore';
-import { getPublishedPlan, subscribePublishedPlan } from '@/features/subscription/planRefresh';
 import { useLiveQuery } from './useLiveQuery';
 
 /**
@@ -42,13 +33,13 @@ export function useAssets() {
   return useLiveQuery(listAssets, ['assets', 'app_meta']);
 }
 
-/** Items in the bin, most recently deleted first. */
 /** The extra photos of one item (its cover is the asset's own photo). */
 export function useAssetPhotos(assetId: string) {
   const query = useCallback((db: SQLiteDatabase) => listAssetPhotos(db, assetId), [assetId]);
   return useLiveQuery(query, ['asset_photos']);
 }
 
+/** Items in the bin, most recently deleted first. */
 export function useBinnedAssets() {
   return useLiveQuery(listBinnedAssets, ['assets', 'app_meta']);
 }
@@ -120,11 +111,6 @@ export function useAutoSync() {
   return useLiveQuery(getAutoSync, ['app_meta']);
 }
 
-/** Whether the first-run welcome has been dealt with. `undefined` while it loads. */
-export function useWelcomeSeen() {
-  return useLiveQuery(getWelcomeSeen, ['app_meta']);
-}
-
 /** The owner's currency code. undefined while it loads. */
 export function useCurrency() {
   return useLiveQuery(getCurrency, ['app_meta']);
@@ -144,51 +130,11 @@ export function useRatesDate() {
   return useLiveQuery(getRatesDate, ['app_meta']);
 }
 
-/** The owner's account type. undefined while it loads, so callers can fall back to personal. */
-export function useAccountType() {
-  return useLiveQuery(getAccountType, ['app_meta']);
-}
-
 /** The trade and crew size saved with a Commercial plan. Each is null until they answer. */
 export function useBusinessProfile() {
   const trade = useLiveQuery(getBusinessTrade, ['app_meta']);
   const crew = useLiveQuery(getCrewSize, ['app_meta']);
   return { trade: trade.data ?? null, crew: crew.data ?? null };
-}
-
-/**
- * The plan the signed-in account chose. Another account's plan, and a signed-out phone, return nothing.
- * A purchase publishes the new plan in the same turn it is saved, so this updates without waiting for the
- * database listener or an app restart. The listener still refreshes a plan that changes in the background.
- */
-export function useActiveSubscription() {
-  const { status, user } = useAuth();
-  const ownerId = status === 'signedIn' && user ? user.id : '';
-  const published = useSyncExternalStore(subscribePublishedPlan, getPublishedPlan, getPublishedPlan);
-  const query = useCallback((db: SQLiteDatabase) => getActiveSubscription(db, ownerId), [ownerId]);
-  const live = useLiveQuery(query, ['subscriptions']);
-  if (ownerId !== '' && published?.ownerId === ownerId) {
-    return { data: published.plan, error: live.error, isLoading: false };
-  }
-  return live;
-}
-
-/**
- * The tier that unlocks the ledger and removes the free-item limit. A partner or technician inherits the
- * owner's paid household plan. Undefined while that lookup is still in flight.
- */
-export function useEffectiveTierId() {
-  const { data, isLoading } = useActiveSubscription();
-  const householdTierId = useHouseholdTier();
-  return entitlementForAccount({
-    localTierId: isLoading ? undefined : (data?.tierId ?? null),
-    householdTierId,
-  });
-}
-
-/** The ledger the active plan allows. No plan, and every Residential plan, is the household list. */
-export function useLedger(): AccountType {
-  return ledgerForTier(useEffectiveTierId() ?? undefined);
 }
 
 /** The dossier this device issued under `id`, or null when there is none. */

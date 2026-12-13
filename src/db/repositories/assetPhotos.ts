@@ -6,7 +6,7 @@ import { dbAll, dbFirst, dbRun, dbTransaction } from '../query';
 
 /** Loaded only when a photo file is copied or deleted, so SQL tests do not pull in React Native. */
 async function mediaStorage() {
-  return import('@/lib/media-storage');
+  return import('@/lib/mediaStorage');
 }
 
 /** An extra photo of an item. The cover is the asset's own `photoUrl`. */

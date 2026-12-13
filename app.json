@@ -10,7 +10,6 @@
     "ios": {
       "icon": "./assets/icon.png",
       "bundleIdentifier": "com.regista.vault",
-      "usesAppleSignIn": true,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "UIBackgroundModes": [
@@ -64,19 +63,18 @@
       "expo-image",
       "expo-status-bar",
       "expo-sharing",
-      "@react-native-community/datetimepicker",
       [
         "expo-image-picker",
         {
           "photosPermission": "Regista uses your photos to attach pictures of your gear and receipts.",
-          "cameraPermission": "Regista uses the camera to photograph your gear and capture receipts.",
+          "cameraPermission": "Regista uses the camera to scan barcodes, QR codes and labels, and to photograph your gear and receipts.",
           "microphonePermission": false
         }
       ],
       [
         "expo-camera",
         {
-          "cameraPermission": "Regista uses the camera to scan serial barcodes.",
+          "cameraPermission": "Regista uses the camera to scan barcodes, QR codes and labels, and to photograph your gear and receipts.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
@@ -92,7 +90,6 @@
       "expo-task-manager",
       "expo-background-fetch",
       "expo-asset",
-      "expo-apple-authentication",
       "expo-localization",
       "expo-secure-store"
     ],

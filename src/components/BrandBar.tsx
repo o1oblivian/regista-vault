@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useRipple } from '@/components/useRipple';
 import { DISPLAY_FONT, Spacing, useTheme } from '@/core/theme';
 
 /**
@@ -10,6 +11,7 @@ import { DISPLAY_FONT, Spacing, useTheme } from '@/core/theme';
  */
 export function BrandBar() {
   const colors = useTheme();
+  const ripple = useRipple(true);
 
   return (
     <View style={[styles.bar, { borderBottomColor: colors.border }]}>
@@ -19,6 +21,7 @@ export function BrandBar() {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Find an item by serial, QR code or name"
+        android_ripple={ripple}
         hitSlop={12}
         onPress={() => router.push('/find')}
         style={styles.find}>

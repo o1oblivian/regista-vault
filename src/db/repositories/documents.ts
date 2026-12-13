@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { deleteMedia, persistMedia } from '@/lib/media-storage';
 import { createId } from '@/lib/ids';
+import { deleteMedia, persistMedia } from '@/lib/mediaStorage';
 import type { NewDocumentInput, VaultDocument } from '@/types/asset';
 
 import { documentVisible } from '../accountScope';

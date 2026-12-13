@@ -3,16 +3,17 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { PrimaryButton } from '@/components/primary-button';
+import { PrimaryButton } from '@/components/PrimaryButton';
 import { LABEL_FONT, SERIF_FONT, Spacing, useTheme } from '@/core/theme';
 import { moveToBin } from '@/db/repositories/bin';
 import { markSold, snoozeListingCheck } from '@/db/repositories/saleRecord';
+import { isListingCheckDue, LISTING_PLATFORM_NAME, nextListingCheckAt } from '@/domain/assets/saleCheck';
 import { formatShortDate, toIsoDate } from '@/lib/dates';
+import { errorMessage } from '@/lib/errorMessage';
 import { haptics } from '@/lib/haptics';
 import { formatMoney } from '@/lib/money';
 import type { Asset } from '@/types/asset';
 
-import { isListingCheckDue, LISTING_PLATFORM_NAME, nextListingCheckAt } from '../resale/saleCheck';
 import { SaleFlow } from './SaleFlow';
 
 /**
@@ -41,7 +42,7 @@ export function ListingSection({ asset }: { asset: Asset }) {
         haptics.tap();
         setNote(`We'll ask again on ${formatShortDate(toIsoDate(new Date(nextListingCheckAt(asset.listedAt ?? now, now))))}.`);
       },
-      (error: unknown) => Alert.alert('Could not snooze the check-in', error instanceof Error ? error.message : String(error)),
+      (error: unknown) => Alert.alert('Could not snooze the check-in', errorMessage(error)),
     );
   };
 
@@ -53,7 +54,7 @@ export function ListingSection({ asset }: { asset: Asset }) {
       return true;
     } catch (error) {
       haptics.error();
-      Alert.alert('Could not record the sale', error instanceof Error ? error.message : String(error));
+      Alert.alert('Could not record the sale', errorMessage(error));
       return false;
     } finally {
       setBusy(false);
@@ -66,7 +67,7 @@ export function ListingSection({ asset }: { asset: Asset }) {
         setSaleOpen(false);
         router.back();
       },
-      (error: unknown) => Alert.alert('Could not move to bin', error instanceof Error ? error.message : String(error)),
+      (error: unknown) => Alert.alert('Could not move to bin', errorMessage(error)),
     );
   };
 

@@ -1,5 +1,5 @@
-import type { AccountType } from '@/features/account/accountType';
-import { taxRegionFor } from '@/features/tax/taxRegions';
+import type { AccountType } from '@/domain/account/accountType';
+import { taxRegionFor } from '@/domain/tax/taxRegions';
 
 /** Household places. A personal account chooses from these. */
 export const HOME_PLACES = [

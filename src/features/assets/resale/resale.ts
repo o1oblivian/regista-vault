@@ -70,10 +70,6 @@ export function resaleSearchUrl(asset: Pick<Asset, 'brand' | 'modelNumber' | 'na
     : `https://www.ebay.com.au/sch/i.html?_nkw=${query}&LH_Sold=1&LH_Complete=1`;
 }
 
-export function resaleSourceLabel(category: AssetCategory): string {
-  return category === 'watches' ? 'Chrono24' : 'eBay sold listings';
-}
-
 /** What the owner estimated an item would fetch, on a date. */
 export interface ResaleEstimate {
   /** ISO `YYYY-MM-DD`. */

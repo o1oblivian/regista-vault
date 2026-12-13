@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
-import { searchProducts } from '../catalog/online/products';
-import { OnlineSearchError, type OnlineProduct, type OnlineSearchFailure } from '../catalog/online/upcItemDb';
+import { searchProducts } from '@/features/catalog/online/products';
+import { OnlineSearchError, type OnlineProduct, type OnlineSearchFailure } from '@/features/catalog/online/upcItemDb';
 
 /** Fewer characters than this match far too much to be worth a request. */
 export const MIN_SEARCH_LENGTH = 3;

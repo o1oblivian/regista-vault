@@ -1,16 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import {
-  applyResolvedScan,
-  LOCAL_SCAN_DEPS,
-  paramsForNewItem,
-  resolveScan,
-  type ScanDeps,
-} from '@/features/catalog/online/scanResolution';
-import { scanNotice } from '@/features/intake/readLabel';
-
-import { SAMPLE_SHOE_CODE, SAMPLE_SHOE_LABEL } from '@/features/intake/sampleLabel';
+import { scanNotice } from '@/features/scan/readLabel';
+import { SAMPLE_SHOE_CODE, SAMPLE_SHOE_LABEL } from '@/features/scan/sampleLabel';
+import { applyResolvedScan, paramsForNewItem } from '@/features/scan/scanForm';
+import { LOCAL_SCAN_DEPS, resolveScan } from '@/features/scan/scanResolution';
+import { type ScanDeps } from '@/features/scan/scanTypes';
 
 import { buildInitialValues } from './newItemValues';
 

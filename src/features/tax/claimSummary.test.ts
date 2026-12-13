@@ -3,10 +3,11 @@ import { describe, it } from 'node:test';
 
 import { PACK_DISCLAIMER } from '@/features/records/disclaimers';
 import { documentStatusLine } from '@/features/records/documentFiling';
+import { scopeAssets } from '@/features/records/recordScope';
 import { parseCsv } from '@/lib/csv';
 import type { Asset } from '@/types/asset';
 
-import { buildClaimSummary, buildTaxSummaryCsv, groupHeading } from './claimSummary';
+import { buildClaimSummary, buildTaxSummaryCsv, groupHeading, unmarkedNote } from './claimSummary';
 import { claimLine, taxLine, taxSummaryLine } from './taxStatus';
 
 function asset(overrides: Partial<Asset> = {}): Asset {
@@ -51,6 +52,79 @@ describe('tax status lines', () => {
     assert.equal(claimLine(asset({ taxClaimable: true, workUsePct: 60 })), 'Claimable · 60% business use');
     assert.equal(claimLine(asset({ taxClaimable: false, workUsePct: 60 })), '');
   });
+
+  it('word the share as school use for a School / Kids item', () => {
+    assert.equal(claimLine(asset({ recordClass: 'school', taxClaimable: true })), 'Claimable · 100% school use');
+    assert.equal(claimLine(asset({ recordClass: 'school', taxClaimable: true, workUsePct: 40 })), 'Claimable · 40% school use');
+    assert.equal(taxSummaryLine(asset({ recordClass: 'school', taxClaimable: true, workUsePct: 40 })), 'Claimable · 40% school use');
+    assert.equal(claimLine(asset({ recordClass: 'school' })), '');
+    assert.equal(claimLine(asset({ recordClass: 'work', taxClaimable: true, workUsePct: 40 })), 'Claimable · 40% business use');
+  });
+});
+
+describe('claimable summary for School / Kids', () => {
+  const items = [
+    asset({ id: 's1', name: 'School laptop', taxClaimable: true, workUsePct: 80, originalPrice: 900, gstPaid: 81.82, recordClass: 'school' }),
+    asset({ id: 's2', name: 'Uniform', originalPrice: 120, recordClass: 'school' }),
+    asset({ id: 's3', name: 'Braces', taxClaimable: true, originalPrice: 2400, purchaseDate: '2026-01-05', recordClass: 'school' }),
+    asset({ id: 'w1', name: 'Work phone', taxClaimable: true, originalPrice: 1000, recordClass: 'work' }),
+    asset({ id: 'w2', name: 'Work desk', originalPrice: 500, recordClass: 'work' }),
+    asset({ id: 'p1', name: 'Sofa', originalPrice: 900, recordClass: 'personal' }),
+  ];
+
+  it('totals only the School / Kids items once the scope is School, and applies their share of use', () => {
+    const school = scopeAssets(items, { scope: 'school', claimableOnly: false });
+    const summary = buildClaimSummary(school, new Set(['s1']));
+    assert.equal(summary.itemCount, 2);
+    assert.deepEqual(summary.unmarked, { work: 0, school: 1 });
+    const [aud] = summary.groups;
+    assert.ok(aud);
+    assert.deepEqual(aud.lines.map((line) => line.asset.id), ['s3', 's1'], 'oldest purchase first');
+    assert.equal(aud.totalPaid, 3300);
+    assert.equal(aud.claimableSpend, 3120, '80% of 900 plus 100% of 2400');
+    assert.equal(aud.claimableTax, 65.46);
+    assert.equal(aud.withoutReceipt, 1);
+  });
+
+  it('keeps Work and School separate, and counts both under All', () => {
+    const work = buildClaimSummary(scopeAssets(items, { scope: 'work', claimableOnly: false }), NONE);
+    assert.equal(work.itemCount, 1);
+    assert.deepEqual(work.unmarked, { work: 1, school: 0 });
+    const all = buildClaimSummary(scopeAssets(items, { scope: 'all', claimableOnly: false }), NONE);
+    assert.equal(all.itemCount, 3);
+    assert.deepEqual(all.unmarked, { work: 1, school: 1 });
+  });
+
+  it('explains a short total in the words of the scope', () => {
+    assert.equal(unmarkedNote({ work: 0, school: 0 }, 'all'), '');
+    assert.equal(
+      unmarkedNote({ work: 1, school: 0 }, 'work'),
+      '1 item is filed as Work / Business but not marked claimable, so it is not counted here.'
+    );
+    assert.equal(
+      unmarkedNote({ work: 1, school: 2 }, 'school'),
+      '2 items are filed as School / Kids but not marked claimable, so they are not counted here.'
+    );
+    assert.equal(
+      unmarkedNote({ work: 1, school: 2 }, 'all'),
+      '3 items are filed as Work / Business or School / Kids but not marked claimable, so they are not counted here.'
+    );
+    assert.equal(unmarkedNote({ work: 4, school: 0 }, 'school'), '', 'an item outside the scope is not mentioned');
+  });
+
+  it('exports School / Kids lines with the file named and the share of use labelled neutrally', () => {
+    const summary = buildClaimSummary(scopeAssets(items, { scope: 'school', claimableOnly: false }), new Set(['s1']));
+    const rows = parseCsv(buildTaxSummaryCsv(summary, '2026-12-13'));
+    const header = rows.findIndex((row) => row[0] === 'Country' && row[3] === 'Item');
+    assert.ok(header > 0);
+    assert.equal(rows[header]?.[13], 'Use % (owner-recorded)');
+    const dataRows = rows.slice(header + 1, header + 3);
+    assert.deepEqual(dataRows.map((row) => row[3]), ['Braces', 'School laptop']);
+    assert.ok(dataRows.every((row) => row[9] === 'School / Kids'));
+    assert.equal(dataRows[1]?.[13], '80');
+    assert.equal(dataRows[1]?.[14], '720');
+    assert.equal(rows[rows.length - 1]?.[0], PACK_DISCLAIMER);
+  });
 });
 
 describe('claimable summary', () => {
@@ -66,7 +140,7 @@ describe('claimable summary', () => {
     const summary = buildClaimSummary(items, new Set(['a1', 'u1']));
     assert.equal(summary.itemCount, 3);
     assert.deepEqual(summary.groups.map((group) => group.key), ['AUD|AUD', 'GBP|GBP']);
-    assert.equal(summary.workNotMarked, 1, 'the unmarked Work item is counted so a short total is explained');
+    assert.deepEqual(summary.unmarked, { work: 1, school: 0 }, 'the unmarked Work item is counted so a short total is explained');
     assert.equal(groupHeading(summary.groups[0]!), 'Australia · GST · AUD');
     assert.equal(groupHeading(summary.groups[1]!), 'United Kingdom · VAT · GBP');
   });
@@ -94,7 +168,7 @@ describe('claimable summary', () => {
 
   it('is empty, not an error, when nothing is marked', () => {
     const summary = buildClaimSummary([asset({ recordClass: 'personal' })], NONE);
-    assert.deepEqual(summary, { groups: [], itemCount: 0, workNotMarked: 0 });
+    assert.deepEqual(summary, { groups: [], itemCount: 0, unmarked: { work: 0, school: 0 } });
   });
 
   it('exports items, then totals by country and currency, then the standing disclaimer', () => {

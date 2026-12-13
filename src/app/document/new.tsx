@@ -4,9 +4,9 @@ import { useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { HeaderTextButton } from '@/components/HeaderTextButton';
-import { PrimaryButton } from '@/components/primary-button';
+import { PrimaryButton } from '@/components/PrimaryButton';
 import { SectionCard } from '@/components/SectionCard';
-import { ThemedView } from '@/components/themed-view';
+import { ThemedView } from '@/components/ThemedView';
 import { Spacing, useTheme } from '@/core/theme';
 import { useAssets } from '@/db/hooks';
 import { createDocument } from '@/db/repositories/documents';
@@ -19,6 +19,7 @@ import { fileDocument } from '@/features/records/documentFiling';
 import { BelongsToField } from '@/features/vault/components/BelongsToField';
 import { DOCUMENT_KIND_LABELS } from '@/features/vault/documentKinds';
 import { useSuggestedAsset } from '@/features/vault/useSuggestedAsset';
+import { errorMessage } from '@/lib/errorMessage';
 import { formatBytes } from '@/lib/format';
 import { haptics } from '@/lib/haptics';
 import { DOCUMENT_KINDS, type DocumentKind } from '@/types/asset';
@@ -114,7 +115,7 @@ export default function NewDocumentScreen() {
       });
       return savedTitle;
     } catch (error) {
-      Alert.alert('Could not save document', error instanceof Error ? error.message : String(error));
+      Alert.alert('Could not save document', errorMessage(error));
       return null;
     }
   };

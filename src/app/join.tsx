@@ -2,17 +2,24 @@ import * as Device from 'expo-device';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext, type SQLiteDatabase } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { PrimaryButton } from '@/components/primary-button';
-import { ThemedView } from '@/components/themed-view';
+import { PrimaryButton } from '@/components/PrimaryButton';
+import { ThemedView } from '@/components/ThemedView';
 import { Spacing, useTheme } from '@/core/theme';
 import { dbFirst } from '@/db/query';
 import { FormField } from '@/features/assets/form/components/FormField';
 import { useAuth } from '@/features/auth/AuthContext';
 import { inviteCode, redemptionIsInactive, savedDeviceName, type InviteRole } from '@/features/household/inviteMessage';
 import { refreshHouseholdEntitlement } from '@/features/subscription/householdEntitlementStore';
-import { inviteRedemptionStatus, linkJoinedHousehold, redeemInvite, type InviteRedemption } from '@/services/householdInviteService';
+import { errorMessage } from '@/lib/errorMessage';
+import {
+  inviteRedemptionStatus,
+  linkJoinedHousehold,
+  redeemInvite,
+  type InviteRedemption,
+} from '@/services/household/householdInviteService';
 
 /** How many items on this phone have never been synced, and so join the household's shared records on linking. */
 async function unsyncedItemCount(db: SQLiteDatabase): Promise<number> {
@@ -46,6 +53,7 @@ function first(value: string | string[] | undefined): string {
 /** A signed-in account confirms an invite code. Linking happens only when the server can redeem it. */
 export default function JoinHouseholdScreen() {
   const colors = useTheme();
+  const insets = useSafeAreaInsets();
   const db = useSQLiteContext();
   const { status, user } = useAuth();
   const params = useLocalSearchParams<{ code?: string; role?: string }>();
@@ -108,7 +116,7 @@ export default function JoinHouseholdScreen() {
       if (router.canGoBack()) router.back();
       else router.replace('/');
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+      const message = errorMessage(error);
       if (redemptionIsInactive(message)) {
         setRedemption('inactive');
         setNote('');
@@ -122,28 +130,32 @@ export default function JoinHouseholdScreen() {
 
   return (
     <ThemedView style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text style={[styles.lede, { color: colors.textSecondary }]}>{lede}</Text>
-        <FormField
-          label="Invite code"
-          value={code}
-          onChangeText={(value) => setCode(inviteCode(value) || value.replace(/\D/g, '').slice(0, 6))}
-          keyboardType="number-pad"
-          maxLength={6}
-          placeholder="000000"
-        />
-        {note ? <Text style={[styles.note, { color: colors.danger }]}>{note}</Text> : null}
-        {inactive ? null : signedIn ? (
-          <PrimaryButton
-            label={crew ? 'Link this account to the crew' : 'Link this account'}
-            onPress={() => void redeem()}
-            disabled={code.length !== 6 || redemption === 'checking'}
-            loading={busy || redemption === 'checking'}
+      <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView
+          contentContainerStyle={[styles.content, { paddingBottom: Spacing.five + insets.bottom }]}
+          keyboardShouldPersistTaps="handled">
+          <Text style={[styles.lede, { color: colors.textSecondary }]}>{lede}</Text>
+          <FormField
+            label="Invite code"
+            value={code}
+            onChangeText={(value) => setCode(inviteCode(value) || value.replace(/\D/g, '').slice(0, 6))}
+            keyboardType="number-pad"
+            maxLength={6}
+            placeholder="000000"
           />
-        ) : (
-          <PrimaryButton label="Sign in" onPress={() => router.push('/account')} disabled={redemption === 'checking'} />
-        )}
-      </ScrollView>
+          {note ? <Text style={[styles.note, { color: colors.danger }]}>{note}</Text> : null}
+          {inactive ? null : signedIn ? (
+            <PrimaryButton
+              label={crew ? 'Link this account to the crew' : 'Link this account'}
+              onPress={() => void redeem()}
+              disabled={code.length !== 6 || redemption === 'checking'}
+              loading={busy || redemption === 'checking'}
+            />
+          ) : (
+            <PrimaryButton label="Sign in" onPress={() => router.push('/account')} disabled={redemption === 'checking'} />
+          )}
+        </ScrollView>
+      </KeyboardAvoidingView>
     </ThemedView>
   );
 }

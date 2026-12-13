@@ -1,10 +1,9 @@
+import { CATEGORY_LABELS, CATEGORY_SHORT_LABELS } from '@/domain/assets/categories';
+import { LEGACY_CATEGORY_MAP } from '@/features/assets/legacyCategory';
 import { parseCsv } from '@/lib/csv';
 import { addMonthsIso, isValidIsoDate } from '@/lib/dates';
 import { getActiveCurrency, parseMoneyInput } from '@/lib/money';
 import { ASSET_CATEGORIES, type Asset, type AssetCategory, type NewAssetInput } from '@/types/asset';
-
-import { CATEGORY_LABELS, CATEGORY_SHORT_LABELS } from '../assets/categories';
-import { LEGACY_CATEGORY_MAP } from '../assets/legacyCategory';
 
 export interface ImportProblem {
   /** 1-based spreadsheet row, counting the header as row 1. */
@@ -82,7 +81,9 @@ export function parseCollectionCsv(text: string): ParsedCollection {
 
   rows.slice(1).forEach((row, offset) => {
     const rowNumber = offset + 2;
-    const fail = (message: string) => problems.push({ row: rowNumber, message });
+    const fail = (message: string): void => {
+      problems.push({ row: rowNumber, message });
+    };
 
     const name = cell(row, 'name');
     if (name === '') return fail('Name is empty.');

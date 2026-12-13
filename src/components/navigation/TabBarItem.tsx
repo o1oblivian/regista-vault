@@ -43,7 +43,7 @@ export function TabBarItem({
       style={styles.item}>
       <View style={[styles.indicator, { backgroundColor: isFocused ? colors.accent : 'transparent' }]} />
       {renderIcon(tint)}
-      <Text style={[styles.label, { color: tint }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.9}>
+      <Text style={[styles.label, { color: tint }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
         {label}
       </Text>
     </Pressable>
@@ -59,7 +59,6 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   indicator: { position: 'absolute', top: 0, left: 14, right: 14, height: 2 },
-  // 10px is the iOS tab-label size. The tracking is trimmed so "MAINTENANCE" fits a fifth of the screen, with a
-  // small shrink to spare on a narrow phone.
-  label: { fontFamily: LABEL_FONT, fontSize: 10, letterSpacing: 0.3, textTransform: 'uppercase' },
+  // Sized and tracked so "MAINTENANCE" fits a fifth of a 390px screen without ellipsis.
+  label: { fontFamily: LABEL_FONT, fontSize: 9.5, letterSpacing: 0.1, textTransform: 'uppercase' },
 });

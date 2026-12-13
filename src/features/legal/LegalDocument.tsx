@@ -1,6 +1,7 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ThemedView } from '@/components/themed-view';
+import { ThemedView } from '@/components/ThemedView';
 import { LABEL_FONT, Spacing, useTheme } from '@/core/theme';
 
 export interface LegalSection {
@@ -13,10 +14,11 @@ export interface LegalSection {
 /** One layout for every legal page (terms, privacy), so they always look alike. Everything is drawn from local text, so it works offline. */
 export function LegalDocument({ lede, sections, footer }: { lede: string; sections: readonly LegalSection[]; footer?: string }) {
   const colors = useTheme();
+  const insets = useSafeAreaInsets();
 
   return (
     <ThemedView style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: Spacing.five + insets.bottom }]}>
         <Text style={[styles.lede, { color: colors.textSecondary }]}>{lede}</Text>
         {sections.map((section) => (
           <View key={section.title} style={styles.block}>

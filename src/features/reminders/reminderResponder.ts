@@ -1,4 +1,3 @@
-import Storage from 'expo-sqlite/kv-store';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { Platform } from 'react-native';
 
@@ -11,11 +10,12 @@ import {
   getWarrantyReminderLeads,
   updateReminderOverride,
 } from '@/db/repositories/reminderSettings';
+import { resolveSchedule, timeForStage } from '@/domain/reminders/reminderSchedule';
+import { keyValueStore } from '@/lib/keyValueStore';
 
 import type { NativeNotificationResponse } from './notificationsModule';
 import { parseActionId, reduceOverride, stageData } from './reminderActions';
 import { buildReminderPlan } from './reminderPlan';
-import { resolveSchedule, timeForStage } from './reminderSchedule';
 import { applyReminderPlan } from './scheduler';
 
 /** The last response this phone acted on, so the same press is never applied twice (a listener and a cold start can both see it). */
@@ -37,7 +37,7 @@ function responseKey(response: NativeNotificationResponse): string {
 
 function alreadyHandled(key: string): boolean {
   try {
-    return Storage.getItemSync(HANDLED_KEY) === key;
+    return keyValueStore.getItemSync(HANDLED_KEY) === key;
   } catch {
     return false;
   }
@@ -45,7 +45,7 @@ function alreadyHandled(key: string): boolean {
 
 function markHandled(key: string): void {
   try {
-    Storage.setItemSync(HANDLED_KEY, key);
+    keyValueStore.setItemSync(HANDLED_KEY, key);
   } catch {
     // Worst case a press is applied twice, and every press is safe to apply twice.
   }

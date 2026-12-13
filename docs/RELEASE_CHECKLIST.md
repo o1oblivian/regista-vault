@@ -6,7 +6,7 @@ Items marked **name** wait for the final app name.
 
 - [ ] Final app name and slug
 - [ ] `app.json`: `name`, `slug`, `scheme`, `ios.bundleIdentifier`, `android.package` (`com.regista.vault`)
-- [ ] Real app icon, adaptive icon and splash artwork (the files in `assets/images` are still the Expo template)
+- [ ] Final app icon, adaptive icon and splash artwork (`assets/icon.png`, `adaptive-icon.png`, `splash.png`)
 - [ ] Privacy policy: the in-app copy (`src/features/legal/privacyCopy.ts`) and the public page (`public/privacy.html`, the URL for the store listings) carry the same sentences and the same "last updated" date
 - [ ] Support inbox: `supabase/migrations/0014_support_requests.sql` run, and a test message from Settings > Contact support arrives in `support_requests`
 - [ ] Store listing: name, subtitle, description, screenshots
@@ -19,8 +19,8 @@ Items marked **name** wait for the final app name.
 
 ## Product
 
-- [ ] Create the Supabase, RevenueCat, Apple and Google projects and add the keys: see `BACKEND_SETUP.md` (the code is written; none of it has run against a live project)
-- [ ] Sandbox-test a purchase, restore purchases, Apple sign in, Google sign in, backup and restore, delete account (needs a development build, not Expo Go)
+- [ ] Create the Supabase and RevenueCat projects and add the keys: see `BACKEND_SETUP.md` (the code is written; none of it has run against a live project)
+- [ ] Sandbox-test a purchase, restore purchases, backup and restore, delete account (needs a development build, not Expo Go)
 - [ ] Plan screen copy lists features that do not exist yet; trim it to what ships before charging for it
 - [ ] Crash reporting (Sentry or similar)
 - [ ] Replace the Honda sample photo and decide whether the sample collection ships

@@ -38,6 +38,14 @@ Items marked **name** wait for the final app name.
 - [ ] Reduce Motion and larger text sizes
 - [ ] Light and dark appearance
 
+## Version numbers
+
+Every new build gets the next version in `app.json` (`expo.version`), one step at a time: 1.0.2, then 1.0.3, then 1.0.4, and so on. Bump it before you start the build, and never reuse or lower a version.
+
+Apple closes a version once it has been accepted, and then refuses any further build of it with "Invalid Pre-Release Train. The train version '1.0.1' is closed for new build submissions." Codemagic reads the version from `app.json` and picks the build number itself (one above the latest on TestFlight and Play), so the version is the only number to change by hand.
+
+Last bumped: 1.0.2.
+
 ## Build
 
 ```bash

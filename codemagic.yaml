@@ -1,5 +1,7 @@
 # Store builds. GitHub Actions (.github/workflows/ci.yml) checks every push.
 # These two workflows run when a version tag such as v1.0.0 is pushed, and can also be started by hand in Codemagic.
+# Before every build, raise "version" in app.json by one step (1.0.2, then 1.0.3, then 1.0.4). Apple refuses a closed
+# version. See docs/RELEASE_CHECKLIST.md.
 #
 # Before the first green build, in the Codemagic UI:
 #   1. Add the GitHub repo o1oblivian/regista-vault and choose the codemagic.yaml configuration.

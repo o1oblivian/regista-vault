@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, it } from 'node:test';
 
 import { daysBetweenIso } from '@/lib/dates';
+import { samplePhotoKey } from '@/lib/samplePhotoUri';
 
-import { SAMPLE_ID_PREFIX, buildSampleItems, isSampleId } from './sampleItems';
+import { SAMPLE_ID_PREFIX, SAMPLE_PHOTO_COUNT, buildSampleItems, isSampleId } from './sampleItems';
 
 const TODAY = '2026-12-13';
 
@@ -16,7 +19,7 @@ describe('sample items', () => {
     assert.equal(isSampleId('my-seed-pod'), false);
   });
 
-  it('builds four personal, text-only items with unique sample ids', () => {
+  it('builds four personal items with unique sample ids and no receipts', () => {
     const items = buildSampleItems(TODAY, 'AUD');
     assert.equal(items.length, 4);
     assert.equal(new Set(items.map((item) => item.id)).size, 4);
@@ -25,10 +28,47 @@ describe('sample items', () => {
       assert.ok(id.startsWith(SAMPLE_ID_PREFIX));
       assert.equal(input.recordClass, 'personal');
       assert.equal(input.currency, 'AUD');
-      assert.equal(input.photoUrl, '');
       assert.equal(input.receiptUrl, undefined);
       assert.equal(input.taxClaimable, undefined);
-      assert.match(input.name, /^Sample /);
+    }
+  });
+
+  it('names them like real products, each word starting with a capital or a digit, never "Sample"', () => {
+    const items = buildSampleItems(TODAY, 'AUD');
+    assert.deepEqual(
+      items.map((item) => [item.input.name, item.input.modelNumber, item.input.purchasePrice]),
+      [
+        ['Breville Barista Express Coffee Machine', 'ES-100', 649],
+        ['LG C4 55-Inch OLED Smart TV', 'TV-55', 1199],
+        ['Sony WH-1000XM5 Wireless Headphones', 'HP-300', 349],
+        ['DeWalt 18V Brushless Cordless Drill', 'CD-18', 229],
+      ]
+    );
+    for (const { input } of items) {
+      for (const word of input.name.split(' ')) assert.doesNotMatch(word.charAt(0), /[a-z]/, `"${word}" in "${input.name}"`);
+      assert.doesNotMatch(input.name, /sample/i);
+      assert.doesNotMatch(input.brand, /sample/i);
+    }
+  });
+
+  it('gives each one four different studio photos: a cover and three to swipe through', () => {
+    for (const { id, input, extraPhotos } of buildSampleItems(TODAY, 'AUD')) {
+      const all = [input.photoUrl, ...extraPhotos];
+      assert.equal(all.length, SAMPLE_PHOTO_COUNT, id);
+      assert.equal(new Set(all).size, SAMPLE_PHOTO_COUNT, `${id} repeats a photo`);
+      for (const uri of all) assert.notEqual(samplePhotoKey(uri), null, `${id}: ${uri} is not a sample photo address`);
+    }
+  });
+
+  it('ships every picture it names, and lists it for the app to load', () => {
+    const source = readFileSync(resolve(process.cwd(), 'src/lib/samplePhotoSource.ts'), 'utf8');
+    for (const { id, input, extraPhotos } of buildSampleItems(TODAY, 'AUD')) {
+      for (const uri of [input.photoUrl, ...extraPhotos]) {
+        const key = samplePhotoKey(uri);
+        assert.ok(key, `${id}: ${uri}`);
+        assert.ok(existsSync(resolve(process.cwd(), 'assets/samples', `${key}.jpg`)), `assets/samples/${key}.jpg is missing`);
+        assert.ok(source.includes(`'${key}': require('../../assets/samples/${key}.jpg')`), `${key} is not listed in samplePhotoSource`);
+      }
     }
   });
 

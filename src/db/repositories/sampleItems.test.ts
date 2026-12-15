@@ -48,6 +48,21 @@ describe('loadSampleItems', () => {
     assert.deepEqual({ ...tv }, { cents: 119_900, currency: 'AUD', category: 'electronics' });
   });
 
+  it('gives each sample a cover and three more photos, and replaces them cleanly on a second load', async () => {
+    const { db, raw } = await freshDb();
+    await loadSampleItems(db, 'AUD', TODAY);
+    await loadSampleItems(db, 'AUD', TODAY);
+
+    const cover = raw.prepare("SELECT photo_uri AS uri FROM assets WHERE id = 'seed-sample-drill'").get() as { uri: string };
+    assert.equal(cover.uri, 'sample-photo:drill-1');
+    const more = raw
+      .prepare("SELECT uri FROM asset_photos WHERE asset_id = 'seed-sample-drill' ORDER BY position")
+      .all() as { uri: string }[];
+    assert.deepEqual(more.map((row) => row.uri), ['sample-photo:drill-2', 'sample-photo:drill-3', 'sample-photo:drill-4']);
+    const total = raw.prepare("SELECT COUNT(*) AS n FROM asset_photos WHERE asset_id LIKE 'seed-sample-%'").get() as { n: number };
+    assert.equal(total.n, 12);
+  });
+
   it('does not use up the free items', async () => {
     const { db, raw } = await freshDb();
     insertRealItem(raw);

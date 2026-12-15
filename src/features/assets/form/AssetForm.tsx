@@ -134,6 +134,7 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
             inputRef={targeting.bindInput.name}
             label="Name"
             wrap
+            autoCapitalize="sentences"
             value={values.name}
             onChangeText={(t) => setValue('name', t)}
             error={errors.name}

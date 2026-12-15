@@ -9,10 +9,10 @@ export interface TilePair {
 }
 
 /**
- * AssetCard's row: 10pt padding, a 36pt thumbnail, 10pt padding, and the hairline rule.
+ * AssetCard's row: 10pt padding, a 44pt thumbnail, 10pt padding, and the hairline rule.
  * Used when a row has not been measured yet.
  */
-export const LIST_ROW_HEIGHT = 57;
+export const LIST_ROW_HEIGHT = 65;
 
 /**
  * AssetTile's block: the 0.82 photo, one title line, the price, the proof line, and the row's bottom gap.

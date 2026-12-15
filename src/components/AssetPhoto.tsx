@@ -4,9 +4,10 @@ import { memo, useState } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { useTheme } from '@/core/theme';
+import { bundledSamplePhoto } from '@/lib/samplePhotoSource';
 
 interface AssetPhotoProps {
-  /** `file://` URI of a stored photo. A blank value keeps the placeholder. */
+  /** `file://` URI of a stored photo, or the address of a sample item's bundled photo. A blank value keeps the placeholder. */
   uri: string | undefined;
   style: StyleProp<ViewStyle | ImageStyle>;
   accessibilityLabel?: string;
@@ -29,6 +30,7 @@ const PHOTO_ICON: SymbolViewProps['name'] = { ios: 'photo', android: 'image' };
 function AssetPhotoComponent({ uri, style, accessibilityLabel, icon = PHOTO_ICON, iconSize = 18, contentFit = 'cover', onError }: AssetPhotoProps) {
   const colors = useTheme();
   const source = uri?.trim() ?? '';
+  const bundled = bundledSamplePhoto(source);
   const [brokenUri, setBrokenUri] = useState<string | null>(null);
   const showImage = source !== '' && brokenUri !== source;
 
@@ -39,7 +41,7 @@ function AssetPhotoComponent({ uri, style, accessibilityLabel, icon = PHOTO_ICON
       </View>
       {showImage ? (
         <Image
-          source={{ uri: source, cacheKey: source }}
+          source={bundled ?? { uri: source, cacheKey: source }}
           style={StyleSheet.absoluteFill}
           contentFit={contentFit}
           cachePolicy="memory-disk"

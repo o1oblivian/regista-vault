@@ -2,6 +2,7 @@
  * Which photos go on a listing: the choices offered, the default pick and the per-marketplace limit.
  */
 
+import { samplePhotoKey } from '@/lib/samplePhotoUri';
 import type { ListingPlatform } from '@/types/asset';
 
 import { type ListingPhoto, PHOTO_LIMIT } from './platforms';
@@ -15,7 +16,8 @@ export function listingPhotoChoices(
   const photos: ListingPhoto[] = [];
   const push = (id: string, uri: string) => {
     const trimmed = uri.trim();
-    if (!trimmed || blocked.has(trimmed) || /\/(receipts|documents)\//i.test(trimmed)) return;
+    // A sample item's pictures ship with the app and are not files that can be handed to a marketplace.
+    if (!trimmed || blocked.has(trimmed) || samplePhotoKey(trimmed) !== null || /\/(receipts|documents)\//i.test(trimmed)) return;
     photos.push({ id, uri: trimmed });
   };
   push('cover', coverUri);

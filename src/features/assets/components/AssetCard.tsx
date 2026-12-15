@@ -12,6 +12,7 @@ import type { Asset } from '@/types/asset';
 
 import { ledgerItemTitle, ledgerMeta } from '../logic/ledgerLine';
 import { describeWarranty } from '../logic/warrantyCountdown';
+import { SamplePill } from './SamplePill';
 
 interface AssetCardProps {
   asset: Asset;
@@ -55,9 +56,9 @@ function AssetCardComponent({ asset, onPress, onLongPress, selected, hideVerifie
       onPress={() => onPress(asset)}
       onLongPress={onLongPress ? () => onLongPress(asset) : undefined}
       style={({ pressed }) => [styles.row, { borderTopColor: colors.border, opacity: pressed ? 0.6 : 1 }]}>
-      <AssetPhoto uri={asset.photoUrl} icon={CATEGORY_ICONS[asset.category]} iconSize={16} style={styles.thumb} />
+      <AssetPhoto uri={asset.photoUrl} icon={CATEGORY_ICONS[asset.category]} iconSize={18} style={styles.thumb} />
       <View style={styles.names}>
-        <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
+        <Text style={[styles.name, { color: colors.text }]} numberOfLines={2}>
           {title}
         </Text>
         <Text style={[styles.meta, { color: subtleAccent(colors.accent, scheme) }]} numberOfLines={1}>
@@ -66,10 +67,12 @@ function AssetCardComponent({ asset, onPress, onLongPress, selected, hideVerifie
             <Text style={{ color: asset.listingStatus === 'sold' ? colors.danger : colors.text }}>{` · ${holding}`}</Text>
           ) : null}
           {expired ? <Text style={{ color: colors.danger }}> · Warranty expired</Text> : null}
-          {sample ? <Text style={{ color: colors.warning }}> · Sample</Text> : null}
         </Text>
       </View>
-      <Text style={[styles.amount, { color: colors.text }]}>{price}</Text>
+      <View style={styles.end}>
+        <Text style={[styles.amount, { color: colors.text }]}>{price}</Text>
+        {sample ? <SamplePill /> : null}
+      </View>
     </Pressable>
   );
 }
@@ -84,8 +87,9 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  thumb: { width: 36, height: 36 },
+  thumb: { width: 44, height: 44 },
   names: { flex: 1, minWidth: 0, gap: 1 },
+  end: { alignItems: 'flex-end', gap: 4 },
   name: { fontFamily: HEADING_FONT, fontSize: 14, lineHeight: 18 },
   meta: { fontSize: 12, lineHeight: 16 },
   amount: { ...Typography.tabular, fontFamily: HEADING_FONT, fontSize: 14, letterSpacing: 0.2 },

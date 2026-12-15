@@ -1,3 +1,4 @@
+import { capitalizeItemName } from '@/domain/assets/itemName';
 import { warrantyEndAfterPurchaseChange } from '@/domain/assets/warranty';
 import { isPackClass, parseWorkUse } from '@/domain/records/recordClass';
 import { isTaxRegionCode, taxRegionFor } from '@/domain/tax/taxRegions';
@@ -239,7 +240,7 @@ export function toAssetInput(values: AssetFormValues): FormResult {
   return {
     ok: true,
     input: {
-      name: values.name.trim(),
+      name: capitalizeItemName(values.name),
       secondName: blankToUndefined(values.secondName),
       brand: values.brand.trim(),
       modelNumber: values.modelNumber.trim(),

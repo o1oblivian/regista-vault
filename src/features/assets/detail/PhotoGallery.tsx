@@ -26,7 +26,8 @@ export function PhotoGallery({ asset }: { asset: Pick<Asset, 'id' | 'name' | 'ph
   const pages = [{ key: 'cover', uri: asset.photoUrl }, ...extras.map((photo) => ({ key: photo.id, uri: photo.uri }))];
   const current = Math.min(index, Math.max(pages.length - 1, 0));
 
-  const onScrollEnd = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+  // Follows the finger: the counter turns over as soon as the next photo is more than half in view.
+  const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const pageWidth = width > 0 ? width : 1;
     setIndex(Math.round(event.nativeEvent.contentOffset.x / pageWidth));
   };
@@ -37,7 +38,8 @@ export function PhotoGallery({ asset }: { asset: Pick<Asset, 'id' | 'name' | 'ph
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
-        onMomentumScrollEnd={onScrollEnd}>
+        scrollEventThrottle={16}
+        onScroll={onScroll}>
         {pages.map((page, position) => (
           <AssetPhoto
             key={page.key}

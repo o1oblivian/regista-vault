@@ -53,6 +53,7 @@ export function NameStep({ form, assist, photoRef, isResolving, canFindPhoto, on
       <FormField
         label="Name"
         wrap
+        autoCapitalize="sentences"
         value={values.name}
         onChangeText={(text) => {
           assist.lockName();

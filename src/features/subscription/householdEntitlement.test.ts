@@ -15,7 +15,7 @@ describe('household entitlement', () => {
     assert.equal(coveringTierId([SOLO, DUO]), 'RESIDENTIAL_DUO');
     assert.deepEqual(coveringPlanRow([SOLO, DUO]), {
       title: 'Residential Duo · Shared via Owner',
-      subtitle: 'Included in household plan · Household categories.',
+      subtitle: 'Included in household plan · Unlimited items, household categories.',
     });
   });
 

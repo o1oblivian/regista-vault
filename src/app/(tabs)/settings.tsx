@@ -9,7 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { SettingGroup, SettingRow } from '@/components/SettingRow';
 import { ThemedView } from '@/components/ThemedView';
 import { Spacing, useTheme } from '@/core/theme';
-import { useAssets, useBusinessProfile, useLibraryCounts } from '@/db/hooks';
+import { useBusinessProfile, useLibraryCounts, useOwnAssets } from '@/db/hooks';
 import { STARTER_ITEM_LIMIT, findTier, formatTierPrice } from '@/domain/subscription/tiers';
 import { useAuth } from '@/features/auth/AuthContext';
 import { HouseholdSection } from '@/features/household/HouseholdSection';
@@ -24,6 +24,8 @@ import { ReminderScheduleRow } from '@/features/settings/ReminderScheduleRow';
 import { ReminderToggle } from '@/features/settings/ReminderToggle';
 import { VaultLockToggle } from '@/features/settings/VaultLockToggle';
 import { planSubtitle } from '@/features/settings/planSummary';
+import { openPlanChooser } from '@/features/subscription/openPlanChooser';
+import { planNeededCopy } from '@/features/subscription/planGate';
 import { useActiveSubscription, useLedger } from '@/features/subscription/usePlan';
 import { formatShortDate } from '@/lib/dates';
 import { errorMessage } from '@/lib/errorMessage';
@@ -49,7 +51,7 @@ export default function SettingsScreen() {
   const householdSource = useHousehold();
   const commercial = useLedger() === 'business';
   const profile = useBusinessProfile();
-  const { data: assets } = useAssets();
+  const { data: assets } = useOwnAssets();
   const [exportOpen, setExportOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
@@ -93,14 +95,24 @@ export default function SettingsScreen() {
         `${summary.imported} imported`,
         summary.duplicates > 0 ? `${summary.duplicates} already in your collection` : null,
         summary.skippedForPlan > 0
-          ? `${summary.skippedForPlan} not imported: your ${STARTER_ITEM_LIMIT} free items are used. Choose a plan, then import the file again.`
+          ? `${summary.skippedForPlan} not imported: the ${STARTER_ITEM_LIMIT} free items on this phone are used. Choose a plan, then import the same file again. Rows already imported are skipped.`
           : null,
         summary.problems.length > 0 ? `${summary.problems.length} rows skipped:` : null,
         ...summary.problems.slice(0, 3).map((problem) => `Row ${problem.row}: ${problem.message}`),
         summary.problems.length > 3 ? `and ${summary.problems.length - 3} more` : null,
       ].filter((line): line is string => line !== null);
       if (summary.imported > 0) haptics.success();
-      Alert.alert(summary.imported > 0 ? 'Import finished' : 'Nothing imported', lines.join('\n'));
+      const signedIn = status === 'signedIn';
+      Alert.alert(
+        summary.imported > 0 ? 'Import finished' : 'Nothing imported',
+        lines.join('\n'),
+        summary.skippedForPlan > 0
+          ? [
+              { text: 'Not now', style: 'cancel' },
+              { text: planNeededCopy(signedIn).action, onPress: () => openPlanChooser(signedIn) },
+            ]
+          : undefined
+      );
     } catch (error) {
       Alert.alert('Could not import', errorMessage(error));
     } finally {

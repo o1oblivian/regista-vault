@@ -10,7 +10,7 @@ import { ThemedView } from '@/components/ThemedView';
 import { LINK_HIT_SLOP } from '@/components/hitSlop';
 import { useRipple } from '@/components/useRipple';
 import { HEADING_FONT, LABEL_FONT, Spacing, Typography, useTheme } from '@/core/theme';
-import { useActiveCurrency, useAssets } from '@/db/hooks';
+import { useActiveCurrency, useOwnAssets } from '@/db/hooks';
 import { CATEGORY_SHORT_LABELS } from '@/domain/assets/categories';
 import { AssetCard } from '@/features/assets/components/AssetCard';
 import { CategoryBasis } from '@/features/assets/components/CategoryBasis';
@@ -94,7 +94,7 @@ export default function ValueScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const params = useLocalSearchParams<{ category?: string }>();
-  const { data: assets, isLoading } = useAssets();
+  const { data: assets, isLoading } = useOwnAssets();
   const currency = useActiveCurrency();
   const [order, setOrder] = useState<Order>('high');
   const [isSortOpen, setIsSortOpen] = useState(false);

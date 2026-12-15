@@ -171,6 +171,19 @@ describe('claimable summary', () => {
     assert.deepEqual(summary, { groups: [], itemCount: 0, unmarked: { work: 0, school: 0 } });
   });
 
+  it('says which purchase dates a file covers when it was narrowed to a tax year', () => {
+    const summary = buildClaimSummary(items, new Set(['a1', 'u1']));
+    assert.deepEqual(parseCsv(buildTaxSummaryCsv(summary, '2026-12-11'))[0], [
+      'Regista tax deductible / claimable summary',
+      'Generated 2026-12-11',
+    ]);
+    assert.deepEqual(parseCsv(buildTaxSummaryCsv(summary, '2026-12-11', '1 Jul 2025 to 30 Jun 2026'))[0], [
+      'Regista tax deductible / claimable summary',
+      'Generated 2026-12-11',
+      'Items bought 1 Jul 2025 to 30 Jun 2026',
+    ]);
+  });
+
   it('exports items, then totals by country and currency, then the standing disclaimer', () => {
     const summary = buildClaimSummary(items, new Set(['a1', 'u1']));
     const rows = parseCsv(buildTaxSummaryCsv(summary, '2026-12-11'));

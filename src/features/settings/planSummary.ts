@@ -3,9 +3,9 @@ import type { SubscriptionTierId } from '@/types/subscription';
 
 /** What the current plan lets the owner keep, in one line. Household plans keep household categories only. */
 export function planScope(commercial: boolean, trade: string | null, crew: CrewSize | null): string {
-  if (!commercial) return 'Household categories.';
+  if (!commercial) return 'Unlimited items, household categories.';
   const who = trade && crew ? `${tradeLabel(trade)} · ${CREW_LABELS[crew]}. ` : '';
-  return `${who}Business categories and the records pack.`;
+  return `${who}Unlimited items, business categories.`;
 }
 
 /** The plan row's second line: the plan's status, then what it covers. */
@@ -43,7 +43,7 @@ export function inheritedPlanRow(input: HouseholdSeat): { title: string; subtitl
   if (!tierId) return null;
   const commercial = tierId !== 'RESIDENTIAL_DUO';
   const name = tierId === 'INDUSTRIAL_FLEET' ? 'Commercial Fleet' : commercial ? 'Commercial Solo' : 'Residential Duo';
-  const scope = commercial ? 'Business categories and the records pack.' : 'Household categories.';
+  const scope = planScope(commercial, null, null);
   return {
     title: `${name} · Shared via Owner`,
     subtitle: `Included in household plan · ${scope}`,

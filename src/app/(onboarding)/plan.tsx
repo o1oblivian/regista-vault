@@ -95,8 +95,8 @@ export default function PlanStep() {
       title={commercial ? 'Choose a Commercial plan' : 'Choose a Residential plan'}
       body={
         commercial
-          ? 'Commercial categories and the accountant pack. Residential plans are not shown here.'
-          : 'Household categories, warranty alerts and proof of purchase. Commercial plans are not shown here.'
+          ? 'Unlimited items and the Commercial categories. Residential plans are not shown here.'
+          : 'Unlimited items, with the household categories. Commercial plans are not shown here.'
       }
       footer={
         // Only what must always be in reach stays pinned, so the plan cards keep the room.
@@ -140,7 +140,9 @@ export default function PlanStep() {
       {!activeInGroup ? <PrimaryButton label="Skip for now" variant="secondary" onPress={() => void goToFinish()} disabled={busy} /> : null}
       {!activeInGroup ? (
         <Text style={[styles.note, { color: colors.textMuted }]}>
-          {`No plan needed to start: add your first ${STARTER_ITEM_LIMIT} items free. A plan removes that limit.`}
+          {commercial
+            ? `No plan needed to start: add your first ${STARTER_ITEM_LIMIT} items free, filed under the household categories. A Commercial plan opens the business categories and removes the limit.`
+            : `No plan needed to start: add your first ${STARTER_ITEM_LIMIT} items free. A plan removes that limit.`}
         </Text>
       ) : null}
     </StepScreen>

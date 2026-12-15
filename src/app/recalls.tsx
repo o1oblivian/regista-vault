@@ -17,7 +17,7 @@ import { ToneBadge } from '@/components/ToneBadge';
 import { LINK_HIT_SLOP } from '@/components/hitSlop';
 import { useRipple } from '@/components/useRipple';
 import { HEADING_FONT, LABEL_FONT, Spacing, Typography, useTheme } from '@/core/theme';
-import { useAssets } from '@/db/hooks';
+import { useOwnAssets } from '@/db/hooks';
 import { pairKey } from '@/features/recalls/recallAlerts';
 import { agencyLabel, describeChecked, type RecallMatch } from '@/features/recalls/recalls';
 import { useRecallWatch } from '@/features/recalls/useRecallWatch';
@@ -99,7 +99,7 @@ function MatchCard({ match, acknowledged, onDismiss, onAcknowledge }: MatchCardP
 export default function RecallsScreen() {
   const colors = useTheme();
   const insets = useSafeAreaInsets();
-  const { data, isLoading } = useAssets();
+  const { data, isLoading } = useOwnAssets();
   const watch = useRecallWatch(data ?? NO_ASSETS, true);
   const [now] = useState(() => Date.now());
 

@@ -64,7 +64,7 @@ describe('plan comparison', () => {
   it('uses a live price tag on a change row when one is supplied', () => {
     assert.equal(
       tierChangeLine('INDUSTRIAL_SOLO', '$14.99 AUD / mo').subtitle,
-      '$14.99 AUD / mo · 1 account, commercial categories & business asset tracking',
+      '$14.99 AUD / mo · 1 account, unlimited items & commercial categories',
     );
     assert.equal(
       planChanges('RESIDENTIAL_DUO', () => '$7.49 AUD / mo')[0]?.subtitle,
@@ -81,13 +81,13 @@ describe('planChanges', () => {
         kind: 'tier',
         tierId: 'INDUSTRIAL_SOLO',
         title: 'Commercial Solo',
-        subtitle: '$9.99 / mo · 1 account, commercial categories & business asset tracking',
+        subtitle: '$9.99 / mo · 1 account, unlimited items & commercial categories',
       },
       {
         kind: 'tier',
         tierId: 'INDUSTRIAL_FLEET',
         title: 'Commercial Fleet',
-        subtitle: '$19.99 / mo · unlimited technician seats on one shared fleet ledger, commercial categories & work logs',
+        subtitle: '$19.99 / mo · unlimited technician seats on one shared fleet ledger, unlimited items & commercial categories',
       },
     ]);
   });

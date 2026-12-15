@@ -11,13 +11,16 @@ import { StudioEmptyState } from '@/components/StudioEmptyState';
 import { ThemedView } from '@/components/ThemedView';
 import { useRipple } from '@/components/useRipple';
 import { HEADING_FONT, Spacing, Typography, useTheme } from '@/core/theme';
-import { useAssets, useDocuments } from '@/db/hooks';
+import { useActiveCurrency, useDocuments, useOwnAssets } from '@/db/hooks';
 import { assetIdsWithReceipt, shareNoun } from '@/domain/records/recordClass';
 import { taxTitle } from '@/domain/tax/taxRegions';
+import { inTaxYear, taxYearsOf } from '@/domain/tax/taxYear';
 import { ChoiceChips } from '@/features/assets/form/components/ChoiceChips';
 import { EXPORT_NOTICE } from '@/features/records/disclaimers';
 import { RECORD_SCOPES, parseScope, scopeAssets, type RecordScope } from '@/features/records/recordScope';
 import { buildClaimSummary, groupHeading, unmarkedNote, type ClaimGroup, type ClaimLine } from '@/features/tax/claimSummary';
+import { isClaimable } from '@/features/tax/taxStatus';
+import { formatShortDate } from '@/lib/dates';
 import { errorMessage } from '@/lib/errorMessage';
 import { haptics } from '@/lib/haptics';
 import { formatMoney } from '@/lib/money';
@@ -96,21 +99,32 @@ export default function TaxSummaryScreen() {
   const colors = useTheme();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ scope?: string }>();
-  const { data: assets, isLoading } = useAssets();
+  const { data: assets, isLoading } = useOwnAssets();
   const { data: documents } = useDocuments();
   const [exporting, setExporting] = useState(false);
   const [scope, setScope] = useState<RecordScope>(parseScope(params.scope));
+  const [yearKey, setYearKey] = useState('all');
+  const currency = useActiveCurrency();
 
+  const scoped = useMemo(() => scopeAssets(assets ?? [], { scope, claimableOnly: false }), [assets, scope]);
+  // Only years that hold something claimable are offered. A chosen year that the scope no longer has falls back to all.
+  const years = useMemo(
+    () => taxYearsOf(scoped.filter(isClaimable).map((asset) => asset.purchaseDate), currency),
+    [scoped, currency]
+  );
+  const year = years.find((candidate) => candidate.key === yearKey);
   const summary = useMemo(() => {
-    const inScope = scopeAssets(assets ?? [], { scope, claimableOnly: false });
+    const inScope = year ? scoped.filter((asset) => inTaxYear(asset.purchaseDate, year)) : scoped;
     return buildClaimSummary(inScope, assetIdsWithReceipt(inScope, documents ?? []));
-  }, [assets, documents, scope]);
+  }, [scoped, year, documents]);
   const unmarked = unmarkedNote(summary.unmarked, scope);
+  const yearOptions = [{ value: 'all', label: 'All years' }, ...years.map((candidate) => ({ value: candidate.key, label: candidate.label }))];
+  const period = year ? `${formatShortDate(year.start)} to ${formatShortDate(year.end)}` : undefined;
 
   const exportCsv = async () => {
     setExporting(true);
     try {
-      await shareTaxSummaryCsv(summary, scope);
+      await shareTaxSummaryCsv(summary, scope, year && period ? { key: year.key, dates: period } : undefined);
       haptics.success();
     } catch (error) {
       Alert.alert('Could not export', errorMessage(error));
@@ -132,6 +146,12 @@ export default function TaxSummaryScreen() {
             converted, so each total stays in its own currency.
           </Text>
           <ChoiceChips options={RECORD_SCOPES} selected={scope} onSelect={setScope} />
+          {years.length > 1 ? (
+            <>
+              <ChoiceChips options={yearOptions} selected={year?.key ?? 'all'} onSelect={setYearKey} scrollable />
+              {period ? <Text style={[styles.note, { color: colors.textMuted }]}>{`Items bought ${period}.`}</Text> : null}
+            </>
+          ) : null}
         </View>
         {summary.groups.length === 0 ? (
           <StudioEmptyState

@@ -20,7 +20,7 @@ export const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
 
 export const ACCOUNT_TYPE_DESCRIPTIONS: Record<AccountType, string> = {
   personal: 'Your home and household gear. Plans: Residential Solo or Residential Duo.',
-  business: 'A trade or business, with the accountant pack and a tax summary. Plans: Commercial Solo or Commercial Fleet.',
+  business: 'A trade or business, with business categories and every item filed as Work. Plans: Commercial Solo or Commercial Fleet.',
   dual: 'A saved Both stays on the household list. Business categories need a Commercial plan.',
 };
 
@@ -66,8 +66,7 @@ export function categoryAllowed(accountType: AccountType, category: AssetCategor
 
 /**
  * Filing labels. Every record is filed under one of them, so there is no "Not set" choice. A Commercial plan
- * files into Work. A Residential plan can still flag an item as Work, which is what puts it on the Work tab; the
- * accountant pack stays on the Commercial plan.
+ * files into Work. A Residential plan can still flag an item as Work, which is what puts it on the Work tab.
  */
 export function recordChoices(accountType: AccountType, current: string): { value: RecordClass; label: string }[] {
   const ids: readonly RecordClass[] = accountType === 'business' ? ['work'] : ['personal', 'work', 'school', 'collectible'];

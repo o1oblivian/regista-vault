@@ -4,7 +4,7 @@ import { useCallback } from 'react';
 import { getActiveCurrency } from '@/lib/money';
 
 import { listAssetPhotos } from './repositories/assetPhotos';
-import { getAsset, listAssets } from './repositories/assets';
+import { getAsset, listAssets, listOwnAssets } from './repositories/assets';
 import { listBinnedAssets } from './repositories/bin';
 import { getCurrency } from './repositories/currency';
 import { listBinnedDocuments } from './repositories/documentBin';
@@ -32,8 +32,14 @@ import { useLiveQuery } from './useLiveQuery';
  * screen that depends on the affected tables.
  */
 
+/** Every live item, the sample items included: what the home list shows. */
 export function useAssets() {
   return useLiveQuery(listAssets, ['assets', 'app_meta']);
+}
+
+/** The owner's own items, with no samples. For anything that totals, ranks or reports on what they have. */
+export function useOwnAssets() {
+  return useLiveQuery(listOwnAssets, ['assets', 'app_meta']);
 }
 
 /** The extra photos of one item (its cover is the asset's own photo). */

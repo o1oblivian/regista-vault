@@ -1,5 +1,6 @@
+import { RECORD_CLASS_LABELS } from '@/domain/records/recordClass';
 import { DEFAULT_LOCATIONS } from '@/features/catalog/logic/defaultLocations';
-import type { AssetCategory } from '@/types/asset';
+import type { AssetCategory, RecordClass } from '@/types/asset';
 
 import type { CategorySuggestion } from '../categorySuggestions';
 import type { AssetFormValues } from './formValues';
@@ -22,7 +23,8 @@ export function quickSaveCategory(
 /**
  * The form as Quick Save saves it: what a scan or search filled in stays, and each required field the later steps
  * would have asked for gets the same default those steps start from. Nothing is invented: the price is left at 0 for
- * the owner to correct (the item's page asks for it next), the date is today, the warranty its usual first year.
+ * the owner to fill in (the setup screen right after the save asks for it, and moves the warranty with the date they
+ * give), the date is today, the warranty its usual first year.
  */
 export function quickSaveValues(
   values: AssetFormValues,
@@ -32,13 +34,18 @@ export function quickSaveValues(
   return {
     ...values,
     category,
-    recordClass: values.recordClass !== '' ? values.recordClass : commercial ? 'work' : 'personal',
+    recordClass: quickSaveFiling(values, commercial),
     location: values.location.trim() !== '' ? values.location : DEFAULT_LOCATIONS[category],
     purchasePrice: values.purchasePrice.trim() !== '' ? values.purchasePrice : '0',
   };
 }
 
-/** Said under the button, so it is plain what Quick Save fills in and what it leaves for the next screen. */
-export function quickSaveNote(commercial: boolean): string {
-  return `Filed as ${commercial ? 'Work' : 'Personal'}, dated today, no price. Add the receipt and warranty next.`;
+/** How Quick Save files an item when nothing has been chosen: Work on a Commercial plan, otherwise Personal. */
+export function quickSaveFiling(values: Pick<AssetFormValues, 'recordClass'>, commercial: boolean): RecordClass {
+  return values.recordClass !== '' ? values.recordClass : commercial ? 'work' : 'personal';
+}
+
+/** Said beside the button, so it is plain what Quick Save fills in and what it leaves for the next screen. */
+export function quickSaveNote(filedAs: RecordClass): string {
+  return `Filed as ${RECORD_CLASS_LABELS[filedAs]}, dated today, no price yet. Add the price and receipt next.`;
 }

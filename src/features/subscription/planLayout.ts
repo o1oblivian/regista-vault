@@ -80,12 +80,12 @@ export function tierChangeLine(tierId: SubscriptionTierId, priceTag?: string): {
   if (tierId === 'INDUSTRIAL_SOLO') {
     return {
       title: tier.name,
-      subtitle: `${priceTag ?? `${catalog} / mo`} · 1 account, commercial categories & business asset tracking`,
+      subtitle: `${priceTag ?? `${catalog} / mo`} · 1 account, unlimited items & commercial categories`,
     };
   }
   return {
     title: tier.name,
-    subtitle: `${priceTag ?? `${catalog} / mo`} · unlimited technician seats on one shared fleet ledger, commercial categories & work logs`,
+    subtitle: `${priceTag ?? `${catalog} / mo`} · unlimited technician seats on one shared fleet ledger, unlimited items & commercial categories`,
   };
 }
 

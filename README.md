@@ -56,4 +56,4 @@ More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Data and privacy
 
-The collection lives on the phone, and it works with no account. Signing in can sync a household or crew and store a backup, through Supabase. A support message is stored and delivered by Resend. The privacy policy, which is the same text as in the app, is published at <https://o1oblivian.github.io/regista-vault/public/privacy.html>.
+The collection lives on the phone, and the first 6 items need no account. A plan, which lifts that limit, belongs to an account. Signing in can sync a household or crew and store a backup, through Supabase. A support message is stored and delivered by Resend. The privacy policy, which is the same text as in the app, is published at <https://o1oblivian.github.io/regista-vault/public/privacy.html>.

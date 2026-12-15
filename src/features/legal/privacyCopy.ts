@@ -1,3 +1,5 @@
+import { STARTER_ITEM_LIMIT } from '@/domain/subscription/tiers';
+
 import type { LegalSection } from './LegalDocument';
 
 /** When the policy last changed. Update it with the sentences, here and on the public page. */
@@ -11,7 +13,7 @@ export const PRIVACY_FOOTER = `Regista · Last updated ${PRIVACY_UPDATED}`;
 export const PRIVACY_SECTIONS: readonly LegalSection[] = [
   {
     title: 'Offline first',
-    body: 'Regista is an offline-first app. Your items, the prices you enter, service logs and the files you keep are stored on your phone, in a local database and in the app’s own document folder. You do not need an account, and the app does not wait on a network, to record an item.',
+    body: `Regista is an offline-first app. Your items, the prices you enter, service logs and the files you keep are stored on your phone, in a local database and in the app’s own document folder. The app does not wait on a network to record an item. Your first ${STARTER_ITEM_LIMIT} items need no account. A plan, which lifts that limit, belongs to an account, so an account is needed only from the next item on.`,
   },
   {
     title: 'What stays on your phone',
@@ -29,6 +31,7 @@ export const PRIVACY_SECTIONS: readonly LegalSection[] = [
       'Subscriptions. A purchase is billed by Apple or Google. RevenueCat records which plan the store says you hold. Regista never receives your card number.',
       'Exchange rates. When you are online the app asks a public service for currency rates. That request does not include your items.',
       'Viewing a PDF. The viewer loads a standard PDF library from a public content network. Your file stays on the phone.',
+      'Reading a plate. The first time you read a printed plate, the reader downloads its text engine and language data from a public content network. The photo is read on the phone and is not uploaded.',
       'Things you start. A records pack, a spreadsheet or a listing goes only where you send it, through the share sheet or the marketplace you open. A resale search opens a marketplace in your browser with the item’s name.',
     ],
   },

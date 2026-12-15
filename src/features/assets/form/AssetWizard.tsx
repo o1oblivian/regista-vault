@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { HEADING_FONT, LABEL_FONT, Spacing, useTheme } from '@/core/theme';
-import { categoryAllowed, categoryChoices } from '@/domain/account/accountType';
+import { categoryAllowed, categoryChoices, recordChoices } from '@/domain/account/accountType';
 import { keptLocalPhoto, takePendingFormPhoto } from '@/features/add/itemPhoto';
 import { categoryStandInImage } from '@/features/add/photoChoice';
 import { useFormExtraction } from '@/features/capture/extract/useFormExtraction';
@@ -32,7 +32,7 @@ import { type PhotoFieldHandle } from './components/PhotoField';
 import { WRONG_CATEGORY } from './formChoices';
 import { computeFormProof } from './formProof';
 import { formErrors, newSpecRow, toAssetInput, type AssetFormValues, type PriceTaxMode } from './formValues';
-import { quickSaveCategory, quickSaveValues } from './quickSave';
+import { quickSaveCategory, quickSaveFiling, quickSaveValues } from './quickSave';
 import { useAssetForm } from './useAssetForm';
 import { useCategorySuggestions } from './useCategorySuggestions';
 import { CategoryStep } from './wizard/CategoryStep';
@@ -258,6 +258,7 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
   const save = () => submit(values);
 
   const quickCategory = quickSaveCategory(values, suggestions, allowedCategories);
+  const quickFiledAs = quickSaveFiling(values, commercial);
   // Only for an item a scan or an online search already filled in, once its lookup has finished.
   const canQuickSave = (scanKey !== '' || initialValues.name.trim() !== '') && !isResolving && values.name.trim() !== '' && quickCategory !== undefined;
 
@@ -328,7 +329,15 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
         {step === 5 ? <WarrantyStep form={form} /> : null}
         {step === 6 ? <ReviewStep form={form} proof={proof} extraction={extraction} /> : null}
       </ScrollView>
-      {canQuickSave && step <= 1 ? <QuickSaveBar commercial={commercial} loading={isSaving} onQuickSave={quickSave} /> : null}
+      {canQuickSave && step <= 1 ? (
+        <QuickSaveBar
+          filedAs={quickFiledAs}
+          fileChoices={recordChoices(account, quickFiledAs)}
+          onFile={(recordClass) => setValue('recordClass', recordClass)}
+          loading={isSaving}
+          onQuickSave={quickSave}
+        />
+      ) : null}
       <View
         style={[
           styles.footer,

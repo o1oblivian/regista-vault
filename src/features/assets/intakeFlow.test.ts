@@ -224,6 +224,18 @@ describe('guided intake saves', () => {
     await assert.rejects(() => updatePurchaseDetails(db, 'a1', { price: 10, date: '3/11/2025' }));
   });
 
+  it('moves a standard warranty with the confirmed purchase date, and leaves a typed-in one alone', async () => {
+    const { db, raw } = await freshDb();
+    const warrantyEnd = () => (raw.prepare('SELECT warranty_end_date AS w FROM assets WHERE id = ?').get('a1') as { w: string }).w;
+    // The item was saved with a two-year warranty from 2025-11-02. The receipt says it was bought a year earlier.
+    await updatePurchaseDetails(db, 'a1', { price: 100, date: '2024-11-02' });
+    assert.equal(warrantyEnd(), '2026-11-02');
+    // A date from a warranty card is not a standard term from the purchase date, so a later correction keeps it.
+    raw.prepare('UPDATE assets SET warranty_end_date = ? WHERE id = ?').run('2027-03-09', 'a1');
+    await updatePurchaseDetails(db, 'a1', { price: 100, date: '2024-12-01' });
+    assert.equal(warrantyEnd(), '2027-03-09');
+  });
+
   it('schedules the first service and moves it when the interval changes, then clears it', async () => {
     const { db, raw } = await freshDb();
     const due = await scheduleRecurringService(db, 'a1', 180);

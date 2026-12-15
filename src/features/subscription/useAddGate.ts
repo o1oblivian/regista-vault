@@ -1,12 +1,12 @@
-import { router } from 'expo-router';
 import { useCallback } from 'react';
 import { Alert } from 'react-native';
 
 import { useStarterItemCount } from '@/db/hooks';
 import { useAuth } from '@/features/auth/AuthContext';
 
+import { openPlanChooser } from './openPlanChooser';
 import { itemLimitApplies } from './planChoiceMode';
-import { planGate, planNeededCopy, type PlanGate } from './planGate';
+import { planGate, planNeededCopy, type PlanGate, type PlanNeededFor } from './planGate';
 import { useEffectiveTierId } from './usePlan';
 
 /**
@@ -17,7 +17,7 @@ import { useEffectiveTierId } from './usePlan';
  *
  * The count is every item on the phone, not the signed-in account's, so signing out is no way round the limit.
  */
-export function useAddGate(): { gate: PlanGate; askForPlan: () => void } {
+export function useAddGate(): { gate: PlanGate; askForPlan: (purpose?: PlanNeededFor) => void } {
   const { status } = useAuth();
   const tierId = useEffectiveTierId();
   const { data: itemCount } = useStarterItemCount();
@@ -25,16 +25,13 @@ export function useAddGate(): { gate: PlanGate; askForPlan: () => void } {
   const gate = planGate({ authStatus: status, plan, canChoose: itemLimitApplies(), itemCount });
   const signedIn = status === 'signedIn';
 
-  const askForPlan = useCallback(() => {
-    const copy = planNeededCopy(signedIn);
+  const askForPlan = useCallback((purpose: PlanNeededFor = 'save') => {
+    const copy = planNeededCopy(signedIn, purpose);
     Alert.alert(copy.title, copy.message, [
       { text: 'Not now', style: 'cancel' },
       {
         text: copy.action,
-        onPress: () => {
-          if (signedIn) router.push('/subscription');
-          else router.push({ pathname: '/account', params: { mode: 'sign-up' } });
-        },
+        onPress: () => openPlanChooser(signedIn),
       },
     ]);
   }, [signedIn]);

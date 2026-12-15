@@ -178,9 +178,10 @@ const TOTALS_HEADER: readonly string[] = [
 
 /**
  * The claimable items as a spreadsheet: one row per item, then totals by country and currency, then the standing
- * disclaimer. Amounts are plain numbers in the currency named on the row, and dates are ISO.
+ * disclaimer. Amounts are plain numbers in the currency named on the row, and dates are ISO. `period` says which
+ * purchase dates the file covers when it was narrowed to one tax year.
  */
-export function buildTaxSummaryCsv(summary: ClaimSummary, generatedOn: string): string {
+export function buildTaxSummaryCsv(summary: ClaimSummary, generatedOn: string, period?: string): string {
   const itemRows: CsvCell[][] = summary.groups.flatMap((group) =>
     group.lines.map((line): CsvCell[] => [
       group.region.country || 'Other',
@@ -215,7 +216,7 @@ export function buildTaxSummaryCsv(summary: ClaimSummary, generatedOn: string): 
     group.withoutReceipt,
   ]);
   return toCsv([
-    ['Regista tax deductible / claimable summary', `Generated ${generatedOn}`],
+    ['Regista tax deductible / claimable summary', `Generated ${generatedOn}`, ...(period ? [`Items bought ${period}`] : [])],
     [],
     ITEM_HEADER,
     ...itemRows,

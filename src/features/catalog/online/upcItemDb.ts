@@ -56,7 +56,7 @@ export function describeOnlineFailure(reason: OnlineSearchFailure): string {
     case 'offline':
       return 'You appear to be offline. You can still add it by name below.';
     case 'rate_limited':
-      return 'Live results are busy on this internet connection. Switch between Wi-Fi and mobile data and try again, or add it by name below.';
+      return 'The free product lookup has reached its limit for now. Try again in a minute, or add it by name below.';
     case 'timeout':
       return 'The product lookup took too long to answer. Try again, or add the item yourself below.';
     case 'unavailable':

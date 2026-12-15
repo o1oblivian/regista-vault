@@ -1,11 +1,10 @@
+import { warrantyEndAfterPurchaseChange } from '@/domain/assets/warranty';
 import { isPackClass, parseWorkUse } from '@/domain/records/recordClass';
 import { isTaxRegionCode, taxRegionFor } from '@/domain/tax/taxRegions';
 import { addDaysIso, addMonthsIso, isValidIsoDate, todayIso } from '@/lib/dates';
 import { createId } from '@/lib/ids';
 import { getActiveCurrency, parseMoneyInput } from '@/lib/money';
 import type { Asset, AssetCategory, NewAssetInput, RecordClass } from '@/types/asset';
-
-import { WARRANTY_OPTIONS } from './formChoices';
 
 export type PriceTaxMode = 'included' | 'extra' | 'hidden';
 
@@ -118,10 +117,10 @@ export function purchaseDatePatch(
   current: Pick<AssetFormValues, 'purchaseDate' | 'warrantyEndDate'>,
   purchaseDate: string
 ): Pick<AssetFormValues, 'purchaseDate' | 'warrantyEndDate'> {
-  const { purchaseDate: previous, warrantyEndDate } = current;
-  if (!isValidIsoDate(previous) || !isValidIsoDate(purchaseDate)) return { purchaseDate, warrantyEndDate };
-  const term = WARRANTY_OPTIONS.find((option) => addMonthsIso(previous, option.value) === warrantyEndDate);
-  return { purchaseDate, warrantyEndDate: term ? addMonthsIso(purchaseDate, term.value) : warrantyEndDate };
+  return {
+    purchaseDate,
+    warrantyEndDate: warrantyEndAfterPurchaseChange(current.purchaseDate, purchaseDate, current.warrantyEndDate),
+  };
 }
 
 export function valuesFromAsset(asset: Asset): AssetFormValues {

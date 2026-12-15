@@ -50,24 +50,37 @@ export interface PlanNeededCopy {
   action: string;
 }
 
+/** What needs the plan: saving a form, or bringing an item back from the Bin. */
+export type PlanNeededFor = 'save' | 'restore';
+
 /**
  * What the person is told when saving needs a plan. A plan belongs to an account, so a phone with nobody signed in
- * is sent to make one first. Either way the form stays as it is, so nothing typed is lost.
+ * is sent to make one first. Either way the form stays as it is, so nothing typed is lost. A restore from the Bin
+ * is the same limit, said in its own words: the item simply stays in the Bin.
  */
-export function planNeededCopy(signedIn: boolean): PlanNeededCopy {
+export function planNeededCopy(signedIn: boolean, purpose: PlanNeededFor = 'save'): PlanNeededCopy {
+  if (purpose === 'restore') {
+    return {
+      title: signedIn ? 'Choose a plan to restore this item' : 'Create a free account to restore this item',
+      message: `The ${STARTER_ITEM_LIMIT} free items on this phone are used, and a restored item counts as one. ${
+        signedIn ? 'Choose a plan' : 'A plan belongs to an account, so create a free account, then choose a plan'
+      } to restore it. It stays in the Bin until you do, and nothing you have saved is lost.`,
+      action: signedIn ? 'Choose a plan' : 'Create free account',
+    };
+  }
   if (signedIn) {
     return {
       title: 'Choose a plan to save this item',
-      message: `You have used your ${STARTER_ITEM_LIMIT} free items. Choose a plan to save this one. What you filled in stays on screen, and everything you have already saved stays yours.`,
+      message: `The ${STARTER_ITEM_LIMIT} free items on this phone are used, counting everyone who saves items here. Choose a plan to save this one. What you filled in stays on screen, and everything you have already saved stays yours.`,
       action: 'Choose a plan',
     };
   }
   return {
     title: 'Create a free account to save this item',
-    message: `You have used your ${STARTER_ITEM_LIMIT} free items. A plan belongs to an account, so create a free account, then choose a plan. What you filled in stays on screen, and everything you have already saved stays yours.`,
+    message: `The ${STARTER_ITEM_LIMIT} free items on this phone are used. A plan belongs to an account, so create a free account, then choose a plan. What you filled in stays on screen, and everything you have already saved stays yours.`,
     action: 'Create free account',
   };
 }
 
 /** The line above the form once the free items are used, so the limit is known before the form is filled in. */
-export const PLAN_NEEDED_NOTICE = `You have used your ${STARTER_ITEM_LIMIT} free items. You can fill this one in, but saving it needs a plan.`;
+export const PLAN_NEEDED_NOTICE = `The ${STARTER_ITEM_LIMIT} free items on this phone are used. You can fill this one in, but saving it needs a plan.`;

@@ -1,5 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { isSampleId } from '@/domain/assets/sampleItems';
 import { errorMessage } from '@/lib/errorMessage';
 import { createId } from '@/lib/ids';
 import { deleteMedia, downloadPhotoOrKeepUrl, persistMedia } from '@/lib/mediaStorage';
@@ -25,6 +26,14 @@ export async function listAssets(db: SQLiteDatabase): Promise<Asset[]> {
     `SELECT * FROM assets WHERE deleted_at IS NULL AND ${assetVisible()} ORDER BY created_at DESC`
   );
   return rows.map(rowToAsset);
+}
+
+/**
+ * The owner's own items: `listAssets` without the sample items. Anything that adds up, ranks or reports on what the
+ * owner has (coverage, value, recalls, the tax summary) reads this, so a sample never changes what it says.
+ */
+export async function listOwnAssets(db: SQLiteDatabase): Promise<Asset[]> {
+  return (await listAssets(db)).filter((asset) => !isSampleId(asset.id));
 }
 
 /** A live item. Anything in the bin reads as missing here: open it from the bin only by restoring it. */

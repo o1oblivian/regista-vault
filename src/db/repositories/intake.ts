@@ -1,9 +1,10 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { warrantyEndAfterPurchaseChange } from '@/domain/assets/warranty';
 import { addDaysIso, isValidIsoDate, todayIso } from '@/lib/dates';
 import { toCents } from '@/lib/money';
 
-import { dbRun, dbTransaction } from '../query';
+import { dbFirst, dbRun, dbTransaction } from '../query';
 import { applyScheduledService, ROUTINE_SERVICE_TITLE } from './maintenance';
 
 export const MAX_SERVICE_INTERVAL_DAYS = 3650;
@@ -16,15 +17,28 @@ export interface PurchaseDetails {
   store?: string;
 }
 
-/** Confirms what was paid, when and where, after the owner checks it against the receipt just scanned. */
+/**
+ * Confirms what was paid, when and where, after the owner checks it against the receipt just scanned, or types it in
+ * for an item Quick Save filed with no price. A warranty that runs one standard term from the old purchase date
+ * moves with the new one, so an item bought last year does not keep a first year that starts today.
+ */
 export async function updatePurchaseDetails(db: SQLiteDatabase, assetId: string, details: PurchaseDetails): Promise<void> {
   if (!(details.price > 0)) throw new Error('Enter the amount paid.');
   if (!isValidIsoDate(details.date)) throw new Error('Enter the purchase date as YYYY-MM-DD.');
   const store = details.store?.trim();
+  const before = await dbFirst<{ purchase_date: string; warranty_end_date: string }>(
+    db,
+    'SELECT purchase_date, warranty_end_date FROM assets WHERE id = ?',
+    [assetId]
+  );
+  const warrantyEnd = before
+    ? warrantyEndAfterPurchaseChange(before.purchase_date, details.date, before.warranty_end_date)
+    : undefined;
   await dbRun(
     db,
-    'UPDATE assets SET purchase_price_cents = ?, purchase_date = ?, store = ?, updated_at = ? WHERE id = ?',
-    [toCents(details.price), details.date, store ? store : null, Date.now(), assetId]
+    `UPDATE assets SET purchase_price_cents = ?, purchase_date = ?, warranty_end_date = COALESCE(?, warranty_end_date),
+       store = ?, updated_at = ? WHERE id = ?`,
+    [toCents(details.price), details.date, warrantyEnd ?? null, store ? store : null, Date.now(), assetId]
   );
 }
 

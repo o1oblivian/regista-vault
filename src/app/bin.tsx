@@ -14,6 +14,7 @@ import { deleteBinnedAssetForever, emptyBin } from '@/db/repositories/binPurge';
 import { restoreDocument } from '@/db/repositories/documentBin';
 import { deleteDocumentForever } from '@/db/repositories/documents';
 import { BinnedAssetRow, BinnedDocumentRow } from '@/features/bin/BinRow';
+import { useAddGate } from '@/features/subscription/useAddGate';
 import { errorMessage } from '@/lib/errorMessage';
 import { haptics } from '@/lib/haptics';
 import type { BinnedAsset, BinnedDocument } from '@/types/asset';
@@ -42,14 +43,22 @@ export default function BinScreen() {
   }, [assets, documents]);
   const count = (assets?.length ?? 0) + (documents?.length ?? 0);
 
+  const { gate, askForPlan } = useAddGate();
+
   const restoreAsset = useCallback(
     (asset: BinnedAsset) => {
+      // A restored item is a saved item again, so with the free items used it needs a plan, like any other save.
+      // Deleting one to make room, then restoring the old one, would otherwise be a way past the limit.
+      if (gate === 'needed') {
+        askForPlan('restore');
+        return;
+      }
       restoreFromBin(db, asset.id).then(
         () => haptics.success(),
         (error: unknown) => showError('Could not restore', error)
       );
     },
-    [db]
+    [db, gate, askForPlan]
   );
 
   const restoreDoc = useCallback(

@@ -47,6 +47,7 @@ import {
   tileRowHeight,
   type TilePair,
 } from '../logic/collectionScroll';
+import { itemCountLabel } from '../logic/countLabel';
 import { selectNextMoves } from '../logic/nextBestMove';
 import { useSampleItems } from '../useSampleItems';
 
@@ -124,10 +125,11 @@ export function AllAssetsView({ assets, documents, error }: AllAssetsViewProps) 
 
   const isTiles = viewMode === 'tiles';
   const tileWidth = (windowWidth - Spacing.three * 2 - TILE_GAP) / 2;
+  const visibleSamples = visibleAssets.filter((asset) => isSampleId(asset.id)).length;
   const countLabel =
     activeCategory === 'sold'
       ? `${visibleAssets.length} sold`
-      : `${visibleAssets.length} ${visibleAssets.length === 1 ? 'item' : 'items'}`;
+      : itemCountLabel(visibleAssets.length - visibleSamples);
   const pairs = useMemo(() => (isTiles ? tilePairs(visibleAssets) : []), [isTiles, visibleAssets]);
   const listRef = useRef<FlatList<Asset | TilePair>>(null);
   const offsetRef = useRef(0);

@@ -30,6 +30,9 @@ import { MIN_SEARCH_LENGTH, useProductSearch } from './useProductSearch';
 
 const MAX_TYPES = 4;
 
+/** Said before anything is typed, so it is known where a search goes. The privacy policy lists the services. */
+const SEARCH_NOTE = 'What you type or scan is looked up on public product databases. Your collection is never sent.';
+
 /** A name the person typed, with category, warranty and servicing worked out from the words. */
 function openGuidedByName(text: string, serialNumber?: string) {
   const { draft, warrantyNote } = draftFromTypedName(text);
@@ -187,6 +190,7 @@ export function AddScreen() {
             {notice ?? status ?? hint ? (
               <Text style={[styles.statusText, { color: colors.textSecondary }]}>{notice ?? status ?? hint}</Text>
             ) : null}
+            {hint && !notice ? <Text style={[styles.searchNote, { color: colors.textMuted }]}>{SEARCH_NOTE}</Text> : null}
           </View>
         }
         ListFooterComponent={
@@ -234,5 +238,6 @@ const styles = StyleSheet.create({
   list: { paddingBottom: Spacing.six },
   status: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.three, gap: Spacing.two, minHeight: 56 },
   statusText: { fontFamily: SERIF_FONT, fontSize: 16, lineHeight: 23 },
+  searchNote: { fontSize: 13, lineHeight: 18 },
   actions: { paddingTop: Spacing.four, gap: Spacing.two },
 });

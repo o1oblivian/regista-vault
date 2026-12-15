@@ -10,7 +10,7 @@ import { ThemedView } from '@/components/ThemedView';
 import { ToneBadge } from '@/components/ToneBadge';
 import { useRipple } from '@/components/useRipple';
 import { HEADING_FONT, Spacing, Typography, useTheme, type ToneName } from '@/core/theme';
-import { useAssets } from '@/db/hooks';
+import { useOwnAssets } from '@/db/hooks';
 import { rankCoverage, summarizeCoverage, type CoverageRow } from '@/features/coverage/coverageStatus';
 import { useRecallWatch } from '@/features/recalls/useRecallWatch';
 import { todayIso } from '@/lib/dates';
@@ -70,7 +70,7 @@ export default function CoverageScreen() {
   const colors = useTheme();
   const ripple = useRipple();
   const insets = useSafeAreaInsets();
-  const { data, isLoading } = useAssets();
+  const { data, isLoading } = useOwnAssets();
   const assets = useMemo(() => data ?? [], [data]);
   const rows = useMemo(() => rankCoverage(assets, todayIso()), [assets]);
   const summary = useMemo(() => summarizeCoverage(rows), [rows]);

@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { Alert } from 'react-native';
 
 import { SettingGroup, SettingRow } from '@/components/SettingRow';
+import { STARTER_ITEM_LIMIT } from '@/domain/subscription/tiers';
 import { useAuth } from '@/features/auth/AuthContext';
 import { SyncControls } from '@/features/sync/SyncControls';
 import { ACCOUNTS_AVAILABLE, deleteAccount, signOut } from '@/services/auth/authService';
@@ -35,7 +36,7 @@ export function AccountSection({ children }: { children?: ReactNode }) {
         title="Sign in or create account"
         subtitle={
           ACCOUNTS_AVAILABLE
-            ? 'Sync across devices and keep a backup. Regista works fully without one.'
+            ? `Sync across devices, keep a backup and choose a plan. Your first ${STARTER_ITEM_LIMIT} items need no account.`
             : 'Regista works fully without an account.'
         }
         onPress={() => router.push('/account')}

@@ -65,11 +65,17 @@ function StepCard({ step, title, done, children }: { step: number; title: string
   );
 }
 
-function ReceiptDetails({ asset }: { asset: Asset }) {
+/** An item saved with no price, as Quick Save does, still needs one. A gift can simply skip it. */
+function hasNoPrice(asset: Asset): boolean {
+  return (asset.originalPrice ?? asset.purchasePrice) <= 0;
+}
+
+function ReceiptDetails({ asset, hasReceipt, onConfirmed }: { asset: Asset; hasReceipt: boolean; onConfirmed: () => void }) {
   const currency = asset.originalCurrency ?? asset.currency;
   const db = useSQLiteContext();
   const colors = useTheme();
-  const [price, setPrice] = useState(String(asset.originalPrice ?? asset.purchasePrice));
+  const paid = asset.originalPrice ?? asset.purchasePrice;
+  const [price, setPrice] = useState(paid > 0 ? String(paid) : '');
   const [date, setDate] = useState(asset.purchaseDate);
   const [store, setStore] = useState(asset.store ?? '');
   const [saved, setSaved] = useState(false);
@@ -77,12 +83,13 @@ function ReceiptDetails({ asset }: { asset: Asset }) {
   const confirm = async () => {
     const amount = parseDollars(price);
     if (amount === null) {
-      Alert.alert('Enter the total paid', 'Type the total on the receipt in dollars, for example 1299.95.');
+      Alert.alert('Enter the total paid', 'Type the total in dollars, for example 1299.95.');
       return;
     }
     try {
       await updatePurchaseDetails(db, asset.id, { price: amount, date: date.trim(), store });
       setSaved(true);
+      onConfirmed();
       haptics.success();
     } catch (error) {
       haptics.error();
@@ -93,7 +100,9 @@ function ReceiptDetails({ asset }: { asset: Asset }) {
   return (
     <View style={styles.stack}>
       <Text style={[styles.note, { color: colors.textSecondary }]}>
-        Check these against the receipt. Regista does not read the receipt for you.
+        {hasReceipt
+          ? 'Check these against the receipt. Regista does not read the receipt for you.'
+          : 'This item was saved with no price and today’s date. Enter what you paid and the day you bought it, so your totals and the warranty are right. Skip this for a gift.'}
       </Text>
       <FormField
         label={`Total paid (${currency})`}
@@ -288,9 +297,14 @@ export default function AssetSetupScreen() {
   const { data: asset, isLoading } = useAsset(id);
   const { data: documents } = useAssetDocuments(id);
   const [busy, setBusy] = useState<'receipt' | 'warranty' | null>(null);
+  /** Stays true once the details were confirmed, so the card does not vanish the moment a price is saved. */
+  const [detailsConfirmed, setDetailsConfirmed] = useState(false);
 
   const hasReceipt = Boolean(asset?.receiptUrl) || (documents ?? []).some((d) => d.kind === 'receipt');
   const hasWarranty = (documents ?? []).some((d) => d.kind === 'warranty');
+  const showDetails = detailsConfirmed || hasReceipt || (asset ? hasNoPrice(asset) : false);
+  // The details card sits between the receipt and the warranty card when it is there, so the steps count past it.
+  const warrantyStep = showDetails ? 3 : 2;
 
   const attach = async (kind: 'receipt' | 'warranty') => {
     if (!asset || busy) return;
@@ -334,10 +348,15 @@ export default function AssetSetupScreen() {
                 loading={busy === 'receipt'}
                 onPress={() => void attach('receipt')}
               />
-              {hasReceipt ? <ReceiptDetails asset={asset} /> : null}
             </StepCard>
 
-            <StepCard step={2} title="Scan warranty card" done={hasWarranty}>
+            {showDetails ? (
+              <StepCard step={2} title="What you paid" done={detailsConfirmed || !hasNoPrice(asset)}>
+                <ReceiptDetails asset={asset} hasReceipt={hasReceipt} onConfirmed={() => setDetailsConfirmed(true)} />
+              </StepCard>
+            ) : null}
+
+            <StepCard step={warrantyStep} title="Scan warranty card" done={hasWarranty}>
               <Text style={[styles.note, { color: colors.textSecondary }]}>
                 The warranty sheet, guarantee certificate or serial card that came in the box.
               </Text>
@@ -349,7 +368,7 @@ export default function AssetSetupScreen() {
               />
             </StepCard>
 
-            <StepCard step={3} title="Maintenance & reminders" done={asset.maintenanceIntervalDays !== undefined}>
+            <StepCard step={warrantyStep + 1} title="Maintenance & reminders" done={asset.maintenanceIntervalDays !== undefined}>
               <ServiceSetup asset={asset} />
             </StepCard>
 

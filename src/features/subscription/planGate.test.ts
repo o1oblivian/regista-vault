@@ -72,6 +72,17 @@ describe('plan gate for saving items', () => {
     }
     assert.match(PLAN_NEEDED_NOTICE, new RegExp(`${STARTER_ITEM_LIMIT} free items`));
   });
+
+  it('says a restore from the Bin needs the same plan, and that the item waits there', () => {
+    for (const signedIn of [true, false]) {
+      const copy = planNeededCopy(signedIn, 'restore');
+      assert.match(copy.title, /restore/i);
+      assert.match(copy.message, new RegExp(`${STARTER_ITEM_LIMIT} free items`));
+      assert.match(copy.message, /stays in the Bin/);
+      assert.doesNotMatch(copy.message, /stays on screen/);
+      assert.equal(copy.action, planNeededCopy(signedIn).action);
+    }
+  });
 });
 
 describe('the free items on this phone', () => {

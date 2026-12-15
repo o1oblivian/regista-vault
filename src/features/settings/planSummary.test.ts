@@ -4,17 +4,26 @@ import { describe, it } from 'node:test';
 import { inheritedPlanRow, inheritedTierId, planScope, planSubtitle } from './planSummary';
 
 describe('plan summary', () => {
-  it('says a household plan keeps household categories', () => {
-    assert.equal(planScope(false, null, null), 'Household categories.');
+  it('says a household plan lifts the item limit and keeps household categories', () => {
+    assert.equal(planScope(false, null, null), 'Unlimited items, household categories.');
   });
 
   it('says a commercial plan keeps business categories, with the trade and crew when known', () => {
-    assert.equal(planScope(true, null, null), 'Business categories and the records pack.');
-    assert.equal(planScope(true, 'electrician', 'crew'), 'Electrician · A bigger crew. Business categories and the records pack.');
+    assert.equal(planScope(true, null, null), 'Unlimited items, business categories.');
+    assert.equal(planScope(true, 'electrician', 'crew'), 'Electrician · A bigger crew. Unlimited items, business categories.');
+  });
+
+  it('names nothing a plan does not hold back', () => {
+    for (const commercial of [false, true]) {
+      assert.doesNotMatch(planScope(commercial, null, null), /pack|export|alert|accountant/i);
+    }
   });
 
   it('puts the plan status first and what it covers second', () => {
-    assert.equal(planSubtitle('Active · renews 5 Jan 2027', false, null, null), 'Active · renews 5 Jan 2027\nHousehold categories.');
+    assert.equal(
+      planSubtitle('Active · renews 5 Jan 2027', false, null, null),
+      'Active · renews 5 Jan 2027\nUnlimited items, household categories.'
+    );
   });
 
   it('invites a choice when there is no plan yet', () => {
@@ -26,15 +35,15 @@ describe('inheritedPlanRow', () => {
   it('covers a partner on a paid household plan without asking them to buy one', () => {
     assert.deepEqual(inheritedPlanRow({ role: 'partner', planType: 'residential', planTier: 'duo', maxLinked: 2 }), {
       title: 'Residential Duo · Shared via Owner',
-      subtitle: 'Included in household plan · Household categories.',
+      subtitle: 'Included in household plan · Unlimited items, household categories.',
     });
     assert.deepEqual(inheritedPlanRow({ role: 'technician', planType: 'industrial', planTier: 'fleet', maxLinked: 999 }), {
       title: 'Commercial Fleet · Shared via Owner',
-      subtitle: 'Included in household plan · Business categories and the records pack.',
+      subtitle: 'Included in household plan · Unlimited items, business categories.',
     });
     assert.deepEqual(inheritedPlanRow({ role: 'partner', planType: 'industrial', planTier: 'solo', maxLinked: 1 }), {
       title: 'Commercial Solo · Shared via Owner',
-      subtitle: 'Included in household plan · Business categories and the records pack.',
+      subtitle: 'Included in household plan · Unlimited items, business categories.',
     });
   });
 

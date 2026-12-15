@@ -1,3 +1,4 @@
+import { isSampleId } from '@/domain/assets/sampleItems';
 import {
   DEFAULT_SCHEDULE,
   resolveSchedule,
@@ -86,7 +87,8 @@ export function buildReminderPlan({
   const soldIds = new Set(assets.filter((asset) => asset.listingStatus === 'sold').map((asset) => asset.id));
 
   for (const asset of assets) {
-    if (soldIds.has(asset.id)) continue;
+    // Sample items are there to look at, so they never send a notification.
+    if (soldIds.has(asset.id) || isSampleId(asset.id)) continue;
     if (asset.listingStatus === 'listed' && asset.listingCheckAt !== undefined) {
       plan.push({
         id: `listing:${asset.id}:${asset.listingCheckAt}`,
@@ -109,7 +111,7 @@ export function buildReminderPlan({
   }
 
   for (const item of maintenance) {
-    if (item.completedDate !== undefined || soldIds.has(item.assetId)) continue;
+    if (item.completedDate !== undefined || soldIds.has(item.assetId) || isSampleId(item.assetId)) continue;
     const override = overrides[item.id];
     const resolved = resolveSchedule(schedule, override);
     const stages = stageRoles(resolved.offsets);

@@ -4,6 +4,8 @@ interface AssetsEmptyStateProps {
   /** The category filtering the list, or null when showing everything. */
   filterLabel: string | null;
   query: string;
+  /** Loads the sample items. Offered only when the whole list is empty, not when a search or category has no match. */
+  onLoadSamples?: () => void;
 }
 
 function describeEmptyState({ filterLabel, query }: Pick<AssetsEmptyStateProps, 'filterLabel' | 'query'>) {
@@ -23,7 +25,15 @@ function describeEmptyState({ filterLabel, query }: Pick<AssetsEmptyStateProps, 
   return { title: `Nothing in ${label} yet`, hint: `Items you register under ${label} will show up here.` };
 }
 
-export function AssetsEmptyState({ filterLabel, query }: AssetsEmptyStateProps) {
+export function AssetsEmptyState({ filterLabel, query, onLoadSamples }: AssetsEmptyStateProps) {
   const { title, hint } = describeEmptyState({ filterLabel, query });
-  return <StudioEmptyState title={title} hint={hint} />;
+  const offerSamples = onLoadSamples !== undefined && filterLabel === null && query.trim() === '';
+  return (
+    <StudioEmptyState
+      title={title}
+      hint={hint}
+      actionLabel={offerSamples ? 'Load sample items' : undefined}
+      onAction={offerSamples ? onLoadSamples : undefined}
+    />
+  );
 }

@@ -8,10 +8,11 @@ const SEED_FLAG = 'sample_collection_v1';
 const SHOWCASE_CLEARED = 'showcase_cleared_v1';
 
 /**
- * Deletes the showcase items (Rolex, Birkin, Leica, LG, Breville, Honda) and their documents and service
- * history. Only rows whose ids start with `seed-`. Items the owner added are left as they are.
+ * Deletes every sample item (ids starting `seed-`), with its documents, service history and files. This covers the
+ * sample items the owner loads from the empty home screen and the older built-in showcase (Rolex, Birkin, Leica,
+ * LG, Breville, Honda). Items the owner added are left as they are. Returns how many were removed.
  */
-export async function removeShowcaseCollection(db: SQLiteDatabase): Promise<number> {
+export async function removeSampleItems(db: SQLiteDatabase): Promise<number> {
   const rows = await dbAll<{ id: string }>(db, "SELECT id FROM assets WHERE id LIKE 'seed-%'");
   for (const row of rows) await deleteAssetForever(db, row.id);
   return rows.length;
@@ -21,7 +22,7 @@ export async function removeShowcaseCollection(db: SQLiteDatabase): Promise<numb
 export async function seedIfNeeded(db: SQLiteDatabase): Promise<void> {
   const cleared = await dbFirst<{ value: string }>(db, 'SELECT value FROM app_meta WHERE key = ?', [SHOWCASE_CLEARED]);
   if (!cleared) {
-    await removeShowcaseCollection(db);
+    await removeSampleItems(db);
     await dbRun(db, 'INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)', [SHOWCASE_CLEARED, '1']);
   }
   await dbRun(db, 'INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)', [SEED_FLAG, '1']);

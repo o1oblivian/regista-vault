@@ -55,6 +55,22 @@ describe('buildReminderPlan', () => {
     assert.equal(plan[0].fireAt.getDate(), 8);
   });
 
+  it('never reminds about sample items, warranty or service', () => {
+    const plan = buildReminderPlan({
+      assets: [
+        makeAsset({ id: 'seed-sample-tv', warrantyEndDate: '2026-07-15' }),
+        makeAsset({ id: 'real', warrantyEndDate: '2026-07-15' }),
+      ],
+      maintenance: [
+        makeMaintenanceItem({ id: 'm-sample', assetId: 'seed-sample-tv', dueDate: '2026-06-10' }),
+        makeMaintenanceItem({ id: 'm-real', assetId: 'real', dueDate: '2026-06-10' }),
+      ],
+      now: NOW,
+    });
+    assert.ok(plan.length > 0);
+    assert.ok(plan.every((reminder) => reminder.assetId === 'real'));
+  });
+
   it('ignores warranties that have already ended', () => {
     const plan = buildReminderPlan({
       assets: [makeAsset({ warrantyEndDate: '2026-01-01' })],

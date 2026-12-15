@@ -21,6 +21,7 @@ import { DISPLAY_FONT, SERIF_FONT, Spacing, useTheme } from '@/core/theme';
 import { useActiveCurrency } from '@/db/hooks';
 import type { PackClass } from '@/domain/records/recordClass';
 import { FormField } from '@/features/assets/form/components/FormField';
+import { askForReviewAfterExport } from '@/features/review/askForReview';
 import { errorMessage } from '@/lib/errorMessage';
 import { isFileOnDevice } from '@/lib/mediaStorage';
 import { formatMoney } from '@/lib/money';
@@ -104,6 +105,7 @@ export function RecordsPackSheet({ visible, onClose, assets, documents, recordCl
       if (kind === 'schedule') {
         if (missingFiles > 0 && !(await confirmMissingReceipts(new Array(missingFiles).fill({}), 'schedule'))) return;
         await shareAccountantSchedule(assets, documents, db, recordClass);
+        askForReviewAfterExport(db);
         return;
       }
       const pack = await collectRecordsPack(assets, documents);
@@ -115,6 +117,7 @@ export function RecordsPackSheet({ visible, onClose, assets, documents, recordCl
         if (pack.summary.missingFiles > 0 && !(await confirmMissingReceipts(new Array(pack.summary.missingFiles).fill({}), 'csv'))) return;
         await shareRecordsPackCsv(pack, recordClass);
       }
+      askForReviewAfterExport(db);
     } catch (error) {
       Alert.alert('Could not create the pack', errorMessage(error));
     } finally {
@@ -127,7 +130,7 @@ export function RecordsPackSheet({ visible, onClose, assets, documents, recordCl
       <KeyboardAvoidingView
         style={[styles.root, { backgroundColor: colors.background, paddingTop: Platform.OS === 'ios' ? Spacing.three : insets.top }]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={styles.top}>
+        <View style={[styles.top, { backgroundColor: colors.background, borderBottomColor: colors.border }]}>
           <Text style={[styles.heading, { color: colors.text }]} accessibilityRole="header">
             Records pack
           </Text>
@@ -137,7 +140,10 @@ export function RecordsPackSheet({ visible, onClose, assets, documents, recordCl
         </View>
         <RedRule style={styles.rule} />
 
+        {/* The content starts below the header and never slides under it, so the title cannot overlap it. */}
         <ScrollView
+          automaticallyAdjustContentInsets={false}
+          contentInsetAdjustmentBehavior="never"
           contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, Spacing.three) + Spacing.three }]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}>
@@ -218,7 +224,14 @@ export function RecordsPackSheet({ visible, onClose, assets, documents, recordCl
 
 const styles = StyleSheet.create({
   root: { flex: 1, paddingHorizontal: Spacing.four },
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
+  top: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 44,
+    paddingBottom: Spacing.two,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
   heading: { fontFamily: DISPLAY_FONT, fontSize: 18, letterSpacing: 2, textTransform: 'uppercase' },
   rule: { marginTop: Spacing.two, marginBottom: Spacing.three },
   content: { gap: Spacing.four },

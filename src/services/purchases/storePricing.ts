@@ -99,10 +99,13 @@ export interface PriceDisplay {
   spoken: string;
 }
 
+/** The currency of the built-in plan prices, shown when the store has not answered. */
+const FALLBACK_CURRENCY = 'USD';
+
 /**
  * What a plan card shows. A store price keeps the store's own formatting, and the ISO code is always written beside
- * it so AUD and USD cannot be mistaken. With no store price, the built-in figure is labelled with the currency
- * chosen in Settings.
+ * it so AUD and USD cannot be mistaken. With no store price, the built-in figure is shown in US dollars and labelled
+ * USD, whatever currency Settings uses.
  */
 export function priceDisplay(
   tier: Pick<SubscriptionTier, 'name' | 'priceAud'>,
@@ -121,13 +124,14 @@ export function priceDisplay(
       spoken: `${tier.name}, ${store.priceString} ${code}${words ? `, billed ${words}` : ''}`,
     };
   }
-  const code = settingsCurrency.toUpperCase();
+  // The built-in figures are US dollars whatever currency Settings uses, so they are labelled USD. Labelling them
+  // with the Settings currency would call 4.99 US dollars 4.99 Australian dollars.
   const amount = formatFallback(tier.priceAud);
   return {
     amount,
-    interval: `${code} / mo`,
+    interval: `${FALLBACK_CURRENCY} / mo`,
     source: 'fallback',
-    spoken: `${tier.name}, about ${amount} ${code} per month, final price shown by the store`,
+    spoken: `${tier.name}, about ${amount} ${FALLBACK_CURRENCY} per month, final price shown by the store`,
   };
 }
 
@@ -142,10 +146,14 @@ export function planPriceLabel(
   return `${shown.amount} ${shown.interval}`;
 }
 
-/** One line under a Plans header naming which currency the figures use, and where that code came from. */
+/**
+ * One line under a Plans header naming which currency the figures use. A live store price is in the store's own
+ * currency. Without one, the built-in US-dollar figures are shown and the store's final price is the one charged.
+ */
 export function priceContextLine(currency: string, viaStore: boolean): string {
-  const code = currency.toUpperCase();
-  return viaStore ? `Prices shown in ${code} via store` : `Prices shown in ${code} · Selected in Settings`;
+  return viaStore
+    ? `Prices shown in ${currency.toUpperCase()} via store`
+    : `Prices shown in ${FALLBACK_CURRENCY} · the store shows your final price`;
 }
 
 /** The currency code of the first live store price, when the store has answered. */

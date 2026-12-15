@@ -20,6 +20,7 @@ import { useRipple } from '@/components/useRipple';
 import { DISPLAY_FONT, Spacing, useTheme } from '@/core/theme';
 import { useMaintenanceItems } from '@/db/hooks';
 import { CATEGORY_LABELS } from '@/domain/assets/categories';
+import { isSampleId } from '@/domain/assets/sampleItems';
 import { SerialScanModal } from '@/features/scan/components/SerialScanModal';
 import { routeScannedCode } from '@/features/scan/routeScan';
 import { scanDeps } from '@/features/scan/scanDeps';
@@ -36,6 +37,7 @@ import { CategorySheet } from '../components/CategorySheet';
 import { CollectionToolbar } from '../components/CollectionToolbar';
 import { NextMovesCarousel } from '../components/NextMovesCarousel';
 import { PortfolioStatsHeader } from '../components/PortfolioStatsHeader';
+import { SampleItemsBanner } from '../components/SampleItemsBanner';
 import { computePortfolioStats, filterAssets } from '../logic/assetSelectors';
 import { countByCategory, type CategoryChoice } from '../logic/categoryCounts';
 import {
@@ -46,6 +48,7 @@ import {
   type TilePair,
 } from '../logic/collectionScroll';
 import { selectNextMoves } from '../logic/nextBestMove';
+import { useSampleItems } from '../useSampleItems';
 
 const NO_MAINTENANCE: MaintenanceItem[] = [];
 const TILE_GAP = 8;
@@ -80,6 +83,8 @@ export function AllAssetsView({ assets, documents, error }: AllAssetsViewProps) 
   const { data: maintenanceItems } = useMaintenanceItems();
   const accountType = useLedger();
 
+  const samples = useSampleItems();
+  const sampleCount = assets.filter((asset) => isSampleId(asset.id)).length;
   const ownedCount = assets.filter((asset) => asset.listingStatus !== 'sold').length;
   const counts = countByCategory(assets);
   // Any of the sixteen can be picked, even an empty one: the list then says so and the badge resets it.
@@ -200,6 +205,7 @@ export function AllAssetsView({ assets, documents, error }: AllAssetsViewProps) 
 
   const header = (
     <View style={styles.header} onLayout={(event) => onHeaderLayout(event.nativeEvent.layout.height)}>
+      {sampleCount > 0 ? <SampleItemsBanner count={sampleCount} onRemove={samples.remove} busy={samples.busy} /> : null}
       <PortfolioStatsHeader stats={stats} />
       <NextMovesCarousel moves={nextMoves} />
       <CollectionToolbar
@@ -250,6 +256,7 @@ export function AllAssetsView({ assets, documents, error }: AllAssetsViewProps) 
             <AssetsEmptyState
               filterLabel={activeCategory === 'all' ? null : activeCategory === 'sold' ? 'Sold' : CATEGORY_LABELS[activeCategory]}
               query={query}
+              onLoadSamples={() => void samples.load()}
             />
           )
         }

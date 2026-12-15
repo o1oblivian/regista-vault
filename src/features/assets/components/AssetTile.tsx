@@ -5,6 +5,7 @@ import { AssetPhoto } from '@/components/AssetPhoto';
 import { useRipple } from '@/components/useRipple';
 import { HEADING_FONT, Typography, useTheme } from '@/core/theme';
 import { CATEGORY_ICONS, listProofLabel } from '@/domain/assets/categories';
+import { isSampleId } from '@/domain/assets/sampleItems';
 import { formatMoney, getActiveCurrency } from '@/lib/money';
 import type { Asset } from '@/types/asset';
 
@@ -19,8 +20,13 @@ function AssetTileComponent({ asset, width, onPress }: AssetTileProps) {
   const colors = useTheme();
   const ripple = useRipple();
   const currency = asset.currency || getActiveCurrency();
-  const proof =
-    asset.listingStatus === 'sold' ? 'Sold' : asset.listingStatus === 'listed' ? 'Listed' : listProofLabel(asset.status);
+  const proof = isSampleId(asset.id)
+    ? 'Sample'
+    : asset.listingStatus === 'sold'
+      ? 'Sold'
+      : asset.listingStatus === 'listed'
+        ? 'Listed'
+        : listProofLabel(asset.status);
 
   return (
     <Pressable

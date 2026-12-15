@@ -4,6 +4,7 @@ import { assetVisible } from '@/db/accountScope';
 import { rowToAsset } from '@/db/mappers';
 import { dbAll } from '@/db/query';
 import type { AssetRow } from '@/db/rows';
+import { isSampleId } from '@/domain/assets/sampleItems';
 import type { Asset } from '@/types/asset';
 
 import { pairKey, planAlerts, type RecallAlert } from './recallAlerts';
@@ -17,7 +18,8 @@ import { matchRecalls } from './recalls';
  */
 async function listOwnedAssets(db: SQLiteDatabase): Promise<Asset[]> {
   const rows = await dbAll<AssetRow>(db, `SELECT * FROM assets WHERE deleted_at IS NULL AND ${assetVisible()}`);
-  return rows.map(rowToAsset);
+  // Sample items are not the owner's goods, so they are never checked against recall notices.
+  return rows.map(rowToAsset).filter((asset) => !isSampleId(asset.id));
 }
 
 export interface MonitorOptions {

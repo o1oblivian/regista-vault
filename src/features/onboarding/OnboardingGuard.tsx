@@ -10,10 +10,11 @@ import { useOnboardingGate } from './useOnboardingGate';
 /**
  * The root navigation guard. Renders nothing visible except a plain cover while it decides.
  *
- *  - Nobody signed in, and setup is not finished on this phone: /welcome, the auth screen.
- *  - They signed in, or chose "Continue without an account", and setup is not finished: /intro, then account setup,
- *    then plans. The setup screens have no back gesture, and this runs again on every route change, so the tabs
- *    cannot be reached half-finished.
+ *  - Nobody signed in, and setup is not finished on this phone: /welcome, the auth screen (the first time, its
+ *    three-slide tour comes first).
+ *  - They signed in, or chose "Continue without an account", and setup is not finished: /account-type, then trade
+ *    and plans for a Commercial account. The setup screens have no back gesture, and this runs again on every route
+ *    change, so the tabs cannot be reached half-finished.
  *  - Setup finished (the account, or a previous visit without an account): the welcome and setup screens send the
  *    person on to /(tabs).
  *
@@ -33,7 +34,7 @@ export function OnboardingGuard() {
     if (navigationReady && redirect) router.replace(redirect);
   }, [navigationReady, redirect]);
 
-  const covering = gate === 'checking' || redirect === '/welcome' || redirect === '/intro';
+  const covering = gate === 'checking' || redirect === '/welcome' || redirect === '/account-type';
   if (!covering) return null;
   return <View pointerEvents="auto" style={[StyleSheet.absoluteFill, { backgroundColor: colors.background }]} />;
 }

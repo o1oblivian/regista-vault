@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import {
   FlatList,
@@ -22,10 +21,10 @@ import { IntroSlide } from './components/IntroSlide';
 import { WELCOME_STEPS, type WelcomeStep } from './welcomeSteps';
 
 /**
- * Slice 1: what Regista does, in a few swipeable pages ("Everything you own, in one place" first). Continue moves
- * through them and then on to the account type. Skip jumps ahead: it is only information, so nothing is lost.
+ * The tour shown once, before sign-in: three swipeable pages on what Regista does. Continue moves through them.
+ * Skip, or Continue on the last page, calls `onDone`. It is only information, so skipping loses nothing.
  */
-export function IntroScreen() {
+export function IntroScreen({ onDone }: { onDone: () => void }) {
   const colors = useTheme();
   const { width } = useWindowDimensions();
   const listRef = useRef<FlatList<WelcomeStep>>(null);
@@ -34,11 +33,9 @@ export function IntroScreen() {
   const [pageHeight, setPageHeight] = useState(0);
   const isLastPage = page === WELCOME_STEPS.length - 1;
 
-  const goOn = () => router.push('/account-type');
-
   const next = () => {
     haptics.tap();
-    if (isLastPage) goOn();
+    if (isLastPage) onDone();
     else {
       // Set the page here as well: a scroll started from code does not reliably fire the momentum-end event
       // (it never does on web), which left Continue stuck on the second page.
@@ -56,7 +53,7 @@ export function IntroScreen() {
       <SafeAreaView style={styles.screen}>
         <View style={styles.top}>
           <Text style={[styles.brand, { color: colors.textSecondary }]}>REGISTA</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Skip the introduction" hitSlop={LINK_HIT_SLOP} onPress={goOn}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Skip the introduction" hitSlop={LINK_HIT_SLOP} onPress={onDone}>
             <Text style={[styles.topAction, { color: colors.text }]}>Skip</Text>
           </Pressable>
         </View>

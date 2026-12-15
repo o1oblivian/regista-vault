@@ -9,7 +9,7 @@ import { Spacing, Typography, useTheme } from '@/core/theme';
 interface StepScreenProps {
   /** Which step this is, counting from 1. */
   step: number;
-  /** How many steps the setup has for this account. */
+  /** How many steps the setup has for this account. With one step, the step count and the progress bar are left out. */
   total: number;
   title: string;
   body: string;
@@ -27,16 +27,18 @@ export function StepScreen({ step, total, title, body, children, footer }: StepS
       <SafeAreaView style={styles.screen}>
         <View style={styles.top}>
           <Text style={[styles.brand, { color: colors.textSecondary }]}>REGISTA</Text>
-          <Text style={[styles.step, { color: colors.textSecondary }]}>{`Step ${step} of ${total}`}</Text>
+          {total > 1 ? <Text style={[styles.step, { color: colors.textSecondary }]}>{`Step ${step} of ${total}`}</Text> : null}
         </View>
-        <View style={styles.progress} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          {Array.from({ length: total }, (_, index) => (
-            <View
-              key={index}
-              style={[styles.segment, { backgroundColor: index < step ? colors.accent : colors.border }]}
-            />
-          ))}
-        </View>
+        {total > 1 ? (
+          <View style={styles.progress} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            {Array.from({ length: total }, (_, index) => (
+              <View
+                key={index}
+                style={[styles.segment, { backgroundColor: index < step ? colors.accent : colors.border }]}
+              />
+            ))}
+          </View>
+        ) : null}
         <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView
             contentContainerStyle={styles.content}

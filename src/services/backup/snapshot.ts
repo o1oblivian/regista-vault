@@ -1,6 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { dbAll, dbFirst, dbRun, dbTransaction, getSchemaVersion } from '@/db/query';
+import { isSampleId } from '@/domain/assets/sampleItems';
 import { normalizeCategory } from '@/features/assets/legacyCategory';
 
 /**
@@ -111,11 +112,17 @@ export function portableMediaRefs(snapshot: Snapshot): string[] {
   return [...refs];
 }
 
+/** A sample item, or a record that belongs to one. Samples are not the owner's data, so no backup holds them. */
+function isSampleRow(table: SnapshotTable, row: Row): boolean {
+  const owner = table === 'assets' ? row.id : row[PARENT_COLUMN[table] ?? ''];
+  return typeof owner === 'string' && isSampleId(owner);
+}
+
 export async function readSnapshot(db: SQLiteDatabase, now: number = Date.now()): Promise<Snapshot> {
   const tables = {} as Record<SnapshotTable, Row[]>;
   for (const table of SNAPSHOT_TABLES) {
-    const all = await dbAll<Row>(db, `SELECT * FROM ${table}`);
-    const rows = table === 'documents' ? all.filter((row) => BACKED_UP_DOCUMENT_KINDS.includes(String(row.kind))) : all;
+    const stored = (await dbAll<Row>(db, `SELECT * FROM ${table}`)).filter((row) => !isSampleRow(table, row));
+    const rows = table === 'documents' ? stored.filter((row) => BACKED_UP_DOCUMENT_KINDS.includes(String(row.kind))) : stored;
     tables[table] = rows.map((row) => {
       const copy: Row = { ...row };
       if (table === 'assets') copy.photo_uri = '';

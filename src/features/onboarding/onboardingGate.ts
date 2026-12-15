@@ -28,7 +28,7 @@ export interface GateInput {
 /**
  * Where the person stands.
  *  - Nobody signed in, and they have not finished setup on this phone: the auth screen.
- *  - They chose "Continue without an account" and have not finished: the intro, then account setup, then plans.
+ *  - They chose "Continue without an account" and have not finished: account setup (and plans, for a Commercial account).
  *  - They finished that once: the vault, including the next time the app opens.
  *  - Signed in and completed on this phone: done, without asking the server.
  *  - Otherwise the server decides. An answer of "completed" is done. Anything else keeps the account in setup, so a
@@ -52,13 +52,13 @@ export function decideGate({ authReady, signedIn, localOnly, guestCompleted, loc
 const ALWAYS_OPEN: readonly string[] = ['auth', 'new-password', 'terms'];
 
 /** Where to send the person, or null to leave them where they are. `first` is the first segment of the route. */
-export function gateRedirect(gate: OnboardingGate, first: string | undefined): '/welcome' | '/intro' | '/(tabs)' | null {
+export function gateRedirect(gate: OnboardingGate, first: string | undefined): '/welcome' | '/account-type' | '/(tabs)' | null {
   if (first && ALWAYS_OPEN.includes(first)) return null;
   switch (gate) {
     case 'welcome':
       return first === '(auth)' ? null : '/welcome';
     case 'required':
-      return first === '(onboarding)' ? null : '/intro';
+      return first === '(onboarding)' ? null : '/account-type';
     case 'done':
       return first === '(auth)' || first === '(onboarding)' ? '/(tabs)' : null;
     default:

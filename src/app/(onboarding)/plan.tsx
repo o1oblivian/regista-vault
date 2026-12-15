@@ -10,7 +10,7 @@ import { planForCrew } from '@/domain/account/businessProfile';
 import { groupOfTier, tiersForGroup } from '@/domain/subscription/tiers';
 import { useAuth } from '@/features/auth/AuthContext';
 import { StepScreen } from '@/features/onboarding/components/StepScreen';
-import { finishSetup } from '@/features/onboarding/finishSetup';
+import { finishSetupWithCurrentPlan } from '@/features/onboarding/finishSetup';
 import { missingStepForPlan, readOnboardingAnswers } from '@/features/onboarding/onboardingParams';
 import { PlanCard } from '@/features/subscription/components/PlanCard';
 import { STARTER_ITEM_LIMIT } from '@/features/subscription/planGate';
@@ -23,9 +23,10 @@ import { billingNote } from '@/services/purchases/storePricing';
 import type { SubscriptionTier } from '@/types/subscription';
 
 /**
- * Slice 4: only the plans for the account type chosen earlier (Residential Solo or Duo, Commercial Solo or Fleet).
- * A Commercial account has the plan that matches its crew highlighted. Choosing a plan, continuing with the one already
- * on the account, or skipping for now all save the answers, mark setup finished, and open the vault.
+ * The last step of a Commercial account's setup: the Commercial plans (Solo or Fleet), with the one that matches its
+ * crew highlighted. A Residential account does not come here: it finishes on the account type screen and starts
+ * free. Choosing a plan, continuing with the one already on the account, or skipping for now all save the answers,
+ * mark setup finished, and open the vault.
  */
 export default function PlanStep() {
   const db = useSQLiteContext();
@@ -53,9 +54,7 @@ export default function PlanStep() {
     if (isFinishing) return;
     setIsFinishing(true);
     try {
-      const activeNow = await getActiveSubscription(db, userId ?? '');
-      const tierId = activeNow && groupOfTier(activeNow.tierId) === group ? activeNow.tierId : null;
-      await finishSetup(db, userId, answers, tierId);
+      await finishSetupWithCurrentPlan(db, userId, answers);
       router.replace('/(tabs)');
     } catch (error) {
       Alert.alert('Could not finish setup', errorMessage(error));

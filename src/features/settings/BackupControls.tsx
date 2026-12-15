@@ -1,95 +1,28 @@
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Alert } from 'react-native';
 
 import { SettingRow } from '@/components/SettingRow';
+import { SIGN_IN_FOR_BACKUP, useVaultBackup } from '@/features/backup/useVaultBackup';
 import { haptics } from '@/lib/haptics';
 import { confirmOwner } from '@/services/auth/biometricService';
-import { describeBackupMoment, describeBackupResult, describeBackupTime } from '@/services/backup/backupCopy';
+import { describeBackupMoment, describeBackupTime } from '@/services/backup/backupCopy';
 import type { BackupEnvelope } from '@/services/backup/backupCrypto';
-import {
-  backupErrorMessage,
-  backupNow,
-  fetchBackupEnvelope,
-  getBackupInfo,
-  restoreBackup,
-} from '@/services/backup/backupService';
+import { backupErrorMessage, fetchBackupEnvelope, restoreBackup } from '@/services/backup/backupService';
 
-const SIGN_IN = 'Sign in to enable cloud backup.';
-
-function describeLast(lastBackupAt: number | null | undefined, problem: string | null): string {
+function describeLast(lastBackupAt: number | null | undefined, problem: string | null, signedIn: boolean): string {
+  if (!signedIn) return SIGN_IN_FOR_BACKUP;
   if (problem) return problem;
   if (lastBackupAt === undefined) return 'Checking your last backup…';
-  if (lastBackupAt === null) return 'No backup yet. Without one, your items live only on this phone.';
+  if (lastBackupAt === null) return 'No backup copy yet. Tap to save one you can restore from.';
   return describeBackupTime(lastBackupAt);
 }
 
 /** Back up the collection to the account's private folder on the server, or bring a backup back to this phone. */
 export function BackupControls({ userId }: { userId: string | null }) {
   const db = useSQLiteContext();
-  const [lastBackupAt, setLastBackupAt] = useState<number | null | undefined>(userId ? undefined : null);
-  const [problem, setProblem] = useState<string | null>(userId ? null : SIGN_IN);
-  const [busy, setBusy] = useState<'backup' | 'restore' | null>(null);
-
-  const refresh = useCallback(async () => {
-    if (!userId) {
-      setProblem(SIGN_IN);
-      setLastBackupAt(null);
-      return;
-    }
-    try {
-      setProblem(null);
-      setLastBackupAt((await getBackupInfo(userId)).lastBackupAt);
-    } catch (error) {
-      setLastBackupAt(null);
-      setProblem(backupErrorMessage(error));
-    }
-  }, [userId]);
-
-  useEffect(() => {
-    let active = true;
-    if (!userId) return;
-    getBackupInfo(userId).then(
-      (info) => {
-        if (!active) return;
-        setProblem(null);
-        setLastBackupAt(info.lastBackupAt);
-      },
-      (error: unknown) => {
-        if (!active) return;
-        setLastBackupAt(null);
-        setProblem(backupErrorMessage(error));
-      }
-    );
-    return () => {
-      active = false;
-    };
-  }, [userId]);
-
-  const backUp = async () => {
-    if (!userId) {
-      Alert.alert('Cloud backup', SIGN_IN);
-      return;
-    }
-    setBusy('backup');
-    try {
-      const result = await backupNow(db, userId);
-      haptics.success();
-      const summary = describeBackupResult({
-        items: result.items,
-        filesSaved: result.filesUploaded + result.filesAlreadySaved,
-        filesMissing: result.filesMissing,
-        filesFailed: result.filesFailed,
-        fileError: result.fileError,
-      });
-      Alert.alert(summary.title, summary.message);
-      await refresh();
-    } catch (error) {
-      Alert.alert('Could not back up', backupErrorMessage(error));
-    } finally {
-      setBusy(null);
-    }
-  };
+  const { lastBackupAt, problem, busy: backingUp, backUp } = useVaultBackup(userId);
+  const [restoring, setRestoring] = useState(false);
 
   const restore = async (envelope: BackupEnvelope) => {
     if (!userId) return;
@@ -98,7 +31,7 @@ export function BackupControls({ userId }: { userId: string | null }) {
       if (owner.reason === 'failed') Alert.alert('Not restored', owner.message);
       return;
     }
-    setBusy('restore');
+    setRestoring(true);
     try {
       const result = await restoreBackup(db, userId, envelope);
       haptics.success();
@@ -110,16 +43,16 @@ export function BackupControls({ userId }: { userId: string | null }) {
     } catch (error) {
       Alert.alert('Could not restore', backupErrorMessage(error));
     } finally {
-      setBusy(null);
+      setRestoring(false);
     }
   };
 
   const confirmRestore = async () => {
     if (!userId) {
-      Alert.alert('Cloud backup', SIGN_IN);
+      Alert.alert('Cloud backup', SIGN_IN_FOR_BACKUP);
       return;
     }
-    setBusy('restore');
+    setRestoring(true);
     try {
       const envelope = await fetchBackupEnvelope(userId);
       if (!envelope) {
@@ -138,7 +71,7 @@ export function BackupControls({ userId }: { userId: string | null }) {
     } catch (error) {
       Alert.alert('Could not restore', backupErrorMessage(error));
     } finally {
-      setBusy(null);
+      setRestoring(false);
     }
   };
 
@@ -147,16 +80,16 @@ export function BackupControls({ userId }: { userId: string | null }) {
       <SettingRow
         icon={{ ios: 'externaldrive', android: 'backup' }}
         title="Back up now"
-        subtitle={describeLast(lastBackupAt, problem)}
+        subtitle={describeLast(lastBackupAt, problem, userId !== null)}
         onPress={() => void backUp()}
-        loading={busy === 'backup'}
+        loading={backingUp}
       />
       <SettingRow
         icon={{ ios: 'arrow.down.circle', android: 'download' }}
         title="Restore from backup"
         subtitle="Bring your items, receipts and warranties back. Item photos stay on the phone they were taken on."
         onPress={() => void confirmRestore()}
-        loading={busy === 'restore'}
+        loading={restoring}
       />
     </>
   );

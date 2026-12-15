@@ -29,7 +29,7 @@ interface SlideArtProps {
 export function SlideArt({ id, active, color, labelColor, room }: SlideArtProps) {
   const plateWidth = Math.min(room.width, room.height * (PLATE_WIDTH / PLATE_HEIGHT), MAX_PLATE_WIDTH);
 
-  if (id === 'collection' && plateWidth >= MIN_PLATE_WIDTH) {
+  if (id === 'total' && plateWidth >= MIN_PLATE_WIDTH) {
     return (
       <View style={styles.plate}>
         <CollectionPlate width={plateWidth} active={active} color={color} labelColor={labelColor} />

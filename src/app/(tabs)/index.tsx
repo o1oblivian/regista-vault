@@ -9,9 +9,11 @@ import { useGilt, useTheme } from '@/core/theme';
 import { useAssets, useDocuments } from '@/db/hooks';
 import { registerTabs } from '@/features/assets/logic/registerTabs';
 import { AllAssetsView } from '@/features/assets/views/AllAssetsView';
+import { VaultStatusBadge } from '@/features/backup/VaultStatusBadge';
 import { RecallAlertBanner } from '@/features/recalls/RecallAlertBanner';
 import { useRecallWatch } from '@/features/recalls/useRecallWatch';
 import { RecordsView } from '@/features/records/RecordsView';
+import { useReviewPrompt } from '@/features/review/useReviewPrompt';
 import { useLedger } from '@/features/subscription/usePlan';
 import { LuxuryVaultView } from '@/features/vault/LuxuryVaultView';
 import type { Asset, VaultDocument } from '@/types/asset';
@@ -38,6 +40,7 @@ export default function AssetsScreen() {
   const assets = data ?? NO_ASSETS;
   const documents = documentData ?? NO_DOCUMENTS;
   const recalls = useRecallWatch(assets, false);
+  useReviewPrompt(assets);
   const commercial = useLedger() === 'business';
   const tabs = registerTabs({
     commercial,
@@ -49,7 +52,7 @@ export default function AssetsScreen() {
   return (
     <ThemedView style={styles.screen}>
       <SafeAreaView style={styles.screen} edges={['top']}>
-        <BrandBar />
+        <BrandBar leading={<VaultStatusBadge />} />
         {/* Luxury is the one tab that wears the crest's gold when chosen. */}
         <SegmentedTabs
           options={tabs.map((option) => (option.id === 'luxury' ? { ...option, tint: gilt } : option))}

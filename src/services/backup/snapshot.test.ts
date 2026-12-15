@@ -91,6 +91,25 @@ describe('snapshot', () => {
     assert.ok(snapshot.tables.assets.every((row) => row.photo_uri === ''));
   });
 
+  it('leaves sample items, and the records on them, out of a backup', async () => {
+    const { db, raw } = await freshDb();
+    insertAsset(raw, 'a1', 'Sofa', '', NOW);
+    insertAsset(raw, 'seed-sample-tv', 'Sample TV', '', NOW);
+    const maintenance = raw.prepare(
+      `INSERT INTO maintenance_records (id, asset_id, title, due_date, created_at) VALUES (?, ?, 'Clean', '2027-01-01', ?)`
+    );
+    maintenance.run('m1', 'a1', NOW);
+    maintenance.run('m2', 'seed-sample-tv', NOW);
+    raw
+      .prepare(`INSERT INTO documents (id, asset_id, kind, title, file_uri, created_at) VALUES ('d1', 'seed-sample-tv', 'receipt', 'Receipt', 'file:///x/gearos/receipts/m_1.jpg', ?)`)
+      .run(NOW);
+
+    const snapshot = await readSnapshot(db, NOW);
+    assert.deepEqual(snapshot.tables.assets.map((row) => row.id), ['a1']);
+    assert.deepEqual(snapshot.tables.maintenance_records.map((row) => row.id), ['m1']);
+    assert.deepEqual(snapshot.tables.documents, []);
+  });
+
   it('rejects files that are not backups', () => {
     assert.throws(() => parseSnapshot({ hello: 'world' }), SnapshotError);
     assert.throws(() => parseSnapshot(null), SnapshotError);

@@ -17,6 +17,8 @@ import {
   getBusinessTrade,
   getCrewSize,
   getRemindersEnabled,
+  getReviewAsked,
+  getValueTourSeen,
   getVaultLockRequired,
 } from './repositories/preferences';
 import { getReminderOverrides, getReminderSchedule, getWarrantyReminderLeads } from './repositories/reminderSettings';
@@ -109,6 +111,16 @@ export function useWarrantyReminderLeads() {
 /** Whether background sync is switched on. Defaults to true; `undefined` while it loads. */
 export function useAutoSync() {
   return useLiveQuery(getAutoSync, ['app_meta']);
+}
+
+/** Whether the owner has already been asked for a store rating. `undefined` while it loads. */
+export function useReviewAsked() {
+  return useLiveQuery(getReviewAsked, ['app_meta']);
+}
+
+/** Whether the tour before sign-in has been shown on this phone. `undefined` while it loads. */
+export function useValueTourSeen() {
+  return useLiveQuery(getValueTourSeen, ['app_meta']);
 }
 
 /** The owner's currency code. undefined while it loads. */

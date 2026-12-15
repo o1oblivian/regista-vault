@@ -24,6 +24,8 @@ export const PREFERENCE_KEYS = {
   reminderSchedule: 'reminder_schedule',
   reminderOverrides: 'reminder_overrides',
   warrantyReminderLeads: 'warranty_reminder_leads',
+  valueTourSeen: 'value_tour_seen',
+  reviewAsked: 'review_asked',
 } as const;
 
 export type PreferenceKey = (typeof PREFERENCE_KEYS)[keyof typeof PREFERENCE_KEYS];
@@ -72,6 +74,24 @@ export function getAutoSync(db: SQLiteDatabase): Promise<boolean> {
 
 export function setAutoSync(db: SQLiteDatabase, enabled: boolean): Promise<void> {
   return setBooleanPreference(db, PREFERENCE_KEYS.autoSync, enabled);
+}
+
+/** Whether the three-slide tour before sign-in has been shown on this phone. It is shown once. */
+export function getValueTourSeen(db: SQLiteDatabase): Promise<boolean> {
+  return getBooleanPreference(db, PREFERENCE_KEYS.valueTourSeen, false);
+}
+
+export function setValueTourSeen(db: SQLiteDatabase): Promise<void> {
+  return setBooleanPreference(db, PREFERENCE_KEYS.valueTourSeen, true);
+}
+
+/** Whether the store's rating prompt has already been asked for on this phone. It is asked once. */
+export function getReviewAsked(db: SQLiteDatabase): Promise<boolean> {
+  return getBooleanPreference(db, PREFERENCE_KEYS.reviewAsked, false);
+}
+
+export function setReviewAsked(db: SQLiteDatabase): Promise<void> {
+  return setBooleanPreference(db, PREFERENCE_KEYS.reviewAsked, true);
 }
 
 /** Account type, trade and crew belong to one account. The phone's lock, reminders and sync choice stay shared. */

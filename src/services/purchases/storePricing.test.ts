@@ -78,16 +78,18 @@ describe('storePricesFrom and priceDisplay', () => {
     assert.match(shown.spoken, /final price shown by the store/);
   });
 
-  it('labels a missing store price with the currency chosen in Settings', () => {
+  it('labels a missing store price USD, because the built-in figures are US dollars, whatever Settings uses', () => {
     const shown = priceDisplay(duo, undefined, formatTierAmount, 'AUD');
-    assert.equal(shown.interval, 'AUD / mo');
-    assert.equal(planPriceLabel(duo, undefined, formatTierAmount, 'AUD'), '$6.99 AUD / mo');
-    assert.match(shown.spoken, /AUD per month/);
+    assert.equal(shown.amount, '$6.99');
+    assert.equal(shown.interval, 'USD / mo');
+    assert.equal(planPriceLabel(duo, undefined, formatTierAmount, 'AUD'), '$6.99 USD / mo');
+    assert.match(shown.spoken, /USD per month/);
+    assert.doesNotMatch(shown.spoken, /AUD/);
   });
 
-  it('names the currency and whether it came from the store or from Settings', () => {
+  it('names the currency, and says the store shows the final price when it has not answered', () => {
     assert.equal(priceContextLine('AUD', true), 'Prices shown in AUD via store');
-    assert.equal(priceContextLine('aud', false), 'Prices shown in AUD · Selected in Settings');
+    assert.equal(priceContextLine('aud', false), 'Prices shown in USD · the store shows your final price');
     assert.equal(offeringCurrency(prices), 'AUD');
     assert.equal(offeringCurrency({}), null);
   });

@@ -57,7 +57,9 @@ Version 6 made the data sync-ready without touching any query:
 
 `src/db/connection.ts` sets `busy_timeout` before anything else and only switches to WAL when it is not already on. That ordering is what prevents the "database is locked" start-up failure when a previous connection is still open.
 
-`src/db/seed.ts` no longer creates sample data. It only removes the sample collection that older builds installed, once, and `repositories/sampleCurrency.ts` repairs the prices of those sample rows.
+`src/db/seed.ts` no longer installs sample data on its own. It removes the sample collection that older builds installed, once, and exports `removeSampleItems` for the "Remove samples" button; `repositories/sampleCurrency.ts` repairs the prices of those older rows.
+
+Sample items are the one thing the owner can load on purpose (Load sample items, on the empty home screen). `domain/assets/sampleItems.ts` defines them (four personal items dated from today) and `isSampleId`, and `repositories/sampleItems.ts` writes them. Their ids start `seed-`, which is what keeps them out of sync (the workspace and change triggers skip that prefix), out of the free allowance (`starterItemCount`) and visible to every account. The other exclusions are explicit and each has a test: CSV export (`services/export/exportService.ts`), the cloud backup (`services/backup/snapshot.ts`), reminders (`features/reminders/reminderPlan.ts`) and recall checks (`features/recalls/recallMonitor.ts`).
 
 ## Features worth knowing
 
@@ -73,6 +75,9 @@ Version 6 made the data sync-ready without touching any query:
 | Marketplace listings | `features/assets/resale/listing/`: `platforms.ts` holds the marketplaces and their choices, and `defaults.ts`, `copy.ts`, `gaps.ts`, `photos.ts` and `saved.ts` build, check and restore each listing. |
 | Live product search | `features/add/useProductSearch.ts` and `features/catalog/online/products.ts` call the `lookup-product` (typed names) and `product-lookup` (barcodes) edge functions first, then search directly from the phone with `services/productCatalogSearch.ts`. |
 | Sync and households | `services/sync/` (engine, change set, media plan, status) and `services/household/` (invites, cache). |
+| Vault backup and sync status | `services/backup/vaultStatus.ts` turns sign-in, auto sync, the sync loop and the last backup into one plain-words summary (pure, tested). `backupStatus.ts` is the shared last-backup store, `backupController.ts` refreshes it and runs "Back up now", and `features/backup/` holds the hooks, the card at the top of Settings and the small mark on the Home header, so every screen agrees. |
+| First-run tour | `features/onboarding/IntroScreen.tsx` (three slides from `welcomeSteps.ts`) is shown once, before sign-in, by `app/(auth)/welcome.tsx`; the "seen" flag is `value_tour_seen` in `app_meta`. A Residential account finishes setup on the account-type step (`finishSetupWithCurrentPlan`) and starts with `STARTER_ITEM_LIMIT` free items; the plan page is Commercial only. |
+| Store rating | `features/review/` decides (pure: first successful export, or the third item with a receipt, once ever) and `services/review/storeReview.ts` calls `expo-store-review`, skipping quietly where it is unavailable. |
 
 ## Design system
 

@@ -1,3 +1,5 @@
+import { isSampleId } from '@/domain/assets/sampleItems';
+
 export type PlanGate = 'checking' | 'needed' | 'open';
 
 /**
@@ -34,7 +36,7 @@ export function planGate({ authStatus, plan, canChoose, itemCount }: PlanGateInp
 
 /** Items that count toward the starter allowance. The sample collection does not use it up. */
 export function starterItemCount(items: readonly { id: string }[]): number {
-  return items.filter((item) => !item.id.startsWith('seed-') && !item.id.startsWith('demo-')).length;
+  return items.filter((item) => !isSampleId(item.id)).length;
 }
 
 /** Free items left for a signed-in account with no plan; 0 once used. */

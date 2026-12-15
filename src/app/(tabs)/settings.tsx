@@ -12,9 +12,11 @@ import { Spacing, useTheme } from '@/core/theme';
 import { useAssets, useBusinessProfile, useLibraryCounts } from '@/db/hooks';
 import { findTier, formatTierPrice } from '@/domain/subscription/tiers';
 import { useAuth } from '@/features/auth/AuthContext';
+import { VaultStatusCard } from '@/features/backup/VaultStatusCard';
 import { HouseholdSection } from '@/features/household/HouseholdSection';
 import { useHousehold } from '@/features/household/useHousehold';
-import type { ScopeFilter } from '@/features/records/recordScope';
+import { WHOLE_COLLECTION, type ScopeFilter } from '@/features/records/recordScope';
+import { askForReviewAfterExport } from '@/features/review/askForReview';
 import { AccountSection, DeleteAccountSection, SyncBackupSection } from '@/features/settings/AccountSection';
 import { CollectionExportSheet } from '@/features/settings/CollectionExportSheet';
 import { CustomiseGroup } from '@/features/settings/CustomiseGroup';
@@ -66,6 +68,7 @@ export default function SettingsScreen() {
       else {
         haptics.success();
         setExportOpen(false);
+        askForReviewAfterExport(db);
       }
     } catch (error) {
       Alert.alert('Could not export', errorMessage(error));
@@ -113,6 +116,8 @@ export default function SettingsScreen() {
       <SafeAreaView style={styles.screen} edges={['top']}>
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <ProfileHeader />
+
+          <VaultStatusCard onExport={() => void exportCsv(WHOLE_COLLECTION)} exporting={isExporting} />
 
           <AccountSection>
             <SettingRow

@@ -58,11 +58,11 @@ describe('onboarding gate', () => {
 });
 
 describe('onboarding redirects', () => {
-  it('sends an unfinished account to the intro from the home screen and from any screen', () => {
-    assert.equal(gateRedirect('required', '(tabs)'), '/intro');
-    assert.equal(gateRedirect('required', 'asset'), '/intro');
-    assert.equal(gateRedirect('required', '(auth)'), '/intro');
-    assert.equal(gateRedirect('required', undefined), '/intro');
+  it('sends an unfinished account to account setup from the home screen and from any screen', () => {
+    assert.equal(gateRedirect('required', '(tabs)'), '/account-type');
+    assert.equal(gateRedirect('required', 'asset'), '/account-type');
+    assert.equal(gateRedirect('required', '(auth)'), '/account-type');
+    assert.equal(gateRedirect('required', undefined), '/account-type');
   });
 
   it('leaves the setup screens alone while setup is unfinished', () => {

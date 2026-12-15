@@ -5,6 +5,7 @@ import { AssetPhoto } from '@/components/AssetPhoto';
 import { useRipple } from '@/components/useRipple';
 import { HEADING_FONT, subtleAccent, Typography, useTheme, useThemeScheme } from '@/core/theme';
 import { CATEGORY_ICONS, listProofLabel } from '@/domain/assets/categories';
+import { isSampleId } from '@/domain/assets/sampleItems';
 import { daysUntil, formatShortDate } from '@/lib/dates';
 import { formatMoney, getActiveCurrency } from '@/lib/money';
 import type { Asset } from '@/types/asset';
@@ -35,6 +36,7 @@ function AssetCardComponent({ asset, onPress, onLongPress, selected, hideVerifie
   const price = formatMoney(asset.listingStatus === 'sold' ? (asset.soldPrice ?? asset.purchasePrice) : asset.purchasePrice, currency, true);
   const holding = asset.listingStatus === 'sold' ? 'Sold' : asset.listingStatus === 'listed' ? 'Listed' : '';
   const expired = describeWarranty(daysUntil(asset.warrantyEndDate)).tone === 'danger';
+  const sample = isSampleId(asset.id);
   const title = ledgerItemTitle(asset.name, asset.brand);
   const meta = ledgerMeta({
     brand: asset.brand,
@@ -48,7 +50,7 @@ function AssetCardComponent({ asset, onPress, onLongPress, selected, hideVerifie
     <Pressable
       accessibilityRole="button"
       accessibilityState={selected === undefined ? undefined : { selected }}
-      accessibilityLabel={`${title}, ${meta}${holding ? `, ${holding}` : ''}${expired ? ', Warranty expired' : ''}, ${price}`}
+      accessibilityLabel={`${title}, ${meta}${holding ? `, ${holding}` : ''}${expired ? ', Warranty expired' : ''}${sample ? ', Sample item' : ''}, ${price}`}
       android_ripple={ripple}
       onPress={() => onPress(asset)}
       onLongPress={onLongPress ? () => onLongPress(asset) : undefined}
@@ -64,6 +66,7 @@ function AssetCardComponent({ asset, onPress, onLongPress, selected, hideVerifie
             <Text style={{ color: asset.listingStatus === 'sold' ? colors.danger : colors.text }}>{` · ${holding}`}</Text>
           ) : null}
           {expired ? <Text style={{ color: colors.danger }}> · Warranty expired</Text> : null}
+          {sample ? <Text style={{ color: colors.warning }}> · Sample</Text> : null}
         </Text>
       </View>
       <Text style={[styles.amount, { color: colors.text }]}>{price}</Text>

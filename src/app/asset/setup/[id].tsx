@@ -35,6 +35,7 @@ import { DEFAULT_SCHEDULE } from '@/domain/reminders/reminderSchedule';
 import { leaveAddFlow } from '@/features/add/addFlowNav';
 import { DateField } from '@/features/assets/form/components/DateField';
 import { FormField } from '@/features/assets/form/components/FormField';
+import { SaveLocationLine } from '@/features/assets/form/components/SaveLocationLine';
 import { parseDollars } from '@/features/assets/resale/resale';
 import { areRemindersSupported } from '@/features/reminders/notificationsModule';
 import { reminderWhenText, serviceReminderMessage } from '@/features/reminders/reminderReadiness';
@@ -337,6 +338,7 @@ export default function AssetSetupScreen() {
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}>
             <Text style={[styles.lede, { color: colors.text }]}>{`${asset.name} is saved. Add its proof while you have the paperwork in hand.`}</Text>
+            <SaveLocationLine style={styles.note} />
 
             <StepCard step={1} title="Scan tax receipt / invoice" done={hasReceipt}>
               <Text style={[styles.note, { color: colors.textSecondary }]}>

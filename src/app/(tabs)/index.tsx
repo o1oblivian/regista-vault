@@ -9,7 +9,6 @@ import { useGilt, useTheme } from '@/core/theme';
 import { useAssets, useDocuments } from '@/db/hooks';
 import { registerTabs } from '@/features/assets/logic/registerTabs';
 import { AllAssetsView } from '@/features/assets/views/AllAssetsView';
-import { VaultStatusBadge } from '@/features/backup/VaultStatusBadge';
 import { RecallAlertBanner } from '@/features/recalls/RecallAlertBanner';
 import { useRecallWatch } from '@/features/recalls/useRecallWatch';
 import { RecordsView } from '@/features/records/RecordsView';
@@ -52,7 +51,7 @@ export default function AssetsScreen() {
   return (
     <ThemedView style={styles.screen}>
       <SafeAreaView style={styles.screen} edges={['top']}>
-        <BrandBar leading={<VaultStatusBadge />} />
+        <BrandBar />
         {/* Luxury is the one tab that wears the crest's gold when chosen. */}
         <SegmentedTabs
           options={tabs.map((option) => (option.id === 'luxury' ? { ...option, tint: gilt } : option))}

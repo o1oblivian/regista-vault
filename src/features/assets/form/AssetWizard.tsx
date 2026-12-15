@@ -31,13 +31,15 @@ import { type LabelCodeField } from './components/LabelCodeChips';
 import { type PhotoFieldHandle } from './components/PhotoField';
 import { WRONG_CATEGORY } from './formChoices';
 import { computeFormProof } from './formProof';
-import { formErrors, newSpecRow, type AssetFormValues, type PriceTaxMode } from './formValues';
+import { formErrors, newSpecRow, toAssetInput, type AssetFormValues, type PriceTaxMode } from './formValues';
+import { quickSaveCategory, quickSaveValues } from './quickSave';
 import { useAssetForm } from './useAssetForm';
 import { useCategorySuggestions } from './useCategorySuggestions';
 import { CategoryStep } from './wizard/CategoryStep';
 import { DetailsStep } from './wizard/DetailsStep';
 import { NameStep } from './wizard/NameStep';
 import { PurchaseStep } from './wizard/PurchaseStep';
+import { QuickSaveBar } from './wizard/QuickSaveBar';
 import { ReviewStep } from './wizard/ReviewStep';
 import { WarrantyStep } from './wizard/WarrantyStep';
 import { WhenWhereStep } from './wizard/WhenWhereStep';
@@ -50,21 +52,23 @@ interface AssetWizardProps {
   /** Text read from the product's printed label in the same scan. Looked up together with `scanSource`. */
   labelText?: string;
   submitLabel: string;
+  /** Asked just before saving a form that passed its checks. Return false to stop the save and keep the form open. */
+  beforeSave?: () => boolean;
   onSubmit: (input: NewAssetInput) => Promise<void>;
 }
 
 /**
  * Add-item flow, one step at a time. Scan values stay in the form while the owner moves
- * back and forward. Save runs only on the last step.
+ * back and forward. Save runs on the last step, or at once from Quick Save for an item a scan has filled in.
  */
-export function AssetWizard({ initialValues, scanSource, labelText, submitLabel, onSubmit }: AssetWizardProps) {
+export function AssetWizard({ initialValues, scanSource, labelText, submitLabel, beforeSave, onSubmit }: AssetWizardProps) {
   const colors = useTheme();
   const db = useSQLiteContext();
   const account = useLedger();
   const commercial = account === 'business';
   const keptCategory = categoryAllowed(account, initialValues.category, '') ? initialValues.category : '';
   const form = useAssetForm(initialValues);
-  const { values, setValue, setErrors, validate } = form;
+  const { values, setValue, setErrors } = form;
   const extraction = useFormExtraction(form);
   const plate = usePlateNumber((field, value) => setValue(field, value));
   /** What the filing chips show. A Commercial plan has one choice, Work, which stands until the owner leaves the step. */
@@ -215,16 +219,21 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
     setStep((current) => Math.min(current + 1, WIZARD_STEP_COUNT - 1));
   };
 
-  const save = async () => {
-    const found = formErrors(values);
+  /** Checks `source` as the form, then saves it. `source` is what is on screen, or what Quick Save has filled in. */
+  const submit = async (source: AssetFormValues) => {
+    const found = formErrors(source);
     const earlier = firstStepWithErrors(found);
     if (earlier !== undefined) {
       setErrors(found);
       setStep(earlier);
       return;
     }
-    const input = validate();
-    if (!input) return;
+    const result = toAssetInput(source);
+    if (!result.ok) {
+      setErrors(result.errors);
+      return;
+    }
+    const input = result.input;
     if (input.photoUrl.trim() === '') {
       const standIn = categoryStandInImage(input.name, input.category);
       if (standIn) input.photoUrl = standIn;
@@ -235,6 +244,8 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
       Alert.alert('Category stays on this plan', WRONG_CATEGORY);
       return;
     }
+    // Last, so the plan prompt only ever appears for an item that could be saved: the form is filled in first.
+    if (beforeSave && !beforeSave()) return;
     setIsSaving(true);
     try {
       await onSubmit(input);
@@ -242,6 +253,18 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
       Alert.alert('Could not save', errorMessage(error));
       setIsSaving(false);
     }
+  };
+
+  const save = () => submit(values);
+
+  const quickCategory = quickSaveCategory(values, suggestions, allowedCategories);
+  // Only for an item a scan or an online search already filled in, once its lookup has finished.
+  const canQuickSave = (scanKey !== '' || initialValues.name.trim() !== '') && !isResolving && values.name.trim() !== '' && quickCategory !== undefined;
+
+  const quickSave = () => {
+    if (quickCategory === undefined) return;
+    photoRef.current?.commitPending();
+    return submit(quickSaveValues(formRef.current.current(), { category: quickCategory, commercial }));
   };
 
   return (
@@ -305,6 +328,7 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
         {step === 5 ? <WarrantyStep form={form} /> : null}
         {step === 6 ? <ReviewStep form={form} proof={proof} extraction={extraction} /> : null}
       </ScrollView>
+      {canQuickSave && step <= 1 ? <QuickSaveBar commercial={commercial} loading={isSaving} onQuickSave={quickSave} /> : null}
       <View
         style={[
           styles.footer,

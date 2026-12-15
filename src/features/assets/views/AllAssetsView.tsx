@@ -98,16 +98,23 @@ export function AllAssetsView({ assets, documents, error }: AllAssetsViewProps) 
     () => filterAssets(assets, activeCategory, query),
     [assets, activeCategory, query]
   );
-  // Cost basis follows the owned items in the category on screen. The Sold archive does not change that figure.
+  // Cost basis follows the owned items in the category on screen. The Sold archive does not change that figure,
+  // and the sample items are never added in: a demo must not change what the owner's own things add up to.
   const stats = useMemo(
-    () => computePortfolioStats(activeCategory === 'sold' ? assets.filter((asset) => asset.listingStatus !== 'sold') : categoryAssets),
+    () =>
+      computePortfolioStats(
+        (activeCategory === 'sold' ? assets.filter((asset) => asset.listingStatus !== 'sold') : categoryAssets).filter(
+          (asset) => !isSampleId(asset.id),
+        ),
+      ),
     [activeCategory, assets, categoryAssets],
   );
   const today = todayIso();
+  // Suggestions are about the owner's own records. Nothing is suggested for the samples, or for an empty vault.
   const nextMoves = useMemo(
     () =>
       selectNextMoves({
-        assets: [...assets],
+        assets: assets.filter((asset) => !isSampleId(asset.id)),
         maintenance: maintenanceItems ?? NO_MAINTENANCE,
         documents: [...documents],
         today,
@@ -207,7 +214,7 @@ export function AllAssetsView({ assets, documents, error }: AllAssetsViewProps) 
     <View style={styles.header} onLayout={(event) => onHeaderLayout(event.nativeEvent.layout.height)}>
       {sampleCount > 0 ? <SampleItemsBanner count={sampleCount} onRemove={samples.remove} busy={samples.busy} /> : null}
       <PortfolioStatsHeader stats={stats} />
-      <NextMovesCarousel moves={nextMoves} />
+      {nextMoves.length > 0 ? <NextMovesCarousel moves={nextMoves} /> : null}
       <CollectionToolbar
         countLabel={isFiltering ? ` · ${countLabel}` : countLabel}
         query={query}

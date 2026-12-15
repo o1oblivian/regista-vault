@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { isSampleId } from '@/domain/assets/sampleItems';
-import { starterItemCount } from '@/features/subscription/planGate';
 import { createTestDb } from '@/test/sqliteTestDb';
 
 import { runMigrations } from '../connection';
 import { MIGRATIONS } from '../migrations';
 import { loadSampleItems } from './sampleItems';
+import { countStarterItems } from './starterItems';
 
 const TODAY = '2026-12-13';
 
@@ -52,7 +52,7 @@ describe('loadSampleItems', () => {
     const { db, raw } = await freshDb();
     insertRealItem(raw);
     await loadSampleItems(db, 'AUD', TODAY);
-    assert.equal(starterItemCount(ids(raw).map((id) => ({ id }))), 1);
+    assert.equal(await countStarterItems(db), 1);
   });
 
   it('keeps samples out of a shared home, so they are never synced', async () => {

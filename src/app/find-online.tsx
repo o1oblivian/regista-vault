@@ -1,7 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 
 import { FindOnline } from '@/features/add/FindOnline';
-import { RequirePlan } from '@/features/subscription/RequirePlan';
 
 /**
  * The scan's fields, plus the name, brand, model and source URL Find it online read from the page.
@@ -17,14 +16,10 @@ function carryFrom(params: Record<string, string | string[] | undefined>): Recor
   return carry;
 }
 
-/** A product page in the app, so its photo can be taken. After a scan, the item form follows. Needs a plan. */
+/** A product page in the app, so its photo can be taken. After a scan, the item form follows. */
 export default function FindOnlineRoute() {
   const params = useLocalSearchParams();
   const q = typeof params.q === 'string' ? params.q : '';
   const photoQuery = typeof params.photoQuery === 'string' ? params.photoQuery : '';
-  return (
-    <RequirePlan>
-      <FindOnline query={q} photoQuery={photoQuery} carry={carryFrom(params)} />
-    </RequirePlan>
-  );
+  return <FindOnline query={q} photoQuery={photoQuery} carry={carryFrom(params)} />;
 }

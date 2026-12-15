@@ -10,12 +10,11 @@ import { SettingGroup, SettingRow } from '@/components/SettingRow';
 import { ThemedView } from '@/components/ThemedView';
 import { Spacing, useTheme } from '@/core/theme';
 import { useAssets, useBusinessProfile, useLibraryCounts } from '@/db/hooks';
-import { findTier, formatTierPrice } from '@/domain/subscription/tiers';
+import { STARTER_ITEM_LIMIT, findTier, formatTierPrice } from '@/domain/subscription/tiers';
 import { useAuth } from '@/features/auth/AuthContext';
-import { VaultStatusCard } from '@/features/backup/VaultStatusCard';
 import { HouseholdSection } from '@/features/household/HouseholdSection';
 import { useHousehold } from '@/features/household/useHousehold';
-import { WHOLE_COLLECTION, type ScopeFilter } from '@/features/records/recordScope';
+import type { ScopeFilter } from '@/features/records/recordScope';
 import { askForReviewAfterExport } from '@/features/review/askForReview';
 import { AccountSection, DeleteAccountSection, SyncBackupSection } from '@/features/settings/AccountSection';
 import { CollectionExportSheet } from '@/features/settings/CollectionExportSheet';
@@ -93,6 +92,9 @@ export default function SettingsScreen() {
       const lines = [
         `${summary.imported} imported`,
         summary.duplicates > 0 ? `${summary.duplicates} already in your collection` : null,
+        summary.skippedForPlan > 0
+          ? `${summary.skippedForPlan} not imported: your ${STARTER_ITEM_LIMIT} free items are used. Choose a plan, then import the file again.`
+          : null,
         summary.problems.length > 0 ? `${summary.problems.length} rows skipped:` : null,
         ...summary.problems.slice(0, 3).map((problem) => `Row ${problem.row}: ${problem.message}`),
         summary.problems.length > 3 ? `and ${summary.problems.length - 3} more` : null,
@@ -116,8 +118,6 @@ export default function SettingsScreen() {
       <SafeAreaView style={styles.screen} edges={['top']}>
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <ProfileHeader />
-
-          <VaultStatusCard onExport={() => void exportCsv(WHOLE_COLLECTION)} exporting={isExporting} />
 
           <AccountSection>
             <SettingRow
@@ -148,6 +148,8 @@ export default function SettingsScreen() {
             />
           </AccountSection>
 
+          <SyncBackupSection />
+
           <HouseholdSection source={householdSource} />
 
           <CustomiseGroup />
@@ -157,8 +159,6 @@ export default function SettingsScreen() {
             <ReminderToggle />
             <ReminderScheduleRow />
           </SettingGroup>
-
-          <SyncBackupSection />
 
           <SettingGroup index={6} title="Your data">
             <SettingRow

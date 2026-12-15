@@ -17,8 +17,7 @@ const GAP = 8;
 const PEEK = 24;
 
 function open(target: NextMoveTarget) {
-  if (target.to === 'add') router.push('/add');
-  else if (target.to === 'proof') openProofEntry(target.assetId, entryForProof(target.proof));
+  if (target.to === 'proof') openProofEntry(target.assetId, entryForProof(target.proof));
   else router.push({ pathname: '/asset/[id]', params: { id: target.assetId } });
 }
 

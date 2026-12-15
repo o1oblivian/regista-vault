@@ -1,4 +1,4 @@
-/** "Last backup: Today at 2:25 PM" */
+/** "Last backed up: Today at 2:25 PM" */
 export function describeBackupTime(lastBackupAt: number, now: number = Date.now()): string {
   const date = new Date(lastBackupAt);
   const time = date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
@@ -7,15 +7,38 @@ export function describeBackupTime(lastBackupAt: number, now: number = Date.now(
   const today = new Date(now);
   today.setHours(0, 0, 0, 0);
   const days = Math.round((today.getTime() - day.getTime()) / 86_400_000);
-  if (days === 0) return `Last backup: Today at ${time}`;
-  if (days === 1) return `Last backup: Yesterday at ${time}`;
+  if (days === 0) return `Last backed up: Today at ${time}`;
+  if (days === 1) return `Last backed up: Yesterday at ${time}`;
   const when = date.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' });
-  return `Last backup: ${when} at ${time}`;
+  return `Last backed up: ${when} at ${time}`;
+}
+
+export const SIGN_IN_FOR_BACKUP = 'Sign in to enable cloud backup.';
+
+const PHOTOS_STAY = 'Item photos stay on this device';
+
+/**
+ * The one line under "Back up now". A backup either exists or it does not, so exactly one of these is ever shown:
+ * never "backed up" beside "no backup yet". Every line that is about a saved copy says what is left out of it.
+ */
+export function describeBackupLine(input: {
+  signedIn: boolean;
+  /** Epoch ms of the last backup. null when there is none, undefined while that is still being checked. */
+  lastBackupAt: number | null | undefined;
+  /** Why the last-backup check failed, when it did. */
+  problem: string | null;
+  now?: number;
+}): string {
+  if (!input.signedIn) return SIGN_IN_FOR_BACKUP;
+  if (input.problem) return input.problem;
+  if (input.lastBackupAt === undefined) return 'Checking your last backup…';
+  if (input.lastBackupAt === null) return `Not backed up yet · ${PHOTOS_STAY}`;
+  return `${describeBackupTime(input.lastBackupAt, input.now)} · ${PHOTOS_STAY}`;
 }
 
 /** The same clock time, for the restore confirmation. */
 export function describeBackupMoment(at: number, now: number = Date.now()): string {
-  return describeBackupTime(at, now).replace('Last backup: ', '');
+  return describeBackupTime(at, now).replace('Last backed up: ', '');
 }
 
 /** What a finished backup tells the owner. Counts are of receipt, warranty and insurance files. */

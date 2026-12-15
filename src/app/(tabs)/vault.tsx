@@ -89,7 +89,7 @@ export default function VaultScreen() {
   ) : documents.length === 0 ? (
     <StudioEmptyState
       title="Your vault is empty"
-      hint="Tap + below, then Add a receipt or document. Everything stays on this device."
+      hint="Tap + below, then Add a receipt or document. Files are kept on this phone. When you are signed in, Back up now also copies receipts, warranty cards and insurance papers to your private cloud folder."
     />
   ) : (
     <StudioEmptyState title="Nothing here" hint="No documents of this type yet." />

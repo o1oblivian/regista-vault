@@ -12,7 +12,6 @@ const CLAIM_READY_SCORE = 90;
 const SERVICE_WINDOW_DAYS = 7;
 
 export type NextMove =
-  | { kind: 'empty' }
   | { kind: 'service'; item: MaintenanceItem; daysUntilDue: number }
   | { kind: 'listing'; asset: Asset }
   | { kind: 'warranty'; asset: Asset; daysRemaining: number }
@@ -33,10 +32,10 @@ export const MAX_MOVES = 6;
 /**
  * What is worth doing right now, best first: services that are overdue or about to be (soonest first), then
  * warranties about to end (soonest first), then one weak record: the weakest, with the dearer item
- * breaking a tie. Nothing to do is `done`, and an empty collection is `empty`.
+ * breaking a tie. Nothing to do is `done`. An empty collection has no moves at all: the empty list says what to do.
  */
 export function selectNextMoves({ assets, maintenance, documents, today }: Input): NextMove[] {
-  if (assets.length === 0) return [{ kind: 'empty' }];
+  if (assets.length === 0) return [];
   const active = assets.filter((asset) => asset.listingStatus !== 'sold');
   if (active.length === 0) return [{ kind: 'done' }];
   const endOfToday = parseIsoDate(today);

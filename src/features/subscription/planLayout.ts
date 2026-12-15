@@ -24,16 +24,8 @@ export function linkedPlanNotice(): string {
 
 /** The benefits that belong to this plan. The lock and the privacy policy are a separate line. */
 export function planIncludes(tierId: SubscriptionTierId): readonly string[] {
-  switch (tierId) {
-    case 'RESIDENTIAL_DUO':
-      return ['2 linked accounts on one ledger', 'Shared warranty and service alerts', 'Shared proof of purchase'];
-    case 'RESIDENTIAL_SINGLE':
-      return ['1 account on this ledger', 'Warranty alerts and proof of purchase', 'Offline vault on this device'];
-    case 'INDUSTRIAL_SOLO':
-      return ['1 account on the commercial ledger', 'Business categories and the records pack', 'Service logs for the business'];
-    case 'INDUSTRIAL_FLEET':
-      return ['Crew accounts on one commercial ledger', 'Business categories and the records pack', 'Shared service logs'];
-  }
+  // The same lines the plan card shows, so the two never say different things about one plan.
+  return findTier(tierId).features;
 }
 
 export interface PlanChange {

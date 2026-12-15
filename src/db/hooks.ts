@@ -22,6 +22,7 @@ import {
   getVaultLockRequired,
 } from './repositories/preferences';
 import { getReminderOverrides, getReminderSchedule, getWarrantyReminderLeads } from './repositories/reminderSettings';
+import { countStarterItems } from './repositories/starterItems';
 import { getLibraryCounts } from './repositories/stats';
 import { useLiveQuery } from './useLiveQuery';
 
@@ -116,6 +117,11 @@ export function useAutoSync() {
 /** Whether the owner has already been asked for a store rating. `undefined` while it loads. */
 export function useReviewAsked() {
   return useLiveQuery(getReviewAsked, ['app_meta']);
+}
+
+/** How many items on this phone use up the free allowance (samples left out). `undefined` while it loads. */
+export function useStarterItemCount() {
+  return useLiveQuery(countStarterItems, ['assets']);
 }
 
 /** Whether the tour before sign-in has been shown on this phone. `undefined` while it loads. */

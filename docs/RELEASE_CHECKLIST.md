@@ -44,9 +44,9 @@ Every new build gets the next version in `app.json` (`expo.version`), one step a
 
 Apple closes a version once it has been accepted, and then refuses any further build of it with "Invalid Pre-Release Train. The train version '1.0.1' is closed for new build submissions." Codemagic reads the version from `app.json` and picks the build number itself (one above the latest on TestFlight and Play), so the version is the only number to change by hand.
 
-Last bumped: 1.0.4 (the trust update: first-run tour, backup status card, sample items, store rating prompt). Build 1.0.2 reached App Store Connect. Start the next build from 1.0.5.
+Last bumped: 1.0.5 (the trust update: first-run tour, one backup status, sample items kept out of totals, the free-items limit applied when an item is saved, Quick Save, plan cards that list only paid features, email-and-password privacy copy, store rating prompt). Build 1.0.2 reached App Store Connect. Start the next build from 1.0.6.
 
-The 1.0.4 build adds a native module (`expo-store-review`), so it has to be a fresh Codemagic build, not an over-the-air update. The solid modal header cannot be checked on Windows: open "Attach proof & set up" and the other modals on an iPhone running iOS 26 before submitting.
+The 1.0.5 build includes a native module (`expo-store-review`, added in 1.0.4), so it has to be a fresh Codemagic build, not an over-the-air update. The solid modal header cannot be checked on Windows: open "Attach proof & set up" and the other modals on an iPhone running iOS 26 before submitting.
 
 ## Build
 

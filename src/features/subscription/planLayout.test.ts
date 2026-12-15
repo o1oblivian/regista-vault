@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { STARTER_ITEM_LIMIT, SUBSCRIPTION_TIERS, findTier } from '@/domain/subscription/tiers';
+
 import {
   changePlanWarning,
   endPlanWarning,
@@ -17,12 +19,22 @@ import {
 } from './planLayout';
 
 describe('planIncludes', () => {
-  it('describes Duo as shared accounts', () => {
-    assert.deepEqual(planIncludes('RESIDENTIAL_DUO'), [
-      '2 linked accounts on one ledger',
-      'Shared warranty and service alerts',
-      'Shared proof of purchase',
-    ]);
+  it('describes Duo as shared accounts, on the same lines as its plan card', () => {
+    assert.deepEqual(planIncludes('RESIDENTIAL_DUO'), findTier('RESIDENTIAL_DUO').features);
+    assert.ok(planIncludes('RESIDENTIAL_DUO').some((line) => /2 linked accounts/.test(line)));
+  });
+
+  it('opens every plan with what it takes away: the free item limit', () => {
+    for (const tier of SUBSCRIPTION_TIERS) {
+      assert.equal(planIncludes(tier.id)[0], `Unlimited items, instead of the ${STARTER_ITEM_LIMIT} free`);
+    }
+  });
+
+  it('does not sell what is free on every plan', () => {
+    const free = /warranty (countdown|alert)|recall|proof of purchase|claim|dossier|accountant|export|biometric/i;
+    for (const tier of SUBSCRIPTION_TIERS) {
+      for (const line of planIncludes(tier.id)) assert.doesNotMatch(line, free, `${tier.id}: ${line}`);
+    }
   });
 });
 

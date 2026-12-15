@@ -7,12 +7,12 @@ import { PrimaryButton } from '@/components/PrimaryButton';
 import { LINK_HIT_SLOP } from '@/components/hitSlop';
 import { LABEL_FONT, useTheme } from '@/core/theme';
 import type { AccountType } from '@/domain/account/accountType';
+import { STARTER_ITEM_LIMIT } from '@/domain/subscription/tiers';
 import { AccountTypeSelector } from '@/features/account/AccountTypeSelector';
 import { useAuth } from '@/features/auth/AuthContext';
 import { setLocalOnly } from '@/features/auth/localOnly';
 import { StepScreen } from '@/features/onboarding/components/StepScreen';
 import { finishSetupWithCurrentPlan } from '@/features/onboarding/finishSetup';
-import { STARTER_ITEM_LIMIT } from '@/features/subscription/planGate';
 import { errorMessage } from '@/lib/errorMessage';
 import { signOut } from '@/services/auth/authService';
 

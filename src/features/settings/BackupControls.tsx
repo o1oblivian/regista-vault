@@ -3,20 +3,12 @@ import { useState } from 'react';
 import { Alert } from 'react-native';
 
 import { SettingRow } from '@/components/SettingRow';
-import { SIGN_IN_FOR_BACKUP, useVaultBackup } from '@/features/backup/useVaultBackup';
+import { useVaultBackup } from '@/features/backup/useVaultBackup';
 import { haptics } from '@/lib/haptics';
 import { confirmOwner } from '@/services/auth/biometricService';
-import { describeBackupMoment, describeBackupTime } from '@/services/backup/backupCopy';
+import { SIGN_IN_FOR_BACKUP, describeBackupLine, describeBackupMoment } from '@/services/backup/backupCopy';
 import type { BackupEnvelope } from '@/services/backup/backupCrypto';
 import { backupErrorMessage, fetchBackupEnvelope, restoreBackup } from '@/services/backup/backupService';
-
-function describeLast(lastBackupAt: number | null | undefined, problem: string | null, signedIn: boolean): string {
-  if (!signedIn) return SIGN_IN_FOR_BACKUP;
-  if (problem) return problem;
-  if (lastBackupAt === undefined) return 'Checking your last backup…';
-  if (lastBackupAt === null) return 'No backup copy yet. Tap to save one you can restore from.';
-  return describeBackupTime(lastBackupAt);
-}
 
 /** Back up the collection to the account's private folder on the server, or bring a backup back to this phone. */
 export function BackupControls({ userId }: { userId: string | null }) {
@@ -80,7 +72,7 @@ export function BackupControls({ userId }: { userId: string | null }) {
       <SettingRow
         icon={{ ios: 'externaldrive', android: 'backup' }}
         title="Back up now"
-        subtitle={describeLast(lastBackupAt, problem, userId !== null)}
+        subtitle={describeBackupLine({ signedIn: userId !== null, lastBackupAt, problem })}
         onPress={() => void backUp()}
         loading={backingUp}
       />

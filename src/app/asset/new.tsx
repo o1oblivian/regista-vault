@@ -9,7 +9,8 @@ import { createAsset } from '@/db/repositories/assets';
 import { AssetWizard } from '@/features/assets/form/AssetWizard';
 import { buildInitialValues, type NewAssetParams } from '@/features/assets/form/newItemValues';
 import { findType } from '@/features/registry/registry';
-import { RequirePlan } from '@/features/subscription/RequirePlan';
+import { PlanNeededNotice } from '@/features/subscription/components/PlanNeededNotice';
+import { useAddGate } from '@/features/subscription/useAddGate';
 import type { NewAssetInput } from '@/types/asset';
 
 function firstParam(value: string | string[] | undefined): string | undefined {
@@ -18,22 +19,34 @@ function firstParam(value: string | string[] | undefined): string | undefined {
   return text === '' ? undefined : text;
 }
 
-/** The item form needs a plan, however it was reached (the Add screen, a scan, or a type shortcut). */
-export default function NewAssetRoute() {
-  return (
-    <RequirePlan>
-      <NewAssetScreen />
-    </RequirePlan>
-  );
-}
-
-function NewAssetScreen() {
+/**
+ * The item form, however it was reached (the Add screen, a scan, or a type shortcut). Anyone can fill it in. With
+ * the free items used and no plan, saving asks for one instead, and the form stays as it is.
+ */
+export default function NewAssetScreen() {
   const db = useSQLiteContext();
   const params = useLocalSearchParams<NewAssetParams>();
   const [initialValues] = useState(() => buildInitialValues(params));
+  const { gate, askForPlan } = useAddGate();
+  // Saving the last free item makes the count reach the limit before the screen has closed. The note is for the next one.
+  const [saved, setSaved] = useState(false);
+
+  /** False stops the save: the plan prompt is up and the form stays open. */
+  const beforeSave = () => {
+    if (gate !== 'needed') return true;
+    askForPlan();
+    return false;
+  };
 
   const handleSubmit = async (input: NewAssetInput) => {
-    const id = await createAsset(db, input);
+    setSaved(true);
+    let id: string;
+    try {
+      id = await createAsset(db, input);
+    } catch (error) {
+      setSaved(false);
+      throw error;
+    }
     // Not an empty page: go straight to attaching proof and setting up servicing for the new item.
     router.replace({ pathname: '/asset/setup/[id]', params: { id } });
   };
@@ -47,11 +60,13 @@ function NewAssetScreen() {
           headerLeft: () => <HeaderTextButton label="Cancel" onPress={router.back} />,
         }}
       />
+      {gate === 'needed' && !saved ? <PlanNeededNotice /> : null}
       <AssetWizard
         initialValues={initialValues}
         scanSource={firstParam(params.scanSource)}
         labelText={firstParam(params.labelText)}
         submitLabel="Save to Regista"
+        beforeSave={beforeSave}
         onSubmit={handleSubmit}
       />
     </ThemedView>

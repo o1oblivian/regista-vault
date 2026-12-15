@@ -8,24 +8,16 @@ import { ledgerForTier } from '@/domain/account/accountType';
 import { preferenceTradeFor, type CrewSize } from '@/domain/account/businessProfile';
 import { useAuth } from '@/features/auth/AuthContext';
 import { errorMessage } from '@/lib/errorMessage';
-import { purchaseTier, purchasesAvailable, syncSubscription } from '@/services/purchases/purchasesService';
+import { purchaseTier, syncSubscription } from '@/services/purchases/purchasesService';
 import { subscribeToTier } from '@/services/purchases/subscriptionService';
 import type { SubscriptionTier, SubscriptionTierId } from '@/types/subscription';
+
+import { planChoiceMode } from './planChoiceMode';
 
 export interface BusinessAnswers {
   /** A trade id, or the words typed for Other. A typed trade is stored on the preference as Other. */
   trade: string | null;
   crew: CrewSize | null;
-}
-
-/** How plans can be taken in this build: through the store, recorded locally while developing, or not at all. */
-export function planChoiceMode() {
-  const isStoreBilling = purchasesAvailable();
-  // Expo Go and builds without a working store key can only record a plan locally, and only while developing.
-  const canTestLocally = !isStoreBilling && __DEV__;
-  /** False in a build where nothing can be bought or tested, so a plan cannot be chosen at all. */
-  const canChoose = isStoreBilling || canTestLocally;
-  return { isStoreBilling, canTestLocally, canChoose };
 }
 
 /**

@@ -7,6 +7,18 @@ import {
 } from '@/types/subscription';
 
 /**
+ * Items that can be saved with no plan. One number, so the limit, the plan cards and every line that mentions it
+ * agree. The rule that applies it is `planGate` in `features/subscription`.
+ */
+export const STARTER_ITEM_LIMIT = 6;
+
+// What a plan adds is only what the app actually holds back without one: the item limit, the Commercial categories,
+// and the extra linked accounts. Warranty alerts, proof, exports and the dossier are free, so no card claims them.
+const UNLIMITED_ITEMS = `Unlimited items, instead of the ${STARTER_ITEM_LIMIT} free`;
+const COMMERCIAL_CATEGORIES = 'Commercial categories, kept apart from the household list';
+const CANCEL_ANY_TIME = 'Cancel any time: everything you saved stays yours';
+
+/**
  * The four plans. Prices are monthly, in US dollars. (The field is still called `priceAud`, and the database
  * column `price_aud`, from before the change; the values are USD.)
  */
@@ -19,12 +31,7 @@ export const SUBSCRIPTION_TIERS: readonly SubscriptionTier[] = [
     audience: 'Single user',
     priceAud: 4.99,
     maxScreens: 1,
-    features: [
-      'Single-device offline biometric vault',
-      'Warranty countdown alerts & purchase proof',
-      'Coverage status and product recall watch',
-      'Tamper-evident claim PDF dossier with replacement values',
-    ],
+    features: [UNLIMITED_ITEMS, CANCEL_ANY_TIME],
     callToAction: 'Select Solo Plan',
     isHighlighted: false,
   },
@@ -37,10 +44,10 @@ export const SUBSCRIPTION_TIERS: readonly SubscriptionTier[] = [
     priceAud: 6.99,
     maxScreens: 2,
     features: [
-      '2 linked accounts on one ledger',
-      'Unified household appliance, luxury & electronics vault',
-      'Shared warranty expiration & service alerts',
-      'Joint proof-of-purchase & insurance claim filing',
+      UNLIMITED_ITEMS,
+      '2 linked accounts sharing one collection',
+      'Invite your partner from Settings',
+      CANCEL_ANY_TIME,
     ],
     callToAction: 'Start Duo Plan',
     isHighlighted: true,
@@ -51,15 +58,10 @@ export const SUBSCRIPTION_TIERS: readonly SubscriptionTier[] = [
     group: 'industrial',
     name: 'Commercial Solo',
     badge: 'Sole trader & studio',
-    audience: 'Commercial categories and accountant export',
+    audience: 'Sole trader or studio',
     priceAud: 9.99,
     maxScreens: 1,
-    features: [
-      'Commercial categories, separate from the household list',
-      '1 commercial account',
-      'Service logs and the accountant export pack',
-      'Accountant schedule with GST and business-use columns',
-    ],
+    features: [UNLIMITED_ITEMS, COMMERCIAL_CATEGORIES, 'Every item filed as Work', CANCEL_ANY_TIME],
     callToAction: 'Select Commercial Solo',
     isHighlighted: false,
   },
@@ -72,10 +74,11 @@ export const SUBSCRIPTION_TIERS: readonly SubscriptionTier[] = [
     priceAud: 19.99,
     maxScreens: UNLIMITED_SCREENS,
     features: [
-      'Commercial categories, separate from the household list',
-      'Crew accounts on one commercial ledger',
-      'Shared service logs and the accountant export pack',
-      'Company equipment records in one place',
+      UNLIMITED_ITEMS,
+      COMMERCIAL_CATEGORIES,
+      'Unlimited crew accounts sharing one collection',
+      'Every item filed as Work',
+      CANCEL_ANY_TIME,
     ],
     callToAction: 'Select Commercial Fleet',
     isHighlighted: false,

@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { describeBackupMoment, describeBackupResult, describeBackupTime } from './backupCopy';
+import {
+  SIGN_IN_FOR_BACKUP,
+  describeBackupLine,
+  describeBackupMoment,
+  describeBackupResult,
+  describeBackupTime,
+} from './backupCopy';
 
 describe('backup result', () => {
   const clean = { items: 50, filesSaved: 10, filesMissing: 0, filesFailed: 0, fileError: null };
@@ -35,14 +41,39 @@ describe('backup time', () => {
   it('says today with a clock time', () => {
     const at = Date.parse('2026-12-07T14:25:00');
     const time = new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-    assert.equal(describeBackupTime(at, Date.parse('2026-12-07T16:00:00')), `Last backup: Today at ${time}`);
+    assert.equal(describeBackupTime(at, Date.parse('2026-12-07T16:00:00')), `Last backed up: Today at ${time}`);
     assert.equal(describeBackupMoment(at, Date.parse('2026-12-07T16:00:00')), `Today at ${time}`);
   });
 
   it('says yesterday, then a date', () => {
     const at = Date.parse('2026-12-06T09:05:00');
     const time = new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-    assert.equal(describeBackupTime(at, Date.parse('2026-12-07T16:00:00')), `Last backup: Yesterday at ${time}`);
-    assert.match(describeBackupTime(at, Date.parse('2026-12-09T16:00:00')), /^Last backup: 6 Dec 2026 at /);
+    assert.equal(describeBackupTime(at, Date.parse('2026-12-07T16:00:00')), `Last backed up: Yesterday at ${time}`);
+    assert.match(describeBackupTime(at, Date.parse('2026-12-09T16:00:00')), /^Last backed up: 6 Dec 2026 at /);
+  });
+});
+
+describe('backup line', () => {
+  const now = Date.parse('2026-12-07T16:00:00');
+  const at = Date.parse('2026-12-07T14:25:00');
+
+  it('asks a signed-out phone to sign in, whatever else is known', () => {
+    assert.equal(describeBackupLine({ signedIn: false, lastBackupAt: at, problem: null, now }), SIGN_IN_FOR_BACKUP);
+  });
+
+  it('says when the last backup was and what it leaves out', () => {
+    const line = describeBackupLine({ signedIn: true, lastBackupAt: at, problem: null, now });
+    assert.match(line, /^Last backed up: Today at .+ · Item photos stay on this device$/);
+  });
+
+  it('says there is no backup yet without ever saying one exists', () => {
+    const line = describeBackupLine({ signedIn: true, lastBackupAt: null, problem: null, now });
+    assert.equal(line, 'Not backed up yet · Item photos stay on this device');
+    assert.doesNotMatch(line, /Last backed up/);
+  });
+
+  it('shows the problem alone when the check failed, and waits while it is still being checked', () => {
+    assert.equal(describeBackupLine({ signedIn: true, lastBackupAt: null, problem: 'You are offline.', now }), 'You are offline.');
+    assert.equal(describeBackupLine({ signedIn: true, lastBackupAt: undefined, problem: null, now }), 'Checking your last backup…');
   });
 });

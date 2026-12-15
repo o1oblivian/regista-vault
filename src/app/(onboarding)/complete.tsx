@@ -6,12 +6,11 @@ import { Alert, StyleSheet, Text, View } from 'react-native';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Spacing, Typography, useTheme } from '@/core/theme';
 import { CREW_LABELS, tradeLabel } from '@/domain/account/businessProfile';
-import { findTier, groupOfTier } from '@/domain/subscription/tiers';
+import { STARTER_ITEM_LIMIT, findTier, groupOfTier } from '@/domain/subscription/tiers';
 import { useAuth } from '@/features/auth/AuthContext';
 import { StepScreen } from '@/features/onboarding/components/StepScreen';
 import { finishSetup } from '@/features/onboarding/finishSetup';
 import { missingStepForPlan, readOnboardingAnswers } from '@/features/onboarding/onboardingParams';
-import { STARTER_ITEM_LIMIT } from '@/features/subscription/planGate';
 import { useActiveSubscription } from '@/features/subscription/usePlan';
 import { errorMessage } from '@/lib/errorMessage';
 

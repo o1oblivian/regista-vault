@@ -11,7 +11,7 @@ import { useActiveCurrency, useBusinessProfile } from '@/db/hooks';
 import { setAccountType } from '@/db/repositories/preferences';
 import { getActiveSubscription } from '@/db/repositories/subscriptions';
 import { type BusinessTrade } from '@/domain/account/businessProfile';
-import { findTier, formatTierAmount, groupOfTier, tiersForGroup } from '@/domain/subscription/tiers';
+import { STARTER_ITEM_LIMIT, findTier, formatTierAmount, groupOfTier, tiersForGroup } from '@/domain/subscription/tiers';
 import { useHousehold } from '@/features/household/useHousehold';
 import { formatShortDate } from '@/lib/dates';
 import { errorMessage } from '@/lib/errorMessage';
@@ -22,7 +22,6 @@ import type { PlanGroup, SubscriptionTier, SubscriptionTierId } from '@/types/su
 
 import { useHouseholdTier } from '../householdEntitlementStore';
 import { planTone } from '../planAccents';
-import { STARTER_ITEM_LIMIT } from '../planGate';
 import {
   changePlanWarning,
   endPlanWarning,
@@ -44,20 +43,13 @@ import { PriceContextLine } from './PriceContextLine';
 const GROUP_HEADLINE: Readonly<Record<PlanGroup, { title: string; blurb: string }>> = {
   residential: {
     title: 'Protect everything you own',
-    blurb: 'Warranty countdowns, service alerts and proof of purchase for the home.',
+    blurb: 'Keep every item you own on record, with no limit. Duo lets a partner share the same collection.',
   },
   industrial: {
     title: 'Keep the business on record',
-    blurb: 'Commercial categories, service logs and the accountant pack. A Residential plan cannot file into this list.',
+    blurb: 'Commercial categories for equipment, kept apart from the household list. A Residential plan cannot file into this list.',
   },
 };
-
-interface SubscriptionModalProps {
-  /** Runs once a plan is active. Defaults to closing the screen; the add gate passes its own so adding carries on. */
-  onChosen?: () => void;
-  /** Which list shows first when the account has no plan yet. */
-  defaultGroup?: PlanGroup;
-}
 
 /**
  * Plans. An account with no plan sees the shop, with one filled button on the plan worth choosing.
@@ -65,7 +57,7 @@ interface SubscriptionModalProps {
  * A partner or technician can read the same plan, including the lock and how data is kept.
  * They cannot change it, end it, or buy another one while the owner still has them linked.
  */
-export function SubscriptionModal({ onChosen, defaultGroup }: SubscriptionModalProps = {}) {
+export function SubscriptionModal() {
   const db = useSQLiteContext();
   const colors = useTheme();
   const scheme = useThemeScheme();
@@ -86,7 +78,7 @@ export function SubscriptionModal({ onChosen, defaultGroup }: SubscriptionModalP
   const [tradePick, setTradePick] = useState<BusinessTrade | null>(null);
   const trade = tradePick ?? storedProfile.trade;
 
-  const group = pickedGroup ?? (active ? groupOfTier(active.tierId) : (defaultGroup ?? 'residential'));
+  const group = pickedGroup ?? (active ? groupOfTier(active.tierId) : 'residential');
   const headline = GROUP_HEADLINE[group];
   const filledId: SubscriptionTierId = group === 'residential' ? 'RESIDENTIAL_DUO' : 'INDUSTRIAL_FLEET';
 
@@ -95,7 +87,7 @@ export function SubscriptionModal({ onChosen, defaultGroup }: SubscriptionModalP
     const crew = tier.id === 'INDUSTRIAL_FLEET' ? 'crew' : tier.id === 'INDUSTRIAL_SOLO' ? 'individual' : null;
     if (await picker.choose(tier, { trade: tradeId, crew })) {
       setPendingTrade(null);
-      (onChosen ?? router.back)();
+      router.back();
     }
   };
 
@@ -263,7 +255,7 @@ export function SubscriptionModal({ onChosen, defaultGroup }: SubscriptionModalP
         <Text style={[styles.title, { color: colors.text }]}>{headline.title}</Text>
         <Text style={[styles.blurb, { color: colors.textSecondary }]}>{headline.blurb}</Text>
         <Text style={[styles.allowance, { color: colors.text }]}>
-          {`Includes ${STARTER_ITEM_LIMIT} free items. Upgrade on your ${STARTER_ITEM_LIMIT + 1}th item for unlimited assets.`}
+          {`Your first ${STARTER_ITEM_LIMIT} items are free. A plan removes that limit.`}
         </Text>
 
         {tiersForGroup(group).map((tier) => (

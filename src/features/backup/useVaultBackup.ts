@@ -4,16 +4,14 @@ import { Alert } from 'react-native';
 
 import { haptics } from '@/lib/haptics';
 import { refreshBackupStatus, runBackup } from '@/services/backup/backupController';
-import { describeBackupResult } from '@/services/backup/backupCopy';
+import { SIGN_IN_FOR_BACKUP, describeBackupResult } from '@/services/backup/backupCopy';
 import { backupErrorMessage } from '@/services/backup/backupService';
 
 import { useBackupState } from './useBackupState';
 
-export const SIGN_IN_FOR_BACKUP = 'Sign in to enable cloud backup.';
-
 /**
- * Last-backup state for `userId`, plus the one "back up now" action every button shares. It checks the server once
- * when it first mounts for an account, and tells the owner what was saved, or what was not, when the backup ends.
+ * Last-backup state for `userId`, plus the "back up now" action. It checks the server once when it first mounts for
+ * an account, and tells the owner what was saved, or what was not, when the backup ends.
  */
 export function useVaultBackup(userId: string | null) {
   const db = useSQLiteContext();

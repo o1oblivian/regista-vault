@@ -33,8 +33,8 @@ const doc = (assetId: string, kind: VaultDocument['kind']): VaultDocument => ({
 const claimReadyDocs = (assetId: string) => [doc(assetId, 'warranty'), doc(assetId, 'manual')];
 
 describe('selectNextBestMove', () => {
-  it('invites the first item when the collection is empty', () => {
-    assert.equal(selectNextBestMove({ assets: [], maintenance: [], documents: [], today: TODAY }).kind, 'empty');
+  it('offers nothing when the collection is empty: the empty list says what to do', () => {
+    assert.deepEqual(selectNextMoves({ assets: [], maintenance: [], documents: [], today: TODAY }), []);
   });
 
   it('puts an overdue or imminent service first, most overdue leading', () => {

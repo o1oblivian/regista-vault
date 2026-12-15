@@ -2,7 +2,6 @@ import type { NextMove } from './nextBestMove';
 import type { ProofItemKey } from './proofScore';
 
 export type NextMoveTarget =
-  | { to: 'add' }
   | { to: 'asset'; assetId: string }
   /** The exact upload or field for one missing piece of proof, so the card does not stop at the top of the item. */
   | { to: 'proof'; assetId: string; proof: ProofItemKey };
@@ -26,15 +25,6 @@ function inDays(days: number): string {
 /** The words for a next best move. Pure, so the wording is tested and the card stays a thin view. */
 export function describeNextMove(move: NextMove): NextMoveCopy {
   switch (move.kind) {
-    case 'empty':
-      return {
-        label: 'GET STARTED',
-        title: 'Add your first piece',
-        body: 'Photograph a receipt or scan a serial number. Regista builds the passport around it.',
-        action: { label: 'Add an item', target: { to: 'add' } },
-        emphasis: 'calm',
-      };
-
     case 'service': {
       const { daysUntilDue, item } = move;
       const timing =

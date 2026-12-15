@@ -6,11 +6,6 @@ import { makeAsset, makeMaintenanceItem } from '@/test/factories';
 import { describeNextMove } from './nextMoveCopy';
 
 describe('describeNextMove', () => {
-  it('invites a first item and sends the person to the Add screen', () => {
-    const copy = describeNextMove({ kind: 'empty' });
-    assert.deepEqual(copy.action?.target, { to: 'add' });
-  });
-
   it('words overdue and upcoming services, with correct singular and plural', () => {
     const item = makeMaintenanceItem({ assetName: 'Boiler', title: 'Annual service', assetId: 'a1' });
     assert.match(describeNextMove({ kind: 'service', item, daysUntilDue: -14 }).body, /^Overdue by 14 days\./);

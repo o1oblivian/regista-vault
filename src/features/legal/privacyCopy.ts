@@ -1,7 +1,7 @@
 import type { LegalSection } from './LegalDocument';
 
 /** When the policy last changed. Update it with the sentences, here and on the public page. */
-export const PRIVACY_UPDATED = '10 December 2026';
+export const PRIVACY_UPDATED = '15 December 2026';
 
 export const PRIVACY_LEDE = 'Your gear, on record. The record lives on your phone.';
 
@@ -20,7 +20,7 @@ export const PRIVACY_SECTIONS: readonly LegalSection[] = [
   {
     title: 'What can leave your phone',
     points: [
-      'Your account. If you create one or sign in, your email and name are handled by Supabase. Signing in with Apple or Google takes you to that provider.',
+      'Your account. If you create one, your name, your email address and the password you choose are handled by Supabase, our sign-in service. You sign in with an email address and a password only. Regista does not use Apple, Google or any other sign-in provider.',
       'A household or crew. If you link to one, your items, service logs, photos, receipts and documents are copied to that shared space, and every account linked to it can see them.',
       'Backup. If you are signed in and back up, a copy of your records and compressed receipts, warranty cards and insurance papers is stored in a private cloud folder that only your account can reach. Item photos and manuals are not part of the backup.',
       'Support messages. If you write to support, we store your message, the email you gave to reply to, your app version, platform, OS version and account ID. Resend delivers that message to our inbox. We keep it so we can reply.',

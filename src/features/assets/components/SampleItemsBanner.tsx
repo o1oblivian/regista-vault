@@ -19,7 +19,7 @@ export function SampleItemsBanner({ count, onRemove, busy }: SampleItemsBannerPr
   return (
     <View style={[styles.banner, { borderColor: colors.tones.warning.border, backgroundColor: colors.backgroundElement }]}>
       <Text style={[styles.text, { color: colors.textSecondary }]}>
-        {`You are looking at ${what}, so you can see how Regista works. They stay on this phone: they are not synced, backed up or exported.`}
+        {`You are looking at ${what}, so you can see how Regista works. They stay on this phone: they are not synced, backed up, exported, or counted in your totals or free items.`}
       </Text>
       <Pressable
         accessibilityRole="button"

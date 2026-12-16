@@ -91,9 +91,12 @@ export function ZoomableImage({ uri, accessibilityLabel, onError }: ZoomableImag
       <GestureDetector gesture={gesture}>
         <Animated.View style={[styles.fill, animatedStyle]}>
           <Image
-            source={{ uri }}
+            source={{ uri, cacheKey: uri }}
             style={styles.fill}
             contentFit="contain"
+            cachePolicy="memory-disk"
+            allowDownscaling
+            priority="high"
             transition={150}
             accessibilityLabel={accessibilityLabel}
             onError={onError}

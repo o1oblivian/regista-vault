@@ -2,6 +2,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import * as LegacyFS from 'expo-file-system/legacy';
 import { Platform } from 'react-native';
 
+import { errorMessage } from './errorMessage';
 import { fileAccessRefused } from './fileAccess';
 import { createId } from './ids';
 import { withTimeout } from './withTimeout';
@@ -120,13 +121,17 @@ export async function readLocalBase64(uri: string): Promise<string> {
 export async function writeCacheFile(bytes: Uint8Array, extension: string): Promise<string> {
   const safe = extension.replace(/[^a-z0-9]/gi, '') || 'bin';
   if (Platform.OS === 'web') return `data:application/octet-stream;base64,${bytesToBase64(bytes)}`;
-  const destination = new File(Paths.cache, `picked-${createId('m')}.${safe}`);
-  const uri = fileUri(destination.uri);
-  await withTimeout(
-    () => LegacyFS.writeAsStringAsync(uri, bytesToBase64(bytes), { encoding: LegacyFS.EncodingType.Base64 }),
-    'media.write'
-  );
-  return uri;
+  try {
+    const destination = new File(Paths.cache, `picked-${createId('m')}.${safe}`);
+    const uri = fileUri(destination.uri);
+    await withTimeout(
+      () => LegacyFS.writeAsStringAsync(uri, bytesToBase64(bytes), { encoding: LegacyFS.EncodingType.Base64 }),
+      'media.write'
+    );
+    return uri;
+  } catch (error) {
+    throw new Error(`Could not write a temporary file on this phone. ${errorMessage(error)}`);
+  }
 }
 
 /** The bytes of a local file. A `content://` address is copied into the cache first. */
@@ -148,14 +153,26 @@ export async function persistMedia(
 ): Promise<string> {
   // The browser preview has no document folder; the picked file's own address stays valid for the session.
   if (Platform.OS === 'web') return sourceUri;
-  const readable = await ensureCachedFile(sourceUri, mimeType);
-  const destination = new File(ensureFolder(folder), `${createId('m')}.${resolveExtension(readable, mimeType)}`);
+  let readable: string;
+  try {
+    readable = await ensureCachedFile(sourceUri, mimeType);
+  } catch (error) {
+    throw new Error(`Could not read the picked file. ${errorMessage(error)}`);
+  }
+  let destination: File;
+  try {
+    destination = new File(ensureFolder(folder), `${createId('m')}.${resolveExtension(readable, mimeType)}`);
+  } catch (error) {
+    throw new Error(`Could not save the file on this phone. ${errorMessage(error)}`);
+  }
   try {
     await withTimeout(() => copyToDestination(readable, destination), `media.copy:${folder}`);
   } catch (error) {
-    if (!fileAccessRefused(error)) throw error;
-    console.warn('Could not copy the file into documents; keeping the readable copy', error);
-    return readable.startsWith('file:') ? readable : sourceUri;
+    if (fileAccessRefused(error)) {
+      console.warn('Could not copy the file into documents; keeping the readable copy', error);
+      return readable.startsWith('file:') ? readable : sourceUri;
+    }
+    throw new Error(`Could not save the file on this phone. ${errorMessage(error)}`);
   }
   return destination.uri;
 }

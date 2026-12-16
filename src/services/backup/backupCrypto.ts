@@ -96,7 +96,11 @@ export async function sealSnapshot(key: Uint8Array, snapshot: Snapshot): Promise
 /** Reads the vault snapshot back out. A different key does not parse. */
 export async function openSnapshot(key: Uint8Array, envelope: BackupEnvelope): Promise<unknown> {
   const plain = await mask(key, base64ToBytes(envelope.iv), base64ToBytes(envelope.ciphertext));
-  return JSON.parse(new TextDecoder().decode(plain)) as unknown;
+  try {
+    return JSON.parse(new TextDecoder().decode(plain)) as unknown;
+  } catch {
+    throw new Error('That backup could not be read. It may be damaged or for a different account.');
+  }
 }
 
 export function parseEnvelope(value: unknown): BackupEnvelope {

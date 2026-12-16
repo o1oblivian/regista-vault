@@ -1,3 +1,5 @@
+import 'react-native-gesture-handler';
+
 import type { ErrorBoundaryProps } from 'expo-router';
 import { SQLiteProvider } from 'expo-sqlite';
 import { Suspense, useState } from 'react';
@@ -30,7 +32,11 @@ export const unstable_settings = {
   anchor: '(tabs)',
 };
 
-/** Rendered by Expo Router when startup (database init included) throws. */
+/**
+ * Expo Router root Error Boundary. Startup failures (database migrate, a thrown render, a broken
+ * preference read) land here with a recovery button instead of a white screen. The error screen
+ * also hides the splash so a failed boot cannot leave the logo stuck.
+ */
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   return (
     <ThemeProvider>

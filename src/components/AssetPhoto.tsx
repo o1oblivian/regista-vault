@@ -46,6 +46,8 @@ function AssetPhotoComponent({ uri, style, accessibilityLabel, icon = PHOTO_ICON
           contentFit={contentFit}
           cachePolicy="memory-disk"
           recyclingKey={source}
+          allowDownscaling
+          priority="low"
           transition={{ duration: 120, skipOnCacheHit: 'all' }}
           onError={() => {
             setBrokenUri(source);

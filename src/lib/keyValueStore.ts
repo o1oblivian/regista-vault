@@ -6,6 +6,11 @@ export interface SyncKeyValueStore {
   setItemSync(key: string, value: string): void;
 }
 
+const EMPTY_STORE: SyncKeyValueStore = {
+  getItemSync: () => null,
+  setItemSync: () => {},
+};
+
 /**
  * Where those settings (the theme, the saved reminder record) live. On a phone it is expo-sqlite's key-value store.
  * In a browser it is `localStorage`: the key-value store opens a second database beside the app's own, and the
@@ -15,11 +20,27 @@ export interface SyncKeyValueStore {
 function createKeyValueStore(): SyncKeyValueStore {
   if (Platform.OS === 'web') {
     return {
-      getItemSync: (key) => globalThis.localStorage?.getItem(key) ?? null,
-      setItemSync: (key, value) => globalThis.localStorage?.setItem(key, value),
+      getItemSync: (key) => {
+        try {
+          return globalThis.localStorage?.getItem(key) ?? null;
+        } catch {
+          return null;
+        }
+      },
+      setItemSync: (key, value) => {
+        try {
+          globalThis.localStorage?.setItem(key, value);
+        } catch {
+          // Quota or private mode: the preference only lasts for this session.
+        }
+      },
     };
   }
-  return (require('expo-sqlite/kv-store') as typeof import('expo-sqlite/kv-store')).default;
+  try {
+    return (require('expo-sqlite/kv-store') as typeof import('expo-sqlite/kv-store')).default;
+  } catch {
+    return EMPTY_STORE;
+  }
 }
 
 export const keyValueStore = createKeyValueStore();

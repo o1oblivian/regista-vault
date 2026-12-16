@@ -53,9 +53,11 @@ export function ProductStep({
       {photo ? (
         <View style={styles.heroFrame}>
           <Image
-            source={{ uri: photo }}
+            source={{ uri: photo, cacheKey: photo }}
             style={[styles.hero, { backgroundColor: colors.backgroundElement }]}
             contentFit="contain"
+            cachePolicy="memory-disk"
+            allowDownscaling
             accessibilityLabel={photoIsStandIn ? `Stand-in image for ${params.name ?? 'the product'}` : `Photo of ${params.name ?? 'the product'}`}
             onError={() => onPhotoError(photo)}
           />

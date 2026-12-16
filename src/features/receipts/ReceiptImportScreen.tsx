@@ -227,7 +227,14 @@ export function ReceiptImportScreen() {
         </Text>
 
         {file?.kind === 'image' ? (
-          <Image source={{ uri: file.uri }} style={[styles.preview, { borderColor: colors.border }]} contentFit="contain" accessibilityLabel="Receipt photo" />
+          <Image
+            source={{ uri: file.uri, cacheKey: file.uri }}
+            style={[styles.preview, { borderColor: colors.border }]}
+            contentFit="contain"
+            cachePolicy="memory-disk"
+            allowDownscaling
+            accessibilityLabel="Receipt photo"
+          />
         ) : null}
         {file?.kind === 'pdf' ? (
           <View style={[styles.pdf, { borderColor: colors.border }]}>

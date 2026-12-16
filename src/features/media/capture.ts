@@ -122,13 +122,18 @@ export async function cropCapturedImage(
   const ImageManipulator = getImageManipulator();
   if (!ImageManipulator) return source;
 
-  const context = ImageManipulator.ImageManipulator.manipulate(source.uri);
-  context.crop(crop);
-  const longest = Math.max(crop.width, crop.height);
-  if (longest > MAX_IMAGE_EDGE) {
-    context.resize(crop.width >= crop.height ? { width: MAX_IMAGE_EDGE } : { height: MAX_IMAGE_EDGE });
+  try {
+    const context = ImageManipulator.ImageManipulator.manipulate(source.uri);
+    context.crop(crop);
+    const longest = Math.max(crop.width, crop.height);
+    if (longest > MAX_IMAGE_EDGE) {
+      context.resize(crop.width >= crop.height ? { width: MAX_IMAGE_EDGE } : { height: MAX_IMAGE_EDGE });
+    }
+    const rendered = await context.renderAsync();
+    const saved = await rendered.saveAsync({ format: ImageManipulator.SaveFormat.JPEG, compress: quality });
+    return { uri: saved.uri, mimeType: 'image/jpeg', fileName: source.fileName, width: saved.width, height: saved.height };
+  } catch (error) {
+    console.warn('Could not crop the picture, keeping the original', error);
+    return source;
   }
-  const rendered = await context.renderAsync();
-  const saved = await rendered.saveAsync({ format: ImageManipulator.SaveFormat.JPEG, compress: quality });
-  return { uri: saved.uri, mimeType: 'image/jpeg', fileName: source.fileName, width: saved.width, height: saved.height };
 }

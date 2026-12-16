@@ -1,6 +1,7 @@
 import { isSampleId } from '@/domain/assets/sampleItems';
 import {
   DEFAULT_SCHEDULE,
+  normalizeTime,
   resolveSchedule,
   stageFireAt,
   stageRoles,
@@ -55,9 +56,17 @@ function plural(count: number, unit: string): string {
   return `${count} ${unit}${count === 1 ? '' : 's'}`;
 }
 
+function dueNoun(title: string): string {
+  const name = title.trim().toLowerCase();
+  if (name.startsWith('calibration')) return 'Calibration';
+  if (name.startsWith('compliance') || name.startsWith('inspection')) return 'Inspection';
+  return 'Service';
+}
+
 function serviceStageContent(stage: Stage, item: MaintenanceItem): { title: string; body: string } {
+  const noun = dueNoun(item.title);
   const body = `${item.title} for ${item.assetName}.`;
-  const title = stage.offset === 0 ? 'Service due today' : `Service due in ${plural(stage.offset, 'day')}`;
+  const title = stage.offset === 0 ? `${noun} due today` : `${noun} due in ${plural(stage.offset, 'day')}`;
   if (stage.role !== 'prompt') return { title, body };
   const when = stage.final === 0 ? 'on the day' : `${plural(stage.final, 'day')} before`;
   return { title, body: `${body} When should we remind you ${when}?` };
@@ -116,15 +125,33 @@ export function buildReminderPlan({
     const resolved = resolveSchedule(schedule, override);
     const stages = stageRoles(resolved.offsets);
     const last = stages[stages.length - 1];
+    // The time chosen on the item is the moment the service itself is due. Earlier nudges keep their own times.
+    const dueClock = normalizeTime(item.dueTime);
+    const hasDayOf = stages.some((stage) => stage.offset === 0);
 
     for (const stage of stages) {
+      const time = stage.offset === 0 && dueClock ? dueClock : timeForStage(resolved, stage.offset);
       plan.push({
         id: `service:${item.id}:${stage.offset}`,
-        fireAt: stageFireAt(item.dueDate, stage.offset, timeForStage(resolved, stage.offset)),
+        fireAt: stageFireAt(item.dueDate, stage.offset, time),
         ...serviceStageContent(stage, item),
         assetId: item.assetId,
         data: { kind: 'service', itemId: item.id, stage: stage.offset, next: stage.next, final: stage.final },
         category: categoryForStage(stage, resolved.quickTimes, platform),
+      });
+    }
+
+    // A schedule with no "on the day" stage still needs one alert at the exact date and time, under a stable id
+    // so a later change replaces it instead of leaving the old one behind.
+    if (dueClock && !hasDayOf && last) {
+      plan.push({
+        id: `service:${item.id}:due`,
+        fireAt: stageFireAt(item.dueDate, 0, dueClock),
+        title: `${dueNoun(item.title)} due today`,
+        body: `${item.title} for ${item.assetName}.`,
+        assetId: item.assetId,
+        data: { kind: 'service', itemId: item.id, stage: 0, final: 0 },
+        category: categoryForStage({ ...last, offset: 0, role: 'due', next: undefined }, resolved.quickTimes, platform),
       });
     }
 
@@ -133,7 +160,7 @@ export function buildReminderPlan({
       plan.push({
         id: `service:${item.id}:snooze`,
         fireAt: new Date(override.snoozeUntil),
-        title: 'Service reminder',
+        title: `${dueNoun(item.title)} reminder`,
         body: `${item.title} for ${item.assetName}, due ${formatShortDate(item.dueDate)}.`,
         assetId: item.assetId,
         data: { kind: 'service', itemId: item.id, stage: last.offset, final: last.final },

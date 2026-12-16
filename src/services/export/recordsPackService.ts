@@ -3,6 +3,7 @@ import * as Print from 'expo-print';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { lastServiceDates } from '@/db/repositories/maintenance';
+import { getBusinessName } from '@/db/repositories/preferences';
 import { buildAccountantScheduleCsv, type ScheduleItem } from '@/features/records/pack/accountantSchedule';
 import { buildPackCsv } from '@/features/records/pack/packCsv';
 import { buildPackHtml } from '@/features/records/pack/packHtml';
@@ -148,7 +149,8 @@ export async function shareAccountantSchedule(
   const name = packFileName('regista-accountant-schedule', scope);
   const file = new File(Paths.cache, name);
   file.create({ overwrite: true });
-  await file.write(buildAccountantScheduleCsv(items));
+  const businessName = db ? await getBusinessName(db).catch(() => '') : '';
+  await file.write(buildAccountantScheduleCsv(items, businessName));
   await shareFile({
     uri: file.uri,
     fileName: name,

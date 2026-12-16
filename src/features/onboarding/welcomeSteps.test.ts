@@ -19,14 +19,16 @@ describe('WELCOME_STEPS', () => {
     }
   });
 
-  it('does not promise anything that needs an account or the cloud, because it is shown before sign-in', () => {
+  it('does not say the items are already synced or stored in the cloud', () => {
     const text = WELCOME_STEPS.map((candidate) => candidate.body.toLowerCase()).join(' ');
-    assert.doesNotMatch(text, /\bsync\b|\bcloud\b|\bbackup\b/);
+    assert.doesNotMatch(text, /\bsync\b|\bcloud\b/);
   });
 
-  it('says a scan fills the item in, from a barcode, QR code or serial plate', () => {
-    assert.match(step('scan').body, /barcode, QR code or serial plate/);
-    assert.match(step('scan').body, /fills itself in/);
+  it('says a receipt can fill in the store, the date and the total, and a scan still can', () => {
+    const scan = step('scan');
+    assert.match(scan.body, /photo or PDF/);
+    assert.match(scan.body, /store, the date and the total/);
+    assert.match(scan.body, /barcode, QR code or serial plate/);
   });
 
   it('names the home figure as cost basis from recorded purchase cost, never as a market value', () => {
@@ -37,10 +39,11 @@ describe('WELCOME_STEPS', () => {
     assert.match(total.body, /Personal, Work and School/);
   });
 
-  it('names the warranty countdowns, Recall Watch and the PDF and CSV packs', () => {
+  it('names the record pack, a backup a free account can keep, and the warnings', () => {
     const packs = step('packs');
+    assert.match(packs.body, /record pack for an insurer or a buyer/);
+    assert.match(packs.body, /free account can keep a backup/);
     assert.match(packs.body, /Warranty countdowns/);
     assert.match(packs.body, /Recall Watch/);
-    assert.match(packs.body, /PDF or CSV pack/);
   });
 });

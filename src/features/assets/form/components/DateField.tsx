@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { LABEL_FONT, useTheme } from '@/core/theme';
+import { Control, LABEL_FONT, Spacing, useTheme } from '@/core/theme';
 import { formatShortDate, isValidIsoDate } from '@/lib/dates';
 
 import { DateCalendar } from './DateCalendar';
@@ -71,16 +71,16 @@ export function DateField({ label, value, onChange, error, clearable = false, op
 }
 
 const styles = StyleSheet.create({
-  container: { gap: 6 },
+  container: { gap: Spacing.two },
   label: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.2, textTransform: 'uppercase' },
   control: {
-    minHeight: 50,
+    minHeight: Control.height,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     borderBottomWidth: 1,
   },
-  valueButton: { flex: 1, minHeight: 50, justifyContent: 'center' },
+  valueButton: { flex: 1, minHeight: Control.height, justifyContent: 'center' },
   value: { fontSize: 16 },
   clear: { fontSize: 13, fontWeight: '600' },
   error: { fontSize: 12 },

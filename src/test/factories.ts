@@ -33,6 +33,8 @@ export function makeMaintenanceItem(overrides: Partial<MaintenanceItem> = {}): M
     isOverdue: false,
     assetName: 'Asset 1',
     assetPhotoUrl: '',
+    assetLocation: 'Home',
+    assetRecordClass: '',
     ...overrides,
   };
 }

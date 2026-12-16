@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Radius, THEME_PREFERENCES, Typography, useTheme, useThemePreference, type ThemePreference } from '@/core/theme';
+import { Control, Radius, THEME_PREFERENCES, Typography, useTheme, useThemePreference, type ThemePreference } from '@/core/theme';
 
 const LABELS: Record<ThemePreference, string> = { system: 'System', light: 'Light', dark: 'Dark' };
 
@@ -46,7 +46,7 @@ const styles = StyleSheet.create({
   },
   segment: {
     flex: 1,
-    minHeight: 40,
+    height: Control.chip,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: Radius.pill,

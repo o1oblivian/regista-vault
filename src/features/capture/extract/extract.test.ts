@@ -44,6 +44,105 @@ describe('parseDocumentText for a receipt', () => {
     assert.equal(found.modelNumber, 'WH1000XM6/B');
     assert.equal(found.serialNumber, '4127893-A');
   });
+
+  it('names the product on the line, and the maker in front of it', () => {
+    assert.equal(found.itemName, 'Sony WH-1000XM6 Headphones');
+    assert.equal(found.brand, 'Sony');
+  });
+});
+
+const AMAZON_INVOICE = `amazon.com.au
+TAX INVOICE
+Paid
+Sold by Amazon Commercial Services Pty Ltd
+ABN: 30616935623
+Document date 25 November 2026
+Document # AUK28B9TD4C3I
+Total payable 138.00 AUD
+Billing address
+Pathik PATEL
+1/14 Nelson st, RINGWOOD, VIC, 3134
+Order information
+Order Date 24 November 2026
+Order no. 249-7174569-9814206
+Order placed by Pathik PATEL
+Document details
+Description Qty Unit Price (excl. GST) GST rate Unit Price (incl. GST) Item subtotal (incl. GST)
+Ninja BlendBoss Personal Smoothie Blender, 26oz Travel Cup, Stone Mint | 1200W motor with stainless steel CrushBlade, leak-proof straw lid and Auto-iQ programs, smoothies and frozen drinks, DB3515DANZ | B0GF5P1MFP 1 125.45 AUD 10% 138.00 AUD 138.00 AUD
+Shipping Charges 0.00 AUD
+Document total 138.00 AUD
+GST rate Item subtotal (excl. GST) GST subtotal
+10% 125.45 AUD 12.55 AUD
+TOTAL 125.45 AUD 12.55 AUD`;
+
+const AMAZON_ORDER = `Order Summary
+Order placed 24 November 2026 Order number 249-7174569-9814206
+Dispatch to
+Pathik PATEL
+1/14 Nelson st, RINGWOOD, VIC 3134
+Payment method
+Gift Card
+Mastercard ending in 4660
+Item(s) Subtotal: $125.45
+Delivery: $0.00
+Total Before GST: $125.45
+GST: $12.55
+Total: $136.00
+Gift Card Amount: -$53.30
+Grand Total: $44.70
+Delivered 26 November
+Your package was left near the front door or porch.
+Ninja BlendBoss Personal Smoothie Blender, 26oz Travel Cup, Stone Mint | 1200W motor, DB3515DANZ
+Sold by: Amazon AU
+$138.00`;
+
+describe('an Amazon tax invoice', () => {
+  const found = parseDocumentText(AMAZON_INVOICE, 'receipt', { today: '2026-12-15' });
+
+  it('names the blender, not the shop', () => {
+    assert.equal(found.itemName, 'Ninja BlendBoss Personal Smoothie Blender');
+    assert.equal(found.brand, 'Ninja');
+    assert.equal(found.modelNumber, 'DB3515DANZ');
+    assert.equal(found.merchant, 'Amazon');
+  });
+
+  it('uses the order date, the amount payable and the GST', () => {
+    assert.equal(found.purchaseDate, '2026-11-24');
+    assert.equal(found.price, 138);
+    assert.equal(found.gst, 12.55);
+    assert.equal(found.priceTax, 'included');
+  });
+
+  it('reads a model code such as DB351SDANZ from the product line', () => {
+    const found = parseDocumentText(
+      'Ninja BlendBoss Personal Smoothie Blender DB351SDANZ\nTotal payable 138.00 AUD\nGST included 12.55 AUD',
+      'receipt',
+      { today: '2026-12-15' }
+    );
+    assert.equal(found.modelNumber, 'DB351SDANZ');
+    assert.equal(found.itemName, 'Ninja BlendBoss Personal Smoothie Blender');
+    assert.equal(found.price, 138);
+    assert.equal(found.gst, 12.55);
+    assert.equal(found.priceTax, 'included');
+  });
+});
+
+describe('an Amazon order summary', () => {
+  const found = parseDocumentText(AMAZON_ORDER, 'receipt', { today: '2026-12-15' });
+
+  it('reads VAT when the amount is under the label, including a rate line between them', () => {
+    const found = parseDocumentText('Corner Shop\nAmount due\n£120.00\nVAT\n20%\n£20.00\nNinja Blender', 'receipt', OPTIONS);
+    assert.equal(found.price, 120);
+    assert.equal(found.gst, 20);
+  });
+
+  it('names the blender and the shop, and takes the grand total left after the gift card', () => {
+    assert.equal(found.itemName, 'Ninja BlendBoss Personal Smoothie Blender');
+    assert.equal(found.merchant, 'Amazon');
+    assert.equal(found.purchaseDate, '2026-11-24');
+    assert.equal(found.price, 44.7);
+    assert.equal(found.gst, 12.55);
+  });
 });
 
 describe('dates', () => {
@@ -76,6 +175,16 @@ describe('totals', () => {
 
   it('ignores a GST-only line', () => {
     assert.equal(findTotal('GST total $12.00'), undefined);
+  });
+
+  it('takes the grand total when a gift card made it smaller than an earlier total', () => {
+    assert.equal(findTotal('Total                          $136.00\nGrand Total                    $44.70'), 44.7);
+  });
+
+  it('reads a total whose amount is on the next line, and leaves a product line alone', () => {
+    assert.equal(findTotal('TOTAL\n$49.91'), 49.91);
+    assert.equal(findTotal('Total items\nWidget $12.00'), undefined);
+    assert.equal(findTotal('Total items\nWidget €12,00\nTotal\n€30,00'), 30);
   });
 });
 

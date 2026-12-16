@@ -1,6 +1,8 @@
 import { Directory, File, Paths } from 'expo-file-system';
+import * as LegacyFS from 'expo-file-system/legacy';
 import { Platform } from 'react-native';
 
+import { fileAccessRefused } from './fileAccess';
 import { createId } from './ids';
 import { withTimeout } from './withTimeout';
 
@@ -36,7 +38,109 @@ export function mediaFile(folder: MediaFolder, name: string): File {
   return new File(ensureFolder(folder), name);
 }
 
-/** Copies `sourceUri` into permanent storage and returns the new `file://` URI. */
+function fileUri(uri: string): string {
+  if (uri.startsWith('file://') || uri.startsWith('content:') || uri.startsWith('http://') || uri.startsWith('https://')) return uri;
+  return `file://${uri}`;
+}
+
+/**
+ * Copies a `content://` grant into this app's own cache while the picker still allows the read.
+ * Android's document picker copies into Expo Go's cache instead, and this app is then refused
+ * permission on that copy, so a PDF receipt comes back with no words at all.
+ * A `file://` address is returned unchanged.
+ */
+export async function ensureCachedFile(uri: string, mimeType?: string): Promise<string> {
+  if (Platform.OS === 'web' || !uri.startsWith('content:')) return uri;
+  const extension = resolveExtension(uri, mimeType).replace(/[^a-z0-9]/gi, '') || 'bin';
+  const destination = new File(Paths.cache, `picked-${createId('m')}.${extension}`);
+  try {
+    const bytes = await readGrantedBytes(uri);
+    destination.create({ overwrite: true, intermediates: true });
+    await destination.write(bytes);
+    return fileUri(destination.uri);
+  } catch (error) {
+    console.warn('Could not copy the picked file into the cache', error);
+    return uri;
+  }
+}
+
+/** Bytes of a URI the picker just handed over. A refused new-API read falls through to the older reader. */
+async function readGrantedBytes(uri: string): Promise<Uint8Array> {
+  const from = fileUri(uri);
+  try {
+    return await new File(from).bytes();
+  } catch (error) {
+    if (!uri.startsWith('content:') && !fileAccessRefused(error)) throw error;
+  }
+  const base64 = await withTimeout(
+    () => LegacyFS.readAsStringAsync(from, { encoding: LegacyFS.EncodingType.Base64 }),
+    'media.read.legacy'
+  );
+  return base64ToBytes(base64);
+}
+
+async function copyToDestination(sourceUri: string, destination: File): Promise<void> {
+  const from = fileUri(sourceUri);
+  try {
+    await new File(from).copy(destination);
+    return;
+  } catch (error) {
+    if (!fileAccessRefused(error)) throw error;
+  }
+  // The legacy copier still opens a content:// stream the newer File.copy refuses.
+  await LegacyFS.copyAsync({ from, to: fileUri(destination.uri) });
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  const step = 0x1000;
+  for (let index = 0; index < bytes.length; index += step) {
+    binary += String.fromCharCode.apply(null, Array.from(bytes.subarray(index, index + step)));
+  }
+  return globalThis.btoa(binary);
+}
+
+function base64ToBytes(base64: string): Uint8Array {
+  const binary = globalThis.atob(base64.replace(/\s/g, ''));
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return bytes;
+}
+
+/**
+ * Base64 of a local file. A `content://` address is copied into the cache first.
+ * `File.base64()` is synchronous, so a permission failure falls through to the legacy reader.
+ */
+export async function readLocalBase64(uri: string): Promise<string> {
+  if (Platform.OS === 'web') return new File(fileUri(uri)).base64();
+  return bytesToBase64(await readLocalBytes(uri));
+}
+
+/** Writes bytes into the cache and returns the new `file://` URI. On the web, a data URL. */
+export async function writeCacheFile(bytes: Uint8Array, extension: string): Promise<string> {
+  const safe = extension.replace(/[^a-z0-9]/gi, '') || 'bin';
+  if (Platform.OS === 'web') return `data:application/octet-stream;base64,${bytesToBase64(bytes)}`;
+  const destination = new File(Paths.cache, `picked-${createId('m')}.${safe}`);
+  const uri = fileUri(destination.uri);
+  await withTimeout(
+    () => LegacyFS.writeAsStringAsync(uri, bytesToBase64(bytes), { encoding: LegacyFS.EncodingType.Base64 }),
+    'media.write'
+  );
+  return uri;
+}
+
+/** The bytes of a local file. A `content://` address is copied into the cache first. */
+export async function readLocalBytes(uri: string): Promise<Uint8Array> {
+  if (Platform.OS === 'web') return new File(fileUri(uri)).bytes();
+  const readable = await ensureCachedFile(uri);
+  return readGrantedBytes(readable);
+}
+
+/**
+ * Copies `sourceUri` into permanent storage and returns the new `file://` URI.
+ * An external `content://` address is cached first. If `File.copy` then refuses it, the legacy
+ * copier is used. A permission failure after that keeps the cached file instead of rejecting the save.
+ */
 export async function persistMedia(
   sourceUri: string,
   folder: MediaFolder,
@@ -44,8 +148,15 @@ export async function persistMedia(
 ): Promise<string> {
   // The browser preview has no document folder; the picked file's own address stays valid for the session.
   if (Platform.OS === 'web') return sourceUri;
-  const destination = new File(ensureFolder(folder), `${createId('m')}.${resolveExtension(sourceUri, mimeType)}`);
-  await withTimeout(() => new File(sourceUri).copy(destination), `media.copy:${folder}`);
+  const readable = await ensureCachedFile(sourceUri, mimeType);
+  const destination = new File(ensureFolder(folder), `${createId('m')}.${resolveExtension(readable, mimeType)}`);
+  try {
+    await withTimeout(() => copyToDestination(readable, destination), `media.copy:${folder}`);
+  } catch (error) {
+    if (!fileAccessRefused(error)) throw error;
+    console.warn('Could not copy the file into documents; keeping the readable copy', error);
+    return readable.startsWith('file:') ? readable : sourceUri;
+  }
   return destination.uri;
 }
 

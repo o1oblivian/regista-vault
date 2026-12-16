@@ -1,11 +1,20 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { addDaysIso } from '@/lib/dates';
 import { createTestDb } from '@/test/sqliteTestDb';
 
 import { runMigrations } from '../connection';
 import { MIGRATIONS } from '../migrations';
-import { lastServiceDates, listAssetMaintenance, logServiceEntry } from './maintenance';
+import {
+  applyScheduledService,
+  completeMaintenance,
+  lastServiceDates,
+  listAssetMaintenance,
+  logServiceEntry,
+  scheduleMaintenance,
+  syncWorkSchedules,
+} from './maintenance';
 
 const NOW = 1_800_000_000_000;
 
@@ -109,6 +118,57 @@ describe('logServiceEntry', () => {
     assert.equal(found.get('a1'), '2026-08-15');
     assert.equal(found.has('nope'), false);
     assert.equal((await lastServiceDates(db, [])).size, 0);
+  });
+
+  it('books the next calibration from the interval on the item when no days are entered', async () => {
+    const { db, raw } = await setup(null);
+    raw.prepare('UPDATE assets SET specs_json = ? WHERE id = ?').run(JSON.stringify({ 'Calibration every': '90' }), 'a1');
+    await logServiceEntry(db, 'a1', { title: 'Calibration', date: '2026-01-01' });
+    assert.equal((await listAssetMaintenance(db, 'a1')).find((record) => !record.completedDate)?.dueDate, '2026-04-01');
+  });
+
+  it('keeps calibration and inspection beside the routine service, including on a home item', async () => {
+    const { db } = await setup(null);
+    await applyScheduledService(db, 'a1', '2026-12-01');
+    await syncWorkSchedules(db, 'a1', 'work', { 'Calibration due': '2026-06-01', 'Inspection due': '2026-08-01' });
+    await syncWorkSchedules(db, 'a1', 'work', {});
+    const titles = (await listAssetMaintenance(db, 'a1'))
+      .filter((record) => !record.completedDate)
+      .map((record) => `${record.title} ${record.dueDate}`)
+      .sort();
+    assert.deepEqual(titles, ['Calibration 2026-06-01', 'Inspection 2026-08-01', 'Routine service 2026-12-01']);
+    await syncWorkSchedules(db, 'a1', 'personal', {});
+    const left = (await listAssetMaintenance(db, 'a1')).filter((record) => !record.completedDate);
+    assert.deepEqual(
+      left.map((record) => record.title).sort(),
+      ['Calibration', 'Inspection', 'Routine service']
+    );
+  });
+
+  it('schedules a safety inspection and completes it from that task’s own interval', async () => {
+    const { db } = await setup(365);
+    await scheduleMaintenance(db, 'a1', { title: 'Inspection', dueDate: '2026-06-01', dueTime: '09:00', intervalDays: 180 });
+    const pending = (await listAssetMaintenance(db, 'a1')).find((record) => !record.completedDate);
+    assert.equal(pending?.title, 'Inspection');
+    assert.equal(pending?.intervalDays, 180);
+    await completeMaintenance(db, pending!.id, {
+      completedDate: '2026-06-02',
+      provider: ' Northside ',
+      notes: ' Passed ',
+      cost: 40,
+    });
+    const records = await listAssetMaintenance(db, 'a1');
+    const done = records.find((record) => record.completedDate);
+    const next = records.find((record) => !record.completedDate);
+    assert.equal(done?.provider, 'Northside');
+    assert.equal(done?.notes, 'Passed');
+    assert.equal(done?.cost, 40);
+    assert.equal(next?.dueDate, addDaysIso('2026-06-02', 180));
+    assert.equal(next?.intervalDays, 180);
+    await assert.rejects(
+      () => completeMaintenance(db, next!.id, { completedDate: '2099-01-01' }),
+      /earlier day/
+    );
   });
 
   it('rejects an empty title and an unknown item without writing anything', async () => {

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import {
+  BACKED_UP_JUST_NOW,
   SIGN_IN_FOR_BACKUP,
   describeBackupLine,
   describeBackupMoment,
@@ -15,11 +16,11 @@ describe('backup result', () => {
   it('says plainly what is saved when nothing is wrong', () => {
     const { title, message } = describeBackupResult(clean);
     assert.equal(title, 'Backed up');
-    assert.equal(message, '50 items saved.\n10 receipt and warranty files saved.\nItem photos are not included. They stay on this phone.');
+    assert.equal(message, '50 items saved.\n10 photos and documents saved.');
   });
 
   it('still reports files saved on an earlier run, rather than going quiet', () => {
-    assert.match(describeBackupResult({ ...clean, filesSaved: 10 }).message, /10 receipt and warranty files saved/);
+    assert.match(describeBackupResult({ ...clean, filesSaved: 10 }).message, /10 photos and documents saved/);
   });
 
   it('explains files that are gone from the phone and what to do', () => {
@@ -31,7 +32,7 @@ describe('backup result', () => {
 
   it('uses singular words for one item and one file', () => {
     const { message } = describeBackupResult({ items: 1, filesSaved: 1, filesMissing: 1, filesFailed: 1, fileError: 'offline' });
-    assert.match(message, /^1 item saved\.\n1 receipt or warranty file saved\./);
+    assert.match(message, /^1 item saved\.\n1 photo or document saved\./);
     assert.match(message, /1 file is recorded but no longer on this phone, so it could not be saved/);
     assert.match(message, /1 file could not be uploaded \(offline\)\. Back up again to retry\./);
   });
@@ -61,14 +62,19 @@ describe('backup line', () => {
     assert.equal(describeBackupLine({ signedIn: false, lastBackupAt: at, problem: null, now }), SIGN_IN_FOR_BACKUP);
   });
 
-  it('says when the last backup was and what it leaves out', () => {
+  it('says when the last backup was and that photos and papers are in it', () => {
     const line = describeBackupLine({ signedIn: true, lastBackupAt: at, problem: null, now });
-    assert.match(line, /^Last backed up: Today at .+ · Item photos stay on this device$/);
+    assert.match(line, /^Last backed up: Today at .+ · Photos, receipts and warranties included$/);
+  });
+
+  it('says a backup from the last minute happened just now', () => {
+    assert.equal(describeBackupLine({ signedIn: true, lastBackupAt: now - 5_000, problem: null, now }), BACKED_UP_JUST_NOW);
+    assert.equal(describeBackupLine({ signedIn: true, lastBackupAt: now, problem: null, now }), BACKED_UP_JUST_NOW);
   });
 
   it('says there is no backup yet without ever saying one exists', () => {
     const line = describeBackupLine({ signedIn: true, lastBackupAt: null, problem: null, now });
-    assert.equal(line, 'Not backed up yet · Item photos stay on this device');
+    assert.equal(line, 'Not backed up yet');
     assert.doesNotMatch(line, /Last backed up/);
   });
 

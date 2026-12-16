@@ -1,4 +1,4 @@
-import { addDaysIso, parseIsoDate } from '@/lib/dates';
+import { addDaysIso, formatShortDate, isValidIsoDate, parseIsoDate } from '@/lib/dates';
 
 /**
  * The multi-stage reminder cadence. A service has a due date; the owner is nudged a set number of days before
@@ -76,12 +76,40 @@ export function toTime(hour: number, minute: number): string {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
+export type Meridiem = 'AM' | 'PM';
+
+/** Splits `HH:mm` into the hour, minute and half-day shown on the set-time control. */
+export function clockFromTime(value: string): { hour: string; minute: string; meridiem: Meridiem } {
+  const { hour, minute } = parseTime(normalizeTime(value) ?? DEFAULT_TIME);
+  return {
+    hour: String(hour % 12 === 0 ? 12 : hour % 12),
+    minute: String(minute).padStart(2, '0'),
+    meridiem: hour >= 12 ? 'PM' : 'AM',
+  };
+}
+
+/** Hour 1–12, minute 0–59 and AM or PM become `HH:mm`. Anything else is `null`. */
+export function timeFromClock(hourText: string, minuteText: string, meridiem: Meridiem): string | null {
+  if (!/^\d{1,2}$/.test(hourText.trim()) || !/^\d{1,2}$/.test(minuteText.trim())) return null;
+  const hour12 = Number(hourText);
+  const minute = Number(minuteText);
+  if (hour12 < 1 || hour12 > 12 || minute > 59) return null;
+  const hour24 = meridiem === 'AM' ? (hour12 === 12 ? 0 : hour12) : hour12 === 12 ? 12 : hour12 + 12;
+  return toTime(hour24, minute);
+}
+
 /** `13:00` as "1:00 PM", the way the phone's own clock reads in the buttons. */
 export function formatTimeLabel(value: string): string {
   const { hour, minute } = parseTime(value);
   const suffix = hour >= 12 ? 'PM' : 'AM';
   const twelve = hour % 12 === 0 ? 12 : hour % 12;
   return `${twelve}:${String(minute).padStart(2, '0')} ${suffix}`;
+}
+
+/** "20 Dec 2026 at 9:00 AM". A missing or unreadable time is 9:00 AM. A missing date is "None scheduled". */
+export function describeServiceWhen(date: string | undefined, time: string | undefined): string {
+  if (!date || !isValidIsoDate(date)) return 'None scheduled';
+  return `${formatShortDate(date)} at ${formatTimeLabel(normalizeTime(time) ?? DEFAULT_TIME)}`;
 }
 
 /** Short action id for a time: `13:00` is `1300`. Notification ids may not contain `:` or `-`. */

@@ -3,6 +3,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { ENV } from '@/config/env';
 import { dbFirst, dbRun } from '@/db/query';
+import { enforceSampleDismissal } from '@/db/repositories/sampleItems';
 
 import { getSupabase } from '../supabase/client';
 import {
@@ -161,6 +162,7 @@ export async function syncWorkspace(
     }
     const pulled = await pullChanges(client, workspaceId, lastPulledAt);
     const applied = await applyPulledChanges(db, workspaceId, pulled.changes);
+    await enforceSampleDismissal(db);
     if (planDownloads(pulled.changes).length > 0) {
       try {
         await downloadSharedFiles(db, pulled.changes);

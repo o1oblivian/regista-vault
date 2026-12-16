@@ -10,7 +10,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { PrimaryButton } from '@/components/PrimaryButton';
-import { DISPLAY_FONT, LABEL_FONT, SERIF_FONT, Spacing, useTheme } from '@/core/theme';
+import { Control, DISPLAY_FONT, LABEL_FONT, SERIF_FONT, Spacing, useTheme } from '@/core/theme';
 import { LISTING_PLATFORM_NAME, parseSalePrice, saleDelta } from '@/domain/assets/saleCheck';
 import { formatMoney } from '@/lib/money';
 import type { Asset } from '@/types/asset';
@@ -211,7 +211,7 @@ const styles = StyleSheet.create({
   sheet: { gap: Spacing.three, padding: Spacing.four, paddingBottom: Spacing.five },
   kicker: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.6, textTransform: 'uppercase' },
   question: { fontFamily: SERIF_FONT, fontSize: 28, lineHeight: 34 },
-  input: { borderWidth: StyleSheet.hairlineWidth, minHeight: 56, paddingHorizontal: Spacing.three, fontSize: 28, fontVariant: ['tabular-nums'] },
+  input: { borderWidth: StyleSheet.hairlineWidth, height: Control.height, paddingHorizontal: Control.pad, fontSize: 22, fontVariant: ['tabular-nums'] },
   compare: { fontSize: 14, lineHeight: 20 },
   celebrate: { alignItems: 'center', justifyContent: 'center', padding: Spacing.four, gap: Spacing.three },
   ribbonRow: { flexDirection: 'row', alignItems: 'center' },

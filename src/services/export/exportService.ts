@@ -2,6 +2,7 @@ import { File, Paths } from 'expo-file-system';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { listAssets } from '@/db/repositories/assets';
+import { getBusinessName } from '@/db/repositories/preferences';
 import { isSampleId } from '@/domain/assets/sampleItems';
 import { WHOLE_COLLECTION, exportFileName, scopeAssets, scopeFileTag, scopeLabel, type ScopeFilter } from '@/features/records/recordScope';
 import { buildCollectionCsv } from '@/features/settings/collectionCsv';
@@ -19,9 +20,10 @@ export async function shareCollectionCsv(db: SQLiteDatabase, filter: ScopeFilter
   const assets = scopeAssets((await listAssets(db)).filter((asset) => !isSampleId(asset.id)), filter);
   if (assets.length === 0) return 0;
 
+  const businessName = await getBusinessName(db).catch(() => '');
   const file = new File(Paths.cache, exportFileName('regista-collection', filter, todayIso()));
   file.create({ overwrite: true });
-  await file.write(buildCollectionCsv(assets));
+  await file.write(buildCollectionCsv(assets, businessName));
 
   await shareFile({
     uri: file.uri,

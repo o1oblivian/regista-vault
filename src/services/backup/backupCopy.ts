@@ -15,11 +15,16 @@ export function describeBackupTime(lastBackupAt: number, now: number = Date.now(
 
 export const SIGN_IN_FOR_BACKUP = 'Sign in to enable cloud backup.';
 
-const PHOTOS_STAY = 'Item photos stay on this device';
+const INCLUDED = 'Photos, receipts and warranties included';
+
+/** How long a backup that just finished still reads as "just now" rather than a clock time. */
+export const BACKUP_JUST_NOW_MS = 60_000;
+
+export const BACKED_UP_JUST_NOW = `Backed up just now · ${INCLUDED}`;
 
 /**
  * The one line under "Back up now". A backup either exists or it does not, so exactly one of these is ever shown:
- * never "backed up" beside "no backup yet". Every line that is about a saved copy says what is left out of it.
+ * never "backed up" beside "no backup yet". A saved copy says that the item's photos and papers are in it.
  */
 export function describeBackupLine(input: {
   signedIn: boolean;
@@ -32,8 +37,11 @@ export function describeBackupLine(input: {
   if (!input.signedIn) return SIGN_IN_FOR_BACKUP;
   if (input.problem) return input.problem;
   if (input.lastBackupAt === undefined) return 'Checking your last backup…';
-  if (input.lastBackupAt === null) return `Not backed up yet · ${PHOTOS_STAY}`;
-  return `${describeBackupTime(input.lastBackupAt, input.now)} · ${PHOTOS_STAY}`;
+  if (input.lastBackupAt === null) return 'Not backed up yet';
+  const now = input.now ?? Date.now();
+  const age = now - input.lastBackupAt;
+  if (age >= 0 && age < BACKUP_JUST_NOW_MS) return BACKED_UP_JUST_NOW;
+  return `${describeBackupTime(input.lastBackupAt, now)} · ${INCLUDED}`;
 }
 
 /** The same clock time, for the restore confirmation. */
@@ -41,7 +49,7 @@ export function describeBackupMoment(at: number, now: number = Date.now()): stri
   return describeBackupTime(at, now).replace('Last backed up: ', '');
 }
 
-/** What a finished backup tells the owner. Counts are of receipt, warranty and insurance files. */
+/** What a finished backup tells the owner. Counts are of photos, receipts, warranties and other files. */
 export interface BackupSummary {
   items: number;
   /** Files now safe in the backup: uploaded this time plus those already there. */
@@ -57,8 +65,7 @@ const count = (n: number, one: string, many: string): string => `${n} ${n === 1 
 /** Plain words for the "Backed up" alert: what is safe, then anything that is not and what to do about it. */
 export function describeBackupResult(summary: BackupSummary): { title: string; message: string } {
   const lines = [`${count(summary.items, 'item', 'items')} saved.`];
-  if (summary.filesSaved > 0) lines.push(`${count(summary.filesSaved, 'receipt or warranty file', 'receipt and warranty files')} saved.`);
-  lines.push('Item photos are not included. They stay on this phone.');
+  if (summary.filesSaved > 0) lines.push(`${count(summary.filesSaved, 'photo or document', 'photos and documents')} saved.`);
 
   const problems: string[] = [];
   if (summary.filesMissing > 0) {

@@ -47,6 +47,22 @@ describe('collection CSV', () => {
     assert.deepEqual([rows[2]?.[filed], rows[2]?.[claimable], rows[2]?.[use]], ['School / Kids', 'Yes', '80']);
     assert.deepEqual([rows[3]?.[filed], rows[3]?.[claimable], rows[3]?.[use]], ['School / Kids', '', '100']);
     assert.deepEqual([rows[4]?.[filed], rows[4]?.[claimable], rows[4]?.[use]], ['Personal', '', '']);
+
+    const business = header.indexOf('Business name');
+    const exGst = header.indexOf('Ex-GST cost');
+    const claimableGst = header.indexOf('GST / VAT claimable');
+    const tagged = parseCsv(
+      buildCollectionCsv(
+        [asset({ recordClass: 'work', taxClaimable: true, workUsePct: 100, specs: { 'Asset tag': 'AT-1' } })],
+        'North Workshop'
+      )
+    );
+    assert.equal(tagged[1]?.[business], 'North Workshop');
+    assert.equal(tagged[1]?.[exGst], '909.09');
+    assert.equal(tagged[1]?.[claimableGst], '90.91');
+    assert.equal(tagged[1]?.[header.indexOf('Asset tag')], 'AT-1');
+    assert.equal(rows[4]?.[business], '');
+    assert.equal(rows[4]?.[exGst], '');
   });
 
   it('exports only the School / Kids items for a School export', () => {

@@ -158,7 +158,7 @@ Deno.serve(async (request) => {
       if (Date.now() - new Date(data.updated_at as string).getTime() < FRESH_MS) return json(previous);
     }
   } catch (error) {
-    console.log('recall_cache could not be read', error);
+    console.warn('recall_cache could not be read', error);
   }
 
   const today = new Date().toISOString().slice(0, 10);
@@ -172,7 +172,7 @@ Deno.serve(async (request) => {
       fresh.push(...result.value);
       reached.push(agency);
     } else {
-      console.log(`${agency} failed`, result.reason);
+      console.warn(`${agency} failed`, result.reason);
     }
   });
 
@@ -188,7 +188,7 @@ Deno.serve(async (request) => {
   try {
     if (admin) await admin.from('recall_cache').upsert({ key: CACHE_KEY, payload: feed, updated_at: new Date().toISOString() });
   } catch (error) {
-    console.log('recall_cache could not be written', error);
+    console.warn('recall_cache could not be written', error);
   }
   return json(feed);
 });

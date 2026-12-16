@@ -32,7 +32,7 @@ export function SampleItemsBanner({ count, onRemove, busy }: SampleItemsBannerPr
         </Pressable>
       </View>
       <Text style={[styles.text, { color: colors.textSecondary }]}>
-        {`You are looking at ${what}, so you can see how Regista works. They stay on this phone: they are not synced, backed up, exported, or counted in your totals or free items.`}
+        {`You are looking at ${what}, so you can see how Regista works. They are not synced, backed up, exported, or counted in your free items. Saving an item of your own removes them.`}
       </Text>
     </View>
   );

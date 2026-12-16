@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { STARTER_ITEM_LIMIT } from '@/domain/subscription/tiers';
 import type { HouseholdSeat } from '@/features/settings/planSummary';
 
 import { planGate } from './planGate';
@@ -15,7 +16,7 @@ describe('household entitlement', () => {
     assert.equal(coveringTierId([SOLO, DUO]), 'RESIDENTIAL_DUO');
     assert.deepEqual(coveringPlanRow([SOLO, DUO]), {
       title: 'Residential Duo · Shared via Owner',
-      subtitle: 'Included in household plan · Unlimited items, household categories.',
+      subtitle: 'Included in household plan · Unlimited items. File an item as Work for trade categories.',
     });
   });
 
@@ -47,7 +48,7 @@ describe('household entitlement', () => {
 
   it('still asks an unlinked account to choose a plan once the free items are used', () => {
     assert.equal(entitlementForAccount({ localTierId: null, householdTierId: null }), null);
-    assert.equal(planGate({ authStatus: 'signedIn', plan: null, canChoose: true, itemCount: 6 }), 'needed');
+    assert.equal(planGate({ authStatus: 'signedIn', plan: null, canChoose: true, itemCount: STARTER_ITEM_LIMIT }), 'needed');
   });
 
   it('keeps the plan saved on this phone when no household covers the account', () => {

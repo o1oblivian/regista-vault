@@ -6,7 +6,7 @@ import { createTestDb } from '@/test/sqliteTestDb';
 
 import { runMigrations } from '../connection';
 import { MIGRATIONS } from '../migrations';
-import { loadSampleItems } from './sampleItems';
+import { clearLoadedSamples, dismissSamples, enforceSampleDismissal, loadSampleItems, upgradeSampleItems } from './sampleItems';
 import { countStarterItems } from './starterItems';
 
 const TODAY = '2026-12-13';
@@ -92,5 +92,107 @@ describe('loadSampleItems', () => {
     const live = raw.prepare("SELECT COUNT(*) AS n FROM assets WHERE id LIKE 'seed-%' AND deleted_at IS NULL AND currency = 'USD'").get() as { n: number };
     assert.equal(live.n, 4);
     assert.ok(ids(raw).includes('real-1'));
+  });
+
+  it('replaces an older sample that has no studio photo, and leaves a current set alone', async () => {
+    const { db, raw } = await freshDb();
+    raw
+      .prepare(
+        `INSERT INTO assets (id, name, brand, model_number, category, purchase_price_cents, currency, purchase_date,
+          warranty_end_date, photo_uri, location, created_at, updated_at)
+         VALUES ('seed-sample-drill', 'Sample cordless drill', '', 'CD-18', 'machinery', 22900, 'AUD', '2026-01-01', '2028-01-01', '', 'Garage', 1, 1)`
+      )
+      .run();
+    await upgradeSampleItems(db, TODAY);
+    const drill = raw.prepare("SELECT name, photo_uri AS photo FROM assets WHERE id = 'seed-sample-drill'").get() as { name: string; photo: string };
+    assert.equal(drill.name, 'DeWalt 18V Brushless Cordless Drill');
+    assert.equal(drill.photo, 'sample-photo:drill-1');
+    assert.equal(ids(raw).filter((id) => id.startsWith('seed-sample-')).length, 4);
+
+    raw.prepare("UPDATE assets SET location = 'Shed' WHERE id = 'seed-sample-drill'").run();
+    await upgradeSampleItems(db, TODAY);
+    const kept = raw.prepare("SELECT location FROM assets WHERE id = 'seed-sample-drill'").get() as { location: string };
+    assert.equal(kept.location, 'Shed');
+  });
+
+  it('removes the samples and leaves a real item', async () => {
+    const { db, raw } = await freshDb();
+    insertRealItem(raw);
+    await loadSampleItems(db, 'AUD', TODAY);
+    await clearLoadedSamples(db);
+    assert.deepEqual(ids(raw), ['real-1']);
+    const photos = raw.prepare("SELECT COUNT(*) AS n FROM asset_photos WHERE asset_id LIKE 'seed-sample-%'").get() as { n: number };
+    assert.equal(photos.n, 0);
+  });
+
+  it('does not load samples on its own when the vault has none', async () => {
+    const { db, raw } = await freshDb();
+    await upgradeSampleItems(db, TODAY);
+    assert.deepEqual(ids(raw), []);
+  });
+});
+
+const flag = (raw: Raw) =>
+  (raw.prepare("SELECT value FROM app_meta WHERE key = 'pref.samples_dismissed'").get() as { value: string } | undefined)?.value;
+
+describe('dismissed samples stay gone', () => {
+  it('removes every sample, remembers the choice, and refuses to load them again', async () => {
+    const { db, raw } = await freshDb();
+    insertRealItem(raw);
+    await loadSampleItems(db, 'AUD', TODAY);
+    raw
+      .prepare(
+        `INSERT INTO assets (id, name, brand, model_number, category, purchase_price_cents, purchase_date,
+          warranty_end_date, photo_uri, location, created_at, updated_at)
+         VALUES ('demo-tech-1', 'Demo', 'Brand', 'M', 'tech', 100, '2026-01-01', '2028-01-01', '', 'Desk', 1, 1),
+                ('seed-rolex-submariner', 'Rolex', 'Rolex', 'M', 'watches', 100, '2026-01-01', '2028-01-01', '', 'Safe', 1, 1)`
+      )
+      .run();
+    await dismissSamples(db);
+
+    assert.deepEqual(ids(raw), ['real-1']);
+    assert.equal(flag(raw), '1');
+    const photos = raw.prepare("SELECT COUNT(*) AS n FROM asset_photos WHERE asset_id LIKE 'seed-%' OR asset_id LIKE 'demo-%'").get() as { n: number };
+    assert.equal(photos.n, 0);
+
+    assert.equal(await loadSampleItems(db, 'AUD', TODAY), 0);
+    assert.deepEqual(ids(raw), ['real-1']);
+    raw
+      .prepare(
+        `INSERT INTO assets (id, name, brand, model_number, category, purchase_price_cents, purchase_date,
+          warranty_end_date, photo_uri, location, created_at, updated_at)
+         VALUES ('seed-sample-tv', 'LG C4', '', 'TV-55', 'electronics', 119900, '2026-01-01', '2028-01-01', 'sample-photo:tv-1', 'Living room', 1, 1)`
+      )
+      .run();
+    await enforceSampleDismissal(db);
+    await upgradeSampleItems(db, TODAY);
+    assert.deepEqual(ids(raw), ['real-1']);
+    assert.equal(flag(raw), '1');
+  });
+
+  it('strips samples that are still mixed in with a real item, and hides them from the list', async () => {
+    const { db, raw } = await freshDb();
+    insertRealItem(raw);
+    await loadSampleItems(db, 'AUD', TODAY);
+    await enforceSampleDismissal(db);
+    assert.deepEqual(ids(raw), ['real-1']);
+    assert.equal(flag(raw), '1');
+    assert.equal(await upgradeSampleItems(db, TODAY), undefined);
+    assert.deepEqual(ids(raw), ['real-1']);
+  });
+
+  it('loads again only when the owner asks and the vault is empty', async () => {
+    const { db, raw } = await freshDb();
+    await loadSampleItems(db, 'AUD', TODAY);
+    await dismissSamples(db);
+    assert.equal(await loadSampleItems(db, 'AUD', TODAY, { userAsked: true }), 4);
+    assert.equal(flag(raw), '0');
+    assert.equal(ids(raw).filter((id) => id.startsWith('seed-sample-')).length, 4);
+
+    insertRealItem(raw);
+    assert.equal(await loadSampleItems(db, 'AUD', TODAY, { userAsked: true }), 0);
+    await enforceSampleDismissal(db);
+    assert.deepEqual(ids(raw), ['real-1']);
+    assert.equal(flag(raw), '1');
   });
 });

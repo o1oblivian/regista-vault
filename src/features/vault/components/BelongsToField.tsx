@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AssetPhoto } from '@/components/AssetPhoto';
-import { DISPLAY_FONT, LABEL_FONT, Spacing, useTheme } from '@/core/theme';
+import { Control, DISPLAY_FONT, LABEL_FONT, Spacing, useTheme } from '@/core/theme';
 import { CATEGORY_ICONS } from '@/domain/assets/categories';
 import { CategoryPill } from '@/features/assets/components/CategoryPill';
 import { haptics } from '@/lib/haptics';
@@ -108,7 +108,7 @@ export function BelongsToField({ assets, value, onChange, suggestion = null }: B
 const styles = StyleSheet.create({
   container: { gap: Spacing.three },
   none: { flexDirection: 'row' },
-  suggested: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, paddingHorizontal: Spacing.three, minHeight: 44 },
+  suggested: { flexDirection: 'row', alignItems: 'center', gap: Control.gap, borderWidth: 1, paddingHorizontal: Control.pad, minHeight: Control.height },
   suggestedText: { flex: 1, fontFamily: LABEL_FONT, fontSize: 12, letterSpacing: 0.5 },
   suggestedAction: { fontFamily: DISPLAY_FONT, fontSize: 11, letterSpacing: 1.5, textTransform: 'uppercase' },
   selected: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderWidth: StyleSheet.hairlineWidth, paddingVertical: Spacing.two, paddingRight: Spacing.two, paddingLeft: Spacing.three },
@@ -117,8 +117,8 @@ const styles = StyleSheet.create({
   selectedText: { flex: 1, gap: 2 },
   selectedName: { fontSize: 15, lineHeight: 20 },
   selectedSub: { fontSize: 13 },
-  clear: { width: 36, height: 36, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
-  browse: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: Spacing.three, minHeight: 48 },
+  clear: { width: Control.chip, height: Control.chip, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
+  browse: { flexDirection: 'row', alignItems: 'center', gap: Control.gap, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: Control.pad, height: Control.height },
   browseText: { flex: 1, fontFamily: DISPLAY_FONT, fontSize: 12, letterSpacing: 1.5, textTransform: 'uppercase' },
   browseCount: { fontFamily: DISPLAY_FONT, fontSize: 13 },
 });

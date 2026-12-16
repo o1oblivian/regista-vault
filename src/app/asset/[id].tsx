@@ -16,7 +16,7 @@ import { BIN_RETENTION_DAYS, moveToBin } from '@/db/repositories/bin';
 import { AssetHero } from '@/features/assets/detail/AssetHero';
 import { DetailsSection } from '@/features/assets/detail/DetailsSection';
 import { DocumentsSection } from '@/features/assets/detail/DocumentsSection';
-import { DossierRow } from '@/features/assets/detail/DossierRow';
+import { RecordPack } from '@/features/assets/detail/RecordPack';
 import { ProofSection } from '@/features/assets/detail/ProofSection';
 import { ReminderSheet } from '@/features/assets/detail/ReminderSheet';
 import { ResaleSection } from '@/features/assets/detail/ResaleSection';
@@ -104,7 +104,7 @@ export default function AssetDetailScreen() {
             <DetailsSection asset={asset} />
             <ServiceSection asset={asset} />
             <ResaleSection asset={asset} />
-            <DossierRow asset={asset} />
+            <RecordPack asset={asset} />
             <Pressable accessibilityRole="button" onPress={confirmMoveToBin} hitSlop={LINK_HIT_SLOP} style={styles.bin}>
               <Text style={[styles.binLabel, { color: colors.danger }]}>Move to bin</Text>
             </Pressable>

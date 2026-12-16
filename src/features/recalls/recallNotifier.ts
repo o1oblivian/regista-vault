@@ -7,7 +7,7 @@ import { withTimeout } from '@/lib/withTimeout';
 
 import type { RecallAlert } from './recallAlerts';
 
-/** Recall alerts get their own loud Android channel; reminders stay on the quiet default one. */
+/** Recall alerts get their own loud Android channel, separate from the reminder channel. */
 const CHANNEL_ID = 'recall-alerts';
 
 let channelReady = false;
@@ -28,7 +28,7 @@ async function ensureChannel(Notifications: LocalNotifications): Promise<void> {
     channelReady = true;
   } catch (error) {
     // Expo Go rejects this call. The notification then goes out on the fallback channel.
-    console.log('Could not create the recall channel', error);
+    console.warn('Could not create the recall channel', error);
   }
 }
 
@@ -62,7 +62,7 @@ export async function deliverRecallAlerts(alerts: readonly RecallAlert[], option
     }
     return true;
   } catch (error) {
-    console.log('Could not show the recall alert', error);
+    console.warn('Could not show the recall alert', error);
     return false;
   }
 }

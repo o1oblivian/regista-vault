@@ -2,7 +2,7 @@ import { useState, type ComponentRef, type Ref } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
-import { LABEL_FONT, useTheme } from '@/core/theme';
+import { Control, LABEL_FONT, Spacing, useTheme } from '@/core/theme';
 
 import { InfoButton, type InfoContent } from './InfoButton';
 import { useLeadingSelection } from './useLeadingSelection';
@@ -140,12 +140,12 @@ function EyeIcon({ open, color }: { open: boolean; color: string }) {
 }
 
 const styles = StyleSheet.create({
-  container: { gap: 6 },
-  labelRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  container: { gap: Spacing.two },
+  labelRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   label: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.2, textTransform: 'uppercase' },
   field: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, marginBottom: 1 },
   fieldFocused: { borderBottomWidth: 2, marginBottom: 0 },
-  input: { flex: 1, minHeight: 50, paddingHorizontal: 0, fontSize: 16 },
+  input: { flex: 1, minHeight: Control.height, paddingHorizontal: 0, paddingVertical: 0, fontSize: 16 },
   pin: { paddingLeft: 12, paddingVertical: 12 },
   pinDisabled: { opacity: 0.4 },
   eye: { paddingLeft: 12, paddingVertical: 12 },

@@ -14,7 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { ThemedView } from '@/components/ThemedView';
 import { LINK_HIT_SLOP } from '@/components/hitSlop';
-import { LABEL_FONT, Spacing, Typography, useTheme } from '@/core/theme';
+import { Control, LABEL_FONT, Spacing, Typography, useTheme } from '@/core/theme';
 import { haptics } from '@/lib/haptics';
 
 import { IntroSlide } from './components/IntroSlide';
@@ -94,7 +94,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: Spacing.four,
     paddingTop: Spacing.three,
-    minHeight: 44,
+    minHeight: Control.height,
   },
   brand: { ...Typography.micro, letterSpacing: 2.4 },
   topAction: { fontFamily: LABEL_FONT, fontSize: 12, letterSpacing: 1.4, textTransform: 'uppercase' },

@@ -44,7 +44,7 @@ export async function cropLabelStill(
     const saved = await cropCapturedImage({ uri: shot.uri, width: shot.width, height: shot.height }, crop, LABEL_STILL.quality);
     return saved.uri;
   } catch (error) {
-    console.log('[scan] label crop failed', errorMessage(error));
+    console.warn('[scan] label crop failed', errorMessage(error));
     return shot.uri;
   }
 }
@@ -57,7 +57,7 @@ export async function readCodesFromStill(uri: string, withLabel: boolean): Promi
       .map((item) => ({ data: item.data.trim(), type: String(item.type) }))
       .filter((item) => item.data !== '');
   } catch (error) {
-    console.log('[scan] still code read failed', errorMessage(error));
+    console.warn('[scan] still code read failed', errorMessage(error));
     return [];
   }
 }

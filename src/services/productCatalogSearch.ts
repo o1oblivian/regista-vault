@@ -228,16 +228,25 @@ export const PRODUCT_TYPE_RULES: readonly ProductTypeRule[] = [
     ],
   },
   {
+    category: 'cars',
+    warrantyMonths: 36,
+    words: ['car', 'ute', 'van', 'truck', 'trailer', 'motorcycle', 'motorbike', 'forklift', 'sedan', 'suv', 'pickup'],
+  },
+  {
+    category: 'garden',
+    warrantyMonths: 24,
+    words: ['mower', 'lawnmower', 'generator', 'solar'],
+  },
+  {
     category: 'machinery',
     warrantyMonths: 36,
     words: [
-      'drill', 'driver', 'saw', 'chainsaw', 'mower', 'sander', 'grinder', 'wrench', 'hammer', 'welder', 'trimmer',
-      'blower', 'jigsaw', 'planer', 'compressor', 'generator', 'multitool',
+      'drill', 'driver', 'saw', 'chainsaw', 'sander', 'grinder', 'wrench', 'hammer', 'welder', 'trimmer',
+      'blower', 'jigsaw', 'planer', 'compressor', 'multitool',
     ],
   },
-  // After machinery, so an inverter generator stays a generator. Home solar equipment has no category of its own;
-  // household equipment is the nearest.
-  { category: 'appliances', warrantyMonths: 24, words: ['inverter', 'solar'] },
+  // After garden, so a solar watch is still a watch and an inverter without a generator stays household equipment.
+  { category: 'appliances', warrantyMonths: 24, words: ['inverter'] },
   {
     category: 'furniture',
     warrantyMonths: 24,

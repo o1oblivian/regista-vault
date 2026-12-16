@@ -3,7 +3,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text } from 'react-native';
+import { Alert, Platform, ScrollView, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { SettingGroup, SettingRow } from '@/components/SettingRow';
@@ -17,6 +17,7 @@ import { useHousehold } from '@/features/household/useHousehold';
 import type { ScopeFilter } from '@/features/records/recordScope';
 import { askForReviewAfterExport } from '@/features/review/askForReview';
 import { AccountSection, DeleteAccountSection, SyncBackupSection } from '@/features/settings/AccountSection';
+import { BusinessNameRow } from '@/features/settings/BusinessNameRow';
 import { CollectionExportSheet } from '@/features/settings/CollectionExportSheet';
 import { CustomiseGroup } from '@/features/settings/CustomiseGroup';
 import { ProfileHeader } from '@/features/settings/ProfileHeader';
@@ -31,6 +32,7 @@ import { formatShortDate } from '@/lib/dates';
 import { errorMessage } from '@/lib/errorMessage';
 import { formatBytes } from '@/lib/format';
 import { haptics } from '@/lib/haptics';
+import { ensureCachedFile } from '@/lib/mediaStorage';
 import { confirmOwner } from '@/services/auth/biometricService';
 import { supportAvailable } from '@/services/contactSupport';
 import { shareCollectionCsv } from '@/services/export/exportService';
@@ -85,12 +87,13 @@ export default function SettingsScreen() {
         // Android and Drive often label a .csv as Excel, octet-stream or x-comma-separated, so any file is
         // offered and the reader decides whether it is a Regista spreadsheet.
         type: '*/*',
-        copyToCacheDirectory: true,
+        // On Android the picker's own copy is outside the folder this app may read. Keep the grant and copy it ourselves.
+        copyToCacheDirectory: Platform.OS !== 'android',
       });
       const file = picked.canceled ? undefined : picked.assets[0];
       if (!file) return;
 
-      const summary = await importCollectionFromFile(db, file.uri, ownerId);
+      const summary = await importCollectionFromFile(db, await ensureCachedFile(file.uri, file.mimeType), ownerId);
       const lines = [
         `${summary.imported} imported`,
         summary.duplicates > 0 ? `${summary.duplicates} already in your collection` : null,
@@ -179,6 +182,7 @@ export default function SettingsScreen() {
               subtitle={storage}
               onPress={() => setExportOpen(true)}
             />
+            <BusinessNameRow />
             <SettingRow
               icon={{ ios: 'percent', android: 'receipt_long' }}
               title="Tax summary"

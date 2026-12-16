@@ -100,6 +100,16 @@ describe('buildReminderPlan', () => {
     assert.ok(plan[2].body.includes('Watch'));
   });
 
+  it('names a calibration reminder as calibration, and leaves an ordinary service as service', () => {
+    const plan = buildReminderPlan({
+      assets: [],
+      maintenance: [makeMaintenanceItem({ id: 'm1', title: 'Calibration', assetName: 'Torque wrench', dueDate: '2026-06-10' })],
+      now: NOW,
+    });
+    assert.equal(plan[0]?.title, 'Calibration due in 7 days');
+    assert.equal(plan[2]?.title, 'Calibration due today');
+  });
+
   it('gives each stage the buttons for its place in the cadence', () => {
     const plan = buildReminderPlan({
       assets: [],
@@ -134,6 +144,38 @@ describe('buildReminderPlan', () => {
       prompt?.category?.actions.map((action) => action.title),
       ['7:00 AM', '9:00 AM', 'Custom time…']
     );
+  });
+
+  it('fires the day-of alert at the service time, and keeps the earlier nudges at their own time', () => {
+    const plan = buildReminderPlan({
+      assets: [],
+      maintenance: [makeMaintenanceItem({ id: 'm1', dueDate: '2026-06-10', dueTime: '14:07' })],
+      now: NOW,
+    });
+    const week = plan.find((reminder) => reminder.id === 'service:m1:7');
+    const day = plan.find((reminder) => reminder.id === 'service:m1:0');
+    assert.equal(week?.fireAt.getHours(), 9);
+    assert.equal(week?.fireAt.getMinutes(), 0);
+    assert.equal(day?.fireAt.getDate(), 10);
+    assert.equal(day?.fireAt.getHours(), 14);
+    assert.equal(day?.fireAt.getMinutes(), 7);
+    assert.equal(plan.filter((reminder) => reminder.id === 'service:m1:due').length, 0);
+  });
+
+  it('adds one alert at the exact time when the schedule has no day-of stage', () => {
+    const plan = buildReminderPlan({
+      assets: [],
+      maintenance: [makeMaintenanceItem({ id: 'm1', dueDate: '2026-06-10', dueTime: '14:07' })],
+      now: NOW,
+      schedule: { offsets: [7], defaultTime: '09:00', stageTimes: {}, quickTimes: ['09:00'] },
+    });
+    assert.deepEqual(
+      plan.map((reminder) => reminder.id),
+      ['service:m1:7', 'service:m1:due']
+    );
+    const exact = plan.find((reminder) => reminder.id === 'service:m1:due');
+    assert.equal(exact?.fireAt.getHours(), 14);
+    assert.equal(exact?.fireAt.getMinutes(), 7);
   });
 
   it('uses the owner schedule: chosen days, default time and a stage time', () => {

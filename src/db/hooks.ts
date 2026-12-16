@@ -13,9 +13,11 @@ import { getIssuedDossier } from './repositories/dossiers';
 import { getRatesDate } from './repositories/exchangeRates';
 import { getMaintenanceItem, listAssetMaintenance, listMaintenance } from './repositories/maintenance';
 import {
+  getAssetsView,
   getAutoSync,
   getBusinessTrade,
   getCrewSize,
+  getKeptNoteSeen,
   getRemindersEnabled,
   getReviewAsked,
   getValueTourSeen,
@@ -115,6 +117,11 @@ export function useWarrantyReminderLeads() {
   return useLiveQuery(getWarrantyReminderLeads, ['app_meta']);
 }
 
+/** The Assets screen layout. `list` until a saved choice is read. `undefined` while it loads. */
+export function useAssetsView() {
+  return useLiveQuery(getAssetsView, ['app_meta']);
+}
+
 /** Whether background sync is switched on. Defaults to true; `undefined` while it loads. */
 export function useAutoSync() {
   return useLiveQuery(getAutoSync, ['app_meta']);
@@ -125,14 +132,22 @@ export function useReviewAsked() {
   return useLiveQuery(getReviewAsked, ['app_meta']);
 }
 
-/** How many items on this phone use up the free allowance (samples left out). `undefined` while it loads. */
+/**
+ * How many items in the vault use up the free allowance (samples and the Bin left out). `undefined` while it loads.
+ * `app_meta` is watched because signing in or out changes which rows the vault shows.
+ */
 export function useStarterItemCount() {
-  return useLiveQuery(countStarterItems, ['assets']);
+  return useLiveQuery(countStarterItems, ['assets', 'app_meta']);
 }
 
 /** Whether the tour before sign-in has been shown on this phone. `undefined` while it loads. */
 export function useValueTourSeen() {
   return useLiveQuery(getValueTourSeen, ['app_meta']);
+}
+
+/** Whether the note after the first save has already been shown. `undefined` while it loads. */
+export function useKeptNoteSeen() {
+  return useLiveQuery(getKeptNoteSeen, ['app_meta']);
 }
 
 /** The owner's currency code. undefined while it loads. */

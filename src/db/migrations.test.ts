@@ -38,7 +38,7 @@ describe('migrations on real SQLite', () => {
       assert.ok(tables.includes(expected), `missing table ${expected}`);
     }
 
-    for (const category of ['fragrance', 'apparel', 'collectibles', 'wine']) {
+    for (const category of ['fragrance', 'apparel', 'collectibles', 'wine', 'cars', 'garden', 'safety', 'grounds']) {
       raw
         .prepare(
           `INSERT INTO assets (id, name, brand, model_number, category, purchase_price_cents, purchase_date,
@@ -290,6 +290,26 @@ describe('store, bin and furniture (v7)', () => {
     assert.throws(() => raw.prepare("UPDATE assets SET tax_claimable = NULL WHERE id = 'w1'").run(), /NOT NULL/);
   });
 
+  it('v30 keeps an extra photo and tombstones it when it is deleted', async () => {
+    const { db, raw } = createTestDb();
+    await runMigrations(db, MIGRATIONS.slice(0, 29));
+    insertAsset(raw, 'a1');
+    raw
+      .prepare(`INSERT INTO asset_photos (id, asset_id, uri, position, created_at) VALUES ('p1', 'a1', 'file://photo', 0, ?)`)
+      .run(NOW);
+
+    await runMigrations(db, MIGRATIONS);
+
+    const stamped = raw.prepare('SELECT updated_at FROM asset_photos WHERE id = ?').get('p1') as { updated_at: number };
+    assert.equal(stamped.updated_at, NOW);
+    raw.prepare("UPDATE asset_photos SET position = 1 WHERE id = 'p1'").run();
+    assert.ok((raw.prepare('SELECT updated_at FROM asset_photos WHERE id = ?').get('p1') as { updated_at: number }).updated_at > NOW);
+
+    raw.prepare("DELETE FROM asset_photos WHERE id = 'p1'").run();
+    const tombstone = raw.prepare("SELECT table_name FROM deleted_records WHERE record_id = 'p1'").get() as { table_name: string };
+    assert.equal(tombstone.table_name, 'asset_photos');
+  });
+
   it('v12 sorts the nine v11 categories into sixteen, using the item type where one is set', async () => {
     const { db, raw } = createTestDb();
     await runMigrations(db, MIGRATIONS.slice(0, 11));
@@ -339,6 +359,23 @@ describe('store, bin and furniture (v7)', () => {
          VALUES (?, 'Thing', 'Brand', 'M1', ?, 100000, '2026-01-01', '2028-01-01', '', 'Work', ?, ?, ?)`)
         .run(id, category, NOW, NOW, itemType);
     const businessTypes = REGISTRY_TYPES.filter((type) => type.id.startsWith('biz-'));
+    // Types added after v13 stay on the category they already had. v13 only rewrites the types it names.
+    const mappedByV13 = new Set([
+      'biz-laptop', 'biz-workstation', 'biz-server', 'biz-network', 'biz-phone', 'biz-monitor', 'biz-ups',
+      'biz-pos', 'biz-scanner', 'biz-cash-drawer', 'biz-label-printer',
+      'biz-printer', 'biz-desk', 'biz-chair', 'biz-av',
+      'biz-safe', 'biz-extinguisher', 'biz-alarm', 'biz-fire-panel', 'biz-access',
+      'biz-coolroom', 'biz-freezer', 'biz-oven', 'biz-espresso', 'biz-dishwasher', 'biz-ice', 'biz-fryer',
+      'biz-generator', 'biz-compressor', 'biz-cnc', 'biz-welder', 'biz-pump',
+      'biz-power-tool', 'biz-ladder',
+      'biz-test-gear', 'biz-lab',
+      'biz-van', 'biz-trailer', 'biz-ev-charger',
+      'biz-forklift', 'biz-pallet-jack', 'biz-racking',
+      'biz-hvac', 'biz-hot-water', 'biz-solar', 'biz-lift', 'biz-scrubber',
+      'biz-aed', 'biz-clinical', 'biz-dental', 'biz-autoclave',
+      'biz-camera', 'biz-audio-gear', 'biz-lighting',
+      'biz-radio', 'biz-phone-system',
+    ]);
     for (const type of businessTypes) insert(`row-${type.id}`, 'machinery', type.id);
     insert('home-fridge', 'appliances', 'fridge');
     insert('no-type', 'watches', null);
@@ -347,7 +384,10 @@ describe('store, bin and furniture (v7)', () => {
     await runMigrations(db, MIGRATIONS);
 
     const categoryOf = (id: string) => (raw.prepare('SELECT category FROM assets WHERE id = ?').get(id) as { category: string }).category;
-    for (const type of businessTypes) assert.equal(categoryOf(`row-${type.id}`), type.category, `${type.id} lands where the registry files it`);
+    for (const type of businessTypes.filter((type) => mappedByV13.has(type.id))) {
+      assert.equal(categoryOf(`row-${type.id}`), type.category, `${type.id} lands where the registry files it`);
+    }
+    assert.equal(categoryOf('row-biz-grounds'), 'machinery', 'a type added after v13 keeps the category it was filed under');
     assert.equal(categoryOf('home-fridge'), 'appliances');
     assert.equal(categoryOf('no-type'), 'watches');
     assert.equal((raw.prepare('SELECT COUNT(*) AS n FROM documents').get() as { n: number }).n, 1, 'children survive the rebuild');

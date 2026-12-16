@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Keyboard, StyleSheet, Text, TextInput } from 'react-native';
 
 import { PrimaryButton } from '@/components/PrimaryButton';
-import { Spacing, Typography, useTheme } from '@/core/theme';
+import { Control, Spacing, Typography, useTheme } from '@/core/theme';
 import {
   BUSINESS_TRADES,
   COMMERCIAL_TRADE_MAX,
@@ -57,6 +57,8 @@ export default function TradeStep() {
         options={BUSINESS_TRADES.map((id) => ({ value: id, label: TRADE_LABELS[id] }))}
         selected={trade ?? undefined}
         onSelect={selectTrade}
+        wrap
+        columns={2}
       />
       {trade === 'other' ? (
         <TextInput
@@ -95,7 +97,7 @@ export default function TradeStep() {
 const styles = StyleSheet.create({
   question: { ...Typography.micro, marginTop: Spacing.two },
   input: {
-    minHeight: 50,
+    minHeight: Control.height,
     paddingHorizontal: 0,
     fontSize: 16,
     borderBottomWidth: 1,

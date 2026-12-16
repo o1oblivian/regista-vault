@@ -1,76 +1,66 @@
-import { SymbolView } from 'expo-symbols';
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AssetPhoto } from '@/components/AssetPhoto';
 import { Card } from '@/components/Card';
 import { useRipple } from '@/components/useRipple';
-import { Radius, Typography, useTheme } from '@/core/theme';
-import { useActiveCurrency } from '@/db/hooks';
-import { DueChip } from '@/features/assets/components/DueChip';
+import { Control, Radius, Typography, useTheme } from '@/core/theme';
+import { describeServiceWhen } from '@/domain/reminders/reminderSchedule';
+import { placeLabel } from '@/features/assets/form/locationPlaces';
 import { formatShortDate } from '@/lib/dates';
-import { formatMoney } from '@/lib/money';
 import type { MaintenanceItem } from '@/types/asset';
+
+import { repeatLabel, serviceLabel } from '../logic/serviceLabel';
 
 interface MaintenanceRowProps {
   item: MaintenanceItem;
-  onOpenAsset: (item: MaintenanceItem) => void;
-  onComplete: (item: MaintenanceItem) => void;
-  /** Opens this service's own reminder days and times. */
-  onEditReminders?: (item: MaintenanceItem) => void;
+  onOpen: (item: MaintenanceItem) => void;
+  onDone?: (item: MaintenanceItem) => void;
 }
 
-function describe(item: MaintenanceItem, currency: string): string {
-  if (item.completedDate) {
-    const cost = item.cost === undefined ? '' : ` · ${formatMoney(item.cost, currency, true)}`;
-    return `Done ${formatShortDate(item.completedDate)}${cost}`;
-  }
-  return `Due ${formatShortDate(item.dueDate)}`;
+function whenLine(item: MaintenanceItem): string {
+  if (item.completedDate) return `Done ${formatShortDate(item.completedDate)}`;
+  const due = `Due ${describeServiceWhen(item.dueDate, item.dueTime)}`;
+  const every = repeatLabel(item.intervalDays);
+  return every ? `${due} · ${every}` : due;
 }
 
-/** One service: the item it belongs to, what is due and when, with a one-tap completion. */
-function MaintenanceRowComponent({ item, onOpenAsset, onComplete, onEditReminders }: MaintenanceRowProps) {
+/** One task: its name first, then the item and where it is, then when it is due. Done stays on the row. */
+function MaintenanceRowComponent({ item, onOpen, onDone }: MaintenanceRowProps) {
   const colors = useTheme();
   const ripple = useRipple();
-  const currency = useActiveCurrency();
-  const isPending = !item.completedDate;
+  const pending = !item.completedDate;
+  const title = serviceLabel(item.title);
+  const place = item.assetLocation ? placeLabel(item.assetLocation, item.assetRecordClass === 'work') : '';
+  const where = place ? `${item.assetName} · ${place}` : item.assetName;
 
   return (
     <Card style={styles.row}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${item.assetName}, ${item.title}`}
+        accessibilityLabel={`${title}, ${where}`}
         android_ripple={ripple}
-        onPress={() => onOpenAsset(item)}
+        onPress={() => onOpen(item)}
         style={styles.main}>
         <AssetPhoto uri={item.assetPhotoUrl} style={styles.photo} />
         <View style={styles.text}>
-          <Text style={[styles.asset, { color: colors.text }]} numberOfLines={1}>
-            {item.assetName}
+          <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
+            {title}
           </Text>
-          <Text style={[styles.detail, { color: item.isOverdue ? colors.danger : colors.textSecondary }]}>
-            {item.title} · {describe(item, currency)}
+          <Text style={[styles.meta, { color: colors.textSecondary }]} numberOfLines={1}>
+            {where}
           </Text>
-          {isPending ? <DueChip nextServiceDate={item.dueDate} /> : null}
+          <Text style={[styles.when, { color: item.isOverdue ? colors.danger : colors.textSecondary }]} numberOfLines={2}>
+            {whenLine(item)}
+          </Text>
         </View>
       </Pressable>
-      {isPending && onEditReminders ? (
+      {pending && onDone ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Reminder times for ${item.title} on ${item.assetName}`}
-          hitSlop={8}
+          accessibilityLabel={`Mark ${title} for ${item.assetName} done`}
           android_ripple={ripple}
-          onPress={() => onEditReminders(item)}
-          style={[styles.bell, { borderColor: colors.border }]}>
-          <SymbolView name={{ ios: 'bell', android: 'notifications' }} tintColor={colors.textSecondary} size={16} />
-        </Pressable>
-      ) : null}
-      {isPending ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Mark ${item.title} for ${item.assetName} done`}
-          android_ripple={ripple}
-          onPress={() => onComplete(item)}
+          onPress={() => onDone(item)}
           style={[
             styles.done,
             item.isOverdue
@@ -90,28 +80,21 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    paddingVertical: 16,
-    paddingHorizontal: 16,
+    gap: Control.gap,
+    paddingVertical: Control.pad,
+    paddingHorizontal: Control.pad,
   },
-  main: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  photo: { width: 56, height: 56, borderRadius: Radius.chip },
-  text: { flex: 1, gap: 4 },
-  asset: { ...Typography.heading, fontSize: 15 },
-  detail: { ...Typography.tabular, fontSize: 13 },
-  bell: {
-    width: 36,
-    height: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: Radius.pill,
-    borderWidth: 1,
-  },
+  main: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Control.gap },
+  photo: { width: Control.chip, height: Control.chip, borderRadius: Radius.chip },
+  text: { flex: 1, gap: 2 },
+  title: { ...Typography.heading, fontSize: 15 },
+  meta: { fontSize: 13, lineHeight: 18 },
+  when: { ...Typography.tabular, fontSize: 13, lineHeight: 18 },
   done: {
-    minHeight: 44,
+    height: Control.chip,
     justifyContent: 'center',
-    paddingHorizontal: 16,
-    borderRadius: Radius.pill,
+    paddingHorizontal: Control.pad,
+    borderRadius: Radius.chip,
     borderWidth: 1,
   },
   doneLabel: { fontSize: 13, fontWeight: '600' },

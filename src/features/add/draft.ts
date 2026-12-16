@@ -32,6 +32,10 @@ export type AddDraft = {
   purchaseDate?: string;
   /** The amount paid, read off a receipt. The form still shows it for the owner to confirm or change. */
   price?: string;
+  /** The tax printed on the receipt, when one was read. */
+  gst?: string;
+  /** Whether that tax is inside the price, on top, or not shown. */
+  priceTax?: 'included' | 'extra' | 'hidden';
   /** The seller, read off a receipt. */
   store?: string;
   /** Free text from a scanned code, kept with the service notes for review. */
@@ -145,6 +149,8 @@ export function applyDraft(base: AssetFormValues, draft: AddDraft): AssetFormVal
     photoUri: draft.photo ?? base.photoUri,
     purchaseDate,
     purchasePrice: draft.price && parseMoneyInput(draft.price) !== null ? draft.price : base.purchasePrice,
+    gstPaid: draft.gst && parseMoneyInput(draft.gst) !== null ? draft.gst : base.gstPaid,
+    priceTax: draft.priceTax ?? base.priceTax,
     store: draft.store?.trim() ? draft.store.trim() : base.store,
     location: base.location === '' ? usualPlace(category) : base.location,
     warrantyEndDate,

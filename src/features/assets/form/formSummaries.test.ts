@@ -43,6 +43,8 @@ describe('closed form section summaries', () => {
     assert.equal(warrantySummary({ ...emptyFormValues(), warrantyEndDate: '' }), 'Pick an end date');
     assert.equal(serviceSummary(emptyFormValues()), 'Not scheduled');
     assert.equal(serviceSummary({ ...emptyFormValues(), maintenanceIntervalDays: '180' }), 'Every 180 days');
+    assert.match(serviceSummary({ ...emptyFormValues(), nextServiceDate: '2026-12-20' }), /9:00 AM$/);
+    assert.match(serviceSummary({ ...emptyFormValues(), nextServiceDate: '2026-12-20', nextServiceTime: '14:07' }), /2:07 PM$/);
   });
 
   it('count only complete spec rows, and name the proof attached', () => {

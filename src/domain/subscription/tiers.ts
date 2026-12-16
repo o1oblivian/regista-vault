@@ -10,7 +10,7 @@ import {
  * Items that can be saved with no plan. One number, so the limit, the plan cards and every line that mentions it
  * agree. The rule that applies it is `planGate` in `features/subscription`.
  */
-export const STARTER_ITEM_LIMIT = 6;
+export const STARTER_ITEM_LIMIT = 15;
 
 // What a plan adds is only what the app actually holds back without one: the item limit, the Commercial categories,
 // and the extra linked accounts. Warranty alerts, proof, exports and the dossier are free, so no card claims them.

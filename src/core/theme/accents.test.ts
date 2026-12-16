@@ -3,7 +3,9 @@ import { describe, it } from 'node:test';
 
 import {
   ACCENT_IDS,
+  ACCENT_RIBBON_WEIGHTS,
   ACCENTS,
+  accentRibbonShade,
   accentSwitchTrack,
   applyAccent,
   DEFAULT_ACCENT,
@@ -115,6 +117,21 @@ describe('accents', () => {
     assert.equal(resolveAccentId('titanium'), 'ink');
     assert.equal(resolveAccentId('neon'), DEFAULT_ACCENT);
     assert.equal(resolveAccentId('oxblood'), 'oxblood');
+  });
+
+  it('steps the cost-basis bar down through the accent, never into grey', () => {
+    assert.deepEqual([...ACCENT_RIBBON_WEIGHTS], [1, 0.72, 0.48, 0.28, 0.15]);
+    const accent = ACCENTS.signal.dark.color;
+    const shades = ACCENT_RIBBON_WEIGHTS.map((_, index) => accentRibbonShade(accent, index));
+    assert.equal(shades[0], accent);
+    assert.equal(new Set(shades).size, shades.length);
+    for (const shade of shades) {
+      const red = parseInt(shade.slice(1, 3), 16);
+      const green = parseInt(shade.slice(3, 5), 16);
+      const blue = parseInt(shade.slice(5, 7), 16);
+      assert.ok(red > green && red > blue, `${shade} stays in the red family`);
+    }
+    assert.equal(accentRibbonShade(ACCENTS.prussian.light.color, 4), accentRibbonShade(ACCENTS.prussian.light.color, 9));
   });
 
   it('tints an on switch with 28% of the accent over black', () => {

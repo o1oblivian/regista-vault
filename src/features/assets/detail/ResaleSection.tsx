@@ -5,7 +5,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { BottomSheet } from '@/components/BottomSheet';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { useRipple } from '@/components/useRipple';
-import { HEADING_FONT, LABEL_FONT, Spacing, Typography, useTheme } from '@/core/theme';
+import { Control, HEADING_FONT, LABEL_FONT, Typography, useTheme } from '@/core/theme';
 import { useActiveCurrency } from '@/db/hooks';
 import { RESALE_NOTICE } from '@/features/records/disclaimers';
 import { todayIso } from '@/lib/dates';
@@ -145,7 +145,7 @@ export function ResaleSection({ asset }: { asset: Asset }) {
 const styles = StyleSheet.create({
   figure: { fontFamily: HEADING_FONT, ...Typography.tabular, fontSize: 28, lineHeight: 34 },
   caption: { fontSize: 14, lineHeight: 20 },
-  actions: { flexDirection: 'row', gap: Spacing.two },
-  action: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
+  actions: { flexDirection: 'row', alignItems: 'stretch', gap: Control.gap },
+  action: { flex: 1, height: Control.height, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
   actionLabel: { fontFamily: LABEL_FONT, fontSize: 12, letterSpacing: 1.6, textTransform: 'uppercase' },
 });

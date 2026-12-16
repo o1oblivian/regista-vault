@@ -1,3 +1,5 @@
+import { CALIBRATION_TITLE, INSPECTION_TITLE, WORK_SPEC, workEvery } from '@/domain/assets/workRecord';
+import { normalizeTime } from '@/domain/reminders/reminderSchedule';
 import { isTaxRegionCode } from '@/domain/tax/taxRegions';
 import { convertAmount } from '@/lib/exchange';
 import { fromCents, getActiveCurrency } from '@/lib/money';
@@ -84,6 +86,7 @@ export function rowToAsset(row: AssetRow): Asset {
     specs: parseSpecs(row.specs_json),
     maintenanceIntervalDays: orUndefined(row.maintenance_interval_days),
     nextServiceDate: orUndefined(row.next_service_date),
+    nextServiceTime: normalizeTime(row.next_service_time) ?? undefined,
     serviceNotes: orUndefined(row.service_notes),
     ...(row.listed_at == null ? {} : { listedAt: row.listed_at }),
     ...(listedOn ? { listedPlatform: listedOn } : {}),
@@ -109,18 +112,41 @@ export function rowToMaintenance(row: MaintenanceRow, todayIso: string): Mainten
     assetId: row.asset_id,
     title: row.title,
     dueDate: row.due_date,
+    dueTime: normalizeTime(row.due_time) ?? undefined,
     completedDate: orUndefined(row.completed_date),
     isOverdue: isPending && row.due_date < todayIso,
     cost: row.cost_cents === null ? undefined : fromCents(row.cost_cents),
     notes: orUndefined(row.notes),
+    provider: orUndefined(row.provider),
+    receiptUrl: orUndefined(row.receipt_uri),
+    intervalDays: row.interval_days != null && row.interval_days > 0 ? row.interval_days : undefined,
   };
 }
 
+/** The gap this task repeats on: its own, then a calibration or inspection interval, then the item's service interval. */
+function taskInterval(row: MaintenanceItemRow, own: number | undefined): number | undefined {
+  if (own !== undefined) return own;
+  const specs = parseSpecs(row.asset_specs_json ?? '');
+  const named =
+    row.title === CALIBRATION_TITLE
+      ? workEvery(specs, WORK_SPEC.calibrationEvery)
+      : row.title === INSPECTION_TITLE
+        ? workEvery(specs, WORK_SPEC.inspectionEvery)
+        : null;
+  const asset = row.asset_interval_days != null && row.asset_interval_days > 0 ? row.asset_interval_days : undefined;
+  if (row.title === CALIBRATION_TITLE || row.title === INSPECTION_TITLE) return named ?? asset;
+  return asset;
+}
+
 export function rowToMaintenanceItem(row: MaintenanceItemRow, todayIso: string): MaintenanceItem {
+  const record = rowToMaintenance(row, todayIso);
   return {
-    ...rowToMaintenance(row, todayIso),
+    ...record,
     assetName: row.asset_name,
     assetPhotoUrl: row.asset_photo_uri,
+    assetLocation: row.asset_location,
+    assetRecordClass: row.asset_filed_as ?? '',
+    intervalDays: taskInterval(row, record.intervalDays),
   };
 }
 

@@ -1,7 +1,10 @@
 import * as Print from 'expo-print';
+import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { getBusinessName } from '@/db/repositories/preferences';
 import { rightsNoteFor } from '@/features/claims/consumerRights';
 import { claimValuesOf } from '@/features/claims/valuation';
+import { recordPackFileName, recordPackShareTitle, type RecordPackAudience } from '@/features/records/recordPackCopy';
 import { toIsoDate } from '@/lib/dates';
 import { withTimeout } from '@/lib/withTimeout';
 import type { Asset, MaintenanceRecord, VaultDocument } from '@/types/asset';
@@ -24,23 +27,28 @@ const PAGE_HEIGHT = 842;
 export const MAX_EXTRA_PHOTOS = 6;
 
 /**
- * Builds the Insurance Dossier for one asset and writes it to a PDF in the cache directory.
+ * Builds the record pack for one item and writes it to a PDF in the cache directory.
  * Hashes every attached file and extra photo, embeds the photos, and returns the file with its verification hash.
  * The hash covers the value figures (and whether each is the owner's or an estimate) as well as the records.
+ * `audience` changes the cover sentence. A buyer pack also leaves the purchase price, replacement cost
+ * and tax off the page. The hash still covers those figures, so it does not depend on the audience.
  */
 export async function generateAssetDossierPDF(
   asset: Asset,
   maintenance: readonly MaintenanceRecord[],
   documents: readonly VaultDocument[],
   /** `file://` URIs of the item's extra photos, in order. The cover photo is the asset's own. */
-  extraPhotoUris: readonly string[] = []
+  extraPhotoUris: readonly string[] = [],
+  audience: RecordPackAudience = 'insurer',
+  businessName = ''
 ): Promise<DossierResult> {
   const generatedAt = new Date();
   const attachments = await gatherAttachments(asset, documents);
   const photoUris = extraPhotoUris.slice(0, MAX_EXTRA_PHOTOS);
   const photoFingerprints = await Promise.all(photoUris.map((uri) => fingerprintFile(uri)));
   const values = claimValuesOf(asset, toIsoDate(generatedAt));
-  const rights = rightsNoteFor(values.currency);
+  const commercial = asset.recordClass === 'work';
+  const rights = commercial ? null : rightsNoteFor(values.currency);
 
   const verificationHash = await sha256OfText(
     JSON.stringify({
@@ -97,6 +105,8 @@ export async function generateAssetDossierPDF(
     dossierId,
     verificationHash,
     verifyUrl,
+    audience,
+    businessName: commercial ? businessName : '',
   });
 
   const { uri } = await withTimeout(
@@ -106,23 +116,26 @@ export async function generateAssetDossierPDF(
   return { uri, verificationHash, dossierId, verifyUrl, issuedAt: generatedAt.getTime() };
 }
 
-/** Generates the dossier and opens the native share sheet so it can be saved, printed or sent. */
+/** Generates the record pack and opens the share sheet so it can be saved, printed or sent. */
 export async function shareAssetDossier(
   asset: Asset,
   maintenance: readonly MaintenanceRecord[],
   documents: readonly VaultDocument[],
   /** Runs once the PDF exists and before the share sheet opens, for example to record the issued dossier. */
   onGenerated?: (result: DossierResult) => Promise<void>,
-  extraPhotoUris: readonly string[] = []
+  extraPhotoUris: readonly string[] = [],
+  audience: RecordPackAudience = 'insurer',
+  db?: SQLiteDatabase
 ): Promise<DossierResult> {
-  const result = await generateAssetDossierPDF(asset, maintenance, documents, extraPhotoUris);
+  const businessName = db && asset.recordClass === 'work' ? await getBusinessName(db).catch(() => '') : '';
+  const result = await generateAssetDossierPDF(asset, maintenance, documents, extraPhotoUris, audience, businessName);
   await onGenerated?.(result);
   await sharePdf({
     uri: result.uri,
-    fileName: `${asset.name}-insurance-dossier.pdf`,
+    fileName: recordPackFileName(asset.name),
     mimeType: 'application/pdf',
     uti: 'com.adobe.pdf',
-    dialogTitle: `${asset.name} Insurance Dossier`,
+    dialogTitle: recordPackShareTitle(audience),
   });
   return result;
 }

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { PrimaryButton } from '@/components/PrimaryButton';
-import { LABEL_FONT, SERIF_FONT, Spacing, useTheme } from '@/core/theme';
+import { Control, LABEL_FONT, SERIF_FONT, Spacing, useTheme } from '@/core/theme';
 import { moveToBin } from '@/db/repositories/bin';
 import { markSold, snoozeListingCheck } from '@/db/repositories/saleRecord';
 import { isListingCheckDue, LISTING_PLATFORM_NAME, nextListingCheckAt } from '@/domain/assets/saleCheck';
@@ -121,7 +121,7 @@ const styles = StyleSheet.create({
   stack: { gap: Spacing.three },
   body: { fontSize: 14, lineHeight: 20 },
   ask: { fontFamily: SERIF_FONT, fontSize: 22, lineHeight: 28 },
-  row: { flexDirection: 'row', gap: Spacing.two },
-  choice: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
+  row: { flexDirection: 'row', alignItems: 'stretch', gap: Control.gap },
+  choice: { flex: 1, height: Control.height, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
   choiceLabel: { fontFamily: LABEL_FONT, fontSize: 12, letterSpacing: 1.2, textTransform: 'uppercase' },
 });

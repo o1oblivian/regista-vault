@@ -35,8 +35,11 @@ import { DEFAULT_SCHEDULE } from '@/domain/reminders/reminderSchedule';
 import { leaveAddFlow } from '@/features/add/addFlowNav';
 import { DateField } from '@/features/assets/form/components/DateField';
 import { FormField } from '@/features/assets/form/components/FormField';
+import { KeptWithItem } from '@/features/assets/form/components/KeptWithItem';
 import { SaveLocationLine } from '@/features/assets/form/components/SaveLocationLine';
 import { parseDollars } from '@/features/assets/resale/resale';
+import { claimPackSetupNote } from '@/features/records/recordPackCopy';
+import { useRecordPackShare } from '@/features/records/useRecordPackShare';
 import { areRemindersSupported } from '@/features/reminders/notificationsModule';
 import { reminderWhenText, serviceReminderMessage } from '@/features/reminders/reminderReadiness';
 import { turnOnReminders } from '@/features/reminders/turnOnReminders';
@@ -286,9 +289,34 @@ function ServiceSetup({ asset }: { asset: Asset }) {
   );
 }
 
+/** The insurer PDF, offered at the end of saving a new item. Same pack as on the item page. No account. */
+function ClaimPackStep({ step, asset }: { step: number; asset: Asset }) {
+  const colors = useTheme();
+  const { ready, busy, share } = useRecordPackShare(asset);
+  const [made, setMade] = useState(false);
+
+  const create = async () => {
+    const ok = await share('insurer');
+    if (ok) setMade(true);
+  };
+
+  return (
+    <StepCard step={step} title="Warranty claim PDF" done={made}>
+      <Text style={[styles.note, { color: colors.textSecondary }]}>{claimPackSetupNote()}</Text>
+      <PrimaryButton
+        label={made ? 'Create it again' : 'Create the claim PDF'}
+        variant={made ? 'secondary' : 'primary'}
+        loading={busy === 'insurer'}
+        disabled={!ready || busy !== null}
+        onPress={() => void create()}
+      />
+    </StepCard>
+  );
+}
+
 /**
- * Shown straight after an item is saved: attach the receipt and warranty card while they are in hand, and set up
- * servicing. Every step is optional and can be done later from the item page.
+ * Shown straight after an item is saved: attach the receipt and warranty card while they are in hand, set up
+ * servicing, and make the insurer PDF. Every step is optional and can be done later from the item page.
  */
 export default function AssetSetupScreen() {
   const db = useSQLiteContext();
@@ -339,6 +367,7 @@ export default function AssetSetupScreen() {
             showsVerticalScrollIndicator={false}>
             <Text style={[styles.lede, { color: colors.text }]}>{`${asset.name} is saved. Add its proof while you have the paperwork in hand.`}</Text>
             <SaveLocationLine style={styles.note} />
+            <KeptWithItem />
 
             <StepCard step={1} title="Scan tax receipt / invoice" done={hasReceipt}>
               <Text style={[styles.note, { color: colors.textSecondary }]}>
@@ -373,6 +402,8 @@ export default function AssetSetupScreen() {
             <StepCard step={warrantyStep + 1} title="Maintenance & reminders" done={asset.maintenanceIntervalDays !== undefined}>
               <ServiceSetup asset={asset} />
             </StepCard>
+
+            <ClaimPackStep step={warrantyStep + 2} asset={asset} />
 
             <PrimaryButton label="Done" onPress={finish} />
             <Pressable

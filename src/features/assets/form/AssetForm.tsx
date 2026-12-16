@@ -5,8 +5,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Disclosure } from '@/components/Disclosure';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { LINK_HIT_SLOP } from '@/components/hitSlop';
-import { LABEL_FONT, Spacing, useTheme } from '@/core/theme';
-import { categoryAllowed, categoryChoices } from '@/domain/account/accountType';
+import { Control, LABEL_FONT, Spacing, useTheme } from '@/core/theme';
+import { categoryAllowedForFiling, categoryChoices, filingLedger } from '@/domain/account/accountType';
+import { suggestedTaxAmount } from '@/domain/tax/taxAmount';
+import { WORK_SPEC } from '@/domain/assets/workRecord';
 import { useFormExtraction } from '@/features/capture/extract/useFormExtraction';
 import { SEGMENT_LABELS, findGroup, findType } from '@/features/registry/registry';
 import { SerialScanModal } from '@/features/scan/components/SerialScanModal';
@@ -15,7 +17,7 @@ import { useLedger } from '@/features/subscription/usePlan';
 import { errorMessage } from '@/lib/errorMessage';
 import type { NewAssetInput } from '@/types/asset';
 
-import { categoryFieldsFor, mergeSpecRows, otherSpecRows } from '../categoryFields';
+import { categoryFieldsFor, mergeSpecRows, otherSpecRows, type CategoryField } from '../categoryFields';
 import { CategoryPicker } from './components/CategoryPicker';
 import { DateField } from './components/DateField';
 import { EditItemPhotos } from './components/EditItemPhotos';
@@ -24,6 +26,8 @@ import { FormProofMeter } from './components/FormProofMeter';
 import { LocationField } from './components/LocationField';
 import { PhotoField } from './components/PhotoField';
 import { SpecsEditor } from './components/SpecsEditor';
+import { WorkRecordFields } from './components/WorkRecordFields';
+import { StoreField } from './components/StoreField';
 import { type EditFocus } from './editFocus';
 import { WRONG_CATEGORY } from './formChoices';
 import { computeFormProof } from './formProof';
@@ -59,7 +63,8 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
   const extraction = useFormExtraction(form);
   const plate = usePlateNumber((field, value) => setValue(field, value));
   const [isSaving, setIsSaving] = useState(false);
-  const categoryOptions = categoryChoices(account, initialValues.category);
+  const ledger = filingLedger(account, values.recordClass);
+  const categoryOptions = categoryChoices(ledger, values.category || initialValues.category);
   const suggestions = useCategorySuggestions({
     name: values.name,
     brand: values.brand,
@@ -83,7 +88,11 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
   const registeredType = type && group ? `${SEGMENT_LABELS[group.segment]}  ·  ${group.label}  ·  ${type.label}` : null;
   // The category's own fields (an IMEI, a size) are edited above; the free-form list holds only the rest.
   const detailFields = categoryFieldsFor(values.category, values.itemType);
-  const extraSpecs = otherSpecRows(values.specs, detailFields);
+  const work = values.recordClass === 'work';
+  const ownedFields: CategoryField[] = work
+    ? [...detailFields, ...Object.values(WORK_SPEC).map((key) => ({ key, label: key }))]
+    : detailFields;
+  const extraSpecs = otherSpecRows(values.specs, ownedFields);
   const [choosingCategory, setChoosingCategory] = useState(values.category === '' || focus === 'category');
   const [namingAgain, setNamingAgain] = useState(values.secondName.trim() !== '' || focus === 'secondName');
   const [addingSpec, setAddingSpec] = useState(false);
@@ -97,10 +106,10 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
     const input = validate();
     if (!input) {
       // Each field is marked, but the first one may be out of sight further up the page, so the problem is said aloud.
-      Alert.alert('Check the form', firstErrorMessage(formErrors(values)) ?? 'Some details need another look.');
+      Alert.alert('Check the form', firstErrorMessage(formErrors(form.current())) ?? 'Some details need another look.');
       return;
     }
-    if (!categoryAllowed(account, input.category, initialValues.category)) {
+    if (!categoryAllowedForFiling(account, input.recordClass ?? '', input.category, initialValues.category)) {
       Alert.alert('Category stays on this plan', WRONG_CATEGORY);
       return;
     }
@@ -187,18 +196,21 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
             inputRef={targeting.bindInput.price}
             label={`Price paid (${values.currency})`}
             value={values.purchasePrice}
-            onChangeText={(t) => setValue('purchasePrice', t)}
+            onChangeText={(t) => {
+              setValue('purchasePrice', t);
+              const next = suggestedTaxAmount(t, values.priceTax, values.taxRegion === '' ? values.currency : values.taxRegion);
+              if (next !== null) setValue('gstPaid', next);
+            }}
             error={errors.purchasePrice}
             keyboardType="decimal-pad"
           />
         </FocusAnchor>
         <DateField label="Purchase date" value={values.purchaseDate} onChange={(d) => form.setMany(purchaseDatePatch(form.current(), d))} error={errors.purchaseDate} />
-        <FormField
-          label="Purchased from"
-          value={values.store}
-          onChangeText={(t) => setValue('store', t)}
-          autoCapitalize="words"
-          placeholder="Store, website or seller"
+        <StoreField
+          store={values.store}
+          specs={values.specs}
+          onStore={(text) => setValue('store', text)}
+          onSpecs={(specs) => setValue('specs', specs)}
         />
         <TaxClaimSection
           form={form}
@@ -208,8 +220,15 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
           initialRecordClass={initialValues.recordClass}
         />
         <FocusAnchor name="location" active={focus === 'location'} handles={targeting}>
+          <WorkRecordFields
+            part="register"
+            recordClass={values.recordClass}
+            rows={values.specs}
+            onChange={(rows) => setValue('specs', rows)}
+          />
           <LocationField
             accountType={account}
+            recordClass={values.recordClass}
             currency={values.currency}
             value={values.location}
             onChange={(place) => setValue('location', place)}
@@ -230,7 +249,7 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
             <Disclosure title="Specifications" summary={specsSummary({ ...values, specs: extraSpecs })} defaultOpen={addingSpec}>
               <SpecsEditor
                 rows={extraSpecs}
-                onChange={(rows) => setValue('specs', mergeSpecRows(values.specs, detailFields, rows))}
+                onChange={(rows) => setValue('specs', mergeSpecRows(values.specs, ownedFields, rows))}
               />
             </Disclosure>
           ) : (
@@ -276,7 +295,7 @@ const styles = StyleSheet.create({
   more: { marginTop: Spacing.two },
   typeLine: { fontSize: 11, letterSpacing: 1.6, textTransform: 'uppercase' },
   addLine: { fontFamily: LABEL_FONT, fontSize: 12, letterSpacing: 1.4 },
-  categoryRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
+  categoryRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: Control.height },
   categoryValue: { fontSize: 16 },
   fieldLabel: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.6, textTransform: 'uppercase', marginBottom: 8 },
   contentGrow: { flexGrow: 1 },

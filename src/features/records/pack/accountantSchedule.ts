@@ -1,4 +1,5 @@
 import { CATEGORY_LABELS } from '@/domain/assets/categories';
+import { WORK_SPEC, workSpec } from '@/domain/assets/workRecord';
 import { workUseOf } from '@/domain/records/recordClass';
 import { toCsv, type CsvCell } from '@/lib/csv';
 import type { Asset } from '@/types/asset';
@@ -41,6 +42,10 @@ export const SCHEDULE_HEADER: readonly string[] = [
   'Next Service / Calibration Due (DD/MM/YYYY)',
   'Effective Life (years) - for your accountant to complete',
   'Depreciation Method - for your accountant to complete',
+  'Asset tag',
+  'Assigned to',
+  'Supplier ABN',
+  'Invoice number',
 ];
 
 /** `2026-03-14` is in the 2025-26 Australian financial year; `2026-07-01` starts 2026-27. Non-dates pass through. */
@@ -69,6 +74,8 @@ export interface ScheduleItem {
 export interface ScheduleFigures {
   grossCents: number;
   gstCents: number;
+  /** Cost with the tax taken out, in cents. When the tax is on top, this is the price as entered. */
+  exGstCents: number;
   usePct: number;
   gstCreditCents: number;
   basisCents: number;
@@ -76,24 +83,36 @@ export interface ScheduleFigures {
 }
 
 export function scheduleFigures(
-  asset: Pick<Asset, 'purchasePrice' | 'originalPrice' | 'workUsePct' | 'gstPaid' | 'recordClass'>
+  asset: Pick<Asset, 'purchasePrice' | 'originalPrice' | 'workUsePct' | 'gstPaid' | 'recordClass' | 'priceTax'>
 ): ScheduleFigures {
   const grossCents = Math.round((asset.originalPrice ?? asset.purchasePrice) * 100);
-  const estimated = Math.round(grossCents / 11);
   const recorded = asset.gstPaid === undefined ? null : Math.round(asset.gstPaid * 100);
-  const gstCents = Math.min(grossCents, Math.max(0, recorded ?? estimated));
+  let gstCents: number;
+  let exGstCents: number;
+  if (asset.priceTax === 'hidden') {
+    gstCents = 0;
+    exGstCents = grossCents;
+  } else if (asset.priceTax === 'extra') {
+    // The price is already ex-tax. The tax sits on top and is not taken out of the cost again.
+    gstCents = Math.max(0, recorded ?? 0);
+    exGstCents = grossCents;
+  } else {
+    const estimated = Math.round(grossCents / 11);
+    gstCents = Math.min(grossCents, Math.max(0, recorded ?? estimated));
+    exGstCents = grossCents - gstCents;
+  }
   const usePct = workUseOf(asset);
-  const netCents = grossCents - gstCents;
   return {
     grossCents,
     gstCents,
+    exGstCents,
     usePct,
     gstCreditCents: Math.round((gstCents * usePct) / 100),
-    basisCents: Math.round((netCents * usePct) / 100),
+    basisCents: Math.round((exGstCents * usePct) / 100),
     classification:
       asset.recordClass === 'school'
         ? NOT_ASSESSED_LABEL
-        : netCents < INSTANT_WRITE_OFF_THRESHOLD_AUD * 100
+        : exGstCents < INSTANT_WRITE_OFF_THRESHOLD_AUD * 100
           ? ELIGIBLE_LABEL
           : DEPRECIATION_LABEL,
   };
@@ -145,12 +164,13 @@ export function scheduleTotals(items: readonly ScheduleItem[]): ScheduleTotals {
  * The accountant schedule as a spreadsheet: one row per item, oldest purchase first, then a summary block and
  * the disclaimer. Amounts are plain numbers with two decimals so Excel, Sheets and Numbers treat them as numbers.
  */
-export function buildAccountantScheduleCsv(items: readonly ScheduleItem[]): string {
+export function buildAccountantScheduleCsv(items: readonly ScheduleItem[], businessName = ''): string {
   const sorted = [...items].sort(
     (a, b) => a.asset.purchaseDate.localeCompare(b.asset.purchaseDate) || a.asset.name.localeCompare(b.asset.name)
   );
   const rows: CsvCell[][] = sorted.map(({ asset, receipts, lastServiceDate }) => {
     const figures = scheduleFigures(asset);
+    const ownerStatus = asset.recordClass === 'work' ? workSpec(asset.specs, WORK_SPEC.depreciation) : '';
     return [
       ddmmyyyy(asset.purchaseDate),
       asset.modelNumber ? `${asset.name} - ${asset.modelNumber}` : asset.name,
@@ -162,14 +182,18 @@ export function buildAccountantScheduleCsv(items: readonly ScheduleItem[]): stri
       figures.usePct,
       money(figures.gstCreditCents),
       money(figures.basisCents),
-      figures.classification,
+      ownerStatus || figures.classification,
       receiptReference(receipts),
       financialYear(asset.purchaseDate),
-      money(figures.grossCents - figures.gstCents),
+      money(figures.exGstCents),
       lastServiceDate ? ddmmyyyy(lastServiceDate) : '',
       asset.nextServiceDate ? ddmmyyyy(asset.nextServiceDate) : '',
       '',
       '',
+      workSpec(asset.specs, WORK_SPEC.assetTag),
+      workSpec(asset.specs, WORK_SPEC.assigned),
+      workSpec(asset.specs, WORK_SPEC.abn),
+      workSpec(asset.specs, WORK_SPEC.invoice),
     ];
   });
   const totals = scheduleTotals(sorted);
@@ -177,6 +201,7 @@ export function buildAccountantScheduleCsv(items: readonly ScheduleItem[]): stri
     SCHEDULE_HEADER,
     ...rows,
     [],
+    ...(businessName.trim() !== '' ? [['Business name', businessName.trim()] as CsvCell[]] : []),
     ['SUMMARY'],
     ['Total Spend (AUD, gross)', money(totals.grossCents)],
     ['Total Claimable GST', money(totals.gstCreditCents)],

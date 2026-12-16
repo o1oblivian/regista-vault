@@ -38,6 +38,8 @@ module.exports = defineConfig([
           ],
         },
       ],
+      // Debug traces stay out of the app. A handled failure uses console.warn; a failure the user cannot see uses console.error.
+      'no-console': ['error', { allow: ['warn', 'error'] }],
     },
   },
   {

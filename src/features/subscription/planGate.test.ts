@@ -10,6 +10,7 @@ import { createTestDb } from '@/test/sqliteTestDb';
 
 import {
   PLAN_NEEDED_NOTICE,
+  allowanceReached,
   itemRoom,
   planGate,
   planNeededCopy,
@@ -24,16 +25,22 @@ function input(overrides: Partial<PlanGateInput>): PlanGateInput {
 }
 
 describe('plan gate for saving items', () => {
-  it('gives six free items, then needs a plan for the 7th', () => {
-    assert.equal(STARTER_ITEM_LIMIT, 6);
-    for (const itemCount of [0, 1, 5]) assert.equal(planGate(input({ itemCount })), 'open');
-    for (const itemCount of [6, 7, 40]) assert.equal(planGate(input({ itemCount })), 'needed');
+  it('gives fifteen free items, then needs a plan for the next one', () => {
+    assert.equal(STARTER_ITEM_LIMIT, 15);
+    for (const itemCount of [0, 1, STARTER_ITEM_LIMIT - 1]) assert.equal(planGate(input({ itemCount })), 'open');
+    for (const itemCount of [STARTER_ITEM_LIMIT, STARTER_ITEM_LIMIT + 1, 40]) assert.equal(planGate(input({ itemCount })), 'needed');
   });
 
-  it('applies the same limit when nobody is signed in, so signing out is no way round it', () => {
-    assert.equal(planGate(input({ authStatus: 'signedOut', itemCount: 5 })), 'open');
-    assert.equal(planGate(input({ authStatus: 'signedOut', itemCount: 6 })), 'needed');
+  it('applies the same limit to a guest, and never from a count that is not a real number', () => {
+    assert.equal(planGate(input({ authStatus: 'signedOut', itemCount: 0 })), 'open');
+    assert.equal(planGate(input({ authStatus: 'signedOut', itemCount: STARTER_ITEM_LIMIT - 1 })), 'open');
+    assert.equal(planGate(input({ authStatus: 'signedOut', itemCount: STARTER_ITEM_LIMIT })), 'needed');
     assert.equal(planGate(input({ authStatus: 'signedOut', itemCount: 99 })), 'needed');
+    assert.equal(allowanceReached(0), false);
+    assert.equal(allowanceReached(STARTER_ITEM_LIMIT - 1), false);
+    assert.equal(allowanceReached(STARTER_ITEM_LIMIT), true);
+    assert.equal(allowanceReached(Number.NaN), false);
+    assert.equal(planGate(input({ itemCount: Number.NaN })), 'open');
   });
 
   it('lets an account with a plan save without limit', () => {
@@ -58,7 +65,7 @@ describe('plan gate for saving items', () => {
 
   it('leaves room for a bulk import only up to the free items, unless there is a plan', () => {
     assert.equal(itemRoom({ hasPlan: false, limitApplies: true, itemCount: 2 }), STARTER_ITEM_LIMIT - 2);
-    assert.equal(itemRoom({ hasPlan: false, limitApplies: true, itemCount: 9 }), 0);
+    assert.equal(itemRoom({ hasPlan: false, limitApplies: true, itemCount: STARTER_ITEM_LIMIT }), 0);
     assert.equal(itemRoom({ hasPlan: true, limitApplies: true, itemCount: 9 }), Number.POSITIVE_INFINITY);
     assert.equal(itemRoom({ hasPlan: false, limitApplies: false, itemCount: 9 }), Number.POSITIVE_INFINITY);
   });
@@ -97,7 +104,7 @@ describe('the free items on this phone', () => {
     return { db, raw, add: (id: string, owner: string | null) => insert.run(id, id, 1, 1, owner) };
   }
 
-  it('counts every live item on the phone, whoever owns it, and not the samples', async () => {
+  it('counts live items in the vault, not samples, the bin, hidden rows or tombstones', async () => {
     const { db, raw, add } = await phone();
     add('mine-1', 'a@example.com');
     add('mine-2', 'a@example.com');
@@ -105,27 +112,40 @@ describe('the free items on this phone', () => {
     add('local', null);
     add('seed-sample-tv', null);
     add('demo-sample', null);
-    add('binned', 'a@example.com');
+    add('binned', null);
     raw.prepare("UPDATE assets SET deleted_at = 5 WHERE id = 'binned'").run();
-    assert.equal(await countStarterItems(db), 4);
+    raw.prepare("INSERT INTO deleted_records (table_name, record_id, deleted_at) VALUES ('assets', 'gone', 5)").run();
+    // Nobody is signed in, so another account's rows are not in the vault. One live unowned item is.
+    assert.equal(await countStarterItems(db), 1);
+
+    await activateAccount(db, 'a@example.com');
+    // Signing in claims the unowned row, and this account's two items are in the vault. The other account's is not.
+    assert.equal(await countStarterItems(db), 3);
   });
 
-  it('is not reset by signing out or by signing in as someone else', async () => {
+  it('is zero for a guest whose vault is empty, and returns when that account signs back in', async () => {
     const { db, add } = await phone();
     const owner = 'free-tier@example.com';
     await activateAccount(db, owner);
     for (let n = 1; n <= STARTER_ITEM_LIMIT; n += 1) add(`item-${n}`, owner);
-    const gate = async () => planGate(input({ itemCount: await countStarterItems(db) }));
-    assert.equal(await gate(), 'needed');
+    const gate = async (authStatus: 'signedIn' | 'signedOut') =>
+      planGate(input({ authStatus, itemCount: await countStarterItems(db) }));
+    assert.equal(await gate('signedIn'), 'needed');
 
     await activateAccount(db, null);
-    assert.equal(await gate(), 'needed');
+    assert.equal(await countStarterItems(db), 0);
+    assert.equal(await gate('signedOut'), 'open');
 
     await activateAccount(db, 'someone-else@example.com');
-    assert.equal(await gate(), 'needed');
+    assert.equal(await countStarterItems(db), 0);
+    assert.equal(await gate('signedIn'), 'open');
+
+    await activateAccount(db, owner);
+    assert.equal(await countStarterItems(db), STARTER_ITEM_LIMIT);
+    assert.equal(await gate('signedIn'), 'needed');
   });
 
-  it('opens again when an item is binned, since the phone is back under six', async () => {
+  it('opens again when an item is binned, since the phone is back under the free limit', async () => {
     const { db, raw, add } = await phone();
     for (let n = 1; n <= STARTER_ITEM_LIMIT; n += 1) add(`item-${n}`, null);
     assert.equal(await countStarterItems(db), STARTER_ITEM_LIMIT);

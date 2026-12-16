@@ -97,6 +97,13 @@ describe('warranty claim email', () => {
     assert.deepEqual(claimRecipients({ store: 'JB Hi-Fi', brand: "De'Longhi" }), ['support@delonghi.com']);
     assert.equal(brandSupportEmail('Ninja'), 'support@ninja.com');
     assert.deepEqual(claimRecipients({ store: 'JB Hi-Fi', brand: '' }), []);
+    assert.deepEqual(claimRecipients({ store: 'Bunnings', brand: 'Bosch' }), ['customersupport@bunnings.com.au']);
+    assert.deepEqual(claimRecipients({ store: 'Officeworks', brand: 'Sony', specs: { 'Support email': 'support@officeworks.com.au' } }), [
+      'support@officeworks.com.au',
+    ]);
+    assert.deepEqual(claimRecipients({ store: 'Corner shop', brand: 'Sony', specs: { 'Support email': 'repairs@cornershop.example' } }), [
+      'repairs@cornershop.example',
+    ]);
   });
 
   it('attaches the saved receipt and warranty files, and skips another item and a remote link', () => {

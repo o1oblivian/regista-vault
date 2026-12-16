@@ -8,7 +8,9 @@ import {
   CATEGORY_ICONS,
   CATEGORY_LABELS,
   CATEGORY_SHORT_LABELS,
+  categoriesForMenu,
   categoriesInDeck,
+  compareCategoryLabels,
   listProofLabel,
 } from './categories';
 
@@ -64,7 +66,17 @@ describe('category names', () => {
 
   it('lists the personal categories in the order of the ids, and none twice', () => {
     assert.deepEqual(categoriesInDeck('personal').map((entry) => entry.id), [...PERSONAL_CATEGORY_IDS]);
-    assert.equal(PERSONAL_CATEGORY_IDS.length, 22);
-    assert.equal(BUSINESS_CATEGORY_IDS.length, 14);
+    assert.equal(PERSONAL_CATEGORY_IDS.length, 25);
+    assert.equal(BUSINESS_CATEGORY_IDS.length, 15);
+    assert.equal(CATEGORY_LABELS.cars, 'Cars & Vehicles');
+    assert.equal(CATEGORY_LABELS.garden, 'Garden, Lawn & Property');
+    assert.equal(CATEGORY_LABELS.safety, 'Safety & Compliance');
+    assert.equal(CATEGORY_LABELS.grounds, 'Garden, Lawn & Grounds');
+    assert.equal(CATEGORY_SHORT_LABELS.vehicles, 'Cars & Vehicles');
+    assert.equal(CATEGORY_SHORT_LABELS.security, 'Safety & Compliance');
+    for (const deck of ['personal', 'business'] as const) {
+      const labels = categoriesForMenu(deck).map((entry) => entry.label);
+      assert.deepEqual(labels, [...labels].sort(compareCategoryLabels));
+    }
   });
 });

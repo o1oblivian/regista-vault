@@ -1,3 +1,4 @@
+import { CATEGORY_KEYWORDS } from '@/features/catalog/logic/categoryKeywords';
 import { isValidIsoDate } from '@/lib/dates';
 
 import { findLabelFacts, type LabelFact } from './labelFacts';
@@ -18,6 +19,10 @@ export interface ExtractedFields {
   price?: number;
   /** The GST (or other tax) line, when the receipt prints one. */
   gst?: number;
+  /** Whether that tax sits inside the price, on top of it, or is not shown. */
+  priceTax?: 'included' | 'extra' | 'hidden';
+  /** The product the receipt sold, when a line names it. Never the shop. */
+  itemName?: string;
   /** What a product label states beyond its codes: IMEI, size, colour, rating, date. Named as the category fields are. */
   facts?: LabelFact[];
 }
@@ -32,7 +37,10 @@ export interface ParseOptions {
 }
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-const MONEY = /(?:^|[^\d.,])\$?\s?((?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2})(?!\d)/g;
+/** A decimal amount. The comma is the cents mark when it is the last separator, as on a VAT invoice. */
+const MONEY = /(?:^|[^\d])[$£€]?\s?(\d{1,3}(?:[ \u00a0]\d{3})+|\d{1,3}(?:,\d{3})+|\d{1,3}(?:\.\d{3})+|\d+)([.,])(\d{2})(?!\d)(?![.,]\d)/g;
+/** Whole dollars, only when a currency symbol is printed and there are no cents. A year has no symbol. */
+const WHOLE = /(?:^|[^\d])[$£€]\s?(\d{1,6})(?![\d.,])/g;
 const OLDEST_YEAR_OFFSET = 30;
 
 const lines = (text: string): string[] =>
@@ -95,49 +103,198 @@ export function findDate(text: string, { today, dayFirst = true }: ParseOptions)
   return candidates[0];
 }
 
-function amountsOn(line: string): number[] {
-  return [...line.matchAll(MONEY)].map((match) => Number(match[1].replace(/,/g, '')));
+const PURCHASE_DATE = [
+  /\border\s+placed\b(?!\s+by\b)/i,
+  /\border\s+date\b/i,
+  /\bdate\s+of\s+purchase\b/i,
+  /\bpurchased\b/i,
+  /\binvoice\s+date\b/i,
+  /\bdocument\s+date\b/i,
+];
+
+/**
+ * The day the item was bought. A date labelled as the order wins over a later invoice date, and a delivery
+ * date is never used. With no label, the first plausible date in the text is used.
+ */
+export function findPurchaseDate(text: string, options: ParseOptions): string | undefined {
+  const all = lines(text);
+  for (const label of PURCHASE_DATE) {
+    for (let index = 0; index < all.length; index += 1) {
+      if (!label.test(all[index] ?? '')) continue;
+      const found = findDate(`${all[index]} ${all[index + 1] ?? ''}`, options);
+      if (found) return found;
+    }
+  }
+  return findDate(text, options);
 }
 
-const TOTAL_LABEL = /\b(grand\s+total|total\s+(?:due|paid|amount|inc|incl|including|payable)?|amount\s+(?:due|paid)|balance\s+due|eftpos|card\s+payment|visa|mastercard|paid)\b/i;
+function moneyNumber(whole: string, cents: string): number {
+  return Number(`${whole.replace(/[ .\u00a0,]/g, '')}.${cents}`);
+}
+
+function amountsOn(line: string): number[] {
+  const decimals = [...line.matchAll(MONEY)]
+    .map((match) => moneyNumber(match[1] ?? '', match[3] ?? ''))
+    .filter((amount) => Number.isFinite(amount));
+  if (decimals.length > 0) return decimals;
+  return [...line.matchAll(WHOLE)]
+    .map((match) => Number(match[1]))
+    .filter((amount) => Number.isFinite(amount) && amount > 0);
+}
+
+/** A line that is only the figure, so it can belong to the label above it. `20%` is a rate, not an amount. */
+const RATE_LINE = /^\s*\d{1,2}(?:\.\d+)?\s*%?\s*$/;
+
+function bareAmount(line: string): number | undefined {
+  const amounts = amountsOn(line);
+  if (amounts.length !== 1) return undefined;
+  const rest = line
+    .replace(MONEY, ' ')
+    .replace(WHOLE, ' ')
+    .replace(/[$£€]/g, ' ')
+    .replace(/\b(?:aud|usd|gbp|eur|nzd|cad)\b/gi, ' ')
+    .replace(/[^A-Za-z]+/g, '');
+  return rest === '' ? amounts[0] : undefined;
+}
+
+/** Amounts on the label line, or the figure printed in the cell below it. */
+function labelledAmounts(line: string, next: string, after: string): number[] {
+  const here = amountsOn(line);
+  if (here.length > 0) return here;
+  const below = bareAmount(next);
+  if (below !== undefined) return [below];
+  const underRate = RATE_LINE.test(next) ? bareAmount(after) : undefined;
+  return underRate === undefined ? [] : [underRate];
+}
+
+const TOTAL_LABEL = /\b(?:grand\s+total|total(?:\s+(?:due|paid|amount|inc|incl|including|payable))?|amount\s+(?:due|paid|payable)|balance\s+due|eftpos|card\s+payment|visa|mastercard|paid)\b/i;
 const NOT_THE_TOTAL = /\b(sub\s*-?\s*total|change|tendered|discount|saving|savings|rounding|points|surcharge)\b/i;
 /** A line about tax is not the total, except the common "Total inc GST" form. */
 const TAX_LINE = /\b(gst|tax)\b/i;
 const TOTAL_INCLUDING_TAX = /total\s*\(?\s*(?:inc|incl|including)\b/i;
 
-/** The amount paid: the largest figure on a line labelled as the total, never a subtotal, tax or change line. */
+/** The amount paid. A grand total wins, because a gift card or similar can make it smaller than an earlier total. */
 export function findTotal(text: string): number | undefined {
+  const all = lines(text);
   const totals: number[] = [];
-  for (const line of lines(text)) {
+  const grand: number[] = [];
+  for (let index = 0; index < all.length; index += 1) {
+    const line = all[index] ?? '';
     if (!TOTAL_LABEL.test(line) || NOT_THE_TOTAL.test(line)) continue;
     if (TAX_LINE.test(line) && !TOTAL_INCLUDING_TAX.test(line)) continue;
-    totals.push(...amountsOn(line));
+    const amounts = labelledAmounts(line, all[index + 1] ?? '', all[index + 2] ?? '');
+    if (/\bgrand\s+total\b/i.test(line)) grand.push(...amounts);
+    else totals.push(...amounts);
   }
-  if (totals.length === 0) return undefined;
-  return Math.max(...totals);
+  const chosen = grand.length > 0 ? grand : totals;
+  if (chosen.length === 0) return undefined;
+  return Math.max(...chosen);
 }
 
-/** The tax printed on the receipt ("GST included in total $12.34"), when it is smaller than the total. */
+function smallerThan(amount: number, total: number | undefined): boolean {
+  return amount > 0 && (total === undefined || amount < total);
+}
+
+/**
+ * The tax printed on the receipt. A GST or VAT label wins, including when the figure sits on the next line.
+ * A price that merely says "incl. GST" is not the tax, and the ex-GST subtotal beside the tax is not either.
+ */
 export function findGst(text: string, total: number | undefined): number | undefined {
-  for (const line of lines(text)) {
-    if (!/\b(gst|tax)\b/i.test(line) || /\b(excl|ex\s*gst|before)\b/i.test(line)) continue;
-    const found = amountsOn(line).find((amount) => amount > 0 && (total === undefined || amount < total));
-    if (found !== undefined) return found;
+  const all = lines(text);
+  const found: number[] = [];
+  for (let index = 0; index < all.length; index += 1) {
+    const line = all[index] ?? '';
+    const next = all[index + 1] ?? '';
+    if (/\b(?:gst|vat)\s+subtotal\b/i.test(line)) {
+      const amounts = [...amountsOn(line), ...amountsOn(next)].filter((amount) => smallerThan(amount, total));
+      if (amounts.length > 0) found.push(Math.min(...amounts));
+      continue;
+    }
+    if (!/^\s*(?:gst|vat|sales\s+tax)\b/i.test(line) || /\b(?:excl(?:uding)?|before)\b/i.test(line)) continue;
+    const amounts = labelledAmounts(line, next, all[index + 2] ?? '').filter((amount) => smallerThan(amount, total));
+    found.push(...amounts);
   }
+  if (found.length === 0) return undefined;
+  if (total !== undefined) {
+    const expected = total / 11;
+    const close = found.find((amount) => Math.abs(amount - expected) <= 0.05);
+    if (close !== undefined) return close;
+  }
+  return Math.min(...found);
+}
+
+/**
+ * Whether the tax sits inside the amount paid. A receipt that shows both an ex-tax column and an inc-tax total
+ * is included: the amount paid is the inc-tax one. Nothing is guessed when the receipt never mentions tax.
+ */
+export function findPriceTax(text: string, gst: number | undefined, total: number | undefined): 'included' | 'extra' | 'hidden' | undefined {
+  const flat = text.replace(/\s+/g, ' ');
+  if (/\b(?:gst|vat|sales\s+tax)\b[^.]{0,24}\b(?:not\s+shown|n\/a)\b/i.test(flat)) return 'hidden';
+  const included =
+    /\b(?:incl(?:uding|\.)?|inc\.?|included|inclusive)\s+(?:of\s+|in\s+(?:the\s+)?(?:total\s+)?)?(?:gst|vat|sales\s+tax)\b/i.test(flat) ||
+    /\b(?:gst|vat|sales\s+tax)\s+(?:incl(?:uding|\.)?|inc\.?|included|inclusive)\b/i.test(flat);
+  const extra =
+    /\b(?:plus|excluding|excl\.?)\s+(?:gst|vat|sales\s+tax)\b/i.test(flat) ||
+    /\b(?:gst|vat|sales\s+tax)\s+(?:extra|excluded|excl\.?)\b/i.test(flat);
+  // A 10% tax that is one eleventh of the amount paid is already inside that amount, even when a column is ex-tax.
+  const inside =
+    gst !== undefined && total !== undefined && total > gst && Math.abs(gst - total / 11) <= Math.max(0.05, total * 0.005);
+  if (included || inside) return 'included';
+  if (extra) return 'extra';
   return undefined;
 }
 
 const NOT_A_MERCHANT =
-  /\b(tax\s+invoice|invoice|receipt|abn|acn|tel|phone|ph:|fax|www\.|http|@|store\s*#|register|cashier|date|time|order|customer\s+copy|thank)\b/i;
+  /\b(tax\s+invoice|invoice|receipt|abn|acn|tel|phone|ph:|fax|www\.|http|@|store\s*#|register|cashier|date|time|order|customer\s+copy|thank|dispatch|payment|gift|summary|delivered|address|billing|delivery|document|page|question|description|qty|quantity|subtotal|mastercard|shipping|payable|gst|unit|sold\s+by|paid)\b/i;
 
 function titleCase(text: string): string {
   if (text !== text.toUpperCase()) return text;
   return text.toLowerCase().replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
 }
 
-/** The seller: the first line near the top that reads like a name rather than a number, address or heading. */
+function shopWord(name: string): string {
+  const word = name.trim();
+  if (word === '') return word;
+  return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+}
+
+/** A web shop printed as its address, such as amazon.com.au. */
+function shopFromDomain(line: string): string | undefined {
+  const domain = /\b([a-z0-9]{2,})\.(?:com\.au|co\.uk|com|net|org)\b/i.exec(line);
+  if (!domain || /^(www|mail|email)$/i.test(domain[1] ?? '')) return undefined;
+  return shopWord(domain[1] ?? '');
+}
+
+/** "Sold by Amazon Commercial Services Pty Ltd" is the shop Amazon, not the legal line and not the product. */
+function shopFromSoldBy(line: string): string | undefined {
+  const sold = /\bsold\s+by:?\s+([A-Za-z][A-Za-z0-9 &.'-]{1,60})/i.exec(line);
+  if (!sold) return undefined;
+  const raw = (sold[1] ?? '').replace(/\b(pty\.?\s*ltd\.?|pty|ltd|limited|inc|llc)\b\.?/gi, '').replace(/[,.\s]+$/g, '').trim();
+  if (/\bamazon\b/i.test(raw)) return 'Amazon';
+  const name = raw.replace(/\s+(au|uk|us)$/i, '').trim();
+  if (name.length < 3 || name.length > 32) return undefined;
+  return titleCase(name);
+}
+
+/**
+ * The seller. A shop address or a "sold by" line is used wherever it sits. Otherwise the first line near the
+ * top that reads like a name, rather than a number, address or heading.
+ */
 export function findMerchant(text: string): string | undefined {
-  for (const line of lines(text).slice(0, 8)) {
+  const all = lines(text);
+  for (const line of all.slice(0, 12)) {
+    const shop = shopFromDomain(line);
+    if (shop) return shop;
+  }
+  for (const line of all) {
+    const sold = shopFromSoldBy(line);
+    if (sold) return sold;
+  }
+  for (const line of all.slice(12)) {
+    const shop = shopFromDomain(line);
+    if (shop) return shop;
+  }
+  for (const line of all.slice(0, 8)) {
     const letters = line.replace(/[^A-Za-z]/g, '').length;
     if (letters < 3 || line.length > 48) continue;
     if (letters < line.replace(/\s/g, '').length / 2) continue;
@@ -145,6 +302,76 @@ export function findMerchant(text: string): string | undefined {
     return titleCase(line.replace(/\b(pty\.?\s*ltd\.?|pty|ltd|limited)\b\.?/gi, '').replace(/[\s,.\-*]+$/g, '').trim());
   }
   return undefined;
+}
+
+const PRODUCT_WORDS = Object.values(CATEGORY_KEYWORDS)
+  .flat()
+  .filter((word) => word.length >= 4)
+  .sort((a, b) => b.length - a.length);
+
+const HEADER_WORD =
+  /^(description|qty|quantity|item|items|details|document|page|total|subtotal|gst|price|unit|rate|aud|usd|sold|order|date|invoice|receipt|tax|paid|payable|shipping|delivery|billing|address|amount|number|placed|summary|method|payment|gift|card|dispatch|questions|visit|www|no)$/i;
+
+/** Words on the product line immediately before a product word. A heading, a price or a sentence ends it. */
+function leadingWords(before: string): string {
+  const words = before.trim().split(/\s+/).filter(Boolean);
+  const folded = words.every((word) => word === word.toLowerCase());
+  const kept: string[] = [];
+  for (let index = words.length - 1; index >= 0 && kept.length < 6; index -= 1) {
+    const raw = words[index] ?? '';
+    if (/[.!?]/.test(raw)) break;
+    const bare = raw.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9./+-]+$/g, '');
+    if (bare === '' || /^\d/.test(bare) || HEADER_WORD.test(bare)) break;
+    if (!folded && !/^[A-Z]/.test(bare) && !/\d/.test(bare)) break;
+    kept.unshift(bare);
+  }
+  return kept.join(' ');
+}
+
+function presentName(phrase: string): string {
+  return titleCase(phrase.replace(/\s+/g, ' ').replace(/[,:;|]+$/g, '').trim());
+}
+
+/**
+ * What was bought, from the product line. The shop's own name is not a product. The phrase keeps the words
+ * in front of the product word, so "Ninja BlendBoss Personal Smoothie Blender" stays and the spec dump after
+ * the comma does not.
+ */
+export function findItemName(text: string): string | undefined {
+  const flat = text.replace(/\s+/g, ' ').trim();
+  let best: string | undefined;
+  for (const word of PRODUCT_WORDS) {
+    const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const pattern = new RegExp(`(?:^|[^a-z0-9])(${escaped})(?![a-z0-9])`, 'ig');
+    for (const match of flat.matchAll(pattern)) {
+      const index = match.index ?? 0;
+      const lead = leadingWords(flat.slice(Math.max(0, index - 80), index));
+      const phrase = presentName(`${lead} ${match[1] ?? ''}`.trim());
+      if (phrase.split(/\s+/).length < 2) continue;
+      if (/\b(www|http|sold by|pty)\b/i.test(phrase)) continue;
+      if (!best || phrase.length > best.length) best = phrase;
+    }
+  }
+  return best;
+}
+
+const NOT_A_BRAND = /^(personal|portable|wireless|black|white|blue|red|new|the|pro|digital|smart|original|premium|home|kitchen)$/i;
+
+/** The first word of the product line, when it reads as a maker and not as the kind of thing. */
+function brandFromItem(name: string): string | undefined {
+  const first = name.split(/\s+/)[0]?.replace(/[^A-Za-z0-9]/g, '') ?? '';
+  if (first.length < 3 || /^\d/.test(first) || NOT_A_BRAND.test(first)) return undefined;
+  if (PRODUCT_WORDS.includes(first.toLowerCase())) return undefined;
+  return first.charAt(0).toUpperCase() + first.slice(1);
+}
+
+/** A maker's code printed on the product line. An Amazon ASIN (B0…) is the shop's id, so it is left out. */
+function productCode(text: string, name: string): string | undefined {
+  const at = text.toLowerCase().indexOf(name.toLowerCase());
+  if (at < 0) return undefined;
+  const window = text.slice(at + name.length, at + name.length + 180).toUpperCase();
+  const tokens = window.match(/\b[A-Z0-9][A-Z0-9-]{5,}\b/g) ?? [];
+  return tokens.find((token) => /[A-Z]/.test(token) && /\d/.test(token) && !/^B0/.test(token) && !/^\d+[A-Z]$/.test(token));
 }
 
 /**
@@ -218,11 +445,13 @@ export function findBrand(text: string): string | undefined {
 export function parseDocumentText(text: string, kind: DocumentKindHint, options: ParseOptions): ExtractedFields {
   const found: ExtractedFields = {};
   const serialNumber = findSerial(text);
-  const modelNumber = findModel(text);
-  const brand = findBrand(text);
+  const itemName = kind === 'receipt' ? findItemName(text) : undefined;
+  const modelNumber = findModel(text) ?? (itemName ? productCode(text, itemName) : undefined);
+  const brand = findBrand(text) ?? (itemName ? brandFromItem(itemName) : undefined);
   if (serialNumber) found.serialNumber = serialNumber;
   if (modelNumber) found.modelNumber = modelNumber;
   if (brand) found.brand = brand;
+  if (itemName) found.itemName = itemName;
   if (kind === 'label') {
     const facts = findLabelFacts(text);
     if (facts.length > 0) found.facts = facts;
@@ -230,13 +459,16 @@ export function parseDocumentText(text: string, kind: DocumentKindHint, options:
 
   if (kind === 'receipt') {
     const merchant = findMerchant(text);
-    const purchaseDate = findDate(text, options);
+    const purchaseDate = findPurchaseDate(text, options);
     const price = findTotal(text);
     const gst = findGst(text, price);
+    const priceTax = findPriceTax(text, gst, price);
     if (merchant) found.merchant = merchant;
     if (purchaseDate) found.purchaseDate = purchaseDate;
     if (price !== undefined) found.price = price;
     if (gst !== undefined) found.gst = gst;
+    if (priceTax) found.priceTax = priceTax;
+    if (itemName && merchant && itemName.toLowerCase() === merchant.toLowerCase()) delete found.itemName;
   }
   return found;
 }

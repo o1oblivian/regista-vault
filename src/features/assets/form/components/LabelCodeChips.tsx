@@ -1,6 +1,6 @@
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { LABEL_FONT, useTheme } from '@/core/theme';
+import { Control, LABEL_FONT, Spacing, useTheme } from '@/core/theme';
 import { CategoryPill } from '@/features/assets/components/CategoryPill';
 import { labelCodeCandidates } from '@/features/scan/label/codes';
 
@@ -34,17 +34,17 @@ export function LabelCodeChips({ labelText, taken, onUse }: LabelCodeChipsProps)
   return (
     <View style={styles.block}>
       <Text style={[styles.title, { color: colors.textSecondary }]}>Also read from the label. Tap one to use it.</Text>
-      <View style={styles.row}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
         {codes.map((code) => (
           <CategoryPill key={code} label={code} isSelected={false} onPress={() => choose(code)} />
         ))}
-      </View>
+      </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  block: { gap: 8 },
+  block: { gap: Spacing.two },
   title: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.2, textTransform: 'uppercase' },
-  row: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 4 },
+  row: { flexDirection: 'row', alignItems: 'stretch', gap: Control.gap },
 });

@@ -1,6 +1,9 @@
-import { DOSSIER_COLORS as C } from '@/core/theme/palettes';
+import { BUYER_DOSSIER_COLORS, DOSSIER_COLORS, type DossierPalette } from '@/core/theme/palettes';
+import { WORK_SPEC, workSpec } from '@/domain/assets/workRecord';
 import type { RightsNote } from '@/features/claims/consumerRights';
 import type { ClaimValues } from '@/features/claims/valuation';
+import { scheduleFigures } from '@/features/records/pack/accountantSchedule';
+import { recordPackAttestation, recordPackKicker, recordPackPurpose, type RecordPackAudience } from '@/features/records/recordPackCopy';
 import { kindLabel } from '@/features/registry/registry';
 import { DOCUMENT_KIND_LABELS } from '@/features/vault/documentKinds';
 import { formatShortDate } from '@/lib/dates';
@@ -41,7 +44,7 @@ function matrixRow(label: string, attachment: Attachment | undefined, extra?: st
     <td class="strong">${esc(label)}${extra ? `<div class="sub">${esc(extra)}</div>` : ''}</td>
     <td>${esc(attachment.title)}<div class="sub">Filed ${esc(formatShortDate(attachment.filedOn))}</div></td>
     <td class="mono small">${readable ? `${esc(groupHash((attachment.fingerprint ?? '').slice(0, 32), 8))}…` : 'Unavailable'}</td>
-    <td><span class="chip ${readable ? 'ok' : 'warn'}">${readable ? 'VERIFIED TAMPER-RESISTANT RECORD' : 'FILE UNREADABLE'}</span></td>
+    <td><span class="chip ${readable ? 'ok' : 'warn'}">${readable ? 'FILE SAVED' : 'FILE UNREADABLE'}</span></td>
   </tr>`;
 }
 
@@ -50,10 +53,35 @@ function sourceChip(source: ClaimValues['replacementSource'] | ClaimValues['acvS
   return `<span class="chip warn">${source === 'estimate' ? 'ESTIMATE' : 'PURCHASE PRICE USED'}</span>`;
 }
 
-/** The value block: purchase, replacement and actual cash value, each marked with where the figure came from. */
-function valueSection(values: ClaimValues): string {
+/** The value block: purchase, replacement, tax and actual cash value, each marked with where the figure came from. */
+function workRows(asset: Asset): string {
+  if (asset.recordClass !== 'work') return '';
+  const figures = scheduleFigures(asset);
+  const currency = asset.originalCurrency ?? asset.currency;
+  const status = workSpec(asset.specs, WORK_SPEC.depreciation) || figures.classification;
+  const tag = workSpec(asset.specs, WORK_SPEC.assetTag);
+  const assigned = workSpec(asset.specs, WORK_SPEC.assigned);
+  const invoice = workSpec(asset.specs, WORK_SPEC.invoice);
+  const claim = asset.taxClaimable
+    ? `<tr><td class="strong">GST / VAT claimable</td><td class="num">${esc(money(figures.gstCreditCents / 100, currency))}</td><td><span class="chip plain">FROM THE FIGURES ENTERED</span></td></tr>`
+    : '';
+  return `
+        <tr><td class="strong">Ex-GST cost</td><td class="num">${esc(money(figures.exGstCents / 100, currency))}</td><td><span class="chip plain">FROM THE FIGURES ENTERED</span></td></tr>
+        ${claim}
+        <tr><td class="strong">Depreciation</td><td>${esc(status)}</td><td><span class="chip plain">${workSpec(asset.specs, WORK_SPEC.depreciation) ? 'OWNER-STATED' : 'THRESHOLD TEST'}</span></td></tr>
+        ${tag ? `<tr><td class="strong">Asset tag</td><td class="mono">${esc(tag)}</td><td><span class="chip plain">AS RECORDED</span></td></tr>` : ''}
+        ${assigned ? `<tr><td class="strong">Assigned to</td><td>${esc(assigned)}</td><td><span class="chip plain">AS RECORDED</span></td></tr>` : ''}
+        ${invoice ? `<tr><td class="strong">Invoice number</td><td class="mono">${esc(invoice)}</td><td><span class="chip plain">AS RECORDED</span></td></tr>` : ''}
+  `;
+}
+
+function valueSection(values: ClaimValues, asset: Asset): string {
   const row = (label: string, amount: number, chip: string, note = '') =>
     `<tr><td class="strong">${esc(label)}${note ? `<div class="sub">${esc(note)}</div>` : ''}</td><td class="num">${esc(money(amount, values.currency))}</td><td>${chip}</td></tr>`;
+  const gst =
+    asset.gstPaid === undefined
+      ? '<span class="muted">Not recorded</span>'
+      : esc(money(asset.gstPaid, asset.currency));
   return `<table>
       <thead><tr><th style="width:44%">Figure</th><th class="num" style="width:26%">Amount</th><th>Source</th></tr></thead>
       <tbody>
@@ -64,9 +92,23 @@ function valueSection(values: ClaimValues): string {
           sourceChip(values.replacementSource),
           values.replacementSource === 'purchase-price' ? 'No replacement cost was entered, so the purchase price is shown.' : ''
         )}
+        <tr><td class="strong">GST / Tax</td><td class="num">${gst}</td><td><span class="chip plain">AS RECORDED</span></td></tr>
+        ${workRows(asset)}
         ${row('Actual cash value (today)', values.acv, sourceChip(values.acvSource), values.acvNote)}
       </tbody>
     </table>`;
+}
+
+/** An insurer sees the figures. A buyer sees that the price was left off, and nothing that would reveal it. */
+function financialSection(asset: Asset, values: ClaimValues, audience: RecordPackAudience): string {
+  if (audience === 'buyer') {
+    return `<p class="callout">Purchase price hidden for buyer pack</p>`;
+  }
+  return valueSection(values, asset);
+}
+
+function paletteFor(audience: RecordPackAudience): DossierPalette {
+  return audience === 'buyer' ? BUYER_DOSSIER_COLORS : DOSSIER_COLORS;
 }
 
 function photoGallery(photos: readonly string[]): string {
@@ -98,12 +140,18 @@ export interface DossierContent {
   dossierId: string;
   verificationHash: string;
   verifyUrl: string;
+  /** Who the pack is written for. A buyer pack leaves the price, replacement cost and tax off the page. */
+  audience?: RecordPackAudience;
+  /** The business name from Settings, used on a Work item's insurer pack. */
+  businessName?: string;
 }
 
 /** The printable dossier: self-contained HTML (ink on white, inline QR) that expo-print renders to a PDF. */
 export function buildHtml(content: DossierContent): string {
   const { asset, maintenance, attachments, plateImage, extraPhotos, values, rights, generatedAt, dossierId, verificationHash, verifyUrl } =
     content;
+  const audience = content.audience ?? 'insurer';
+  const C = paletteFor(audience);
   const qrSvg = qrCodeSvg(verifyUrl, C.ink);
   const ledger = [...maintenance].sort((a, b) => ledgerSortKey(a).localeCompare(ledgerSortKey(b)));
   const totalSpend = ledger.reduce((sum, record) => sum + (record.completedDate ? (record.cost ?? 0) : 0), 0);
@@ -150,14 +198,14 @@ export function buildHtml(content: DossierContent): string {
   .muted { color: ${C.inkMuted}; }
   .strong { font-weight: 700; }
   .sub { color: ${C.inkMuted}; font-size: 9px; margin-top: 2px; }
-  .masthead { border-top: 3px solid ${C.ink}; padding-top: 10px; display: flex; justify-content: space-between; align-items: flex-start; }
+  .masthead { border-top: 3px solid ${C.bar}; padding-top: 10px; display: flex; justify-content: space-between; align-items: flex-start; }
   .brand { font-size: 8.5px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; }
   .brand i { display: inline-block; width: 8px; height: 8px; background: ${C.accent}; margin-right: 8px; }
   .meta { text-align: right; font-size: 8.5px; color: ${C.inkSoft}; line-height: 1.6; }
   h1 { font-family: Georgia, 'Times New Roman', Times, serif; font-size: 30px; line-height: 1.1; letter-spacing: -0.6px; margin: 26px 0 4px; font-weight: 400; }
   .lede { color: ${C.inkSoft}; font-size: 12px; margin-bottom: 8px; }
   section { margin-top: 22px; page-break-inside: avoid; }
-  h2 { font-size: 8.5px; letter-spacing: 2px; text-transform: uppercase; margin: 0 0 8px; padding-bottom: 6px; border-bottom: 1px solid ${C.ink}; font-weight: 700; }
+  h2 { font-size: 8.5px; letter-spacing: 2px; text-transform: uppercase; margin: 0 0 8px; padding-bottom: 6px; border-bottom: 1px solid ${C.ruleStrong}; font-weight: 700; }
   h2 span { color: ${C.accent}; margin-right: 8px; }
   .grid { display: flex; flex-wrap: wrap; border-top: 1px solid ${C.rule}; }
   .field { width: 50%; padding: 8px 12px 8px 0; border-bottom: 1px solid ${C.rule}; }
@@ -166,7 +214,7 @@ export function buildHtml(content: DossierContent): string {
   .value.mono { font-size: 11.5px; letter-spacing: 0.5px; }
   .value.big { font-size: 15px; }
   table { width: 100%; border-collapse: collapse; }
-  th { text-align: left; font-size: 7.5px; letter-spacing: 1.6px; text-transform: uppercase; color: ${C.inkMuted}; font-weight: 600; padding: 6px 8px 6px 0; border-bottom: 1px solid ${C.ink}; }
+  th { text-align: left; font-size: 7.5px; letter-spacing: 1.6px; text-transform: uppercase; color: ${C.inkMuted}; font-weight: 600; padding: 6px 8px 6px 0; border-bottom: 1px solid ${C.ruleStrong}; }
   td { padding: 8px 8px 8px 0; border-bottom: 1px solid ${C.rule}; vertical-align: top; }
   tr { page-break-inside: avoid; }
   .num { text-align: right; font-family: 'Courier New', Courier, monospace; font-variant-numeric: tabular-nums; white-space: nowrap; padding-right: 0; }
@@ -179,13 +227,14 @@ export function buildHtml(content: DossierContent): string {
   .plate { display: flex; gap: 16px; }
   .photo { flex: 1; height: 190px; border: 1px solid ${C.rule}; border-radius: 8px; overflow: hidden; background: ${C.panel}; }
   .photo img { width: 100%; height: 100%; object-fit: cover; }
-  .engraving { width: 190px; border: 1px solid ${C.ink}; border-radius: 8px; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; }
+  .engraving { width: 190px; border: 1px solid ${C.frame}; border-radius: 8px; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; }
   .engraving .serial { font-family: 'Courier New', Courier, monospace; font-size: 15px; letter-spacing: 2px; font-weight: 700; word-break: break-all; }
   .gallery { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
   .thumb { width: 31.5%; height: 110px; border: 1px solid ${C.rule}; border-radius: 6px; overflow: hidden; background: ${C.panel}; }
   .thumb img { width: 100%; height: 100%; object-fit: cover; }
   .rights { margin: 0 0 6px; color: ${C.inkSoft}; font-size: 9.5px; line-height: 1.55; }
-  .attest { margin-top: 26px; padding-top: 12px; border-top: 3px solid ${C.ink}; page-break-inside: avoid; }
+  .attest { margin-top: 26px; padding-top: 12px; border-top: 3px solid ${C.bar}; page-break-inside: avoid; }
+  .callout { margin: 0; padding: 10px 12px; font-size: 13px; line-height: 1.5; color: ${C.accent}; background: ${C.panel}; }
   .attest p { margin: 0 0 8px; color: ${C.inkSoft}; font-size: 9px; line-height: 1.55; }
   .seal { display: flex; gap: 14px; align-items: flex-start; }
   .qr { width: 96px; height: 96px; flex: none; border: 1px solid ${C.rule}; border-radius: 6px; padding: 4px; background: ${C.paper}; }
@@ -196,7 +245,7 @@ export function buildHtml(content: DossierContent): string {
 </style></head>
 <body>
   <div class="masthead">
-    <div class="brand"><i></i>REGISTA ASSET REGISTRY // OFFICIAL FORENSIC DOSSIER</div>
+    <div class="brand"><i></i>${esc(recordPackKicker())}</div>
     <div class="meta">
       <div>Generated ${esc(generatedLabel)}</div>
       <div class="mono">Dossier ${esc(dossierId)}</div>
@@ -205,6 +254,12 @@ export function buildHtml(content: DossierContent): string {
   </div>
 
   <h1>${esc(asset.name)}</h1>
+  <div class="lede">${esc(
+    recordPackPurpose(audience, {
+      commercial: asset.recordClass === 'work',
+      businessName: content.businessName,
+    })
+  )}</div>
   <div class="lede">${esc(asset.brand)} &middot; Ref. ${esc(asset.modelNumber)}</div>
 
   <section>
@@ -217,7 +272,7 @@ export function buildHtml(content: DossierContent): string {
       ${field('Serial number', asset.serialNumber ?? '', true)}
       ${field('Type', kindLabel(asset))}
       ${field('Purchase date', formatShortDate(asset.purchaseDate))}
-      ${field('Acquisition value', money(asset.purchasePrice, asset.currency))}
+      ${audience === 'buyer' ? '' : field('Acquisition value', money(asset.purchasePrice, asset.currency))}
       ${field('Warranty ends', formatShortDate(asset.warrantyEndDate))}
       ${field('Purchased from', asset.store ?? '')}
       ${field('Warranty provider', asset.warrantyProvider ?? '')}
@@ -226,8 +281,8 @@ export function buildHtml(content: DossierContent): string {
   </section>
 
   <section>
-    <h2><span>02</span>Value for claims</h2>
-    ${valueSection(values)}
+    <h2><span>02</span>Financial basis</h2>
+    ${financialSection(asset, values, audience)}
   </section>
 
   <section>
@@ -274,7 +329,7 @@ export function buildHtml(content: DossierContent): string {
   <div class="attest">
     <h2 style="border-bottom:none;padding-bottom:0"><span>&#9670;</span>Attestation</h2>
     <p>This dossier was compiled by Regista from the owner's local database on the device named above, at the time shown in the header. The dates and values it lists are the ones recorded in that database (SQLite), including each record's creation timestamp. Each attached file carries a SHA-256 fingerprint of its stored bytes, and the verification hash below is a SHA-256 digest of every field in this dossier, so any later change to the records or files produces a different hash.</p>
-    <p>The information is supplied by the asset owner for insurance underwriter review. It is a self-reported record and not an independent valuation, appraisal or audit.</p>
+    <p>${esc(recordPackAttestation(audience))}</p>
     <div class="seal">
       <div class="qr">${qrSvg}</div>
       <div class="seal-text">

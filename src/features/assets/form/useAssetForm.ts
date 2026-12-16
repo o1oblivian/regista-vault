@@ -43,7 +43,8 @@ export function useAssetForm(initialValues: AssetFormValues): AssetFormState {
   };
 
   const validate = () => {
-    const result = toAssetInput(values);
+    // `latest` already has a change made in this tap. `values` can still be the previous render.
+    const result = toAssetInput(latest.current);
     setErrors(result.ok ? {} : result.errors);
     return result.ok ? result.input : null;
   };

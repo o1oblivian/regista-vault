@@ -6,7 +6,7 @@ import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'rea
 
 import { AssetPhoto } from '@/components/AssetPhoto';
 import { useRipple } from '@/components/useRipple';
-import { LABEL_FONT, Spacing, useTheme } from '@/core/theme';
+import { Control, LABEL_FONT, Spacing, useTheme } from '@/core/theme';
 import { useAssetDocuments } from '@/db/hooks';
 import { deleteDocument } from '@/db/repositories/documentBin';
 import { createDocument } from '@/db/repositories/documents';
@@ -130,7 +130,9 @@ export function DocumentsSection({ asset }: { asset: Asset }) {
               android_ripple={ripple}
               onPress={choose(option.run)}
               style={({ pressed }) => [styles.option, { borderColor: colors.border, opacity: pressed ? 0.6 : 1 }]}>
-              <Text style={[styles.optionLabel, { color: colors.text }]}>{option.label}</Text>
+              <Text numberOfLines={2} style={[styles.optionLabel, { color: colors.text }]}>
+                {option.label}
+              </Text>
             </Pressable>
           ))}
         </View>
@@ -185,13 +187,20 @@ export function DocumentsSection({ asset }: { asset: Asset }) {
 }
 
 const styles = StyleSheet.create({
-  strip: { gap: Spacing.three - 4 },
+  strip: { gap: Control.gap },
   thumb: { width: THUMB_WIDTH, gap: 6 },
   preview: { width: THUMB_WIDTH, height: THUMB_WIDTH * 1.3, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   kind: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.2, textTransform: 'uppercase' },
-  missing: { minHeight: 44, justifyContent: 'center' },
+  missing: { minHeight: Control.chip, justifyContent: 'center' },
   missingLabel: { fontSize: 14 },
-  options: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  option: { borderWidth: StyleSheet.hairlineWidth, minHeight: 44, justifyContent: 'center', paddingHorizontal: 14 },
-  optionLabel: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.4, textTransform: 'uppercase' },
+  options: { flexDirection: 'row', alignItems: 'stretch', gap: Control.gap },
+  option: {
+    flex: 1,
+    height: Control.height,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.two,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  optionLabel: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.4, textTransform: 'uppercase', textAlign: 'center' },
 });

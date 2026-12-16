@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Modal, PanResponder, Pressable, StyleSheet, View,
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Spacing, useTheme } from '@/core/theme';
+import { Control, useTheme } from '@/core/theme';
 
 /** A pull past this many points closes the sheet. */
 const DISMISS_DISTANCE = 90;
@@ -27,6 +27,8 @@ interface SheetModalProps {
   height?: DimensionValue;
   /** Insets the content 16px from each side. Pass false for rows that run edge to edge. */
   padded?: boolean;
+  /** Space under the content. Defaults to the safe-area inset, and at least the sheet pad. */
+  bottomPadding?: number;
 }
 
 /**
@@ -45,6 +47,7 @@ export function SheetModal({
   maxHeight = '86%',
   height,
   padded = true,
+  bottomPadding,
 }: SheetModalProps) {
   const colors = useTheme();
   const insets = useSafeAreaInsets();
@@ -89,8 +92,8 @@ export function SheetModal({
               backgroundColor: colors.backgroundSheet,
               maxHeight,
               ...(height !== undefined ? { height } : null),
-              paddingHorizontal: padded ? Spacing.three : 0,
-              paddingBottom: Math.max(insets.bottom, Spacing.three),
+              paddingHorizontal: padded ? Control.pad : 0,
+              paddingBottom: bottomPadding ?? Math.max(insets.bottom, Control.pad),
             },
             sheetMotion,
           ]}>

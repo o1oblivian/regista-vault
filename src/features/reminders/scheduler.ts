@@ -1,9 +1,11 @@
 import { isRunningInExpoGo } from 'expo';
-import { Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
 
 import { keyValueStore } from '@/lib/keyValueStore';
 import { withTimeout } from '@/lib/withTimeout';
 
+import { reminderDelivery, type ReminderDelivery } from './exactAlarm';
+import { notificationAccessAfterAsk, type NotificationPlatform } from './notificationAccess';
 import { getBackgroundNotifications, getNotifications, type LocalNotifications } from './notificationsModule';
 import type { CategorySpec } from './reminderActions';
 import { isManagedId, ledgerOf, parseLedger, reconcile, type ScheduleLedger } from './reminderLedger';
@@ -44,35 +46,73 @@ export function configureNotificationHandler(): void {
   }
 }
 
-async function ensureAndroidChannel(Notifications: LocalNotifications): Promise<void> {
-  if (Platform.OS !== 'android' || channelReady) return;
-  // Expo Go's channel manager is null and the call throws a NullPointerException. Reminders still
-  // schedule on the fallback channel when this stays unset.
-  if (isRunningInExpoGo()) return;
+let preparingChannel: Promise<void> | null = null;
+
+/**
+ * Creates the Android reminder channel at high importance before any reminder is scheduled.
+ * Safe to call on every launch. Expo Go has no channel manager, so it keeps the fallback channel.
+ */
+export function prepareAndroidReminderChannel(): Promise<void> {
+  if (channelReady) return Promise.resolve();
+  if (preparingChannel) return preparingChannel;
+  preparingChannel = createAndroidReminderChannel().finally(() => {
+    preparingChannel = null;
+  });
+  return preparingChannel;
+}
+
+async function createAndroidReminderChannel(): Promise<void> {
+  if (Platform.OS !== 'android' || channelReady || isRunningInExpoGo()) return;
+  const Notifications = getNotifications();
+  if (!Notifications) return;
   try {
     await withTimeout(
       () =>
         Notifications.setNotificationChannelAsync(CHANNEL_ID, {
           name: 'Warranty and service reminders',
-          importance: Notifications.AndroidImportance.DEFAULT,
+          importance: Notifications.AndroidImportance.HIGH,
         }),
       'notifications.channel'
     );
     channelReady = true;
   } catch (error) {
-    // Expo Go rejects this call with a NullPointerException. Scheduling still works on its fallback channel.
+    // A missing channel manager must not stop the reminder from being scheduled.
     console.warn('Could not create the reminder channel', error);
   }
 }
 
+/** Exact when the phone allows it. Otherwise the system picks the closest time it will still deliver. */
+async function androidDelivery(Notifications: LocalNotifications): Promise<ReminderDelivery | undefined> {
+  if (Platform.OS !== 'android') return undefined;
+  if (!Notifications.getExactAlarmPermissionsAsync) return reminderDelivery(false);
+  try {
+    const permission = await Notifications.getExactAlarmPermissionsAsync();
+    return reminderDelivery(permission.granted);
+  } catch (error) {
+    console.warn('Exact alarms are unavailable. Reminders will use the best available time.', error);
+    return reminderDelivery(false);
+  }
+}
+
 function reminderTrigger(
-  trigger: { type: string; date?: Date; seconds?: number }
-): { type: string; date?: Date; seconds?: number; channelId?: string } {
-  return channelReady ? { ...trigger, channelId: CHANNEL_ID } : trigger;
+  trigger: { type: string; date?: Date; seconds?: number },
+  delivery: ReminderDelivery | undefined
+): { type: string; date?: Date; seconds?: number; channelId?: string; delivery?: ReminderDelivery } {
+  return {
+    ...trigger,
+    ...(channelReady ? { channelId: CHANNEL_ID } : {}),
+    ...(delivery ? { delivery } : {}),
+  };
 }
 
 function isGranted(Notifications: LocalNotifications, settings: Awaited<ReturnType<LocalNotifications['getPermissionsAsync']>>) {
   return settings.granted || settings.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL;
+}
+
+function notificationPlatform(): NotificationPlatform {
+  if (Platform.OS === 'android') return 'android';
+  if (Platform.OS === 'ios') return 'ios';
+  return 'web';
 }
 
 /** Asks for permission if needed. Resolves true when reminders can be delivered; false if denied or unsupported. */
@@ -80,7 +120,7 @@ export async function requestReminderPermission(): Promise<boolean> {
   const Notifications = getNotifications();
   if (!Notifications) return false;
 
-  await ensureAndroidChannel(Notifications);
+  await prepareAndroidReminderChannel();
   const current = await withTimeout(() => Notifications.getPermissionsAsync(), 'notifications.permission');
   if (isGranted(Notifications, current)) return true;
   // The system dialog waits on the user, so it is deliberately not wrapped in the 15s native timeout.
@@ -88,6 +128,35 @@ export async function requestReminderPermission(): Promise<boolean> {
     ios: { allowAlert: true, allowBadge: false, allowSound: false },
   });
   return isGranted(Notifications, result);
+}
+
+/** The phone can already deliver a notification. Does not ask. */
+export async function readNotificationGrant(): Promise<boolean> {
+  const Notifications = getNotifications();
+  if (!Notifications) return false;
+  const current = await withTimeout(() => Notifications.getPermissionsAsync(), 'notifications.permission');
+  return isGranted(Notifications, current);
+}
+
+/**
+ * Asks the system for notification permission. When the dialog cannot be shown, or Android still says no,
+ * opens the app's own notification settings. `settings` means that screen was opened and the answer is not in yet.
+ */
+export async function allowReminderNotifications(): Promise<'granted' | 'settings' | 'denied' | 'unavailable'> {
+  const Notifications = getNotifications();
+  if (!Notifications) return 'unavailable';
+
+  await prepareAndroidReminderChannel();
+  // The system dialog waits on the user, so it is deliberately not wrapped in the 15s native timeout.
+  const result = await Notifications.requestPermissionsAsync({
+    ios: { allowAlert: true, allowBadge: false, allowSound: false },
+  });
+  if (isGranted(Notifications, result)) return 'granted';
+  if (notificationAccessAfterAsk({ granted: false, canAskAgain: result.canAskAgain, platform: notificationPlatform() }) === 'open-settings') {
+    await Linking.openSettings();
+    return 'settings';
+  }
+  return 'denied';
 }
 
 // ------------------------------------------------------------------------------------- the saved record
@@ -125,7 +194,7 @@ export async function enableBackgroundActions(taskName: string): Promise<boolean
     backgroundActionsReady = true;
   } catch (error) {
     // Expo Go rejects this. Buttons then open the app, which still applies them.
-    console.log('Reminder buttons will open the app in this build', error);
+    console.warn('Reminder buttons will open the app in this build', error);
   }
   return backgroundActionsReady;
 }
@@ -155,7 +224,7 @@ async function ensureCategory(Notifications: LocalNotifications, category: Categ
   } catch (error) {
     // The notification still goes out, just without buttons.
     failedCategories.add(category.identifier);
-    console.log('Could not register reminder buttons', error);
+    console.warn('Could not register reminder buttons', error);
     return false;
   }
 }
@@ -187,7 +256,11 @@ async function pendingIds(Notifications: LocalNotifications): Promise<string[] |
   }
 }
 
-async function scheduleOne(Notifications: LocalNotifications, reminder: PlannedReminder): Promise<void> {
+async function scheduleOne(
+  Notifications: LocalNotifications,
+  reminder: PlannedReminder,
+  delivery: ReminderDelivery | undefined
+): Promise<void> {
   const hasButtons = reminder.category ? await ensureCategory(Notifications, reminder.category) : false;
   // JSON round trip drops `undefined` fields, which the native bridge does not accept.
   const data = JSON.parse(JSON.stringify({ assetId: reminder.assetId, ...reminder.data })) as Record<string, unknown>;
@@ -202,10 +275,13 @@ async function scheduleOne(Notifications: LocalNotifications, reminder: PlannedR
           data,
           ...(hasButtons && reminder.category ? { categoryIdentifier: reminder.category.identifier } : {}),
         },
-        trigger: reminderTrigger({
-          type: Notifications.SchedulableTriggerInputTypes.DATE,
-          date: reminder.fireAt,
-        }),
+        trigger: reminderTrigger(
+          {
+            type: Notifications.SchedulableTriggerInputTypes.DATE,
+            date: reminder.fireAt,
+          },
+          delivery
+        ),
       }),
     `notifications.schedule:${reminder.id}`
   );
@@ -214,7 +290,8 @@ async function scheduleOne(Notifications: LocalNotifications, reminder: PlannedR
 async function applyNow(plan: readonly PlannedReminder[]): Promise<void> {
   const Notifications = getNotifications();
   if (!Notifications) return;
-  await ensureAndroidChannel(Notifications);
+  await prepareAndroidReminderChannel();
+  const delivery = await androidDelivery(Notifications);
 
   const ledger = readLedger();
   const device = await pendingIds(Notifications);
@@ -233,7 +310,7 @@ async function applyNow(plan: readonly PlannedReminder[]): Promise<void> {
         () => Notifications.cancelScheduledNotificationAsync(reminder.id),
         `notifications.cancel:${reminder.id}`
       );
-      await scheduleOne(Notifications, reminder);
+      await scheduleOne(Notifications, reminder, delivery);
       next[reminder.id] = wanted[reminder.id];
     }
   } finally {

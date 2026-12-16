@@ -31,10 +31,10 @@ export interface LocalNotifications {
   }) => void;
   setNotificationChannelAsync: (id: string, channel: { name: string; importance: number }) => Promise<unknown>;
   setNotificationCategoryAsync: (identifier: string, actions: NativeNotificationAction[]) => Promise<unknown>;
-  getPermissionsAsync: () => Promise<{ granted: boolean; ios?: { status?: number } }>;
+  getPermissionsAsync: () => Promise<{ granted: boolean; canAskAgain?: boolean; ios?: { status?: number } }>;
   requestPermissionsAsync: (options?: {
     ios?: { allowAlert?: boolean; allowBadge?: boolean; allowSound?: boolean };
-  }) => Promise<{ granted: boolean; ios?: { status?: number } }>;
+  }) => Promise<{ granted: boolean; canAskAgain?: boolean; ios?: { status?: number } }>;
   cancelAllScheduledNotificationsAsync: () => Promise<void>;
   cancelScheduledNotificationAsync: (identifier: string) => Promise<void>;
   getAllScheduledNotificationsAsync: () => Promise<{ identifier: string }[]>;
@@ -49,7 +49,14 @@ export interface LocalNotifications {
       categoryIdentifier?: string;
     };
     /** `null` delivers now. A trigger with only `channelId` delivers now on that Android channel. */
-    trigger: { type?: string; date?: Date; seconds?: number; channelId?: string } | null;
+    trigger: {
+      type?: string;
+      date?: Date;
+      seconds?: number;
+      channelId?: string;
+      /** Android only. `bestEffort` is the fallback when an exact alarm is not allowed. */
+      delivery?: 'alarmClock' | 'bestEffort';
+    } | null;
   }) => Promise<string>;
   addNotificationResponseReceivedListener: (
     listener: (response: NativeNotificationResponse) => void
@@ -58,6 +65,8 @@ export interface LocalNotifications {
   clearLastNotificationResponseAsync: () => Promise<void>;
   DEFAULT_ACTION_IDENTIFIER: string;
   AndroidImportance: { DEFAULT: number; HIGH: number };
+  /** Absent on web and on a build that predates exact-alarm checks. */
+  getExactAlarmPermissionsAsync?: () => Promise<{ granted: boolean }>;
   IosAuthorizationStatus: { PROVISIONAL: number };
   SchedulableTriggerInputTypes: { DATE: string; TIME_INTERVAL: string };
 }
@@ -85,7 +94,7 @@ export const getNotifications = optionalModule((): LocalNotifications => {
   >;
   const permissions = require('expo-notifications/build/NotificationPermissions') as Pick<
     LocalNotifications,
-    'getPermissionsAsync' | 'requestPermissionsAsync'
+    'getPermissionsAsync' | 'requestPermissionsAsync' | 'getExactAlarmPermissionsAsync'
   >;
   const handler = require('expo-notifications/build/NotificationsHandler') as Pick<
     LocalNotifications,

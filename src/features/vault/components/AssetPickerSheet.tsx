@@ -15,7 +15,7 @@ import { AssetPhoto } from '@/components/AssetPhoto';
 import { RedRule } from '@/components/RedRule';
 import { SheetModal } from '@/components/SheetModal';
 import { useRipple } from '@/components/useRipple';
-import { DISPLAY_FONT, Spacing, useTheme } from '@/core/theme';
+import { Control, DISPLAY_FONT, Spacing, useTheme } from '@/core/theme';
 import { CATEGORY_ICONS, CATEGORY_SHORT_LABELS } from '@/domain/assets/categories';
 import { CategoryPill } from '@/features/assets/components/CategoryPill';
 import { formatShortDate } from '@/lib/dates';
@@ -218,15 +218,15 @@ export function AssetPickerSheet({ visible, onClose, assets, selectedId, onSelec
 }
 
 const styles = StyleSheet.create({
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: Control.height },
   heading: { fontFamily: DISPLAY_FONT, fontSize: 16, letterSpacing: 2, textTransform: 'uppercase' },
-  close: { minHeight: 44, justifyContent: 'center' },
+  close: { minHeight: Control.height, justifyContent: 'center' },
   closeLabel: { fontFamily: DISPLAY_FONT, fontSize: 11, letterSpacing: 1.5, textTransform: 'uppercase' },
   rule: { marginTop: Spacing.two, marginBottom: Spacing.three },
-  search: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: Spacing.three, minHeight: 48 },
-  input: { flex: 1, fontSize: 16, paddingVertical: 10 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: Control.gap, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: Control.pad, height: Control.height },
+  input: { flex: 1, fontSize: 16, paddingVertical: 0 },
   pillScroll: { flexGrow: 0, marginTop: Spacing.one },
-  pills: { gap: Spacing.three, paddingRight: Spacing.three, alignItems: 'center' },
+  pills: { flexDirection: 'row', alignItems: 'stretch', gap: Control.gap, paddingRight: Control.pad },
   count: { fontFamily: DISPLAY_FONT, fontSize: 11, letterSpacing: 1.5, textTransform: 'uppercase', marginTop: Spacing.two, marginBottom: Spacing.one },
   list: { flex: 1 },
   row: {

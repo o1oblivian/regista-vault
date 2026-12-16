@@ -13,6 +13,7 @@ import { DATABASE_NAME, migrateDbIfNeeded } from '@/db/schema';
 import { AuthProvider } from '@/features/auth/AuthContext';
 import { InviteLinkListener } from '@/features/household/InviteLinkListener';
 import { OnboardingGuard } from '@/features/onboarding/OnboardingGuard';
+import { BackupRunner } from '@/features/backup/BackupRunner';
 import { SyncRunner } from '@/features/sync/SyncRunner';
 import { PurchasesSync } from '@/features/subscription/PurchasesSync';
 // Defines the reminder button handler as the bundle loads, so a press with the app closed finds it.
@@ -61,6 +62,7 @@ export default function RootLayout() {
                 <ReminderSync />
                 <RecallSync />
                 <PurchasesSync />
+                <BackupRunner />
                 <SyncRunner />
                 <ThemedStatusBar />
                 <InviteLinkListener />

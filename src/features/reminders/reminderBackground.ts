@@ -74,16 +74,16 @@ if (taskManager) {
   try {
     taskManager.defineTask(REMINDER_ACTION_TASK, async ({ data, error }) => {
       if (error) {
-        console.log('Reminder action task failed', error);
+        console.error('Reminder action task failed', error);
         return;
       }
       try {
         await runInBackground(data);
       } catch (taskError) {
-        console.log('Could not apply a reminder button in the background', taskError);
+        console.error('Could not apply a reminder button in the background', taskError);
       }
     });
   } catch (error) {
-    console.log('Could not define the reminder action task', error);
+    console.error('Could not define the reminder action task', error);
   }
 }

@@ -1,6 +1,6 @@
 import { ScrollView, StyleSheet } from 'react-native';
 
-import { Spacing } from '@/core/theme';
+import { Control } from '@/core/theme';
 
 import type { CostBasisYear } from '../logic/costBasisView';
 import { CategoryPill } from './CategoryPill';
@@ -30,5 +30,5 @@ export function YearStrip({
 }
 
 const styles = StyleSheet.create({
-  row: { gap: Spacing.three, paddingTop: Spacing.two },
+  row: { flexDirection: 'row', alignItems: 'stretch', gap: Control.gap, paddingTop: Control.gap },
 });

@@ -1,7 +1,11 @@
 import { Disclosure } from '@/components/Disclosure';
+import { DEFAULT_TIME, normalizeTime } from '@/domain/reminders/reminderSchedule';
+import { TimeField } from '@/features/reminders/components/TimeField';
+import { isValidIsoDate } from '@/lib/dates';
 
 import { DateField } from '../components/DateField';
 import { FormField } from '../components/FormField';
+import { WorkRecordFields } from '../components/WorkRecordFields';
 import { editFocusOpens } from '../editFocus';
 import { serviceSummary } from '../formSummaries';
 import { FocusAnchor } from '../useEditFocus';
@@ -28,7 +32,30 @@ export function ServiceSection({ form, focus, targeting }: SectionProps) {
           placeholder="180"
         />
       </FocusAnchor>
-      <DateField label="Next service" value={values.nextServiceDate} onChange={(d) => setValue('nextServiceDate', d)} error={errors.nextServiceDate} clearable />
+      <DateField
+        label="Next service"
+        value={values.nextServiceDate}
+        onChange={(d) => {
+          setValue('nextServiceDate', d);
+          if (!d) setValue('nextServiceTime', '');
+          else if (!normalizeTime(form.current().nextServiceTime)) setValue('nextServiceTime', DEFAULT_TIME);
+        }}
+        error={errors.nextServiceDate}
+        clearable
+      />
+      {isValidIsoDate(values.nextServiceDate) ? (
+        <TimeField
+          label="Next service time"
+          value={normalizeTime(values.nextServiceTime) ?? DEFAULT_TIME}
+          onChange={(time) => setValue('nextServiceTime', time)}
+        />
+      ) : null}
+      <WorkRecordFields
+        part="schedule"
+        recordClass={values.recordClass}
+        rows={values.specs}
+        onChange={(rows) => setValue('specs', rows)}
+      />
       <FocusAnchor name="notes" active={focus === 'notes'} handles={targeting}>
         <FormField
           inputRef={targeting.bindInput.notes}

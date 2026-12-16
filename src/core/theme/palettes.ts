@@ -75,6 +75,9 @@ export const darkPalette: ThemePalette = {
     cameras: '#B4B4B4',
     audio: '#A5A5A5',
     machinery: '#969696',
+    cars: '#8F8F8F',
+    garden: '#848484',
+    safety: '#7A7A7A',
     appliances: '#878787',
     mobility: '#787878',
     fitness: '#696969',
@@ -97,6 +100,7 @@ export const darkPalette: ThemePalette = {
     studio: '#8A8A8A',
     warehouse: '#7B7B7B',
     security: '#6C6C6C',
+    grounds: '#787878',
     facility: '#5E5E5E',
     clinical: '#4F4F4F',
     telecom: '#414141',
@@ -180,6 +184,9 @@ export const lightPalette: ThemePalette = {
     cameras: '#5A5A5A',
     audio: '#6C6C6C',
     machinery: '#7E7E7E',
+    cars: '#878787',
+    garden: '#909090',
+    safety: '#999999',
     appliances: '#909090',
     mobility: '#A2A2A2',
     fitness: '#B4B4B4',
@@ -202,6 +209,7 @@ export const lightPalette: ThemePalette = {
     studio: '#7E7E7E',
     warehouse: '#8E8E8E',
     security: '#9F9F9F',
+    grounds: '#929292',
     facility: '#AFAFAF',
     clinical: '#C0C0C0',
     telecom: '#D0D0D0',
@@ -219,8 +227,9 @@ export const SIGNAL_RED = '#E3272D';
 export const GILT = { dark: '#C9A24B', light: '#8A6A22' } as const;
 
 /**
- * Colors for the printed Insurance Dossier. A PDF is a fixed paper document, so it never follows the
- * app's light or dark theme: it is always ink on white, with a single seal-red accent.
+ * Colors for a printed record pack. A PDF never follows the app's light or dark theme.
+ * The insurer pack is ink on white with a seal-red accent. `bar`, `ruleStrong` and `frame` use that
+ * same ink, so the header rule, section rules and serial plate stay as they are.
  */
 export const DOSSIER_COLORS = {
   paper: '#FFFFFF',
@@ -234,4 +243,31 @@ export const DOSSIER_COLORS = {
   verifiedFill: '#E6F3EE',
   warning: '#9A6200',
   warningFill: '#FBF1DC',
+  bar: '#0B0B0C',
+  ruleStrong: '#0B0B0C',
+  frame: '#0B0B0C',
 } as const;
+
+/**
+ * The buyer record pack, same page with a light pink accent so it is distinct from the insurer pack.
+ * Fills stay blush (`#FDF2F8`, `#FCE7F3`). Rules use a slightly stronger blush so a hairline still
+ * shows on paper. Body text is charcoal (`#1F2937`) and the accent is deep rose (`#831843`).
+ */
+export const BUYER_DOSSIER_COLORS = {
+  paper: '#FFFFFF',
+  ink: '#1F2937',
+  inkSoft: '#374151',
+  inkMuted: '#6B7280',
+  rule: '#FBCFE8',
+  panel: '#FDF2F8',
+  accent: '#831843',
+  verified: '#831843',
+  verifiedFill: '#FCE7F3',
+  warning: '#831843',
+  warningFill: '#FCE7F3',
+  bar: '#F9A8D4',
+  ruleStrong: '#F9A8D4',
+  frame: '#831843',
+} as const;
+
+export type DossierPalette = { [K in keyof typeof DOSSIER_COLORS]: string };

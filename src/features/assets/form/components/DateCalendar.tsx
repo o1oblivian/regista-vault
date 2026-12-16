@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { RedRule } from '@/components/RedRule';
 import { SheetModal } from '@/components/SheetModal';
 import { useRipple } from '@/components/useRipple';
-import { DISPLAY_FONT, LABEL_FONT, SERIF_FONT, Spacing, Typography, useTheme } from '@/core/theme';
+import { Control, DISPLAY_FONT, LABEL_FONT, SERIF_FONT, Spacing, Typography, useTheme } from '@/core/theme';
 import {
   FIRST_YEAR,
   MONTH_LABELS,
@@ -298,6 +298,6 @@ const styles = StyleSheet.create({
   choiceMark: { minWidth: 72, height: 40, alignItems: 'center', justifyContent: 'center', paddingHorizontal: Spacing.two },
   choiceText: { fontFamily: LABEL_FONT, fontSize: 14, letterSpacing: 0.6, fontVariant: ['tabular-nums'] },
   footer: { flexDirection: 'row', justifyContent: 'space-between', marginTop: Spacing.two },
-  footerButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: Spacing.one },
+  footerButton: { height: Control.chip, justifyContent: 'center', paddingHorizontal: Control.pad },
   footerText: { fontFamily: LABEL_FONT, fontSize: 12, letterSpacing: 1.4, textTransform: 'uppercase' },
 });

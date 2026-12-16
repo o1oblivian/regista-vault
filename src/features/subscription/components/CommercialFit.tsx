@@ -27,6 +27,8 @@ export function TradePrompt({ planName, trade, onTrade, onContinue, onSkip, busy
         options={BUSINESS_TRADES.map((id) => ({ value: id, label: TRADE_LABELS[id] }))}
         selected={trade ?? undefined}
         onSelect={onTrade}
+        wrap
+        columns={2}
       />
       <PrimaryButton label="Continue" onPress={onContinue} disabled={!trade || busy} loading={busy && trade !== null} />
       <PrimaryButton label="Skip" variant="secondary" onPress={onSkip} disabled={busy} />

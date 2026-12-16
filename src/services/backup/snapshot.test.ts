@@ -38,18 +38,24 @@ function insertAsset(raw: ReturnType<typeof createTestDb>['raw'], id: string, na
 const identity = (uri: string) => uri;
 
 describe('cloud media names', () => {
-  it('turns receipt and warranty photos into jpeg and leaves papers and item photos alone', async () => {
+  it('turns item, receipt and warranty photos into jpeg and leaves papers alone', async () => {
     assert.equal(cloudMediaName('m_1.HEIC'), 'm_1.jpg');
     assert.equal(cloudMediaName('m_2.png'), 'm_2.jpg');
     assert.equal(cloudMediaName('warranty.pdf'), 'warranty.pdf');
 
     const { db, raw } = await freshDb();
-    insertAsset(raw, 'a1', 'Sofa', 'file:///x/gearos/photos/m_item.jpg', NOW);
+    insertAsset(raw, 'a1', 'Sofa', 'file:///x/gearos/photos/m_item.HEIC', NOW);
     raw.prepare(`UPDATE assets SET receipt_uri = ? WHERE id = 'a1'`).run('file:///x/gearos/receipts/m_receipt.heic');
     const snapshot = await readSnapshot(db, NOW);
-    const cloud = withCloudMediaNames(snapshot, new Map([['media://receipts/m_receipt.heic', 'media://receipts/m_receipt.jpg']]));
+    const cloud = withCloudMediaNames(
+      snapshot,
+      new Map([
+        ['media://photos/m_item.HEIC', 'media://photos/m_item.jpg'],
+        ['media://receipts/m_receipt.heic', 'media://receipts/m_receipt.jpg'],
+      ])
+    );
+    assert.equal(cloud.tables.assets[0]?.photo_uri, 'media://photos/m_item.jpg');
     assert.equal(cloud.tables.assets[0]?.receipt_uri, 'media://receipts/m_receipt.jpg');
-    assert.equal(cloud.tables.assets[0]?.photo_uri, '');
   });
 });
 
@@ -80,15 +86,36 @@ describe('snapshot', () => {
     assert.equal(row?.specs_json, '{"size":"100ml"}');
   });
 
-  it('reads rows without item photos, so only papers are uploaded', async () => {
+  it('includes the cover, the extra photos and every document on the item', async () => {
     const { db, raw } = await freshDb();
     insertAsset(raw, 'a1', 'Sofa', 'file:///x/gearos/photos/m_1.jpg', NOW);
     insertAsset(raw, 'a2', 'Fridge', 'https://example.com/fridge.jpg', NOW);
+    raw
+      .prepare(`INSERT INTO asset_photos (id, asset_id, uri, position, created_at) VALUES ('p1', 'a1', 'file:///x/gearos/photos/m_extra.png', 0, ?)`)
+      .run(NOW);
+    raw
+      .prepare(
+        `INSERT INTO documents (id, asset_id, kind, title, file_uri, created_at) VALUES ('d1', 'a1', 'manual', 'Manual', 'file:///x/gearos/documents/m_manual.pdf', ?)`
+      )
+      .run(NOW);
+    raw
+      .prepare(
+        `INSERT INTO documents (id, asset_id, kind, title, file_uri, created_at) VALUES ('d2', 'a1', 'warranty', 'Card', 'file:///x/gearos/documents/m_card.jpg', ?)`
+      )
+      .run(NOW);
 
     const snapshot = await readSnapshot(db, NOW);
-    assert.equal(snapshot.tables.assets.length, 2);
-    assert.deepEqual(portableMediaRefs(snapshot), []);
-    assert.ok(snapshot.tables.assets.every((row) => row.photo_uri === ''));
+    assert.equal(snapshot.format, 2);
+    assert.equal(snapshot.tables.assets[0]?.photo_uri, 'media://photos/m_1.jpg');
+    assert.equal(snapshot.tables.assets[1]?.photo_uri, 'https://example.com/fridge.jpg');
+    assert.equal(snapshot.tables.asset_photos[0]?.uri, 'media://photos/m_extra.png');
+    assert.deepEqual(snapshot.tables.documents.map((row) => row.kind).sort(), ['manual', 'warranty']);
+    assert.deepEqual(portableMediaRefs(snapshot).sort(), [
+      'media://documents/m_card.jpg',
+      'media://documents/m_manual.pdf',
+      'media://photos/m_1.jpg',
+      'media://photos/m_extra.png',
+    ]);
   });
 
   it('leaves sample items, and the records on them, out of a backup', async () => {
@@ -103,34 +130,103 @@ describe('snapshot', () => {
     raw
       .prepare(`INSERT INTO documents (id, asset_id, kind, title, file_uri, created_at) VALUES ('d1', 'seed-sample-tv', 'receipt', 'Receipt', 'file:///x/gearos/receipts/m_1.jpg', ?)`)
       .run(NOW);
+    raw
+      .prepare(`INSERT INTO asset_photos (id, asset_id, uri, position, created_at) VALUES ('p1', 'seed-sample-tv', 'file:///x/gearos/photos/m_sample.jpg', 0, ?)`)
+      .run(NOW);
 
     const snapshot = await readSnapshot(db, NOW);
     assert.deepEqual(snapshot.tables.assets.map((row) => row.id), ['a1']);
     assert.deepEqual(snapshot.tables.maintenance_records.map((row) => row.id), ['m1']);
     assert.deepEqual(snapshot.tables.documents, []);
+    assert.deepEqual(snapshot.tables.asset_photos, []);
   });
 
   it('rejects files that are not backups', () => {
     assert.throws(() => parseSnapshot({ hello: 'world' }), SnapshotError);
     assert.throws(() => parseSnapshot(null), SnapshotError);
+    assert.throws(
+      () => parseSnapshot({ format: 2, tables: { assets: [], maintenance_records: [], documents: [] } }),
+      SnapshotError
+    );
   });
 
-  it('restores into an empty phone without photos, keeping every record', async () => {
+  it('still reads a backup made before extra photos were saved', () => {
+    const snapshot = parseSnapshot({
+      format: 1,
+      schemaVersion: 20,
+      createdAt: NOW,
+      tables: { assets: [], maintenance_records: [], documents: [] },
+    });
+    assert.deepEqual(snapshot.tables.asset_photos, []);
+  });
+
+  it('restores an empty phone as real items, with the cover and the extra photos', async () => {
     const source = await freshDb();
     insertAsset(source.raw, 'a1', 'Sofa', 'file:///x/gearos/photos/m_1.jpg', NOW);
     source.raw
+      .prepare(`INSERT INTO asset_photos (id, asset_id, uri, position, created_at) VALUES ('p1', 'a1', 'file:///x/gearos/photos/m_extra.png', 0, ?)`)
+      .run(NOW);
+    source.raw
       .prepare(`INSERT INTO maintenance_records (id, asset_id, title, due_date, created_at) VALUES ('m1', 'a1', 'Clean', '2027-01-01', ?)`)
+      .run(NOW);
+    source.raw
+      .prepare(
+        `INSERT INTO documents (id, asset_id, kind, title, file_uri, created_at) VALUES ('d1', 'a1', 'manual', 'Manual', 'file:///x/gearos/documents/m_manual.pdf', ?)`
+      )
       .run(NOW);
     const snapshot = parseSnapshot(JSON.parse(JSON.stringify(await readSnapshot(source.db, NOW))));
 
     const target = await freshDb();
     const summary = await applySnapshot(target.db, snapshot, (uri) => uri.replace('media://', 'file:///new/gearos/'));
-    assert.deepEqual(summary, { added: 2, updated: 0, skipped: 0 });
+    assert.deepEqual(summary, { added: 4, updated: 0, skipped: 0 });
 
     const asset = target.raw.prepare('SELECT name, photo_uri FROM assets WHERE id = ?').get('a1') as { name: string; photo_uri: string };
     assert.equal(asset.name, 'Sofa');
-    assert.equal(asset.photo_uri, '');
-    assert.equal((target.raw.prepare('SELECT COUNT(*) AS n FROM maintenance_records').get() as { n: number }).n, 1);
+    assert.equal(asset.photo_uri, 'file:///new/gearos/photos/m_1.jpg');
+    const extra = target.raw.prepare('SELECT uri FROM asset_photos WHERE id = ?').get('p1') as { uri: string };
+    assert.equal(extra.uri, 'file:///new/gearos/photos/m_extra.png');
+    const manual = target.raw.prepare('SELECT file_uri FROM documents WHERE id = ?').get('d1') as { file_uri: string };
+    assert.equal(manual.file_uri, 'file:///new/gearos/documents/m_manual.pdf');
+  });
+
+  it('keeps a photo already on the phone when the backup was made before photos were saved', async () => {
+    const source = await freshDb();
+    insertAsset(source.raw, 'a1', 'Sofa (backup)', 'file:///x/gearos/photos/m_1.jpg', NOW + 5000);
+    const snapshot = await readSnapshot(source.db, NOW);
+    snapshot.format = 1;
+    const asset = snapshot.tables.assets[0];
+    if (asset) asset.photo_uri = '';
+
+    const target = await freshDb();
+    insertAsset(target.raw, 'a1', 'Sofa', 'file:///phone/gearos/photos/local.jpg', NOW);
+    await applySnapshot(target.db, snapshot, identity);
+
+    const restored = target.raw.prepare('SELECT name, photo_uri FROM assets WHERE id = ?').get('a1') as {
+      name: string;
+      photo_uri: string;
+    };
+    assert.equal(restored.name, 'Sofa (backup)');
+    assert.equal(restored.photo_uri, 'file:///phone/gearos/photos/local.jpg');
+  });
+
+  it('does not bring back an extra photo deleted on this phone', async () => {
+    const source = await freshDb();
+    insertAsset(source.raw, 'a1', 'Sofa', '', NOW);
+    source.raw
+      .prepare(`INSERT INTO asset_photos (id, asset_id, uri, position, created_at) VALUES ('p1', 'a1', 'file:///x/gearos/photos/m_extra.png', 0, ?)`)
+      .run(NOW);
+    const snapshot = await readSnapshot(source.db, NOW);
+
+    const target = await freshDb();
+    insertAsset(target.raw, 'a1', 'Sofa', '', NOW);
+    target.raw
+      .prepare(`INSERT INTO asset_photos (id, asset_id, uri, position, created_at) VALUES ('p1', 'a1', 'file:///phone/gearos/photos/m_extra.png', 0, ?)`)
+      .run(NOW);
+    target.raw.prepare('DELETE FROM asset_photos WHERE id = ?').run('p1');
+
+    const summary = await applySnapshot(target.db, snapshot, identity);
+    assert.equal(summary.added, 0);
+    assert.equal((target.raw.prepare('SELECT COUNT(*) AS n FROM asset_photos').get() as { n: number }).n, 0);
   });
 
   it('only replaces a row when the backup is newer, and never deletes local rows', async () => {

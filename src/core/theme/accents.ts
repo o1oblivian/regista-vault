@@ -119,6 +119,18 @@ export function accentSwitchTrack(color: string): string {
   return mixHex(color, '#000000', 0.28);
 }
 
+/**
+ * How much of the accent each cost-basis slice keeps, largest first. The rest is black, so a red accent stays red
+ * and a blue one stays blue. The last step is the remainder, including Other.
+ */
+export const ACCENT_RIBBON_WEIGHTS = [1, 0.72, 0.48, 0.28, 0.15] as const;
+
+/** An opaque shade of `color` for slice `index`. Later slices are darker steps of the same colour, never a neutral. */
+export function accentRibbonShade(color: string, index: number): string {
+  const weight = ACCENT_RIBBON_WEIGHTS[Math.min(Math.max(index, 0), ACCENT_RIBBON_WEIGHTS.length - 1)];
+  return weight === 1 ? color : mixHex(color, '#000000', weight);
+}
+
 function hexChannel(hex: string, offset: number): number {
   return parseInt(hex.slice(offset, offset + 2), 16);
 }

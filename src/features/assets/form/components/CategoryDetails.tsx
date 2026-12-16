@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { LABEL_FONT, useTheme } from '@/core/theme';
 import { CATEGORY_LABELS } from '@/domain/assets/categories';
-import { categoryFieldsFor, specValue, withSpecValue, type CategoryField } from '@/features/assets/categoryFields';
+import { categoryFieldsFor, sameKey, specValue, withSpecValue, type CategoryField } from '@/features/assets/categoryFields';
 import type { AssetCategory } from '@/types/asset';
 
 import { newSpecRow, type SpecRow } from '../formValues';
@@ -13,6 +13,8 @@ interface CategoryDetailsProps {
   itemType: string;
   rows: SpecRow[];
   onChange: (rows: SpecRow[]) => void;
+  /** Keys the work block already edits, so they are not asked twice. */
+  omitKeys?: readonly string[];
 }
 
 /**
@@ -20,9 +22,9 @@ interface CategoryDetailsProps {
  * a bike. They are spec rows underneath, so a scan fills them and they are saved like any other spec. A value that
  * looks wrong gets a plain note, never a block: the person decides.
  */
-export function CategoryDetails({ category, itemType, rows, onChange }: CategoryDetailsProps) {
+export function CategoryDetails({ category, itemType, rows, onChange, omitKeys = [] }: CategoryDetailsProps) {
   const colors = useTheme();
-  const fields = categoryFieldsFor(category, itemType);
+  const fields = categoryFieldsFor(category, itemType).filter((field) => !omitKeys.some((key) => sameKey(field.key, key)));
   if (category === '' || fields.length === 0) return null;
 
   const set = (field: CategoryField, typed: string) => {

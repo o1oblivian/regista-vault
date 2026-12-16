@@ -12,6 +12,7 @@ const snapshot: Snapshot = {
     assets: [{ id: 'a1', name: 'Sofa', category: 'furniture', warranty_end_date: '2028-01-01', specs_json: '{"room":"lounge"}' }],
     maintenance_records: [{ id: 'm1', asset_id: 'a1', title: 'Clean' }],
     documents: [],
+    asset_photos: [],
   },
 };
 

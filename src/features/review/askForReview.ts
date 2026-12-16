@@ -19,7 +19,7 @@ export async function askForReview(db: SQLiteDatabase, moment: ReviewMoment, ite
     await setReviewAsked(db);
     await requestStoreReview();
   } catch (error) {
-    console.log('[review] skipped', error);
+    console.warn('[review] skipped', error);
   }
 }
 

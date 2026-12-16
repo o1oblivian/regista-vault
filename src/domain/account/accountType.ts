@@ -1,7 +1,7 @@
 import { RECORD_CLASSES, type AssetCategory, type RecordClass } from '@/types/asset';
 import type { SubscriptionTierId } from '@/types/subscription';
 
-import { CATEGORY_SHORT_LABELS, categoriesInDeck, deckOf, type CategoryDeck } from '../assets/categories';
+import { CATEGORY_SHORT_LABELS, categoriesInDeck, compareCategoryLabels, deckOf, type CategoryDeck } from '../assets/categories';
 import { RECORD_CLASS_LABELS } from '../records/recordClass';
 import { groupOfTier } from '../subscription/tiers';
 
@@ -52,9 +52,56 @@ export function categoryChoices(
   kept: AssetCategory | ''
 ): { value: AssetCategory; label: string }[] {
   const deck = decksFor(accountType)[0];
-  const rows = categoriesInDeck(deck).map((entry) => ({ value: entry.id, label: CATEGORY_SHORT_LABELS[entry.id] }));
+  const rows = categoriesInDeck(deck)
+    .map((entry) => ({ value: entry.id, label: CATEGORY_SHORT_LABELS[entry.id] }))
+    .sort((a, b) => compareCategoryLabels(a.label, b.label));
   if (kept !== '' && deckOf(kept) !== deck) rows.unshift({ value: kept, label: CATEGORY_SHORT_LABELS[kept] });
   return rows;
+}
+
+/**
+ * The category list for this item. A Commercial plan always uses the trade list. Filing an item as Work does too,
+ * so a tool is not stuck in the household list just because the plan started as Residential.
+ */
+export function filingLedger(accountType: AccountType, recordClass: string): AccountType {
+  return accountType === 'business' || recordClass === 'work' ? 'business' : accountType;
+}
+
+/**
+ * Household and commercial lists use different ids for the same name (cars and vehicles, garden and grounds,
+ * safety and security). Changing the filing follows that name, so the grid does not show it twice.
+ */
+export function categoryForFiling(category: AssetCategory | '', filing: AccountType): AssetCategory | '' {
+  if (category === '') return '';
+  const deck = decksFor(filing)[0];
+  if (deckOf(category) === deck) return category;
+  const twin = (
+    {
+      cars: 'vehicles',
+      vehicles: 'cars',
+      garden: 'grounds',
+      grounds: 'garden',
+      safety: 'security',
+      security: 'safety',
+    } as const
+  )[category as 'cars' | 'vehicles' | 'garden' | 'grounds' | 'safety' | 'security'];
+  if (twin && deckOf(twin) === deck && CATEGORY_SHORT_LABELS[twin] === CATEGORY_SHORT_LABELS[category]) return twin;
+  return category;
+}
+
+/**
+ * True when this category may be saved for this filing. The plan's own list is always allowed, and so is the list
+ * for how the item is filed. Work filing may use a trade category on a Residential plan. The category it already
+ * had is kept either way.
+ */
+export function categoryAllowedForFiling(
+  accountType: AccountType,
+  recordClass: string,
+  category: AssetCategory | '',
+  kept: AssetCategory | ''
+): boolean {
+  if (categoryAllowed(accountType, category, kept)) return true;
+  return categoryAllowed(filingLedger(accountType, recordClass), category, kept);
 }
 
 /** True when this category may be saved: it is on the ledger, or it is the category the item already had. */
@@ -66,10 +113,12 @@ export function categoryAllowed(accountType: AccountType, category: AssetCategor
 
 /**
  * Filing labels. Every record is filed under one of them, so there is no "Not set" choice. A Commercial plan
- * files into Work. A Residential plan can still flag an item as Work, which is what puts it on the Work tab.
+ * leads with Work, and Personal, School and Collectible stay available. A Residential plan can still flag an
+ * item as Work, which is what puts it on the Work tab.
  */
 export function recordChoices(accountType: AccountType, current: string): { value: RecordClass; label: string }[] {
-  const ids: readonly RecordClass[] = accountType === 'business' ? ['work'] : ['personal', 'work', 'school', 'collectible'];
+  const ids: readonly RecordClass[] =
+    accountType === 'business' ? ['work', 'personal', 'school', 'collectible'] : ['personal', 'work', 'school', 'collectible'];
   const options = ids.map((value) => ({ value, label: RECORD_CLASS_LABELS[value] }));
   if ((RECORD_CLASSES as readonly string[]).includes(current) && !ids.includes(current as RecordClass)) {
     options.push({ value: current as RecordClass, label: RECORD_CLASS_LABELS[current as RecordClass] });

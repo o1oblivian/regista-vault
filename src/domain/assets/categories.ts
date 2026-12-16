@@ -21,6 +21,9 @@ export const CATEGORY_LABELS: Record<AssetCategory, string> = {
   cameras: 'Cameras & Optics',
   audio: 'Audio & Hi-Fi',
   machinery: 'Machinery & Workshop Tools',
+  cars: 'Cars & Vehicles',
+  garden: 'Garden, Lawn & Property',
+  safety: 'Safety & Compliance',
   appliances: 'Kitchen & Home Appliances',
   mobility: 'Bikes & Personal Mobility',
   fitness: 'Fitness & Gym Equipment',
@@ -35,15 +38,16 @@ export const CATEGORY_LABELS: Record<AssetCategory, string> = {
   wine: 'Wine & Spirits',
 
   it: 'IT & Enterprise Computing',
-  plant: 'Machinery & Workshop Plant',
+  plant: 'Heavy Equipment & Plant',
   trades: 'Trades & Field Equipment',
-  vehicles: 'Fleet & Commercial Vehicles',
-  fitout: 'Office & Boardroom Fit-out',
+  vehicles: 'Vehicles & Fleet',
+  fitout: 'Office & Commercial Fit-out',
   hospitality: 'Commercial Kitchen & Hospitality',
   retail: 'Retail & Point of Sale (POS)',
-  studio: 'Studio, Audio & Production',
+  studio: 'Audio & AV Production',
   warehouse: 'Warehouse & Logistics',
-  security: 'Security & Facility Access',
+  security: 'Safety & Compliance Gear',
+  grounds: 'Garden, Lawn & Grounds',
   facility: 'Cleaning & Facility Care',
   clinical: 'Medical & Clinic Equipment',
   telecom: 'Telecom & Two-Way Comms',
@@ -62,6 +66,9 @@ export const CATEGORY_SHORT_LABELS: Record<AssetCategory, string> = {
   cameras: 'Cameras',
   audio: 'Audio',
   machinery: 'Machinery',
+  cars: 'Cars & Vehicles',
+  garden: 'Garden & Lawn',
+  safety: 'Safety & Compliance',
   appliances: 'Appliances',
   mobility: 'Bikes',
   fitness: 'Fitness',
@@ -75,20 +82,21 @@ export const CATEGORY_SHORT_LABELS: Record<AssetCategory, string> = {
   collectibles: 'Art & Collectibles',
   wine: 'Wine & Spirits',
 
-  it: 'IT',
-  plant: 'Plant',
-  trades: 'Trades',
-  vehicles: 'Fleet',
+  it: 'IT & Network',
+  plant: 'Plant & Machinery',
+  trades: 'Trade Tools',
+  vehicles: 'Cars & Vehicles',
   fitout: 'Fit-out',
-  hospitality: 'Hospitality',
+  hospitality: 'Commercial Kitchen',
   retail: 'Retail & POS',
-  studio: 'Studio',
+  studio: 'Audio & AV',
   warehouse: 'Warehouse',
-  security: 'Security',
-  facility: 'Facility',
+  security: 'Safety & Compliance',
+  grounds: 'Garden & Lawn',
+  facility: 'Facilities',
   clinical: 'Medical',
   telecom: 'Telecom',
-  testing: 'Testing',
+  testing: 'Test Gear',
 };
 
 /** What each category covers, shown as a hint when choosing one. */
@@ -102,7 +110,10 @@ export const CATEGORY_EXAMPLES: Record<AssetCategory, string> = {
   electronics: 'Phones, tablets, TVs, smartwatches, drones, e-readers',
   cameras: 'Cameras, lenses, binoculars, telescopes',
   audio: 'Headphones, speakers, amplifiers, turntables',
-  machinery: 'Drills, saws, mowers and workshop tools',
+  machinery: 'Drills, saws and workshop tools',
+  cars: 'Cars, utes, vans, trucks, motorcycles',
+  garden: 'Mowers, generators, pressure washers, solar and battery systems',
+  safety: 'First aid, fire extinguishers, AEDs, PPE, test-and-tag gear',
   appliances: 'Espresso machines, fridges, washers, vacuums',
   mobility: 'Bikes, e-bikes, scooters, skateboards',
   fitness: 'Treadmills, weights, rowers, benches',
@@ -117,15 +128,16 @@ export const CATEGORY_EXAMPLES: Record<AssetCategory, string> = {
   wine: 'Wine, champagne and spirits',
 
   it: 'Laptops, servers, switches, firewalls, UPS',
-  plant: 'Generators, compressors, CNC, welders, pumps',
+  plant: 'Compressors, CNC, welders, pumps',
   trades: 'Power tools, ladders, access and field gear',
-  vehicles: 'Vans, utes, trailers, EV chargers',
+  vehicles: 'Cars, utes, vans, trucks, trailers, motorcycles',
   fitout: 'Desks, chairs, printers, meeting-room AV',
   hospitality: 'Coolrooms, ovens, espresso, dishwashing',
   retail: 'POS terminals, scanners, cash drawers, label printers',
   studio: 'Cameras, microphones, mixers, lighting, editing',
   warehouse: 'Forklifts, pallet jacks, racking, handheld scanners',
-  security: 'Alarms, CCTV, access control, extinguishers, safes',
+  security: 'First aid, extinguishers, AEDs, PPE, test-and-tag, alarms',
+  grounds: 'Mowers, generators, pressure washers, solar and battery systems',
   facility: 'HVAC, hot water, floor scrubbers, commercial vacuums',
   clinical: 'Clinical, dental and laboratory equipment, AEDs',
   telecom: 'Two-way radios, phone systems, repeaters',
@@ -144,6 +156,9 @@ export const CATEGORY_ICONS: Record<AssetCategory, SymbolViewProps['name']> = {
   cameras: { ios: 'camera', android: 'photo_camera' },
   audio: { ios: 'headphones', android: 'headphones' },
   machinery: { ios: 'hammer', android: 'hardware' },
+  cars: { ios: 'car', android: 'directions_car' },
+  garden: { ios: 'leaf', android: 'yard' },
+  safety: { ios: 'cross.case', android: 'health_and_safety' },
   appliances: { ios: 'cup.and.saucer', android: 'coffee' },
   mobility: { ios: 'bicycle', android: 'pedal_bike' },
   fitness: { ios: 'dumbbell', android: 'fitness_center' },
@@ -167,6 +182,7 @@ export const CATEGORY_ICONS: Record<AssetCategory, SymbolViewProps['name']> = {
   studio: { ios: 'video', android: 'videocam' },
   warehouse: { ios: 'shippingbox', android: 'inventory_2' },
   security: { ios: 'checkmark.shield', android: 'verified_user' },
+  grounds: { ios: 'leaf', android: 'yard' },
   facility: { ios: 'sparkles', android: 'cleaning_services' },
   clinical: { ios: 'stethoscope', android: 'stethoscope' },
   telecom: { ios: 'antenna.radiowaves.left.and.right', android: 'cell_tower' },
@@ -194,6 +210,16 @@ export type CategoryDeck = 'personal' | 'business';
 
 export function categoriesInDeck(deck: CategoryDeck): readonly CategoryEntry[] {
   return deck === 'business' ? BUSINESS_CATEGORIES : PERSONAL_CATEGORIES;
+}
+
+/** A–Z by the name on screen. The stored id order is not the menu order. */
+export function compareCategoryLabels(a: string, b: string): number {
+  return a.localeCompare(b, 'en', { sensitivity: 'base' });
+}
+
+/** The ledger's categories in A–Z order of the name the menu shows. */
+export function categoriesForMenu(deck: CategoryDeck): readonly CategoryEntry[] {
+  return [...categoriesInDeck(deck)].sort((a, b) => compareCategoryLabels(a.label, b.label));
 }
 
 /** The deck a category belongs to. */

@@ -232,7 +232,7 @@ export function SerialScanner({
             text = await withTimeout(() => recognize(labelUri), 'scan.stall.ocr', readPlate ? plateOcrMs : OCR_LIMIT_MS)
               .then(trimLabelText)
               .catch((error: unknown) => {
-                console.log('[scan] label stall read failed', errorMessage(error));
+                console.warn('[scan] label stall read failed', errorMessage(error));
                 return '';
               });
           } finally {
@@ -243,7 +243,6 @@ export function SerialScanner({
         const chosen = pickStillCode(codes);
         if (chosen && wanted(chosen.data, text)) {
           // The preview missed it and the photo did not. The same photo's text goes with it.
-          console.log(`[scan] code read from a still: ${chosen.data.length} chars`);
           finish(
             chosen.data,
             text,
@@ -258,7 +257,6 @@ export function SerialScanner({
         // The bars would not read, but the number printed under them did, and its check digit is right.
         const printed = text !== '' ? findGtinInText(text) : undefined;
         if (printed && wanted(printed, text)) {
-          console.log('[scan] barcode number read from the label text');
           finish(printed, text, undefined, 'linear', companionUrl(codes, printed));
           return;
         }
@@ -279,7 +277,7 @@ export function SerialScanner({
         }
       } catch (error) {
         // The preview can refuse a still while it is scanning. The next pass tries again.
-        console.log('[scan] still read failed', errorMessage(error));
+        console.warn('[scan] still read failed', errorMessage(error));
       } finally {
         running = false;
         discardTemp(...written);
@@ -321,7 +319,7 @@ export function SerialScanner({
     }
     if (!recognize) {
       // No text reader in this build (Expo Go). Say so, so a blank name is not a mystery.
-      console.log('[scan] label skipped: no on-device text reader in this build');
+      console.warn('[scan] label skipped: no on-device text reader in this build');
       if (!wanted(code, '')) {
         ignored.current.add(raw);
         say(missingNote());
@@ -351,7 +349,7 @@ export function SerialScanner({
       readPlate ? { ocrMs: plateOcrMs, budgetMs: 22_000, attempts: 1 } : undefined
     ).then((read) => {
       discardTemp(...written);
-      console.log(describeLabelRead(read));
+      if (read.status !== 'read') console.warn(describeLabelRead(read));
       if (!open.current) return;
       if (!wanted(code, read.text)) {
         // A barcode on the box, or a model on the plate, is not the serial this pin is after. Keep looking.

@@ -6,12 +6,13 @@ import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
 
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { useTheme } from '@/core/theme';
-import { useDocument } from '@/db/hooks';
+import { useDocument, useDocuments } from '@/db/hooks';
 import { BIN_RETENTION_DAYS } from '@/db/repositories/bin';
 import { deleteDocument } from '@/db/repositories/documentBin';
 import { shareDocument } from '@/features/media/documents';
 import { printDocument } from '@/features/media/printDocument';
 import { DocumentLightbox } from '@/features/vault/components/DocumentLightbox';
+import { swipeLane } from '@/features/vault/documentLane';
 import { errorMessage } from '@/lib/errorMessage';
 import type { VaultDocument } from '@/types/asset';
 
@@ -20,12 +21,16 @@ export default function DocumentLightboxScreen() {
   const db = useSQLiteContext();
   const colors = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data: document, isLoading } = useDocument(id);
+  const { data: documents, isLoading: listLoading } = useDocuments();
+  const { data: single, isLoading: singleLoading } = useDocument(id);
+  const document = documents?.find((item) => item.id === id) ?? single ?? null;
+  const waiting = document == null && (listLoading || singleLoading);
+  const lane = document ? swipeLane(documents ?? [document], document) : [];
 
   // Closes itself if the document disappears (deleted here or from elsewhere).
   useEffect(() => {
-    if (!isLoading && document === null) router.back();
-  }, [isLoading, document]);
+    if (!waiting && document == null) router.back();
+  }, [waiting, document]);
 
   const confirmDelete = (target: VaultDocument) => {
     Alert.alert('Delete document?', `"${target.title}" moves to the bin. You can restore it within ${BIN_RETENTION_DAYS} days.`, [
@@ -48,7 +53,7 @@ export default function DocumentLightboxScreen() {
     return (
       <View style={[styles.center, { backgroundColor: colors.darkroom }]}>
         <StatusBar style="light" />
-        {isLoading ? (
+        {waiting ? (
           <ActivityIndicator color={colors.onMedia} />
         ) : (
           <>
@@ -65,6 +70,10 @@ export default function DocumentLightboxScreen() {
       <StatusBar style="light" />
       <DocumentLightbox
         document={document}
+        lane={lane}
+        onSelect={(next) => {
+          if (next.id !== id) router.setParams({ id: next.id });
+        }}
         onClose={router.back}
         onShare={() => void shareDocument(document.fileUri, document.mimeType)}
         onPrint={() => void printDocument(document.fileUri, document.mimeType)}

@@ -54,6 +54,7 @@ export function applyExtraction(values: AssetFormValues, found: ExtractedFields,
     if (!filled.includes(label)) filled.push(label);
   };
 
+  if (found.itemName && isBlank(values.name)) set('name', found.itemName, 'name');
   if (found.merchant && isBlank(values.store)) set('store', found.merchant, 'store');
   if (found.price !== undefined && found.price > 0 && isBlank(values.purchasePrice)) {
     set('purchasePrice', formatPrice(found.price), 'price');
@@ -61,6 +62,7 @@ export function applyExtraction(values: AssetFormValues, found: ExtractedFields,
   if (found.gst !== undefined && isBlank(values.gstPaid)) {
     set('gstPaid', formatPrice(found.gst), options.taxName ?? 'tax');
   }
+  if (found.priceTax && values.priceTax === '') set('priceTax', found.priceTax, options.taxName ?? 'tax');
   if (found.purchaseDate && values.purchaseDate === options.today && found.purchaseDate !== values.purchaseDate) {
     set('purchaseDate', found.purchaseDate, 'purchase date');
     const warrantyEnd = warrantyEndFor(values, found.purchaseDate);
@@ -89,6 +91,7 @@ function factLabel(key: string): string {
 /** Plain names of everything a read found, for places that carry the values on rather than fill a form. */
 export function fieldLabels(found: ExtractedFields): string[] {
   const labels: string[] = [];
+  if (found.itemName) labels.push('name');
   if (found.merchant) labels.push('store');
   if (found.price !== undefined && found.price > 0) labels.push('price');
   if (found.purchaseDate) labels.push('purchase date');

@@ -16,6 +16,9 @@ export const PERSONAL_CATEGORY_IDS = [
   'cameras',
   'audio',
   'machinery',
+  'cars',
+  'garden',
+  'safety',
   'appliances',
   'mobility',
   'fitness',
@@ -31,18 +34,22 @@ export const PERSONAL_CATEGORY_IDS = [
 ] as const;
 export type PersonalCategory = (typeof PERSONAL_CATEGORY_IDS)[number];
 
-/** The fourteen places a business item can be filed (migration v13). Ids are distinct from every personal and legacy id. */
+/**
+ * Places a business item can be filed (migration v13, plus later ids). Ids are distinct from every personal and
+ * legacy id. The menus sort these A–Z; this array is only the set.
+ */
 export const BUSINESS_CATEGORY_IDS = [
-  'it',
+  'vehicles',
   'plant',
   'trades',
-  'vehicles',
+  'it',
   'fitout',
-  'hospitality',
-  'retail',
+  'security',
+  'grounds',
   'studio',
   'warehouse',
-  'security',
+  'hospitality',
+  'retail',
   'facility',
   'clinical',
   'telecom',
@@ -140,6 +147,8 @@ export interface Asset {
   specs: Record<string, string>;
   maintenanceIntervalDays?: number;
   nextServiceDate?: string; // ISO
+  /** `HH:mm`, local. Absent means 9:00 AM. */
+  nextServiceTime?: string;
   serviceNotes?: string;
   /** When the listing was last shared or opened, epoch milliseconds. */
   listedAt?: number;
@@ -172,17 +181,29 @@ export interface MaintenanceRecord {
   assetId: string;
   title: string;
   dueDate: string;
+  /** `HH:mm`, local, for a pending service. Absent means 9:00 AM. */
+  dueTime?: string;
   completedDate?: string;
   /** Derived on read: pending and past its due date. Never stored, so it cannot go stale. */
   isOverdue: boolean;
   cost?: number;
   notes?: string;
+  /** Who did the work. Set when the visit is logged. */
+  provider?: string;
+  /** A photo or scan of the receipt for this visit. A path on this phone. */
+  receiptUrl?: string;
+  /** Days until the same task is due again. Absent when this task does not repeat. */
+  intervalDays?: number;
 }
 
 /** A maintenance record joined with the asset it belongs to, for list screens. */
 export interface MaintenanceItem extends MaintenanceRecord {
   assetName: string;
   assetPhotoUrl: string;
+  /** The place stored on the item, before a home or work label is applied. */
+  assetLocation: string;
+  /** How the item is filed, so a workplace place can use its longer label. */
+  assetRecordClass: string;
 }
 
 export const DOCUMENT_KINDS = ['receipt', 'warranty', 'manual', 'insurance', 'other'] as const;

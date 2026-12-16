@@ -20,6 +20,7 @@ expo-env.d.ts
 
 # Metro
 .metro-health-check*
+*.log
 
 # debug
 npm-debug.*
@@ -44,6 +45,12 @@ yarn-error.*
 
 # local export output and device screenshots
 /output/
+
+# local editor state
+.claude/
+
+# lookup responses saved by the dev preview server
+scripts/dev/preview/.cache.json
 
 # Supabase CLI scratch
 supabase/.temp/

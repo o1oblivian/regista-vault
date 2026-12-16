@@ -17,7 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FactStrip } from '@/components/FactStrip';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { RedRule } from '@/components/RedRule';
-import { DISPLAY_FONT, SERIF_FONT, Spacing, useTheme } from '@/core/theme';
+import { Control, DISPLAY_FONT, SERIF_FONT, Spacing, useTheme } from '@/core/theme';
 import { useActiveCurrency } from '@/db/hooks';
 import type { PackClass } from '@/domain/records/recordClass';
 import { FormField } from '@/features/assets/form/components/FormField';
@@ -228,7 +228,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    minHeight: 44,
+    minHeight: Control.height,
     paddingBottom: Spacing.two,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },

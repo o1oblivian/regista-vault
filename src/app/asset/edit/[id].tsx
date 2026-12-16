@@ -5,8 +5,9 @@ import { ActivityIndicator, Keyboard, StyleSheet } from 'react-native';
 import { HeaderTextButton } from '@/components/HeaderTextButton';
 import { ThemedText } from '@/components/ThemedText';
 import { ThemedView } from '@/components/ThemedView';
-import { useAsset } from '@/db/hooks';
+import { useAsset, useAssetMaintenance } from '@/db/hooks';
 import { updateAsset } from '@/db/repositories/assets';
+import { ROUTINE_SERVICE_TITLE } from '@/db/repositories/maintenance';
 import { AssetForm } from '@/features/assets/form/AssetForm';
 import { parseEditFocus } from '@/features/assets/form/editFocus';
 import { valuesFromAsset } from '@/features/assets/form/formValues';
@@ -18,7 +19,11 @@ export default function EditAssetScreen() {
   const { id, focus: focusParam } = useLocalSearchParams<{ id: string; focus?: string | string[] }>();
   const focus = parseEditFocus(focusParam);
   const { data, isLoading } = useAsset(id);
+  const { data: records } = useAssetMaintenance(id);
   const asset = keepLast('asset', id, data);
+  const routine = records?.find(
+    (record) => !record.completedDate && (record.title === ROUTINE_SERVICE_TITLE || record.title === 'Service')
+  );
   const close = () => {
     Keyboard.dismiss();
     router.back();
@@ -35,17 +40,17 @@ export default function EditAssetScreen() {
       <Stack.Screen
         options={{ title: 'Edit item', headerLeft: () => <HeaderTextButton label="Cancel" onPress={close} /> }}
       />
-      {asset ? (
+      {asset && records ? (
         <AssetForm
           key={asset.id}
-          initialValues={valuesFromAsset(asset)}
+          initialValues={valuesFromAsset(asset, { date: routine?.dueDate ?? '', time: routine?.dueTime })}
           submitLabel="Save changes"
           showReceipt={false}
           assetId={id}
           focus={focus}
           onSubmit={handleSubmit}
         />
-      ) : isLoading ? (
+      ) : isLoading || (asset !== undefined && records === undefined) ? (
         <ActivityIndicator style={styles.screen} />
       ) : (
         <ThemedText themeColor="textSecondary" style={styles.message}>

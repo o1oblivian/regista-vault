@@ -5,7 +5,7 @@ import { inheritedPlanRow, inheritedTierId, planScope, planSubtitle } from './pl
 
 describe('plan summary', () => {
   it('says a household plan lifts the item limit and keeps household categories', () => {
-    assert.equal(planScope(false, null, null), 'Unlimited items, household categories.');
+    assert.equal(planScope(false, null, null), 'Unlimited items. File an item as Work for trade categories.');
   });
 
   it('says a commercial plan keeps business categories, with the trade and crew when known', () => {
@@ -22,7 +22,7 @@ describe('plan summary', () => {
   it('puts the plan status first and what it covers second', () => {
     assert.equal(
       planSubtitle('Active · renews 5 Jan 2027', false, null, null),
-      'Active · renews 5 Jan 2027\nUnlimited items, household categories.'
+      'Active · renews 5 Jan 2027\nUnlimited items. File an item as Work for trade categories.'
     );
   });
 
@@ -35,7 +35,7 @@ describe('inheritedPlanRow', () => {
   it('covers a partner on a paid household plan without asking them to buy one', () => {
     assert.deepEqual(inheritedPlanRow({ role: 'partner', planType: 'residential', planTier: 'duo', maxLinked: 2 }), {
       title: 'Residential Duo · Shared via Owner',
-      subtitle: 'Included in household plan · Unlimited items, household categories.',
+      subtitle: 'Included in household plan · Unlimited items. File an item as Work for trade categories.',
     });
     assert.deepEqual(inheritedPlanRow({ role: 'technician', planType: 'industrial', planTier: 'fleet', maxLinked: 999 }), {
       title: 'Commercial Fleet · Shared via Owner',

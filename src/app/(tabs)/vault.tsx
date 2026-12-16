@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, FlatList, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -7,7 +7,7 @@ import { ListToolbar, type ViewMode } from '@/components/ListToolbar';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { StudioEmptyState } from '@/components/StudioEmptyState';
 import { ThemedView } from '@/components/ThemedView';
-import { Spacing, useTheme } from '@/core/theme';
+import { Control, Spacing, useTheme } from '@/core/theme';
 import { useAssets, useDocuments, useVaultLockRequired } from '@/db/hooks';
 import { CategoryPill } from '@/features/assets/components/CategoryPill';
 import { documentStatusLine } from '@/features/records/documentFiling';
@@ -70,11 +70,17 @@ export default function VaultScreen() {
     <View style={styles.header}>
       <ScreenHeader title="Vault" subtitle="Receipts, warranties, manuals and insurance papers." />
       {offered.length > 1 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pills}>
+        <View style={styles.pills}>
           {offered.map((option) => (
-            <CategoryPill key={option.id} label={option.label} isSelected={activeFilter === option.id} onPress={() => setFilter(option.id)} />
+            <CategoryPill
+              key={option.id}
+              fill
+              label={option.label}
+              isSelected={activeFilter === option.id}
+              onPress={() => setFilter(option.id)}
+            />
           ))}
-        </ScrollView>
+        </View>
       ) : null}
       <ListToolbar
         filterLabel={countLabel}
@@ -89,7 +95,7 @@ export default function VaultScreen() {
   ) : documents.length === 0 ? (
     <StudioEmptyState
       title="Your vault is empty"
-      hint="Tap + below, then Add a receipt or document. Files are kept on this phone. When you are signed in, Back up now also copies receipts, warranty cards and insurance papers to your private cloud folder."
+      hint="Tap + below, then Add a receipt or document. Files stay on this phone. Signed in, Back up now also saves each item’s photos, receipts, warranties and manuals."
     />
   ) : (
     <StudioEmptyState title="Nothing here" hint="No documents of this type yet." />
@@ -150,7 +156,7 @@ export default function VaultScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   header: { gap: Spacing.three, paddingTop: Spacing.three, paddingBottom: Spacing.three },
-  pills: { flexDirection: 'row', gap: 18, paddingHorizontal: Spacing.three },
+  pills: { flexDirection: 'row', alignItems: 'stretch', gap: Control.gap, paddingHorizontal: Control.pad },
   content: { paddingBottom: Spacing.six + Spacing.four },
   rowWrapper: { paddingHorizontal: Spacing.three, paddingBottom: Spacing.two + 2 },
   tileRow: { paddingHorizontal: Spacing.three, gap: TILE_GAP, paddingBottom: Spacing.three },

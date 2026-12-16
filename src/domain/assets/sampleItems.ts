@@ -14,6 +14,17 @@ export function isSampleId(id: string): boolean {
   return id.startsWith('seed-') || id.startsWith('demo-');
 }
 
+/**
+ * The list the home screen shows. Samples stay while they are the only items. Once the owner has saved
+ * something, or has sent the samples away, the samples are left out.
+ */
+export function withoutDismissedSamples<T extends { id: string }>(assets: readonly T[], dismissed: boolean): T[] {
+  if (dismissed || assets.some((asset) => !isSampleId(asset.id))) {
+    return assets.filter((asset) => !isSampleId(asset.id));
+  }
+  return [...assets];
+}
+
 /** How many studio photographs each sample item carries: the cover and the ones to swipe through. */
 export const SAMPLE_PHOTO_COUNT = 4;
 

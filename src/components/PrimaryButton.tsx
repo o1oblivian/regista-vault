@@ -1,6 +1,6 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
 
-import { LABEL_FONT, Radius, Spacing, useTheme } from '@/core/theme';
+import { Control, LABEL_FONT, Radius, useTheme } from '@/core/theme';
 
 import { withAlpha } from './useRipple';
 
@@ -66,9 +66,8 @@ export function PrimaryButton({
 
 const styles = StyleSheet.create({
   button: {
-    minHeight: 52,
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.three - 4,
+    height: Control.height,
+    paddingHorizontal: Control.padX,
     borderRadius: Radius.pill,
     borderWidth: 1,
     alignItems: 'center',

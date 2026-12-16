@@ -1,38 +1,70 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useMemo } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HeaderTextButton } from '@/components/HeaderTextButton';
+import { PrimaryButton } from '@/components/PrimaryButton';
 import { ThemedText } from '@/components/ThemedText';
 import { ThemedView } from '@/components/ThemedView';
 import { useRipple } from '@/components/useRipple';
-import { Spacing, useTheme } from '@/core/theme';
+import { Control, Spacing, useTheme } from '@/core/theme';
 import { useMaintenanceItem, useReminderOverrides, useReminderSchedule, useRemindersEnabled } from '@/db/hooks';
 import { updateReminderOverride } from '@/db/repositories/reminderSettings';
 import {
   DEFAULT_SCHEDULE,
+  cloneSchedule,
   diffOverride,
   draftFromOverride,
   type ReminderSchedule,
 } from '@/domain/reminders/reminderSchedule';
+import { selectedReminderDays } from '@/features/reminders/components/DayChips';
 import { ReminderScheduleEditor } from '@/features/reminders/components/ReminderScheduleEditor';
-import { useSavedDraft } from '@/features/reminders/useSavedDraft';
 import { formatShortDate } from '@/lib/dates';
+import { errorMessage } from '@/lib/errorMessage';
 import { haptics } from '@/lib/haptics';
 
+/** Days and the one time for this service, held until Save. */
+function ServiceReminders({
+  stored,
+  onSave,
+}: {
+  stored: ReminderSchedule;
+  onSave: (next: ReminderSchedule) => Promise<void>;
+}) {
+  const [draft, setDraft] = useState(() => cloneSchedule(stored));
+  const [saving, setSaving] = useState(false);
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      await onSave({ ...draft, offsets: selectedReminderDays(draft.offsets), stageTimes: {} });
+    } catch (error) {
+      Alert.alert('Could not save the reminders', errorMessage(error));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <>
+      <ReminderScheduleEditor draft={draft} onChange={setDraft} />
+      <PrimaryButton label="Save" onPress={() => void save()} loading={saving} />
+    </>
+  );
+}
+
 /**
- * The reminders for one service: which days, what time, which quick times. It starts from the owner's defaults and
+ * The reminders for one service: which days, and the one time they share. It starts from the owner's defaults and
  * saves only what differs, so changing the defaults later still reaches every service that has not been touched.
- * "Custom time…" on a reminder opens here with the last stage's time ready to set.
  */
 export default function ReminderTimesScreen() {
   const db = useSQLiteContext();
   const colors = useTheme();
   const ripple = useRipple();
   const insets = useSafeAreaInsets();
-  const { id, focus } = useLocalSearchParams<{ id: string; focus?: string }>();
+  const { id } = useLocalSearchParams<{ id: string }>();
   const { data: item, isLoading } = useMaintenanceItem(id);
   const { data: global } = useReminderSchedule();
   const { data: overrides } = useReminderOverrides();
@@ -40,31 +72,24 @@ export default function ReminderTimesScreen() {
 
   const base = global ?? DEFAULT_SCHEDULE;
   const override = overrides?.[id];
-  const stored = useMemo(() => (overrides ? draftFromOverride(base, override) : undefined), [overrides, base, override]);
+  const stored = overrides ? draftFromOverride(base, override) : undefined;
 
-  const save = useCallback(
-    (next: ReminderSchedule) => updateReminderOverride(db, id, (current) => diffOverride(base, next, current)),
-    [db, id, base]
-  );
-  const [draft, change] = useSavedDraft(stored, save);
+  const isOwn = Boolean(override && (override.offsets || override.defaultTime || override.stageTimes || override.quickTimes));
+  const isWaiting = item !== null && item !== undefined && !item.completedDate;
 
   const resetToDefaults = () => {
     haptics.select();
-    // A snooze that is still waiting stays; only the owner's changes to the schedule go.
     void updateReminderOverride(db, id, (current) =>
       current?.snoozeUntil === undefined ? undefined : { snoozeUntil: current.snoozeUntil }
     );
   };
-
-  const isOwn = Boolean(override && (override.offsets || override.defaultTime || override.stageTimes || override.quickTimes));
-  const isWaiting = item !== null && item !== undefined && !item.completedDate;
 
   return (
     <ThemedView style={styles.screen}>
       <Stack.Screen
         options={{ title: 'Reminder times', headerLeft: () => <HeaderTextButton label="Done" onPress={router.back} /> }}
       />
-      {isLoading || !draft ? (
+      {isLoading || !stored ? (
         <ActivityIndicator style={styles.screen} />
       ) : !isWaiting ? (
         <ThemedText themeColor="textSecondary" style={styles.message}>
@@ -83,10 +108,10 @@ export default function ReminderTimesScreen() {
               Reminders are off. Turn them on in Settings and these will start.
             </Text>
           ) : null}
-          <ReminderScheduleEditor
-            draft={draft}
-            onChange={change}
-            focusOffset={focus === undefined ? undefined : draft.offsets[draft.offsets.length - 1]}
+          <ServiceReminders
+            key={JSON.stringify(stored)}
+            stored={stored}
+            onSave={(next) => updateReminderOverride(db, id, (current) => diffOverride(base, next, current))}
           />
           {isOwn ? (
             <Pressable accessibilityRole="button" android_ripple={ripple} onPress={resetToDefaults} style={styles.reset}>
@@ -107,6 +132,6 @@ const styles = StyleSheet.create({
   message: { padding: Spacing.four, textAlign: 'center' },
   warning: { fontSize: 14, lineHeight: 20 },
   note: { fontSize: 13, marginTop: Spacing.two },
-  reset: { minHeight: 44, justifyContent: 'center', marginTop: Spacing.two },
+  reset: { height: Control.chip, justifyContent: 'center', marginTop: Spacing.two },
   resetLabel: { fontSize: 15, fontWeight: '600' },
 });

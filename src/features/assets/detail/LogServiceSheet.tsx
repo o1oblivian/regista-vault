@@ -5,7 +5,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BottomSheet } from '@/components/BottomSheet';
 import { PrimaryButton } from '@/components/PrimaryButton';
-import { LABEL_FONT, Spacing, useTheme } from '@/core/theme';
+import { Control, LABEL_FONT, Spacing, useTheme } from '@/core/theme';
 import { createDocument } from '@/db/repositories/documents';
 import { SERVICE_KINDS, logServiceEntry, type ServiceKind } from '@/db/repositories/maintenance';
 import { captureWithFeedback } from '@/features/media/acquireImage';
@@ -207,9 +207,9 @@ const styles = StyleSheet.create({
   block: { gap: Spacing.two },
   label: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.2, textTransform: 'uppercase' },
   hint: { fontSize: 13, lineHeight: 18 },
-  sources: { flexDirection: 'row', gap: Spacing.two },
-  source: { flex: 1, minHeight: 40, paddingHorizontal: Spacing.two, paddingVertical: Spacing.one },
-  file: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: StyleSheet.hairlineWidth, paddingLeft: Spacing.three, minHeight: 44 },
+  sources: { flexDirection: 'row', alignItems: 'stretch', gap: Control.gap },
+  source: { flex: 1, paddingHorizontal: Spacing.two },
+  file: { flexDirection: 'row', alignItems: 'center', gap: Control.gap, borderWidth: StyleSheet.hairlineWidth, paddingLeft: Control.pad, minHeight: Control.height },
   fileName: { flex: 1, fontSize: 14 },
-  remove: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  remove: { width: Control.height, height: Control.height, alignItems: 'center', justifyContent: 'center' },
 });

@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { ThemedView } from '@/components/ThemedView';
 import { LINK_HIT_SLOP } from '@/components/hitSlop';
-import { LABEL_FONT, Spacing, Typography, useTheme } from '@/core/theme';
+import { Control, LABEL_FONT, Spacing, Typography, useTheme } from '@/core/theme';
 import { useValueTourSeen } from '@/db/hooks';
 import { setValueTourSeen } from '@/db/repositories/preferences';
 import { AuthForm, type AuthMode } from '@/features/auth/AuthForm';
@@ -46,7 +46,7 @@ export default function WelcomeScreen() {
             </View>
             <View style={styles.actions}>
               <Text style={[styles.reassure, { color: colors.textSecondary }]}>
-                A free account backs up and syncs your records automatically. Without one, they stay on this phone.
+                A free account syncs your items and can back them up, photos and documents included. Without an account, they stay on this phone.
               </Text>
               <PrimaryButton label="Create account" onPress={() => setStage('sign-up')} />
               <PrimaryButton
@@ -85,7 +85,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: Spacing.four,
     paddingTop: Spacing.three,
-    minHeight: 44,
+    minHeight: Control.height,
   },
   topAction: { fontFamily: LABEL_FONT, fontSize: 12, letterSpacing: 1.4, textTransform: 'uppercase' },
   entry: { flex: 1, justifyContent: 'space-between', paddingHorizontal: Spacing.four, paddingBottom: Spacing.three },
@@ -99,7 +99,8 @@ const styles = StyleSheet.create({
     letterSpacing: 1.4,
     textTransform: 'uppercase',
     textAlign: 'center',
-    paddingVertical: 10,
+    paddingVertical: 0,
+    height: Control.chip,
   },
   formContent: { padding: Spacing.four, paddingBottom: Spacing.six },
 });

@@ -15,11 +15,13 @@ interface CategoryStepProps {
   suggestions: ReturnType<typeof useCategorySuggestions>;
   /** The categories this plan files. */
   categoryOptions: { value: AssetCategory; label: string }[];
+  /** Work filing and a Commercial plan use the trade list. */
+  tradeList?: boolean;
   onChooseCategory: (category: AssetCategory) => void;
 }
 
 /** Step two: the category, with the likeliest matches first and the reason for each. */
-export function CategoryStep({ form, assist, suggestions, categoryOptions, onChooseCategory }: CategoryStepProps) {
+export function CategoryStep({ form, assist, suggestions, categoryOptions, onChooseCategory, tradeList = false }: CategoryStepProps) {
   const colors = useTheme();
   const { values, errors } = form;
   return (
@@ -32,6 +34,11 @@ export function CategoryStep({ form, assist, suggestions, categoryOptions, onCho
           {suggestions.length > 0
             ? 'Likely matches are first, with the reason. Choose any other below. You can change it any time.'
             : 'Choose the one that fits. You can change it any time.'}
+        </Text>
+      ) : null}
+      {tradeList ? (
+        <Text style={[styles.hint, { color: colors.textSecondary }]}>
+          Trade and equipment categories, for an item filed as Work / Business.
         </Text>
       ) : null}
       <CategoryPicker

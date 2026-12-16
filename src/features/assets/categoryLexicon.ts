@@ -24,8 +24,8 @@ export interface Cues {
 /** Nouns that often mean something else, so they count for less than a clear product word. */
 export const WEAK_NOUNS = new Set([
   'ring', 'switch', 'bench', 'table', 'chair', 'bed', 'impact', 'blower', 'mixer', 'driver', 'receiver', 'controller',
-  'quest', 'gin', 'rum', 'coat', 'dress', 'suit', 'heel', 'heels', 'coffee', 'weights', 'van', 'ute', 'tie', 'diver',
-  'gmt', 'diamond', 'ups', 'nas', 'vr', 'ski', 'skis', 'drum', 'drums', 'lounge', 'trailer', 'truck', 'wrench',
+  'quest', 'gin', 'rum', 'coat', 'dress', 'suit', 'heel', 'heels', 'coffee', 'weights', 'tie', 'diver',
+  'gmt', 'diamond', 'ups', 'nas', 'vr', 'ski', 'skis', 'drum', 'drums', 'lounge', 'wrench',
   'hammer', 'saw', 'mount', 'stand', 'press', 'gauge', 'safe', 'till', 'pos', 'scale', 'scales', 'rack', 'slide',
   'derby', 'mule', 'wedge', 'pen', 'flask', 'charm', 'pearl', 'vest', 'shelf', 'rug', 'paddle', 'cooler', 'grill',
   'repeater', 'sweeper', 'server', 'comic', 'stamp', 'coin', 'vinyl', 'shades', 'handset',
@@ -184,10 +184,22 @@ const EXTRA: Partial<Record<AssetCategory, Cues>> = {
   },
   machinery: {
     nouns:
-      'nail gun, nailer, angle grinder, drill press, lathe, bandsaw, table saw, mitre saw, miter saw, pressure washer, leaf blower, ' +
-      'hedge trimmer, whipper snipper, brush cutter, ladder, toolbox, tool kit, socket set, torque wrench, circular saw, power tool',
+      'nail gun, nailer, angle grinder, drill press, lathe, bandsaw, table saw, mitre saw, miter saw, ladder, toolbox, tool kit, ' +
+      'socket set, torque wrench, circular saw, power tool',
     brands: 'dewalt, makita, milwaukee, ryobi, festool, hilti, stihl, husqvarna, metabo, ridgid, kobalt, craftsman, snap on',
-    lines: 'bosch professional, honda eu',
+    lines: 'bosch professional',
+  },
+  garden: {
+    nouns: 'lawn mower, ride on, ride-on, pressure washer, leaf blower, hedge trimmer, whipper snipper, brush cutter, line trimmer, solar panel, solar battery, battery system',
+    brands: 'toro, john deere, victa, masport, rover',
+    lines: 'honda eu',
+  },
+  safety: {
+    nouns: 'first aid kit, fire blanket, hard hat, hi vis, hi-vis, safety glasses, ear muffs, earmuffs, harness, respirator',
+  },
+  cars: {
+    nouns: 'sedan, hatchback, wagon, suv, pickup, dual cab, motorbike, motorcycle, campervan, caravan',
+    lines: 'hilux, isuzu d max, ford ranger, ford transit, sprinter, camry, corolla, civic',
   },
 
   // The business deck. A household cue lands here through `STAND_IN`; these are what only a business item says.
@@ -200,10 +212,10 @@ const EXTRA: Partial<Record<AssetCategory, Cues>> = {
     nouns: 'cnc, milling machine, press brake, hydraulic press, conveyor, industrial compressor, plasma cutter',
   },
   trades: {
-    nouns: 'rcd tester, test and tag, pat tester, pipe wrench, cable puller, scaffold, jackhammer, tile cutter, laser level, rotary laser',
+    nouns: 'rcd tester, pipe wrench, cable puller, scaffold, jackhammer, tile cutter, laser level, rotary laser',
   },
   vehicles: {
-    nouns: 'fleet vehicle, work truck, work van, dual cab, ute',
+    nouns: 'fleet vehicle, work truck, work van, dual cab, ute, car, motorcycle, motorbike, trailer',
     lines: 'hilux, isuzu d max, ford ranger, ford transit, sprinter',
   },
   fitout: {
@@ -229,10 +241,10 @@ const EXTRA: Partial<Record<AssetCategory, Cues>> = {
     lines: 'atem',
   },
   warehouse: {
-    nouns: 'forklift, pallet jack, pallet truck, reach truck, order picker, pallet racking, scissor lift, platform trolley',
+    nouns: 'pallet jack, pallet truck, reach truck, order picker, pallet racking, scissor lift, platform trolley',
   },
   security: {
-    nouns: 'cctv, access control, alarm panel, intercom, nvr, dvr, turnstile, door controller, security camera',
+    nouns: 'cctv, access control, alarm panel, intercom, nvr, dvr, turnstile, door controller, security camera, first aid, fire extinguisher, fire blanket, test and tag, pat tester',
     brands: 'hikvision, dahua, axis communications, genetec, paxton',
   },
   facility: {
@@ -241,7 +253,7 @@ const EXTRA: Partial<Record<AssetCategory, Cues>> = {
   },
   clinical: {
     nouns:
-      'defibrillator, aed, ultrasound, ecg, ekg, autoclave, dental chair, otoscope, sphygmomanometer, pulse oximeter, ' +
+      'ultrasound, ecg, ekg, autoclave, dental chair, otoscope, sphygmomanometer, pulse oximeter, ' +
       'nebuliser, patient monitor, infusion pump, x ray, examination couch, treatment couch',
   },
   telecom: {

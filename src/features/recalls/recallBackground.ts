@@ -57,12 +57,12 @@ if (modules) {
           ? BackgroundFetch.BackgroundFetchResult.NewData
           : BackgroundFetch.BackgroundFetchResult.NoData;
       } catch (error) {
-        console.log('Background recall check failed', error);
+        console.error('Background recall check failed', error);
         return BackgroundFetch.BackgroundFetchResult.Failed;
       }
     });
   } catch (error) {
-    console.log('Could not define the background recall task', error);
+    console.error('Could not define the background recall task', error);
   }
 }
 
@@ -87,6 +87,6 @@ export async function registerRecallBackgroundTask(): Promise<void> {
     });
   } catch (error) {
     // Expo Go and builds without the native part reject here. Foreground checks still run.
-    console.log('Background recall checks are unavailable in this build', error);
+    console.warn('Background recall checks are unavailable in this build', error);
   }
 }

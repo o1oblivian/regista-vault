@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { MODEL_IMAGES } from '../models/modelImages';
 import { inferSpec, detectCategoryFromText } from './specHeuristics';
 
 describe('every personal category can be detected from a name', () => {
@@ -36,5 +37,35 @@ describe('every personal category can be detected from a name', () => {
     assert.match(inferSpec('Cartier Love bracelet').basis, /jewellery and valuables/);
     assert.equal(inferSpec('Penfolds Grange red wine').spec.category, 'wine');
     assert.equal(inferSpec('Loro Piana cashmere overcoat').spec.category, 'apparel');
+  });
+
+  it('uses a blender picture for a blender, not the tech picture', () => {
+    assert.equal(inferSpec('Ninja BlendBoss Personal Smoothie Blender').spec.category, 'appliances');
+    assert.equal(inferSpec('Ninja BlendBoss Personal Smoothie Blender').spec.imageUrl, MODEL_IMAGES.standMixer);
+    assert.notEqual(MODEL_IMAGES.standMixer, MODEL_IMAGES.laptopDark);
+  });
+
+  it('matches a short word in any case to that kind of picture, and never a phone', () => {
+    const expected: Readonly<Record<string, string>> = {
+      Tv: MODEL_IMAGES.television,
+      TV: MODEL_IMAGES.television,
+      tv: MODEL_IMAGES.television,
+      television: MODEL_IMAGES.television,
+      Laptop: MODEL_IMAGES.laptopDark,
+      laptop: MODEL_IMAGES.laptopDark,
+      Watch: MODEL_IMAGES.diverBlack,
+      Camera: MODEL_IMAGES.mirrorless,
+      Headphones: MODEL_IMAGES.headphones,
+      'Coffee machine': MODEL_IMAGES.espresso,
+      Drill: MODEL_IMAGES.drillBlue,
+      Fridge: MODEL_IMAGES.fridgeKitchen,
+      iPhone: MODEL_IMAGES.phone,
+    };
+    for (const [name, image] of Object.entries(expected)) {
+      assert.equal(inferSpec(name).spec.imageUrl, image, name);
+    }
+    for (const name of ['Tv', 'TV', 'Laptop', 'Watch', 'Camera', 'Headphones', 'Coffee machine', 'Drill', 'Fridge', 'Projector']) {
+      assert.notEqual(inferSpec(name).spec.imageUrl, MODEL_IMAGES.phone, name);
+    }
   });
 });

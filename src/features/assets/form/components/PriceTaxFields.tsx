@@ -25,12 +25,14 @@ interface PriceTaxFieldsProps {
   onTaxMode: (mode: PriceTaxMode) => void;
   /** The add flow follows the country in Settings. Edit can still switch the tax country for one item. */
   allowRegionChange?: boolean;
+  /** The add flow only offers tax inside the price or on top. Edit can still show a receipt that left tax off. */
+  allowHidden?: boolean;
 }
 
 /**
  * The price the owner paid, and the tax on the receipt: which country's tax it is (the one that follows the
  * currency chosen in Settings, unless the owner changes it for this item), whether it sits inside the price, and
- * the amount if the receipt prints one. Every tax line is optional and nothing here is calculated.
+ * the amount. Choosing included or on top fills the usual rate for that country. The figure stays editable.
  */
 export function PriceTaxFields({
   currency,
@@ -45,6 +47,7 @@ export function PriceTaxFields({
   priceTax,
   onTaxMode,
   allowRegionChange = true,
+  allowHidden = true,
 }: PriceTaxFieldsProps) {
   const colors = useTheme();
   const [choosing, setChoosing] = useState(false);
@@ -105,14 +108,16 @@ export function PriceTaxFields({
           options={[
             { value: 'included', label: `${tax} included` },
             { value: 'extra', label: `${tax} on top` },
-            { value: 'hidden', label: 'Not shown' },
+            ...(allowHidden ? [{ value: 'hidden' as const, label: 'Not shown' }] : []),
           ]}
           selected={priceTax === '' ? undefined : priceTax}
           onSelect={onTaxMode}
+          wrap
+          columns={2}
         />
         {showAmount ? (
           <FormField
-            label={`${taxTitle(tax)} amount on the receipt (optional)`}
+            label={`${taxTitle(tax)} amount`}
             value={gstPaid}
             onChangeText={onGst}
             error={gstError}

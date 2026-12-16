@@ -2,7 +2,7 @@ import { SymbolView } from 'expo-symbols';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { HEADING_FONT, Spacing, useTheme } from '@/core/theme';
+import { Control, HEADING_FONT, useTheme } from '@/core/theme';
 import { haptics } from '@/lib/haptics';
 
 interface DisclosureProps {
@@ -54,9 +54,9 @@ export function Disclosure({ title, summary, forceOpen = false, defaultOpen = fa
 
 const styles = StyleSheet.create({
   container: { borderBottomWidth: StyleSheet.hairlineWidth },
-  header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, minHeight: 56, paddingVertical: Spacing.two },
+  header: { flexDirection: 'row', alignItems: 'center', gap: Control.pad, minHeight: Control.height, paddingVertical: Control.gap },
   titles: { flex: 1, gap: 2 },
   title: { fontFamily: HEADING_FONT, fontSize: 13, letterSpacing: 2, textTransform: 'uppercase' },
   summary: { fontSize: 12 },
-  body: { gap: 14, paddingBottom: Spacing.three },
+  body: { gap: Control.pad, paddingBottom: Control.pad },
 });

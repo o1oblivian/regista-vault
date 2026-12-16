@@ -15,7 +15,7 @@ export async function requestStoreReview(): Promise<boolean> {
     await storeReview.requestReview();
     return true;
   } catch (error) {
-    console.log('[review] could not ask for a rating', error);
+    console.warn('[review] could not ask for a rating', error);
     return false;
   }
 }

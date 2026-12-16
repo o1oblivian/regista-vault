@@ -3,12 +3,12 @@ import { daysBetweenIso, daysUntil } from '@/lib/dates';
 import type { MaintenanceItem } from '@/types/asset';
 
 export interface MaintenanceSection {
-  key: 'overdue' | 'upcoming' | 'completed';
+  key: 'overdue' | 'today' | 'upcoming' | 'completed';
   title: string;
   data: MaintenanceItem[];
 }
 
-const RECENT_COMPLETED_LIMIT = 10;
+export type MaintenanceQueue = 'open' | 'completed';
 
 export interface MaintenanceSummary {
   overdue: number;
@@ -25,16 +25,20 @@ export function summarizeMaintenance(items: readonly MaintenanceItem[]): Mainten
   };
 }
 
-/** Splits a repository-ordered list into Overdue, Upcoming and recent Completed sections, omitting empty ones. */
-export function groupMaintenance(items: readonly MaintenanceItem[]): MaintenanceSection[] {
+/**
+ * Open tasks split into Overdue, Due today and Upcoming. Completed is the log, newest first, and is not mixed in.
+ * Empty groups are left out. `today` is passed in so the split is reproducible.
+ */
+export function groupMaintenance(items: readonly MaintenanceItem[], queue: MaintenanceQueue, today: string): MaintenanceSection[] {
+  if (queue === 'completed') {
+    const data = items.filter((item) => item.completedDate);
+    return data.length === 0 ? [] : [{ key: 'completed', title: 'Completed', data }];
+  }
+  const pending = items.filter((item) => !item.completedDate);
   const sections: MaintenanceSection[] = [
-    { key: 'overdue', title: 'Overdue', data: items.filter((item) => item.isOverdue) },
-    { key: 'upcoming', title: 'Upcoming', data: items.filter((item) => !item.completedDate && !item.isOverdue) },
-    {
-      key: 'completed',
-      title: 'Recently completed',
-      data: items.filter((item) => item.completedDate).slice(0, RECENT_COMPLETED_LIMIT),
-    },
+    { key: 'overdue', title: 'Overdue', data: pending.filter((item) => item.dueDate < today) },
+    { key: 'today', title: 'Due today', data: pending.filter((item) => item.dueDate === today) },
+    { key: 'upcoming', title: 'Upcoming', data: pending.filter((item) => item.dueDate > today) },
   ];
   return sections.filter((section) => section.data.length > 0);
 }

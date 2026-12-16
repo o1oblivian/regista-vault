@@ -72,7 +72,7 @@ export function CategoryPicker({ options, selected, onSelect, suggestions }: Cat
       ) : null}
       <View style={styles.block}>
         {shown.length > 0 ? <Text style={[styles.kicker, { color: colors.textSecondary }]}>All categories</Text> : null}
-        <ChoiceChips options={options} selected={selected} onSelect={onSelect} />
+        <ChoiceChips options={options} selected={selected} onSelect={onSelect} wrap columns={3} />
       </View>
     </View>
   );

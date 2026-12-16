@@ -18,7 +18,8 @@ import type { ViewMode } from '@/components/ListToolbar';
 import { ThemedText } from '@/components/ThemedText';
 import { useRipple } from '@/components/useRipple';
 import { DISPLAY_FONT, Spacing, useTheme } from '@/core/theme';
-import { useMaintenanceItems } from '@/db/hooks';
+import { useAssetsView, useMaintenanceItems } from '@/db/hooks';
+import { setAssetsView } from '@/db/repositories/preferences';
 import { CATEGORY_LABELS } from '@/domain/assets/categories';
 import { isSampleId } from '@/domain/assets/sampleItems';
 import { SerialScanModal } from '@/features/scan/components/SerialScanModal';
@@ -28,6 +29,7 @@ import { FETCHING_PRODUCT_DETAILS } from '@/features/scan/scanTypes';
 import type { ScanRouteKind } from '@/features/scan/scannedCode';
 import { useLedger } from '@/features/subscription/usePlan';
 import { todayIso } from '@/lib/dates';
+import { errorMessage } from '@/lib/errorMessage';
 import type { Asset, MaintenanceItem, VaultDocument } from '@/types/asset';
 
 import { AssetCard } from '../components/AssetCard';
@@ -38,7 +40,7 @@ import { CollectionToolbar } from '../components/CollectionToolbar';
 import { NextMovesCarousel } from '../components/NextMovesCarousel';
 import { PortfolioStatsHeader } from '../components/PortfolioStatsHeader';
 import { SampleItemsBanner } from '../components/SampleItemsBanner';
-import { computePortfolioStats, filterAssets } from '../logic/assetSelectors';
+import { filterAssets } from '../logic/assetSelectors';
 import { countByCategory, type CategoryChoice } from '../logic/categoryCounts';
 import {
   LIST_ROW_HEIGHT,
@@ -47,7 +49,8 @@ import {
   tileRowHeight,
   type TilePair,
 } from '../logic/collectionScroll';
-import { itemCountLabel } from '../logic/countLabel';
+import { itemCountLabel, SAMPLE_PREVIEW_COUNT } from '../logic/countLabel';
+import { portfolioForHome } from '../logic/samplePreview';
 import { selectNextMoves } from '../logic/nextBestMove';
 import { useSampleItems } from '../useSampleItems';
 
@@ -79,7 +82,9 @@ export function AllAssetsView({ assets, documents, error }: AllAssetsViewProps) 
   const scanGeneration = useRef(0);
   const colors = useTheme();
   const ripple = useRipple();
-  const [viewMode, setViewMode] = useState<ViewMode>('list');
+  const { data: savedView } = useAssetsView();
+  const [chosenView, setChosenView] = useState<ViewMode | null>(null);
+  const viewMode = chosenView ?? savedView ?? 'list';
   const { width: windowWidth } = useWindowDimensions();
   const { data: maintenanceItems } = useMaintenanceItems();
   const accountType = useLedger();
@@ -91,24 +96,15 @@ export function AllAssetsView({ assets, documents, error }: AllAssetsViewProps) 
   // Any of the sixteen can be picked, even an empty one: the list then says so and the badge resets it.
   const activeCategory = category;
   const isFiltering = activeCategory !== 'all';
-  const categoryAssets = useMemo(
-    () => filterAssets(assets, activeCategory, ''),
-    [assets, activeCategory]
-  );
   const visibleAssets = useMemo(
     () => filterAssets(assets, activeCategory, query),
     [assets, activeCategory, query]
   );
-  // Cost basis follows the owned items in the category on screen. The Sold archive does not change that figure,
-  // and the sample items are never added in: a demo must not change what the owner's own things add up to.
-  const stats = useMemo(
-    () =>
-      computePortfolioStats(
-        (activeCategory === 'sold' ? assets.filter((asset) => asset.listingStatus !== 'sold') : categoryAssets).filter(
-          (asset) => !isSampleId(asset.id),
-        ),
-      ),
-    [activeCategory, assets, categoryAssets],
+  // With no real items, the total and the chart are the sample preview. One real item, and they are the owner's only.
+  // The Sold archive does not change the figure. A chosen category does.
+  const { stats, preview } = useMemo(
+    () => portfolioForHome(assets, activeCategory),
+    [assets, activeCategory],
   );
   const today = todayIso();
   // Suggestions are about the owner's own records. Nothing is suggested for the samples, or for an empty vault.
@@ -126,10 +122,13 @@ export function AllAssetsView({ assets, documents, error }: AllAssetsViewProps) 
   const isTiles = viewMode === 'tiles';
   const tileWidth = (windowWidth - Spacing.three * 2 - TILE_GAP) / 2;
   const visibleSamples = visibleAssets.filter((asset) => isSampleId(asset.id)).length;
+  const ownVisible = visibleAssets.length - visibleSamples;
   const countLabel =
     activeCategory === 'sold'
       ? `${visibleAssets.length} sold`
-      : itemCountLabel(visibleAssets.length - visibleSamples);
+      : preview && ownVisible === 0 && visibleSamples > 0
+        ? SAMPLE_PREVIEW_COUNT
+        : itemCountLabel(ownVisible);
   const pairs = useMemo(() => (isTiles ? tilePairs(visibleAssets) : []), [isTiles, visibleAssets]);
   const listRef = useRef<FlatList<Asset | TilePair>>(null);
   const offsetRef = useRef(0);
@@ -153,8 +152,11 @@ export function AllAssetsView({ assets, documents, error }: AllAssetsViewProps) 
       listRowHeight: rowHeightRef.current.list,
       tileRowHeight: measuredTiles > 0 ? measuredTiles : tileRowHeight(tileWidth),
     });
-    setViewMode(mode);
-  }, [tileWidth, viewMode]);
+    setChosenView(mode);
+    void setAssetsView(db, mode).catch((error: unknown) => {
+      console.warn('[assets] could not save the view', errorMessage(error));
+    });
+  }, [db, tileWidth, viewMode]);
 
   const onScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
     offsetRef.current = event.nativeEvent.contentOffset.y;
@@ -215,7 +217,7 @@ export function AllAssetsView({ assets, documents, error }: AllAssetsViewProps) 
   const header = (
     <View style={styles.header} onLayout={(event) => onHeaderLayout(event.nativeEvent.layout.height)}>
       {sampleCount > 0 ? <SampleItemsBanner count={sampleCount} onRemove={samples.remove} busy={samples.busy} /> : null}
-      <PortfolioStatsHeader stats={stats} />
+      <PortfolioStatsHeader stats={stats} preview={preview} />
       {nextMoves.length > 0 ? <NextMovesCarousel moves={nextMoves} /> : null}
       <CollectionToolbar
         countLabel={isFiltering ? ` · ${countLabel}` : countLabel}

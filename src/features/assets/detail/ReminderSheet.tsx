@@ -1,64 +1,32 @@
 import { useSQLiteContext } from 'expo-sqlite';
-import { useState } from 'react';
-import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BottomSheet } from '@/components/BottomSheet';
-import { InfoRow } from '@/components/InfoRow';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { useRipple } from '@/components/useRipple';
-import { Radius, Spacing, useTheme } from '@/core/theme';
+import { Control, LABEL_FONT, Spacing, useTheme } from '@/core/theme';
 import { useAssetMaintenance, useReminderOverrides, useReminderSchedule, useWarrantyReminderLeads } from '@/db/hooks';
+import { setRemindersEnabled } from '@/db/repositories/preferences';
 import { setWarrantyReminderLeads, updateReminderOverride } from '@/db/repositories/reminderSettings';
-import {
-  DEFAULT_SCHEDULE,
-  formatTimeLabel,
-  type ItemReminderOverride,
-  type ReminderSchedule,
-} from '@/domain/reminders/reminderSchedule';
+import { CALIBRATION_TITLE, INSPECTION_TITLE } from '@/domain/assets/workRecord';
+import { DEFAULT_SCHEDULE, DEFAULT_TIME, formatTimeLabel, normalizeTime, type ItemReminderOverride } from '@/domain/reminders/reminderSchedule';
 import {
   WARRANTY_DAY_CHOICES,
-  WARRANTY_LEAD_DAYS,
   isStandardWarrantyLeads,
   toggleWarrantyLead,
   warrantyLeadsFor,
 } from '@/domain/reminders/warrantyReminders';
-import { requestReminderPermission } from '@/features/reminders/scheduler';
-import { addDaysIso, daysBetweenIso, formatShortDate, todayIso } from '@/lib/dates';
+import { DayChips } from '@/features/reminders/components/DayChips';
+import { NextServiceSetup } from '@/features/reminders/components/NextServiceSetup';
+import { allowReminderNotifications, readNotificationGrant } from '@/features/reminders/scheduler';
+import { formatShortDate } from '@/lib/dates';
 import { errorMessage } from '@/lib/errorMessage';
 import { haptics } from '@/lib/haptics';
 import type { Asset } from '@/types/asset';
 
 function serviceIsCustom(override: ItemReminderOverride | undefined): boolean {
   return Boolean(override && (override.offsets || override.defaultTime || override.stageTimes || override.quickTimes));
-}
-
-/** What Regista will remind about for one item, and the switch that lets the phone deliver the alerts. */
-export function reminderRows(
-  asset: Pick<Asset, 'warrantyEndDate' | 'nextServiceDate'>,
-  today: string,
-  schedule: ReminderSchedule = DEFAULT_SCHEDULE,
-  warrantyLeads: readonly number[] = WARRANTY_LEAD_DAYS
-) {
-  const rows: { label: string; value: string }[] = [];
-  const warrantyOpen = daysBetweenIso(today, asset.warrantyEndDate) >= 0;
-  for (const lead of warrantyLeads) {
-    const date = addDaysIso(asset.warrantyEndDate, -lead);
-    rows.push({
-      label: `${lead} ${lead === 1 ? 'day' : 'days'} before warranty ends`,
-      value: !warrantyOpen ? 'Warranty ended' : daysBetweenIso(today, date) > 0 ? formatShortDate(date) : 'Date passed',
-    });
-  }
-  if (asset.nextServiceDate) {
-    const lead = Math.max(...schedule.offsets);
-    const date = addDaysIso(asset.nextServiceDate, -lead);
-    rows.push({
-      label: 'Next service',
-      value: `${formatShortDate(asset.nextServiceDate)} (alerts ${daysBetweenIso(today, date) > 0 ? `from ${formatShortDate(date)}` : 'on the day'})`,
-    });
-  } else {
-    rows.push({ label: 'Next service', value: 'None scheduled' });
-  }
-  return rows;
 }
 
 export function ReminderSheet({ asset, visible, onClose }: { asset: Asset; visible: boolean; onClose: () => void }) {
@@ -70,19 +38,63 @@ export function ReminderSheet({ asset, visible, onClose }: { asset: Asset; visib
   const { data: overrides } = useReminderOverrides();
   const { data: records } = useAssetMaintenance(asset.id);
   const [allowed, setAllowed] = useState<boolean | null>(null);
+  const [asked, setAsked] = useState(false);
   const [busy, setBusy] = useState(false);
+  const sentToSettings = useRef(false);
 
   const ready = warrantySaved !== undefined && overrides !== undefined;
   const leads = warrantyLeadsFor(warrantySaved, asset.id);
   const pending = (records ?? []).filter((record) => !record.completedDate);
+  const compliance =
+    asset.recordClass === 'work'
+      ? pending.filter((record) => record.title === CALIBRATION_TITLE || record.title === INSPECTION_TITLE)
+      : [];
   const custom = !isStandardWarrantyLeads(leads) || pending.some((record) => serviceIsCustom(overrides?.[record.id]));
+
+  useEffect(() => {
+    if (!visible) return;
+    let alive = true;
+    const refresh = () => {
+      void readNotificationGrant()
+        .then(async (granted) => {
+          if (!alive) return;
+          if (granted && sentToSettings.current) {
+            sentToSettings.current = false;
+            await setRemindersEnabled(db, true);
+            if (!alive) return;
+            setAllowed(true);
+            haptics.success();
+            return;
+          }
+          setAllowed(granted);
+        })
+        .catch(() => {
+          if (alive) setAllowed(false);
+        });
+    };
+    refresh();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refresh();
+    });
+    return () => {
+      alive = false;
+      subscription.remove();
+    };
+  }, [db, visible]);
 
   const allow = async () => {
     setBusy(true);
     try {
-      const granted = await requestReminderPermission();
-      setAllowed(granted);
-      if (granted) haptics.success();
+      const outcome = await allowReminderNotifications();
+      if (outcome === 'granted') {
+        await setRemindersEnabled(db, true);
+        setAllowed(true);
+        haptics.success();
+      } else {
+        if (outcome === 'settings') sentToSettings.current = true;
+        setAsked(true);
+        setAllowed(false);
+      }
     } catch (error) {
       Alert.alert('Could not turn on reminders', errorMessage(error));
     } finally {
@@ -121,35 +133,35 @@ export function ReminderSheet({ asset, visible, onClose }: { asset: Asset; visib
       <Text style={[styles.hint, { color: colors.textSecondary }]}>
         Regista sets these alerts on this phone for you, at {formatTimeLabel((schedule ?? DEFAULT_SCHEDULE).defaultTime)} unless you change it, and keeps them in step when dates change. They are local notifications, so they work offline.
       </Text>
-      {reminderRows(asset, todayIso(), schedule ?? DEFAULT_SCHEDULE, leads).map((row) => (
-        <InfoRow key={row.label} label={row.label} value={row.value} />
+      {compliance.map((record) => (
+        <Text key={record.id} style={[styles.hint, { color: colors.textSecondary }]}>
+          {record.title === CALIBRATION_TITLE ? 'Calibration' : 'Safety inspection'} due {formatShortDate(record.dueDate)}
+          {normalizeTime(record.dueTime) ? ` at ${formatTimeLabel(record.dueTime ?? '')}` : ''}. Set the interval on the item.
+        </Text>
       ))}
-      <View style={styles.days}>
-        {WARRANTY_DAY_CHOICES.map((day) => {
-          const selected = leads.includes(day);
-          const locked = selected && leads.length === 1;
-          return (
-            <Pressable
-              key={day}
-              accessibilityRole="checkbox"
-              accessibilityLabel={`${day} ${day === 1 ? 'day' : 'days'} before the warranty ends`}
-              accessibilityState={{ checked: selected, disabled: !ready || locked }}
-              android_ripple={ripple}
-              disabled={!ready || locked}
-              onPress={() => chooseDay(day)}
-              style={[
-                styles.day,
-                { borderColor: selected ? colors.inverse : colors.border },
-                selected && { backgroundColor: colors.inverse },
-                (!ready || locked) && selected && styles.locked,
-              ]}>
-              <Text style={[styles.dayLabel, { color: selected ? colors.onInverse : colors.textSecondary }]}>
-                {day === 1 ? '1 day' : `${day} days`}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <NextServiceSetup
+        key={visible ? 'open' : 'shut'}
+        assetId={asset.id}
+        date={asset.nextServiceDate ?? ''}
+        time={asset.nextServiceTime ?? DEFAULT_TIME}
+        schedule={schedule ?? DEFAULT_SCHEDULE}
+        when={
+          <View style={styles.warranty}>
+            <Text style={[styles.section, { color: colors.textSecondary }]}>Before the warranty ends</Text>
+            <DayChips days={WARRANTY_DAY_CHOICES} selected={leads} onToggle={chooseDay} disabled={!ready} />
+          </View>
+        }
+      />
+      {allowed === false ? (
+        <>
+          {asked ? (
+            <Text style={[styles.hint, { color: colors.danger }]}>
+              Notifications are off for Regista, so no alert can be delivered.
+            </Text>
+          ) : null}
+          <PrimaryButton label="Allow notifications" onPress={() => void allow()} loading={busy} />
+        </>
+      ) : null}
       {custom ? (
         <Pressable
           accessibilityRole="button"
@@ -160,21 +172,6 @@ export function ReminderSheet({ asset, visible, onClose }: { asset: Asset; visib
           style={styles.reset}>
           <Text style={[styles.resetLabel, { color: colors.accent }]}>Use my default schedule</Text>
         </Pressable>
-      ) : (
-        <Text style={[styles.note, { color: colors.textMuted }]}>These reminders follow your default schedule.</Text>
-      )}
-      {allowed === true ? (
-        <Text style={[styles.hint, { color: colors.text }]}>Notifications are on for Regista.</Text>
-      ) : (
-        <PrimaryButton label="Allow notifications" onPress={() => void allow()} loading={busy} />
-      )}
-      {allowed === false ? (
-        <>
-          <Text style={[styles.hint, { color: colors.danger }]}>
-            Notifications are off for Regista, so no alert can be delivered. Turn them on in Settings.
-          </Text>
-          <PrimaryButton label="Open Settings" variant="secondary" onPress={() => void Linking.openSettings()} />
-        </>
       ) : null}
     </BottomSheet>
   );
@@ -182,11 +179,8 @@ export function ReminderSheet({ asset, visible, onClose }: { asset: Asset; visib
 
 const styles = StyleSheet.create({
   hint: { fontSize: 14, lineHeight: 20, marginBottom: Spacing.one },
-  days: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, marginTop: Spacing.two },
-  day: { minHeight: 44, paddingHorizontal: 14, justifyContent: 'center', borderRadius: Radius.pill, borderWidth: 1 },
-  dayLabel: { fontSize: 13, fontWeight: '600' },
-  locked: { opacity: 0.7 },
-  note: { fontSize: 13, marginTop: Spacing.two },
-  reset: { minHeight: 44, justifyContent: 'center', marginTop: Spacing.two },
+  warranty: { gap: Spacing.two },
+  section: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.2, textTransform: 'uppercase' },
+  reset: { height: Control.chip, justifyContent: 'center' },
   resetLabel: { fontSize: 15, fontWeight: '600' },
 });

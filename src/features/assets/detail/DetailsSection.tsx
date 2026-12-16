@@ -4,8 +4,10 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 import { InfoRow } from '@/components/InfoRow';
 import { LINK_HIT_SLOP } from '@/components/hitSlop';
 import { LABEL_FONT, useTheme } from '@/core/theme';
+import { WORK_SPEC, workSpec } from '@/domain/assets/workRecord';
 import { RECORD_CLASS_LABELS, isPackClass, shareHeading } from '@/domain/records/recordClass';
 import { itemTaxRegion, taxTitle } from '@/domain/tax/taxRegions';
+import { scheduleFigures } from '@/features/records/pack/accountantSchedule';
 import { businessUseOf, claimLine, taxLine } from '@/features/tax/taxStatus';
 import { formatMoney } from '@/lib/money';
 import type { Asset } from '@/types/asset';
@@ -26,6 +28,10 @@ export function DetailsSection({ asset }: { asset: Asset }) {
   const colors = useTheme();
   const region = itemTaxRegion(asset);
   const claim = claimLine(asset);
+  const work = asset.recordClass === 'work';
+  const figures = work ? scheduleFigures(asset) : null;
+  const moneyCurrency = asset.originalCurrency ?? asset.currency;
+  const depreciation = work ? workSpec(asset.specs, WORK_SPEC.depreciation) || figures?.classification || '' : '';
   const rows: [string, string][] = [
     ['Reference', asset.modelNumber],
     ['Serial number', asset.serialNumber ?? ''],
@@ -34,11 +40,14 @@ export function DetailsSection({ asset }: { asset: Asset }) {
     ['Filed as', asset.recordClass ? RECORD_CLASS_LABELS[asset.recordClass] : 'Not filed yet'],
     [taxTitle(region.name), taxLine(asset) || NOT_RECORDED],
     ['Tax deductible / claimable', claim || NOT_RECORDED],
+    ['Ex-GST cost', figures ? formatMoney(figures.exGstCents / 100, moneyCurrency) : ''],
+    ['GST claimable', figures ? (asset.taxClaimable ? formatMoney(figures.gstCreditCents / 100, moneyCurrency) : 'Not claimed') : ''],
+    ['Depreciation', depreciation],
     // A claimable item already states its share of use in the row above.
     [shareHeading(asset.recordClass), isPackClass(asset.recordClass) && !asset.taxClaimable ? `${businessUseOf(asset)}%` : ''],
     ['Replacement cost', asset.replacementValue != null ? formatMoney(asset.replacementValue, asset.currency) : ''],
     ['Worth today (ACV)', asset.actualCashValue != null ? formatMoney(asset.actualCashValue, asset.currency) : ''],
-    ...Object.entries(asset.specs),
+    ...Object.entries(asset.specs).filter(([key]) => !work || key.trim().toLowerCase() !== WORK_SPEC.depreciation.toLowerCase()),
   ];
   const filled = rows.filter(([, value]) => value.trim() !== '');
 

@@ -7,6 +7,7 @@ import { LINK_HIT_SLOP } from '@/components/hitSlop';
 import { LABEL_FONT, useTheme } from '@/core/theme';
 import { useAssetDocuments, useAssetMaintenance } from '@/db/hooks';
 import { openDocument } from '@/features/vault/openDocument';
+import { describeServiceWhen } from '@/domain/reminders/reminderSchedule';
 import { formatShortDate } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
 import { attachmentsForWork } from '@/lib/workRecord';
@@ -34,6 +35,8 @@ export function ServiceSection({ asset }: { asset: Asset }) {
   const records = data ?? NO_RECORDS;
   const pending = records.find((record) => !record.completedDate);
   const history = records.filter((record) => record.completedDate);
+  const dueDate = pending?.dueDate ?? asset.nextServiceDate;
+  const dueTime = pending?.dueTime ?? asset.nextServiceTime;
 
   const markDone = () =>
     pending && router.push({ pathname: '/maintenance/complete/[id]', params: { id: pending.id } });
@@ -49,13 +52,17 @@ export function ServiceSection({ asset }: { asset: Asset }) {
           <View style={styles.pendingText}>
             <Text style={[styles.pendingTitle, { color: colors.text }]}>{pending.title}</Text>
             <Text style={[styles.pendingDate, { color: pending.isOverdue ? colors.danger : colors.textSecondary }]}>
-              {`Due ${formatShortDate(pending.dueDate)}`}
+              {`Due ${describeServiceWhen(pending.dueDate, dueTime)}`}
               {asset.maintenanceIntervalDays ? `  ·  every ${asset.maintenanceIntervalDays} days` : ''}
             </Text>
           </View>
           <DueChip nextServiceDate={pending.dueDate} />
         </View>
-      ) : null}
+      ) : dueDate ? (
+        <InfoRow label="Next service" value={describeServiceWhen(dueDate, dueTime)} />
+      ) : (
+        <InfoRow label="Next service" value="None scheduled" />
+      )}
       <Pressable accessibilityRole="button" accessibilityLabel="Log service, calibration, inspection or repair" hitSlop={LINK_HIT_SLOP} onPress={() => setLogging(true)}>
         <Text style={[styles.log, { color: colors.accent }]}>LOG WORK</Text>
       </Pressable>

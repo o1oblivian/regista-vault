@@ -31,7 +31,7 @@ export function RecallSync() {
           notify: (alerts) => deliverRecallAlerts(alerts, { prompt: true }),
         });
       } catch (error) {
-        console.log('Recall check failed', error);
+        console.warn('Recall check failed', error);
       } finally {
         if (alive) running = false;
       }

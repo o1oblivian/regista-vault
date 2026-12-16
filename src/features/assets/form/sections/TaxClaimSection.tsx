@@ -2,8 +2,9 @@ import { Text } from 'react-native';
 
 import { Disclosure } from '@/components/Disclosure';
 import { useTheme } from '@/core/theme';
-import { recordChoices, type AccountType } from '@/domain/account/accountType';
+import { categoryForFiling, filingLedger, recordChoices, type AccountType } from '@/domain/account/accountType';
 import { isPackClass } from '@/domain/records/recordClass';
+import { suggestedTaxAmount } from '@/domain/tax/taxAmount';
 import type { RecordClass } from '@/types/asset';
 
 import { ClaimFields } from '../components/ClaimFields';
@@ -51,14 +52,25 @@ export function TaxClaimSection({
           priceTax={values.priceTax}
           onTaxMode={(mode: PriceTaxMode) => {
             setValue('priceTax', mode);
-            if (mode === 'hidden') setValue('gstPaid', '');
+            if (mode === 'hidden') {
+              setValue('gstPaid', '');
+              return;
+            }
+            const next = suggestedTaxAmount(values.purchasePrice, mode, formTaxCode(values.currency, values.taxRegion));
+            if (next !== null) setValue('gstPaid', next);
           }}
         />
         <FilingField
           regionCode={formTaxCode(values.currency, values.taxRegion)}
           options={recordChoices(account, initialRecordClass)}
           selected={values.recordClass === '' ? undefined : values.recordClass}
-          onSelect={(c) => setValue('recordClass', c)}
+          onSelect={(c) => {
+            setValue('recordClass', c);
+            const moved = categoryForFiling(values.category, filingLedger(account, c));
+            if (moved !== values.category) setValue('category', moved);
+            if (!isPackClass(c)) setValue('taxClaimable', false);
+            else if (c === 'work' && values.recordClass !== 'work') setValue('taxClaimable', true);
+          }}
           error={errors.recordClass}
         />
         <ClaimFields

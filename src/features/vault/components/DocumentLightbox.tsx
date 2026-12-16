@@ -1,12 +1,14 @@
 import { File } from 'expo-file-system';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Typography, useTheme } from '@/core/theme';
 import { previewKind } from '@/features/media/documentPreview';
+import { haptics } from '@/lib/haptics';
 import { getWebView } from '@/lib/webView';
 import type { VaultDocument } from '@/types/asset';
 
@@ -30,7 +32,7 @@ function pdfHtml(base64: string): string {
 <html><head>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <style>
-  html, body { margin: 0; background: #111; color: #ddd; font-family: sans-serif; }
+  html, body { margin: 0; background: #111; color: #ddd; font-family: sans-serif; touch-action: pan-y; }
   canvas { display: block; width: 100%; height: auto; margin: 0 0 12px; }
   p { padding: 24px; line-height: 1.5; }
 </style>
@@ -120,6 +122,9 @@ function Notice({ message }: { message: string }) {
 
 interface DocumentLightboxProps {
   document: VaultDocument;
+  /** Papers a sideways swipe can reach, in order. One paper means there is nothing to swipe to. */
+  lane?: readonly VaultDocument[];
+  onSelect?: (document: VaultDocument) => void;
   onClose: () => void;
   onShare: () => void;
   onPrint: () => void;
@@ -127,11 +132,77 @@ interface DocumentLightboxProps {
 }
 
 /** Full-screen studio viewer: a darkroom backdrop, a pinch-to-zoom image and the document toolbar. */
-export function DocumentLightbox({ document, onClose, onShare, onPrint, onDelete }: DocumentLightboxProps) {
+export function DocumentLightbox({ document, lane, onSelect, onClose, onShare, onPrint, onDelete }: DocumentLightboxProps) {
   const colors = useTheme();
   const insets = useSafeAreaInsets();
-  const [imageFailed, setImageFailed] = useState(false);
+  const { width } = useWindowDimensions();
+  const [failedId, setFailedId] = useState<string | null>(null);
+  const imageFailed = failedId === document.id;
+  const papers = lane && lane.some((item) => item.id === document.id) ? lane : [document];
+  const index = Math.max(0, papers.findIndex((item) => item.id === document.id));
+  const total = papers.length;
   const kind = fileIsPresent(document.fileUri) ? previewKind(document.fileUri, document.mimeType) : 'missing';
+  const offset = useSharedValue(0);
+  const indexSv = useSharedValue(index);
+  const totalSv = useSharedValue(total);
+  const widthSv = useSharedValue(width);
+  const turn = (nextIndex: number) => {
+    const next = papers[nextIndex];
+    if (!next || next.id === document.id) return;
+    haptics.select();
+    onSelect?.(next);
+  };
+
+  useEffect(() => {
+    indexSv.set(index);
+    totalSv.set(total);
+    widthSv.set(width);
+    offset.set(0);
+  }, [index, total, width, indexSv, totalSv, widthSv, offset]);
+
+  const swipe = Gesture.Pan()
+    .enabled(total > 1)
+    .maxPointers(1)
+    .activeOffsetX([-28, 28])
+    .failOffsetY([-18, 18])
+    .onUpdate((event) => {
+      const atStart = indexSv.get() <= 0 && event.translationX > 0;
+      const atEnd = indexSv.get() >= totalSv.get() - 1 && event.translationX < 0;
+      offset.set(atStart || atEnd ? event.translationX * 0.22 : event.translationX);
+    })
+    .onEnd((event) => {
+      const current = indexSv.get();
+      const last = totalSv.get() - 1;
+      const forward = event.translationX < -64 || event.velocityX < -700;
+      const back = event.translationX > 64 || event.velocityX > 700;
+      const page = widthSv.get() || 1;
+      if (forward && current < last) {
+        offset.set(
+          withTiming(-page, { duration: 160 }, (finished) => {
+            if (finished) runOnJS(turn)(current + 1);
+          })
+        );
+        return;
+      }
+      if (back && current > 0) {
+        offset.set(
+          withTiming(page, { duration: 160 }, (finished) => {
+            if (finished) runOnJS(turn)(current - 1);
+          })
+        );
+        return;
+      }
+      offset.set(withTiming(0, { duration: 180 }));
+    });
+
+  const stageStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: offset.get() }],
+  }));
+  const place = total > 1 ? `  •  ${index + 1} OF ${total}` : '';
+  const swipeHint =
+    total > 1
+      ? `${document.title}. ${index + 1} of ${total}. Swipe left for the next one. Swipe right for the previous one.`
+      : document.title;
 
   return (
     <GestureHandlerRootView style={[styles.root, { backgroundColor: colors.darkroom }]}>
@@ -151,20 +222,30 @@ export function DocumentLightbox({ document, onClose, onShare, onPrint, onDelete
           <Text style={[styles.subtitle, { color: colors.onMedia }]} numberOfLines={1}>
             {DOCUMENT_KIND_LABELS[document.kind].toUpperCase()}
             {document.assetName ? `  •  ${document.assetName}` : ''}
+            {place}
           </Text>
         </View>
         <View style={styles.close} />
       </View>
 
-      {kind === 'missing' ? (
-        <Notice message="This file is not on the phone. Add it again from Documents." />
-      ) : kind === 'pdf' ? (
-        <PdfPreview uri={document.fileUri} />
-      ) : kind === 'image' && !imageFailed ? (
-        <ZoomableImage uri={document.fileUri} accessibilityLabel={document.title} onError={() => setImageFailed(true)} />
-      ) : (
-        <Notice message="No preview for this file type. Share or print it instead." />
-      )}
+      <GestureDetector gesture={swipe} touchAction="pan-y">
+        <Animated.View style={[styles.stage, stageStyle]} accessibilityLabel={swipeHint}>
+          {kind === 'missing' ? (
+            <Notice message="This file is not on the phone. Add it again from Documents." />
+          ) : kind === 'pdf' ? (
+            <PdfPreview key={document.id} uri={document.fileUri} />
+          ) : kind === 'image' && !imageFailed ? (
+            <ZoomableImage
+              key={document.id}
+              uri={document.fileUri}
+              accessibilityLabel={document.title}
+              onError={() => setFailedId(document.id)}
+            />
+          ) : (
+            <Notice message="No preview for this file type. Share or print it instead." />
+          )}
+        </Animated.View>
+      </GestureDetector>
 
       <LightboxControls onShare={onShare} onPrint={onPrint} onDelete={onDelete} />
     </GestureHandlerRootView>
@@ -178,6 +259,7 @@ const styles = StyleSheet.create({
   titles: { flex: 1, minWidth: 0, alignItems: 'center', gap: 2 },
   title: { fontSize: 16, fontWeight: '700', letterSpacing: -0.2 },
   subtitle: { ...Typography.micro, fontSize: 11, letterSpacing: 1.2, opacity: 0.7 },
+  stage: { flex: 1 },
   preview: { flex: 1, backgroundColor: 'transparent' },
   noPreview: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, paddingHorizontal: 40 },
   noPreviewText: { fontSize: 14, textAlign: 'center', opacity: 0.7 },

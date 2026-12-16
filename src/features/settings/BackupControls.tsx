@@ -1,5 +1,5 @@
 import { useSQLiteContext } from 'expo-sqlite';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert } from 'react-native';
 
 import { SettingRow } from '@/components/SettingRow';
@@ -15,6 +15,13 @@ export function BackupControls({ userId }: { userId: string | null }) {
   const db = useSQLiteContext();
   const { lastBackupAt, problem, busy: backingUp, backUp } = useVaultBackup(userId);
   const [restoring, setRestoring] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+
+  // Lets "Backed up just now" become a clock time while this screen stays open.
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
 
   const restore = async (envelope: BackupEnvelope) => {
     if (!userId) return;
@@ -27,7 +34,10 @@ export function BackupControls({ userId }: { userId: string | null }) {
     try {
       const result = await restoreBackup(db, userId, envelope);
       haptics.success();
-      const failed = result.filesFailed > 0 ? ` ${result.filesFailed} receipt or warranty file(s) could not be downloaded.` : '';
+      const failed =
+        result.filesFailed > 0
+          ? ` ${result.filesFailed === 1 ? '1 file' : `${result.filesFailed} files`} could not be downloaded.`
+          : '';
       Alert.alert(
         'Restore finished',
         `${result.added} added, ${result.updated} updated, ${result.skipped} left as they were.${failed}`
@@ -54,7 +64,7 @@ export function BackupControls({ userId }: { userId: string | null }) {
       const items = envelope.itemCount === 1 ? '1 item' : `${envelope.itemCount} items`;
       Alert.alert(
         'Restore from backup?',
-        `Backup from ${describeBackupMoment(envelope.createdAt)}, ${items}. Items, service records, warranties and custom fields are added to this phone, and newer versions replace older ones. Nothing on this phone is deleted.`,
+        `Backup from ${describeBackupMoment(envelope.createdAt)}, ${items}. Each item comes back with its photos, receipts, warranties and manuals. Newer versions replace older ones. Nothing on this phone is deleted.`,
         [
           { text: 'Cancel', style: 'cancel' },
           { text: 'Restore', onPress: () => void restore(envelope) },
@@ -72,14 +82,14 @@ export function BackupControls({ userId }: { userId: string | null }) {
       <SettingRow
         icon={{ ios: 'externaldrive', android: 'backup' }}
         title="Back up now"
-        subtitle={describeBackupLine({ signedIn: userId !== null, lastBackupAt, problem })}
+        subtitle={describeBackupLine({ signedIn: userId !== null, lastBackupAt, problem, now })}
         onPress={() => void backUp()}
         loading={backingUp}
       />
       <SettingRow
         icon={{ ios: 'arrow.down.circle', android: 'download' }}
         title="Restore from backup"
-        subtitle="Bring your items, receipts and warranties back. Item photos stay on the phone they were taken on."
+        subtitle="Bring your items back with their photos, receipts, warranties and manuals."
         onPress={() => void confirmRestore()}
         loading={restoring}
       />

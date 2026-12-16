@@ -13,6 +13,7 @@ import {
   findGroup,
   findType,
   groupsIn,
+  typeFromWords,
   kindLabel,
   searchTypes,
   typesIn,
@@ -104,6 +105,14 @@ describe('searchTypes', () => {
   it('matches nothing for an empty query and requires every word to match', () => {
     assert.deepEqual(searchTypes('   ', 'home'), []);
     assert.equal(searchTypes('fridge forklift', 'home').length, 0);
+  });
+});
+
+describe('typeFromWords', () => {
+  it('names a blender from the product words, and does not call headphones a phone', () => {
+    assert.equal(typeFromWords('Ninja BlendBoss Personal Smoothie Blender')?.id, 'blender');
+    assert.equal(typeFromWords('Sony WH-1000XM6 Headphones')?.id, 'headphones');
+    assert.equal(typeFromWords('Amazon'), undefined);
   });
 });
 

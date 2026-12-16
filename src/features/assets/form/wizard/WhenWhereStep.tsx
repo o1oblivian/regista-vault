@@ -21,6 +21,7 @@ export function WhenWhereStep({ form, account }: { form: AssetFormState; account
       />
       <LocationField
         accountType={account}
+        recordClass={values.recordClass}
         currency={values.currency}
         value={values.location}
         onChange={(place) => setValue('location', place)}

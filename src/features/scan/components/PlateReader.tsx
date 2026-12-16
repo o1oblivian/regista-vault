@@ -1,10 +1,10 @@
-import { File } from 'expo-file-system';
 import { useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { WebView as WebViewInstance, WebViewMessageEvent } from 'react-native-webview';
 
 import type { RecognizeText } from '@/features/capture/extract/extractFromImage';
 import { errorMessage } from '@/lib/errorMessage';
+import { readLocalBase64 } from '@/lib/mediaStorage';
 import { optionalModule } from '@/lib/optionalModule';
 import { getWebView } from '@/lib/webView';
 
@@ -91,6 +91,12 @@ function detach() {
   pendingFail = null;
 }
 
+/** The PDF's own bytes, for the page that draws the first page and then reads it. The file stays on the phone. */
+async function pdfUrl(uri: string): Promise<string> {
+  const base64 = await readLocalBase64(uri);
+  return `data:application/pdf;base64,${base64}`;
+}
+
 /** Shrinks a still so the reader can take it, then hands back a data URL. The file stays on the phone. */
 async function plateImageUrl(uri: string): Promise<string> {
   let target = uri;
@@ -103,49 +109,60 @@ async function plateImageUrl(uri: string): Promise<string> {
       const saved = await rendered.saveAsync({ format: ImageManipulator.SaveFormat.JPEG, compress: 0.85 });
       target = saved.uri;
     } catch (error) {
-      console.log('[plate] could not resize the still', errorMessage(error));
+      console.warn('[plate] could not resize the still', errorMessage(error));
     }
   }
-  const base64 = await new File(target).base64();
+  const base64 = await readLocalBase64(target);
   return `data:image/jpeg;base64,${base64}`;
 }
 
 /**
  * Reads the printed text in one photo. Resolves once the hidden page is ready, including the first download.
  * Throws when the page is not mounted or the read fails, so the camera can try another frame.
+ * `psm` is the page layout: 6 for a plate, 3 for a whole receipt.
+ * A PDF is drawn to a page first. That takes longer than a photo, so the wait is longer too.
  */
-export const recognizePlate: RecognizeText = async (uri) => {
-  await whenReady();
-  if (!post) throw new Error('plate reader is not open');
-  const id = ++job;
-  const image = await plateImageUrl(uri);
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      if (pending === resolveText) {
+function recognize(uri: string, psm: '3' | '6', pdf = false): Promise<string> {
+  return whenReady().then(async () => {
+    if (!post) throw new Error('plate reader is not open');
+    const id = ++job;
+    const image = pdf ? await pdfUrl(uri) : await plateImageUrl(uri);
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        if (pending === resolveText) {
+          pending = null;
+          pendingFail = null;
+        }
+        reject(new Error('plate read timed out'));
+      }, pdf || psm === '3' ? 45_000 : 20_000);
+      const resolveText = (text: string, replyId: number | undefined) => {
+        if (replyId !== id) return;
+        clearTimeout(timer);
         pending = null;
         pendingFail = null;
-      }
-      reject(new Error('plate read timed out'));
-    }, 20_000);
-    const resolveText = (text: string, replyId: number | undefined) => {
-      if (replyId !== id) return;
-      clearTimeout(timer);
-      pending = null;
-      pendingFail = null;
-      resolve(text);
-    };
-    const rejectText = (error: Error, replyId: number | undefined) => {
-      if (replyId !== undefined && replyId !== id) return;
-      clearTimeout(timer);
-      pending = null;
-      pendingFail = null;
-      reject(error);
-    };
-    pending = resolveText;
-    pendingFail = rejectText;
-    post?.(JSON.stringify({ id, image }));
+        resolve(text);
+      };
+      const rejectText = (error: Error, replyId: number | undefined) => {
+        if (replyId !== undefined && replyId !== id) return;
+        clearTimeout(timer);
+        pending = null;
+        pendingFail = null;
+        reject(error);
+      };
+      pending = resolveText;
+      pendingFail = rejectText;
+      post?.(JSON.stringify({ id, image, psm, ...(pdf ? { pdf: true } : {}) }));
+    });
   });
-};
+}
+
+export const recognizePlate: RecognizeText = (uri) => recognize(uri, '6');
+
+/** A whole receipt or invoice. The page may have several blocks, so the layout is left to the reader. */
+export const recognizeReceiptPhoto: RecognizeText = (uri) => recognize(uri, '3');
+
+/** A PDF receipt. The first page is drawn on the phone, then read the same way as a photo. */
+export const recognizeReceiptPdf: RecognizeText = (uri) => recognize(uri, '3', true);
 
 /**
  * The page that reads a plate. Mounted only while a pin is open on a phone with no built-in text reader.

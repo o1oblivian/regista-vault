@@ -25,7 +25,11 @@ export const PREFERENCE_KEYS = {
   reminderOverrides: 'reminder_overrides',
   warrantyReminderLeads: 'warranty_reminder_leads',
   valueTourSeen: 'value_tour_seen',
+  keptNoteSeen: 'kept_note_seen',
   reviewAsked: 'review_asked',
+  samplesDismissed: 'samples_dismissed',
+  assetsView: 'assets_view',
+  businessName: 'business_name',
 } as const;
 
 export type PreferenceKey = (typeof PREFERENCE_KEYS)[keyof typeof PREFERENCE_KEYS];
@@ -51,6 +55,21 @@ export async function getTextPreference(db: SQLiteDatabase, key: PreferenceKey):
 
 export async function setTextPreference(db: SQLiteDatabase, key: PreferenceKey, value: string): Promise<void> {
   await dbRun(db, 'INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)', [PREFIX + key, value]);
+}
+
+/** The Assets screen layout. `tiles` is the grid. Anything else, including a missing value, is the list. */
+export type AssetsView = 'list' | 'tiles';
+
+export function parseAssetsView(value: string | null): AssetsView {
+  return value === 'tiles' ? 'tiles' : 'list';
+}
+
+export async function getAssetsView(db: SQLiteDatabase): Promise<AssetsView> {
+  return parseAssetsView(await getTextPreference(db, PREFERENCE_KEYS.assetsView));
+}
+
+export function setAssetsView(db: SQLiteDatabase, mode: AssetsView): Promise<void> {
+  return setTextPreference(db, PREFERENCE_KEYS.assetsView, mode);
 }
 
 /** Whether the Vault asks for Face ID or a fingerprint. On unless the user turned it off. */
@@ -85,9 +104,27 @@ export function setValueTourSeen(db: SQLiteDatabase): Promise<void> {
   return setBooleanPreference(db, PREFERENCE_KEYS.valueTourSeen, true);
 }
 
+/** Whether the note after the first save, naming the record pack and the backup, has been shown. It is shown once. */
+export function getKeptNoteSeen(db: SQLiteDatabase): Promise<boolean> {
+  return getBooleanPreference(db, PREFERENCE_KEYS.keptNoteSeen, false);
+}
+
+export function setKeptNoteSeen(db: SQLiteDatabase): Promise<void> {
+  return setBooleanPreference(db, PREFERENCE_KEYS.keptNoteSeen, true);
+}
+
 /** Whether the store's rating prompt has already been asked for on this phone. It is asked once. */
 export function getReviewAsked(db: SQLiteDatabase): Promise<boolean> {
   return getBooleanPreference(db, PREFERENCE_KEYS.reviewAsked, false);
+}
+
+/** True once sample items were removed, or once a real item made them leave. They are not loaded again. */
+export function getSamplesDismissed(db: SQLiteDatabase): Promise<boolean> {
+  return getBooleanPreference(db, PREFERENCE_KEYS.samplesDismissed, false);
+}
+
+export function setSamplesDismissed(db: SQLiteDatabase, dismissed: boolean): Promise<void> {
+  return setBooleanPreference(db, PREFERENCE_KEYS.samplesDismissed, dismissed);
 }
 
 export function setReviewAsked(db: SQLiteDatabase): Promise<void> {
@@ -99,6 +136,7 @@ const SCOPED_PREFERENCES = new Set<string>([
   PREFERENCE_KEYS.accountType,
   PREFERENCE_KEYS.businessTrade,
   PREFERENCE_KEYS.crewSize,
+  PREFERENCE_KEYS.businessName,
 ]);
 
 async function metaValue(db: SQLiteDatabase, key: string): Promise<string | null> {
@@ -145,6 +183,18 @@ export async function getBusinessTrade(db: SQLiteDatabase): Promise<BusinessTrad
 
 export async function setBusinessTrade(db: SQLiteDatabase, trade: BusinessTrade): Promise<void> {
   await writeAccountPreference(db, PREFERENCE_KEYS.businessTrade, trade);
+}
+
+const BUSINESS_NAME_MAX = 80;
+
+/** The business or company name printed on spreadsheets and insurer packs. Blank until it is set. */
+export async function getBusinessName(db: SQLiteDatabase): Promise<string> {
+  const value = await readAccountPreference(db, PREFERENCE_KEYS.businessName);
+  return value?.trim().slice(0, BUSINESS_NAME_MAX) ?? '';
+}
+
+export async function setBusinessName(db: SQLiteDatabase, name: string): Promise<void> {
+  await writeAccountPreference(db, PREFERENCE_KEYS.businessName, name.trim().slice(0, BUSINESS_NAME_MAX));
 }
 
 /** Whether the business is one person or a bigger crew, or null until they answer. */

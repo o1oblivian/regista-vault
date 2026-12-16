@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { useRipple } from '@/components/useRipple';
-import { accentSwitchTrack, LABEL_FONT, useTheme } from '@/core/theme';
+import { accentSwitchTrack, Control, LABEL_FONT, useTheme } from '@/core/theme';
 import { haptics } from '@/lib/haptics';
 
 export interface SettingRowProps {
@@ -24,6 +24,8 @@ export interface SettingRowProps {
   onPress?: () => void;
   /** Shows a spinner in place of the chevron and ignores taps. */
   loading?: boolean;
+  /** Draws the whole row faded and ignores the switch and the tap. */
+  muted?: boolean;
   destructive?: boolean;
   /** When defined the chevron turns to show the row opening, and `children` render under it. */
   expanded?: boolean;
@@ -53,6 +55,7 @@ export function SettingRow({
   switchDisabled = false,
   onPress,
   loading = false,
+  muted = false,
   destructive = false,
   expanded,
   children,
@@ -87,7 +90,7 @@ export function SettingRow({
           accessibilityLabel={title}
           value={switchValue}
           onValueChange={onSwitch}
-          disabled={switchDisabled}
+          disabled={switchDisabled || muted}
           trackColor={{ false: SWITCH_OFF_TRACK, true: accentSwitchTrack(colors.accent) }}
           thumbColor={switchValue ? SWITCH_ON_THUMB : SWITCH_OFF_THUMB}
           ios_backgroundColor={SWITCH_OFF_TRACK}
@@ -103,13 +106,13 @@ export function SettingRow({
   );
 
   return (
-    <View style={[styles.wrap, { borderTopColor: colors.borderSubtle }]}>
+    <View style={[styles.wrap, { borderTopColor: colors.borderSubtle }, muted ? styles.muted : null]}>
       {onPress && !isSwitch ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={value ? `${title}, ${value}` : title}
-          accessibilityState={{ busy: loading, expanded }}
-          disabled={loading}
+          accessibilityState={{ busy: loading, disabled: muted, expanded }}
+          disabled={loading || muted}
           onPress={() => {
             haptics.tap();
             onPress();
@@ -154,15 +157,16 @@ export function SettingGroup({ title, footer, children }: SettingGroupProps) {
 }
 
 const styles = StyleSheet.create({
-  group: { gap: 8 },
+  group: { gap: Control.gap },
   groupTitle: { fontFamily: LABEL_FONT, fontSize: 12, letterSpacing: 1.6, textTransform: 'uppercase' },
   footer: { fontSize: 12, lineHeight: 17 },
   wrap: { borderTopWidth: StyleSheet.hairlineWidth, marginLeft: 0 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 56, paddingVertical: 12 },
+  muted: { opacity: 0.4 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: Control.pad, minHeight: Control.height, paddingVertical: Control.gap },
   text: { flex: 1, gap: 2 },
   title: { fontSize: 16, fontWeight: '500' },
   subtitle: { fontSize: 13, lineHeight: 18 },
   value: { flexShrink: 1, fontSize: 14, maxWidth: '40%' },
   open: { transform: [{ rotate: '90deg' }] },
-  body: { paddingHorizontal: 16, paddingBottom: 16, paddingLeft: 16 + SETTING_ROW_INDENT, gap: 10 },
+  body: { paddingHorizontal: Control.pad, paddingBottom: Control.pad, paddingLeft: Control.pad + SETTING_ROW_INDENT, gap: Control.gap },
 });

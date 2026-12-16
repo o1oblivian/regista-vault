@@ -32,7 +32,7 @@ export function FilingField({
         <Text style={[styles.label, { color: colors.textSecondary }]}>File this record as</Text>
         <InfoButton info={filedAsInfo(regionCode)} label="About filing this record" />
       </View>
-      <ChoiceChips options={options} selected={selected} onSelect={onSelect} />
+      <ChoiceChips options={options} selected={selected} onSelect={onSelect} wrap columns={2} />
       {error ? <Text style={[styles.error, { color: colors.tones.danger.foreground }]}>{error}</Text> : null}
     </View>
   );

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useRipple } from '@/components/useRipple';
-import { useTheme } from '@/core/theme';
+import { Control, useTheme } from '@/core/theme';
 import { useAssetDocuments } from '@/db/hooks';
 import { previewKind } from '@/features/media/documentPreview';
 import { shareDocument } from '@/features/media/documents';
@@ -141,10 +141,10 @@ export function ProofSection({ asset }: { asset: Asset }) {
 }
 
 const styles = StyleSheet.create({
-  next: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 44 },
+  next: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Control.pad, minHeight: Control.height },
   nextText: { flex: 1, fontSize: 15, fontWeight: '500' },
   done: { fontSize: 14, lineHeight: 20 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: Control.pad, minHeight: Control.height },
   label: { flex: 1, fontSize: 14 },
   status: { fontSize: 13 },
 });

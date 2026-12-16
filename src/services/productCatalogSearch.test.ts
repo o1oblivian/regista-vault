@@ -198,8 +198,8 @@ describe('inferCatalogCategory', () => {
     assert.deepEqual(inferCatalogCategory('mirrorless camera body'), { category: 'cameras', warrantyMonths: 24 });
     assert.deepEqual(inferCatalogCategory('hair dryer'), { category: 'appliances', warrantyMonths: 24 });
     assert.deepEqual(inferCatalogCategory('goodwe hybrid inverter'), { category: 'appliances', warrantyMonths: 24 });
-    assert.deepEqual(inferCatalogCategory('goodwe solar battery'), { category: 'appliances', warrantyMonths: 24 });
-    assert.deepEqual(inferCatalogCategory('honda inverter generator'), { category: 'machinery', warrantyMonths: 36 });
+    assert.deepEqual(inferCatalogCategory('goodwe solar battery'), { category: 'garden', warrantyMonths: 24 });
+    assert.deepEqual(inferCatalogCategory('honda inverter generator'), { category: 'garden', warrantyMonths: 24 });
     assert.deepEqual(inferCatalogCategory('casio solar watch'), { category: 'watches', warrantyMonths: 24 });
   });
 

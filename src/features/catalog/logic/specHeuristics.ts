@@ -1,6 +1,7 @@
 import type { AssetCategory, PersonalCategory } from '@/types/asset';
 
 import { MODEL_CATALOG } from '../models/modelCatalog';
+import { MODEL_IMAGES } from '../models/modelImages';
 import { type ModelSpec } from '../models/modelTypes';
 import { CATEGORY_DEFAULTS } from './categoryDefaults';
 import { CATEGORY_KEYWORDS, CATEGORY_NAMES } from './categoryKeywords';
@@ -50,6 +51,114 @@ export function detectCategoryFromText(text: string): AssetCategory | undefined 
   return detectCategory(normalizeText(text))?.category;
 }
 
+/** A catalog photo of this kind of thing, when one of the models is that kind. */
+function kindImage(category: AssetCategory, keyword: string | undefined): string | undefined {
+  if (!keyword) return undefined;
+  const pictured = MODEL_CATALOG.find((model) => {
+    if (model.category !== category || model.imageUrl === '') return false;
+    const words = normalizeText(`${model.modelName} ${model.searchTerms ?? ''}`).split(' ').filter(Boolean);
+    return words.includes(keyword);
+  });
+  return pictured?.imageUrl || undefined;
+}
+
+/** Words that really are a phone. Anything else must not fall through to the phone photo. */
+const PHONE_WORDS = new Set(['phone', 'iphone', 'smartphone']);
+
+/**
+ * The stand-in for a short product word, matched on the word itself (any case).
+ * This wins over the category default, so "TV" is a television and never the electronics phone photo.
+ */
+const STAND_IN_IMAGES: Readonly<Record<string, string>> = {
+  tv: MODEL_IMAGES.television,
+  television: MODEL_IMAGES.television,
+  oled: MODEL_IMAGES.television,
+  phone: MODEL_IMAGES.phone,
+  iphone: MODEL_IMAGES.phone,
+  smartphone: MODEL_IMAGES.phone,
+  tablet: MODEL_IMAGES.laptopLight,
+  ipad: MODEL_IMAGES.laptopLight,
+  smartwatch: MODEL_IMAGES.diverBlack,
+  fitbit: MODEL_IMAGES.diverBlack,
+  laptop: MODEL_IMAGES.laptopDark,
+  macbook: MODEL_IMAGES.laptopDark,
+  notebook: MODEL_IMAGES.laptopDark,
+  desktop: MODEL_IMAGES.laptopDark,
+  imac: MODEL_IMAGES.laptopLight,
+  monitor: MODEL_IMAGES.laptopLight,
+  watch: MODEL_IMAGES.diverBlack,
+  chronograph: MODEL_IMAGES.diverBlack,
+  chronometer: MODEL_IMAGES.diverBlack,
+  timepiece: MODEL_IMAGES.diverBlack,
+  diver: MODEL_IMAGES.diverBlack,
+  gmt: MODEL_IMAGES.diverBlack,
+  wristwatch: MODEL_IMAGES.diverBlack,
+  camera: MODEL_IMAGES.mirrorless,
+  mirrorless: MODEL_IMAGES.mirrorless,
+  dslr: MODEL_IMAGES.mirrorless,
+  gopro: MODEL_IMAGES.filmCamera,
+  lens: MODEL_IMAGES.mirrorless,
+  drone: MODEL_IMAGES.mirrorless,
+  headphones: MODEL_IMAGES.headphones,
+  earbuds: MODEL_IMAGES.headphones,
+  airpods: MODEL_IMAGES.headphones,
+  speaker: MODEL_IMAGES.speakerSmart,
+  soundbar: MODEL_IMAGES.speakerBookshelf,
+  amplifier: MODEL_IMAGES.speakerBookshelf,
+  turntable: MODEL_IMAGES.speakerBookshelf,
+  subwoofer: MODEL_IMAGES.speakerBookshelf,
+  microphone: MODEL_IMAGES.speakerSmart,
+  coffee: MODEL_IMAGES.espresso,
+  espresso: MODEL_IMAGES.espresso,
+  grinder: MODEL_IMAGES.espresso,
+  fridge: MODEL_IMAGES.fridgeKitchen,
+  refrigerator: MODEL_IMAGES.fridgeKitchen,
+  freezer: MODEL_IMAGES.fridgeKitchen,
+  washer: MODEL_IMAGES.washer,
+  washing: MODEL_IMAGES.washer,
+  dryer: MODEL_IMAGES.washer,
+  dishwasher: MODEL_IMAGES.washer,
+  vacuum: MODEL_IMAGES.robotVacuum,
+  blender: MODEL_IMAGES.standMixer,
+  mixer: MODEL_IMAGES.standMixer,
+  blendboss: MODEL_IMAGES.standMixer,
+  blastboss: MODEL_IMAGES.standMixer,
+  foodi: MODEL_IMAGES.standMixer,
+  kettle: MODEL_IMAGES.espresso,
+  toaster: MODEL_IMAGES.espresso,
+  microwave: MODEL_IMAGES.espresso,
+  airfryer: MODEL_IMAGES.espresso,
+  fryer: MODEL_IMAGES.espresso,
+  juicer: MODEL_IMAGES.standMixer,
+  drill: MODEL_IMAGES.drillBlue,
+  saw: MODEL_IMAGES.drillBlue,
+  driver: MODEL_IMAGES.drillBlue,
+  sander: MODEL_IMAGES.drillBlue,
+  hammer: MODEL_IMAGES.drillWorkbench,
+  console: MODEL_IMAGES.console,
+  playstation: MODEL_IMAGES.console,
+  xbox: MODEL_IMAGES.console,
+  nintendo: MODEL_IMAGES.console,
+  sofa: MODEL_IMAGES.sofaTan,
+  couch: MODEL_IMAGES.sofaGrey,
+  lounge: MODEL_IMAGES.sofaTan,
+  armchair: MODEL_IMAGES.armchair,
+  bag: MODEL_IMAGES.handbagBlack,
+  handbag: MODEL_IMAGES.handbagBlackStructured,
+  tote: MODEL_IMAGES.toteLeather,
+  purse: MODEL_IMAGES.handbagBlack,
+};
+
+/** The picture for this word. A phone photo is used only when the word is a phone. */
+function pictureFor(category: AssetCategory, keyword: string | undefined): string {
+  const mapped = keyword ? STAND_IN_IMAGES[keyword] : undefined;
+  if (mapped) return mapped;
+  const catalog = kindImage(category, keyword);
+  const fallback = catalog || CATEGORY_DEFAULTS[category].imageUrl;
+  if (fallback === MODEL_IMAGES.phone && keyword && !PHONE_WORDS.has(keyword)) return '';
+  return fallback;
+}
+
 function titleCase(text: string): string {
   if (text !== text.toLowerCase()) return text; // the user already capitalised it
   return text.replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
@@ -92,6 +201,9 @@ export function inferSpec(query: string, categoryOverride?: AssetCategory): Infe
   }
 
   const defaults = CATEGORY_DEFAULTS[category];
+  // The picture follows the word in the name ("TV", "fridge"), even when the category was set by hand.
+  const keyword = keywordMatch?.keyword;
+  const imageUrl = pictureFor(category, keyword);
   const sameBrand = brandMatch?.models.filter((model) => model.category === category) ?? [];
 
   const warrantyMonths = sameBrand.length > 0 ? Math.round(median(sameBrand.map((m) => m.warrantyMonths))) : defaults.warrantyMonths;
@@ -122,9 +234,9 @@ export function inferSpec(query: string, categoryOverride?: AssetCategory): Infe
       estimatedPrice: estimatedPrice || defaults.estimatedPrice,
       warrantyMonths,
       maintenanceSchedule,
-      imageUrl: defaults.imageUrl,
-      // The category's picture, not this product's: callers that can find the real photo replace it.
-      ...(defaults.imageUrl ? { imageIsStandIn: true } : {}),
+      imageUrl,
+      // A picture of the kind of product, not this exact one. Callers replace it when a real photo exists.
+      ...(imageUrl ? { imageIsStandIn: true } : {}),
     },
     basis: `${reason}; ${brandNote}.`,
   };

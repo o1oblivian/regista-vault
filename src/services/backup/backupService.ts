@@ -2,6 +2,7 @@ import { File, UploadType } from 'expo-file-system';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { Platform } from 'react-native';
 
+import { enforceSampleDismissal } from '@/db/repositories/sampleItems';
 import { errorMessage } from '@/lib/errorMessage';
 import { mediaFile, type MediaFolder } from '@/lib/mediaStorage';
 import { optionalModule } from '@/lib/optionalModule';
@@ -33,7 +34,7 @@ const loadImageManipulator = optionalModule(
   () => require('expo-image-manipulator') as typeof import('expo-image-manipulator')
 );
 
-/** Longest edge of a receipt or warranty photo in the cloud. Enough to read the paper, small enough to store. */
+/** Longest edge of a backed-up photo. Enough to see the item or read the paper, small enough to store. */
 const PAPER_EDGE = 1600;
 const PAPER_QUALITY = 0.6;
 const UPLOAD_BATCH = 3;
@@ -168,7 +169,7 @@ async function listUploaded(userId: string, folder: MediaFolder): Promise<Set<st
   }
 }
 
-/** Shrinks a receipt or warranty photo to a JPEG. PDFs stay as they are. A failure uploads the original. */
+/** Shrinks an item, receipt or warranty photo to a JPEG. PDFs stay as they are. A failure uploads the original. */
 async function compressPaper(local: File): Promise<File> {
   if (!IMAGE_FILE.test(local.name)) return local;
   const manipulator = loadImageManipulator();
@@ -210,7 +211,7 @@ interface PaperUpload {
   names: Map<string, string>;
 }
 
-/** Uploads receipts, warranties and insurance. Item photos are not in `snapshot`. */
+/** Uploads every photo and document the snapshot names. Images are compressed. Papers stay as they are. */
 async function uploadPapers(userId: string, snapshot: Snapshot): Promise<PaperUpload> {
   const refs = portableMediaRefs(snapshot);
   const uploaded = new Map<MediaFolder, Set<string>>();
@@ -286,7 +287,7 @@ export async function fetchBackupEnvelope(userId: string): Promise<BackupEnvelop
   return parseEnvelope(await response.json());
 }
 
-/** Saves every item, record and paper row. Receipt and warranty photos are compressed. Item photos are not uploaded. */
+/** Saves every item, its photos, its records and its documents. Images are compressed before they are uploaded. */
 export async function backupNow(db: SQLiteDatabase, userId: string): Promise<BackupResult> {
   await requireAccount();
   const snapshot = await readSnapshot(db);
@@ -353,5 +354,6 @@ export async function restoreBackup(db: SQLiteDatabase, userId: string, envelope
     const parsed = parsePortableUri(portable);
     return parsed ? mediaFile(parsed.folder as MediaFolder, parsed.file).uri : portable;
   });
+  await enforceSampleDismissal(db);
   return { ...summary, filesFailed };
 }

@@ -104,7 +104,7 @@ export async function handleReminderResponse(
     );
     return { type: 'none' };
   } catch (error) {
-    console.log('Could not apply the reminder action', error);
+    console.error('Could not apply the reminder action', error);
     return { type: 'none' };
   }
 }

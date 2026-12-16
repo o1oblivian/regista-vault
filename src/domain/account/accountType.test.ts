@@ -12,7 +12,10 @@ import {
 } from '../assets/categories';
 import {
   categoryAllowed,
+  categoryAllowedForFiling,
   categoryChoices,
+  categoryForFiling,
+  filingLedger,
   decksFor,
   ledgerForTier,
   parseAccountType,
@@ -55,7 +58,16 @@ describe('ledger for a plan', () => {
     assert.equal(categoryAllowed('personal', 'vehicles', 'vehicles'), true);
     assert.equal(categoryAllowed('personal', 'watches', ''), true);
     assert.equal(recordChoices('personal', '').some((choice) => choice.value === 'work'), true);
-    assert.equal(recordChoices('business', '').some((choice) => choice.value === 'personal'), false);
+    assert.equal(recordChoices('business', '').some((choice) => choice.value === 'personal'), true);
+    const businessLabels = categoryChoices('business', '').map((choice) => choice.label);
+    assert.deepEqual(businessLabels, [...businessLabels].sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' })));
+    assert.equal(categoryChoices('personal', '').some((choice) => choice.value === 'garden'), true);
+    assert.equal(categoryChoices('personal', '').some((choice) => choice.value === 'safety'), true);
+    assert.equal(categoryChoices('business', '').some((choice) => choice.value === 'grounds'), true);
+    assert.equal(categoryForFiling('garden', 'business'), 'grounds');
+    assert.equal(categoryForFiling('grounds', 'personal'), 'garden');
+    assert.equal(categoryForFiling('safety', 'business'), 'security');
+    assert.equal(categoryForFiling('machinery', 'business'), 'machinery');
   });
 
   it('always makes the owner pick a filing: there is no "Not set" choice', () => {
@@ -65,14 +77,14 @@ describe('ledger for a plan', () => {
       assert.equal(options.some((choice) => (choice.value as string) === '' || /not set/i.test(choice.label)), false);
     }
     assert.deepEqual(recordChoices('personal', '').map((choice) => choice.value), ['personal', 'work', 'school', 'collectible']);
-    assert.deepEqual(recordChoices('business', '').map((choice) => choice.value), ['work']);
+    assert.deepEqual(recordChoices('business', '').map((choice) => choice.value), ['work', 'personal', 'school', 'collectible']);
   });
 });
 
 describe('category decks', () => {
-  it('has twenty-two personal and fourteen business categories, each with a name and an icon', () => {
-    assert.equal(PERSONAL_CATEGORIES.length, 22);
-    assert.equal(BUSINESS_CATEGORIES.length, 14);
+  it('has twenty-five personal and fifteen business categories, each with a name and an icon', () => {
+    assert.equal(PERSONAL_CATEGORIES.length, 25);
+    assert.equal(BUSINESS_CATEGORIES.length, 15);
     for (const entry of [...PERSONAL_CATEGORIES, ...BUSINESS_CATEGORIES]) {
       assert.ok(entry.label.length > 0);
       assert.ok(entry.icon);
@@ -89,6 +101,16 @@ describe('category decks', () => {
     assert.equal(deckOf('fragrance'), 'personal');
     assert.equal(deckOf('vehicles'), 'business');
     assert.deepEqual(categoriesInDeck('business').map((entry) => entry.id), [...BUSINESS_CATEGORY_IDS]);
+  });
+
+  it('opens the trade list when the item is filed as work, and still allows the household category it already has', () => {
+    assert.equal(filingLedger('personal', 'work'), 'business');
+    assert.equal(filingLedger('personal', 'personal'), 'personal');
+    assert.equal(filingLedger('business', ''), 'business');
+    assert.equal(categoryAllowedForFiling('personal', 'work', 'trades', ''), true);
+    assert.equal(categoryAllowedForFiling('personal', 'work', 'watches', ''), true);
+    assert.equal(categoryAllowedForFiling('personal', 'personal', 'trades', ''), false);
+    assert.equal(categoryChoices('business', 'watches')[0]?.value, 'watches');
   });
 
   it('offers fragrance, apparel, art and wine on the personal category grid', () => {

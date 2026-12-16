@@ -6,7 +6,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { HEADING_FONT, LABEL_FONT, Spacing, useTheme } from '@/core/theme';
-import { categoryAllowed, categoryChoices, recordChoices } from '@/domain/account/accountType';
+import { categoryAllowed, categoryAllowedForFiling, categoryChoices, filingLedger } from '@/domain/account/accountType';
+import { suggestedTaxAmount } from '@/domain/tax/taxAmount';
 import { keptLocalPhoto, takePendingFormPhoto } from '@/features/add/itemPhoto';
 import { categoryStandInImage } from '@/features/add/photoChoice';
 import { useFormExtraction } from '@/features/capture/extract/useFormExtraction';
@@ -29,17 +30,16 @@ import { categoryFieldsFor, withSpecValue } from '../categoryFields';
 import { applyScanToForm, withStoredScanPhoto } from './applyScanToForm';
 import { type LabelCodeField } from './components/LabelCodeChips';
 import { type PhotoFieldHandle } from './components/PhotoField';
+import { formTaxCode } from './fieldInfo';
 import { WRONG_CATEGORY } from './formChoices';
 import { computeFormProof } from './formProof';
 import { formErrors, newSpecRow, toAssetInput, type AssetFormValues, type PriceTaxMode } from './formValues';
-import { quickSaveCategory, quickSaveFiling, quickSaveValues } from './quickSave';
 import { useAssetForm } from './useAssetForm';
 import { useCategorySuggestions } from './useCategorySuggestions';
 import { CategoryStep } from './wizard/CategoryStep';
 import { DetailsStep } from './wizard/DetailsStep';
 import { NameStep } from './wizard/NameStep';
 import { PurchaseStep } from './wizard/PurchaseStep';
-import { QuickSaveBar } from './wizard/QuickSaveBar';
 import { ReviewStep } from './wizard/ReviewStep';
 import { WarrantyStep } from './wizard/WarrantyStep';
 import { WhenWhereStep } from './wizard/WhenWhereStep';
@@ -67,13 +67,19 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
   const account = useLedger();
   const commercial = account === 'business';
   const keptCategory = categoryAllowed(account, initialValues.category, '') ? initialValues.category : '';
-  const form = useAssetForm(initialValues);
+  const form = useAssetForm(
+    commercial && initialValues.recordClass === ''
+      ? { ...initialValues, recordClass: 'work', taxClaimable: true }
+      : initialValues,
+  );
   const { values, setValue, setErrors } = form;
   const extraction = useFormExtraction(form);
   const plate = usePlateNumber((field, value) => setValue(field, value));
-  /** What the filing chips show. A Commercial plan has one choice, Work, which stands until the owner leaves the step. */
+  /** What the filing chips show. A Commercial plan starts on Work until the owner picks another filing. */
   const filedAs = values.recordClass === '' && commercial ? 'work' : values.recordClass;
-  const categoryOptions = categoryChoices(account, keptCategory);
+  const ledger = filingLedger(account, filedAs);
+  const shownCategory = values.category !== '' ? values.category : keptCategory;
+  const categoryOptions = categoryChoices(ledger, shownCategory);
   const allowedCategories = categoryOptions.map((choice) => choice.value);
   const assist = usePhotoAssist(form, allowedCategories);
   const photoRef = useRef<PhotoFieldHandle>(null);
@@ -168,8 +174,20 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
 
   const chooseTax = (mode: PriceTaxMode) => {
     setValue('priceTax', mode);
-    if (mode === 'hidden') setValue('gstPaid', '');
+    if (mode === 'hidden') {
+      setValue('gstPaid', '');
+      return;
+    }
+    const next = suggestedTaxAmount(values.purchasePrice, mode, formTaxCode(values.currency, values.taxRegion));
+    if (next !== null) setValue('gstPaid', next);
   };
+
+  // The plan can arrive after the first paint. Work, and the claim mark, are filled in once, while filing is still open.
+  useEffect(() => {
+    if (!commercial || values.recordClass !== '') return;
+    setValue('recordClass', 'work');
+    setValue('taxClaimable', true);
+  }, [commercial, setValue, values.recordClass]);
 
   const photoQuery = searchHint(
     { name: values.name, brand: values.brand, modelNumber: values.modelNumber },
@@ -208,8 +226,11 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
         assist.adoptCategory(top.category);
       }
     }
-    // A Commercial plan files into Work only, so that one choice is made for the owner when they leave this step.
-    if (step === 2 && values.recordClass === '' && filedAs === 'work') setValue('recordClass', 'work');
+    // A Commercial plan starts on Work. Leaving this step keeps that choice when the owner has not picked another.
+    if (step === 2 && values.recordClass === '' && filedAs === 'work') {
+      setValue('recordClass', 'work');
+      setValue('taxClaimable', true);
+    }
     const stepErrors = errorsOnStep(formErrors({ ...values, recordClass: filedAs }), step);
     if (Object.keys(stepErrors).length > 0) {
       setErrors(stepErrors);
@@ -219,7 +240,7 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
     setStep((current) => Math.min(current + 1, WIZARD_STEP_COUNT - 1));
   };
 
-  /** Checks `source` as the form, then saves it. `source` is what is on screen, or what Quick Save has filled in. */
+  /** Checks `source` as the form, then saves it. */
   const submit = async (source: AssetFormValues) => {
     const found = formErrors(source);
     const earlier = firstStepWithErrors(found);
@@ -239,8 +260,8 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
       if (standIn) input.photoUrl = standIn;
     }
     const chosenType = findType(input.itemType);
-    if (chosenType && !categoryAllowed(account, chosenType.category, keptCategory)) input.itemType = undefined;
-    if (!categoryAllowed(account, input.category, keptCategory)) {
+    if (chosenType && !categoryAllowedForFiling(account, input.recordClass ?? '', chosenType.category, keptCategory)) input.itemType = undefined;
+    if (!categoryAllowedForFiling(account, input.recordClass ?? '', input.category, keptCategory)) {
       Alert.alert('Category stays on this plan', WRONG_CATEGORY);
       return;
     }
@@ -256,17 +277,6 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
   };
 
   const save = () => submit(values);
-
-  const quickCategory = quickSaveCategory(values, suggestions, allowedCategories);
-  const quickFiledAs = quickSaveFiling(values, commercial);
-  // Only for an item a scan or an online search already filled in, once its lookup has finished.
-  const canQuickSave = (scanKey !== '' || initialValues.name.trim() !== '') && !isResolving && values.name.trim() !== '' && quickCategory !== undefined;
-
-  const quickSave = () => {
-    if (quickCategory === undefined) return;
-    photoRef.current?.commitPending();
-    return submit(quickSaveValues(formRef.current.current(), { category: quickCategory, commercial }));
-  };
 
   return (
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -303,6 +313,7 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
             assist={assist}
             suggestions={suggestions}
             categoryOptions={categoryOptions}
+            tradeList={ledger === 'business'}
             onChooseCategory={chooseCategory}
           />
         ) : null}
@@ -329,15 +340,6 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
         {step === 5 ? <WarrantyStep form={form} /> : null}
         {step === 6 ? <ReviewStep form={form} proof={proof} extraction={extraction} /> : null}
       </ScrollView>
-      {canQuickSave && step <= 1 ? (
-        <QuickSaveBar
-          filedAs={quickFiledAs}
-          fileChoices={recordChoices(account, quickFiledAs)}
-          onFile={(recordClass) => setValue('recordClass', recordClass)}
-          loading={isSaving}
-          onQuickSave={quickSave}
-        />
-      ) : null}
       <View
         style={[
           styles.footer,

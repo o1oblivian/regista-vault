@@ -101,7 +101,7 @@ export async function polishPhoto(uri: string): Promise<string> {
   try {
     return (await withTimeout(() => render(uri), 'photo.polish', POLISH_TIMEOUT_MS)) ?? uri;
   } catch (error) {
-    console.log('[photo] polish skipped', errorMessage(error));
+    console.warn('[photo] polish skipped', errorMessage(error));
     return uri;
   }
 }

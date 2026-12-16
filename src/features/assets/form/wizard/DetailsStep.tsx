@@ -1,6 +1,7 @@
 import { Text, View } from 'react-native';
 
 import { useTheme } from '@/core/theme';
+import { WORK_SPEC } from '@/domain/assets/workRecord';
 import { mergeSpecRows, otherSpecRows, type CategoryField } from '@/features/assets/categoryFields';
 import type { CodeLookup } from '@/features/scan/scanTypes';
 import { PlateFieldNote, type usePlateNumber } from '@/features/scan/usePlateNumber';
@@ -9,6 +10,7 @@ import { CategoryDetails } from '../components/CategoryDetails';
 import { FormField } from '../components/FormField';
 import { LabelCodeChips, type LabelCodeField } from '../components/LabelCodeChips';
 import { SpecsEditor } from '../components/SpecsEditor';
+import { WorkRecordFields } from '../components/WorkRecordFields';
 import type { AssetFormState } from '../useAssetForm';
 import { stepStyles as styles } from './stepStyles';
 
@@ -34,6 +36,10 @@ interface DetailsStepProps {
 export function DetailsStep({ form, plate, scanned, scanWarning, detailFields, onUseLabelCode }: DetailsStepProps) {
   const colors = useTheme();
   const { values, errors, setValue } = form;
+  const work = values.recordClass === 'work';
+  const ownedFields: CategoryField[] = work
+    ? [...detailFields, ...Object.values(WORK_SPEC).map((key) => ({ key, label: key }))]
+    : detailFields;
   return (
     <View style={styles.block}>
       <FormField label="Brand" value={values.brand} onChangeText={(text) => setValue('brand', text)} />
@@ -68,11 +74,18 @@ export function DetailsStep({ form, plate, scanned, scanWarning, detailFields, o
         }}
       />
       <PlateFieldNote field="serialNumber" note={plate.note} />
+      <WorkRecordFields
+        part="register"
+        recordClass={values.recordClass}
+        rows={values.specs}
+        onChange={(rows) => setValue('specs', rows)}
+      />
       <CategoryDetails
         category={values.category}
         itemType={values.itemType}
         rows={values.specs}
         onChange={(rows) => setValue('specs', rows)}
+        omitKeys={work ? [WORK_SPEC.assetTag, WORK_SPEC.assigned, WORK_SPEC.calibrationDue, WORK_SPEC.inspectionDue] : []}
       />
       {scanWarning ? <Text style={[styles.hint, { color: colors.tones.danger.foreground }]}>{scanWarning}</Text> : null}
       {scanned && scanned.label !== '' ? (
@@ -88,8 +101,8 @@ export function DetailsStep({ form, plate, scanned, scanWarning, detailFields, o
         </Text>
       ) : null}
       <SpecsEditor
-        rows={otherSpecRows(values.specs, detailFields)}
-        onChange={(rows) => setValue('specs', mergeSpecRows(values.specs, detailFields, rows))}
+        rows={otherSpecRows(values.specs, ownedFields)}
+        onChange={(rows) => setValue('specs', mergeSpecRows(values.specs, ownedFields, rows))}
       />
       <FormField
         label="Setup guide (optional)"
@@ -103,6 +116,12 @@ export function DetailsStep({ form, plate, scanned, scanWarning, detailFields, o
         onChangeText={(text) => setValue('maintenanceIntervalDays', text)}
         error={errors.maintenanceIntervalDays}
         keyboardType="number-pad"
+      />
+      <WorkRecordFields
+        part="schedule"
+        recordClass={values.recordClass}
+        rows={values.specs}
+        onChange={(rows) => setValue('specs', rows)}
       />
     </View>
   );

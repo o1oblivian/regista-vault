@@ -6,7 +6,7 @@ import { describe, it } from 'node:test';
 import { daysBetweenIso } from '@/lib/dates';
 import { samplePhotoKey } from '@/lib/samplePhotoUri';
 
-import { SAMPLE_ID_PREFIX, SAMPLE_PHOTO_COUNT, buildSampleItems, isSampleId } from './sampleItems';
+import { SAMPLE_ID_PREFIX, SAMPLE_PHOTO_COUNT, buildSampleItems, isSampleId, withoutDismissedSamples } from './sampleItems';
 
 const TODAY = '2026-12-13';
 
@@ -17,6 +17,19 @@ describe('sample items', () => {
     assert.equal(isSampleId('demo-tech-1'), true);
     assert.equal(isSampleId('asset_1700000000_abc'), false);
     assert.equal(isSampleId('my-seed-pod'), false);
+  });
+
+  it('drops samples from the list once a real item is saved or the samples were removed', () => {
+    const mixed = [{ id: 'seed-sample-tv' }, { id: 'canon' }, { id: 'demo-tech-1' }];
+    assert.deepEqual(withoutDismissedSamples(mixed, false).map((item) => item.id), ['canon']);
+    assert.deepEqual(
+      withoutDismissedSamples([{ id: 'seed-sample-tv' }, { id: 'seed-sample-drill' }], true).map((item) => item.id),
+      []
+    );
+    assert.deepEqual(
+      withoutDismissedSamples([{ id: 'seed-sample-tv' }], false).map((item) => item.id),
+      ['seed-sample-tv']
+    );
   });
 
   it('builds four personal items with unique sample ids and no receipts', () => {

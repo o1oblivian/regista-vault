@@ -105,6 +105,11 @@ const LISTINGS: readonly (readonly [string, AssetCategory])[] = [
   ['Manfrotto Compact Action Tripod', 'cameras'],
   ['Dell UltraSharp 27 Monitor U2723QE', 'tech'],
   ['Hunter Original Tall Rain Boots', 'footwear'],
+  ['Toyota Hilux ute', 'cars'],
+  ['Ford Transit van', 'cars'],
+  ['Honda motorcycle', 'cars'],
+  ['Honda lawn mower', 'garden'],
+  ['Fire extinguisher', 'safety'],
 ];
 
 describe('category suggestions from a shop title', () => {
@@ -256,6 +261,8 @@ describe('only the categories allowed', () => {
       ['Shure SM58 Microphone', 'studio'],
       ['Canon EOS R6', 'studio'],
       ['Breville Barista Express', 'hospitality'],
+      ['Toyota Hilux ute', 'vehicles'],
+      ['Toyota forklift', 'vehicles'],
     ];
     for (const [name, expected] of cases) {
       const [first] = suggestCategories({ name }, business);

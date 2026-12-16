@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { isSampleId } from '@/domain/assets/sampleItems';
+import { isSampleId, withoutDismissedSamples } from '@/domain/assets/sampleItems';
 import { errorMessage } from '@/lib/errorMessage';
 import { createId } from '@/lib/ids';
 import { deleteMedia, downloadPhotoOrKeepUrl, persistMedia } from '@/lib/mediaStorage';
@@ -13,9 +13,11 @@ import { dbAll, dbFirst, dbRun, dbTransaction } from '../query';
 import type { AssetRow, DocumentRow } from '../rows';
 import { cleanStore, insertAssetRow, serializeSpecs } from './assetRow';
 import { insertDocumentRow } from './documents';
-import { applyScheduledService } from './maintenance';
+import { applyScheduledService, syncWorkSchedules } from './maintenance';
+import { getSamplesDismissed } from './preferences';
 import { rememberFromItem } from './productMemory';
 import { refreshAssetStatus } from './proof';
+import { dismissSamples } from './sampleItems';
 
 /** Editing never touches the receipt; use `replaceReceipt` so the vault stays in step. */
 export type UpdateAssetInput = Omit<NewAssetInput, 'receiptUrl' | 'warrantyCardUrl'>;
@@ -25,7 +27,10 @@ export async function listAssets(db: SQLiteDatabase): Promise<Asset[]> {
     db,
     `SELECT * FROM assets WHERE deleted_at IS NULL AND ${assetVisible()} ORDER BY created_at DESC`
   );
-  return rows.map(rowToAsset);
+  const assets = rows.map(rowToAsset);
+  // Dismissed samples, and any samples still sitting beside a real item, stay out of the list. The rows
+  // themselves are removed by `enforceSampleDismissal`.
+  return withoutDismissedSamples(assets, await getSamplesDismissed(db));
 }
 
 /**
@@ -100,7 +105,8 @@ export async function createAssetWithStoredPhoto(
           fileUri: storedWarrantyCardUri,
         });
       }
-      if (input.nextServiceDate) await applyScheduledService(db, id, input.nextServiceDate, serviceTitle);
+      if (input.nextServiceDate) await applyScheduledService(db, id, input.nextServiceDate, serviceTitle, input.nextServiceTime);
+      await syncWorkSchedules(db, id, input.recordClass, input.specs);
       await refreshAssetStatus(db, id);
     });
   } catch (error) {
@@ -110,6 +116,12 @@ export async function createAssetWithStoredPhoto(
     throw error;
   }
   await learnFrom(db, input);
+  // The sample preview is over once a real item exists. A failure here must not undo the save.
+  try {
+    await dismissSamples(db);
+  } catch (error) {
+    console.warn('[samples] could not remove samples after save', errorMessage(error));
+  }
   return id;
 }
 
@@ -124,7 +136,7 @@ async function learnFrom(
   try {
     await rememberFromItem(db, item);
   } catch (error) {
-    console.log('[memory] could not remember the product', errorMessage(error));
+    console.warn('[memory] could not remember the product', errorMessage(error));
   }
 }
 
@@ -181,7 +193,8 @@ export async function updateAsset(db: SQLiteDatabase, id: string, input: UpdateA
           id,
         ]
       );
-      await applyScheduledService(db, id, input.nextServiceDate);
+      await applyScheduledService(db, id, input.nextServiceDate, undefined, input.nextServiceTime);
+      await syncWorkSchedules(db, id, input.recordClass, input.specs);
       await refreshAssetStatus(db, id);
     });
   } catch (error) {

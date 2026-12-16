@@ -1,5 +1,7 @@
 import { CATEGORY_LABELS } from '@/domain/assets/categories';
+import { WORK_SPEC, workSpec } from '@/domain/assets/workRecord';
 import { RECORD_CLASS_LABELS, isPackClass, workUseOf } from '@/domain/records/recordClass';
+import { scheduleFigures } from '@/features/records/pack/accountantSchedule';
 import { isClaimable } from '@/features/tax/taxStatus';
 import { toCsv, type CsvCell } from '@/lib/csv';
 import type { Asset } from '@/types/asset';
@@ -27,10 +29,40 @@ const HEADER: readonly string[] = [
   'Filed as',
   'Tax deductible / claimable',
   'Use % (owner-recorded)',
+  'Business name',
+  'Ex-GST cost',
+  'GST / VAT amount',
+  'GST / VAT claimable',
+  'Depreciation',
+  'Asset tag',
+  'Assigned to',
+  'Supplier ABN',
+  'Invoice number',
 ];
 
+function money(cents: number): string {
+  return (cents / 100).toFixed(2);
+}
+
+/** Work rows carry the register figures. A household row leaves them blank. */
+function workCells(asset: Asset, businessName: string): CsvCell[] {
+  if (asset.recordClass !== 'work') return ['', '', '', '', '', '', '', '', ''];
+  const figures = scheduleFigures(asset);
+  return [
+    businessName.trim(),
+    money(figures.exGstCents),
+    money(figures.gstCents),
+    isClaimable(asset) ? money(figures.gstCreditCents) : '',
+    workSpec(asset.specs, WORK_SPEC.depreciation) || figures.classification,
+    workSpec(asset.specs, WORK_SPEC.assetTag),
+    workSpec(asset.specs, WORK_SPEC.assigned),
+    workSpec(asset.specs, WORK_SPEC.abn),
+    workSpec(asset.specs, WORK_SPEC.invoice),
+  ];
+}
+
 /** The collection, or the part of it the owner chose, as a spreadsheet: one row per item, prices as plain numbers, dates as ISO. */
-export function buildCollectionCsv(assets: readonly Asset[]): string {
+export function buildCollectionCsv(assets: readonly Asset[], businessName = ''): string {
   const rows: CsvCell[][] = assets.map((asset) => [
     asset.name,
     asset.brand,
@@ -50,6 +82,7 @@ export function buildCollectionCsv(assets: readonly Asset[]): string {
     asset.recordClass ? RECORD_CLASS_LABELS[asset.recordClass] : '',
     isClaimable(asset) ? 'Yes' : '',
     isPackClass(asset.recordClass) || isClaimable(asset) ? workUseOf(asset) : '',
+    ...workCells(asset, businessName),
   ]);
   return toCsv([HEADER, ...rows]);
 }

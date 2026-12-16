@@ -10,8 +10,8 @@ import {
 } from 'react-native';
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
-import { useRipple, withAlpha } from '@/components/useRipple';
-import { HEADING_FONT, Spacing, Typography, useTheme, type ThemePalette } from '@/core/theme';
+import { useRipple } from '@/components/useRipple';
+import { accentRibbonShade, HEADING_FONT, Spacing, Typography, useTheme, type ThemePalette } from '@/core/theme';
 import { useActiveCurrency } from '@/db/hooks';
 import { CATEGORY_SHORT_LABELS } from '@/domain/assets/categories';
 import { haptics } from '@/lib/haptics';
@@ -26,8 +26,6 @@ const GAP = 2;
 const MIN_SEGMENT = 6;
 const LEGEND_ROWS = 3;
 const REVEAL_MS = 650;
-/** Opacity of the first named segments after the accent one, so neighbours stay apart on black. */
-const STEPS = [0.66, 0.46, 0.32, 0.2] as const;
 const DIMMED = 0.3;
 
 /** The segments last drawn. A rebuilt ribbon for the same split shows the finished bar instead of growing again. */
@@ -42,11 +40,9 @@ export function ribbonTitle(segment: RibbonSegment): string {
   return segment.key === 'other' ? 'Other' : CATEGORY_SHORT_LABELS[segment.key];
 }
 
-/** The fill that tells one segment from the next: the accent first, then lighter steps, and an outline for Other. */
-function swatchStyle(segment: RibbonSegment, index: number, colors: ThemePalette) {
-  if (segment.key === 'other') return { borderWidth: 1, borderColor: colors.textMuted } as const;
-  if (index === 0) return { backgroundColor: colors.accent } as const;
-  return { backgroundColor: withAlpha(colors.text, STEPS[Math.min(index - 1, STEPS.length - 1)]) } as const;
+/** The largest slice is the accent. Each one after it is a darker step of that same colour, including Other. */
+function swatchStyle(index: number, colors: ThemePalette) {
+  return { backgroundColor: accentRibbonShade(colors.accent, index) } as const;
 }
 
 interface AllocationRibbonProps {
@@ -134,7 +130,7 @@ function AllocationRibbonComponent({ segments, focusedKey, onFocusChange, onOpen
                   key={segment.key}
                   style={[
                     styles.segment,
-                    swatchStyle(segment, index, colors),
+                    swatchStyle(index, colors),
                     { left: span.x, width: span.width, opacity: focusedKey === null || focusedKey === segment.key ? 1 : DIMMED },
                   ]}
                 />
@@ -213,7 +209,7 @@ function LegendRow({
       hitSlop={{ top: 5, bottom: 5 }}
       onPress={onPress}
       style={({ pressed }) => [styles.row, { opacity: dimmed ? DIMMED + 0.1 : pressed ? 0.7 : 1 }]}>
-      <View style={[styles.swatch, swatchStyle(segment, index, colors)]} />
+      <View style={[styles.swatch, swatchStyle(index, colors)]} />
       <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
         {title}
       </Text>

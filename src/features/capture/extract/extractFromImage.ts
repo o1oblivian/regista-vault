@@ -78,7 +78,7 @@ export async function extractFromImage(
     const fields = parseDocumentText(text, kind, { today });
     return isEmptyExtraction(fields) ? { status: 'none' } : { status: 'found', fields };
   } catch (error) {
-    console.log('Could not read the image', error);
+    console.warn('Could not read the image', error);
     return { status: 'failed' };
   }
 }

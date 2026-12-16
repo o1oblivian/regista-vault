@@ -37,6 +37,8 @@ export interface AssetRow {
   specs_json: string;
   maintenance_interval_days: number | null;
   next_service_date: string | null;
+  /** `HH:mm`. Null means 9:00 AM. */
+  next_service_time?: string | null;
   service_notes: string | null;
   created_at: number;
   updated_at: number;
@@ -61,15 +63,24 @@ export interface MaintenanceRow {
   asset_id: string;
   title: string;
   due_date: string;
+  /** `HH:mm`. Null means 9:00 AM. */
+  due_time?: string | null;
   completed_date: string | null;
   cost_cents: number | null;
   notes: string | null;
   created_at: number;
+  provider?: string | null;
+  receipt_uri?: string | null;
+  interval_days?: number | null;
 }
 
 export interface MaintenanceItemRow extends MaintenanceRow {
   asset_name: string;
   asset_photo_uri: string;
+  asset_location: string;
+  asset_filed_as: string | null;
+  asset_interval_days: number | null;
+  asset_specs_json: string | null;
 }
 
 export interface DocumentRow {

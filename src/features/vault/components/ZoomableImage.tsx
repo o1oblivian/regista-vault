@@ -51,6 +51,12 @@ export function ZoomableImage({ uri, accessibilityLabel, onError }: ZoomableImag
 
   const pan = Gesture.Pan()
     .averageTouches(true)
+    .manualActivation(true)
+    .onTouchesMove((_event, manager) => {
+      // At rest, a sideways drag turns the page. Panning the photo starts once it is zoomed.
+      if (scale.get() > 1.01) manager.activate();
+      else manager.fail();
+    })
     .onUpdate((event) => {
       const maxX = (width.get() * (scale.get() - 1)) / 2;
       const maxY = (height.get() * (scale.get() - 1)) / 2;

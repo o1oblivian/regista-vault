@@ -3,6 +3,7 @@ import { formatMoney } from '@/lib/money';
 import type { Asset, VaultDocument } from '@/types/asset';
 
 import { productTitleOnce } from './ledgerLine';
+import { matchRetailer, SUPPORT_EMAIL_SPEC } from './retailers';
 
 export interface ClaimEmail {
   recipients: string[];
@@ -29,10 +30,25 @@ export function brandSupportEmail(brand: string): string | undefined {
   return label ? `support@${label}.com` : undefined;
 }
 
-/** The shop address when one was recorded, otherwise the brand's support address. */
-export function claimRecipients(asset: Pick<Asset, 'store' | 'brand'>): string[] {
+function savedSupportEmail(specs: Asset['specs'] | undefined): string | undefined {
+  if (!specs) return undefined;
+  const key = Object.keys(specs).find((name) => name.trim().toLowerCase() === SUPPORT_EMAIL_SPEC.toLowerCase());
+  const value = key ? specs[key].trim() : '';
+  if (!value || !EMAIL.test(value)) return undefined;
+  return value;
+}
+
+/**
+ * Where a fault report is addressed. An address the owner typed wins, then the support address
+ * saved with the shop, then a published address for that shop, then the brand.
+ */
+export function claimRecipients(asset: { store?: string; brand: string; specs?: Asset['specs'] }): string[] {
   const recorded = storeEmail(asset.store);
   if (recorded) return [recorded];
+  const saved = savedSupportEmail(asset.specs);
+  if (saved) return [saved];
+  const shop = matchRetailer(asset.store ?? '');
+  if (shop?.email) return [shop.email];
   const brand = brandSupportEmail(asset.brand);
   return brand ? [brand] : [];
 }

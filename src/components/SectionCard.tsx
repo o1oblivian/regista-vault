@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { HEADING_FONT, useTheme } from '@/core/theme';
+import { Control, HEADING_FONT, useTheme } from '@/core/theme';
 
 import { Card } from './Card';
 
@@ -30,13 +30,13 @@ export function SectionCard({ title, children, action }: SectionCardProps) {
 }
 
 const styles = StyleSheet.create({
-  container: { gap: 10 },
+  container: { gap: Control.gap },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 2,
+    minHeight: Control.chip,
   },
   title: { fontFamily: HEADING_FONT, fontSize: 13, letterSpacing: 2, textTransform: 'uppercase' },
-  card: { paddingTop: 2, paddingBottom: 22, paddingHorizontal: 2, gap: 14 },
+  card: { paddingBottom: Control.pad, gap: Control.pad },
 });

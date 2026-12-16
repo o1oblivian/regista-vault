@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 
 import { makeMaintenanceItem } from '@/test/factories';
 
-import { describeMaintenancePanel } from './groupMaintenance';
+import { describeMaintenancePanel, groupMaintenance } from './groupMaintenance';
 
 const TODAY = '2026-06-15';
 const none = { overdue: 0, dueSoon: 0, completed: 0 };
@@ -35,6 +35,28 @@ describe('describeMaintenancePanel', () => {
     assert.match(describeMaintenancePanel(today, none, TODAY).caption, /due today\.$/);
     const soon = [makeMaintenanceItem({ assetName: 'A', title: 'T', dueDate: '2026-06-18' })];
     assert.match(describeMaintenancePanel(soon, none, TODAY).caption, /due in 3d\.$/);
+  });
+
+  it('splits open tasks into overdue, due today and upcoming, and keeps completed as its own log', () => {
+    const items = [
+      makeMaintenanceItem({ id: 'late', dueDate: '2026-06-01' }),
+      makeMaintenanceItem({ id: 'today', dueDate: TODAY }),
+      makeMaintenanceItem({ id: 'soon', dueDate: '2026-07-01' }),
+      makeMaintenanceItem({ id: 'done', dueDate: '2026-05-01', completedDate: '2026-05-02' }),
+    ];
+    assert.deepEqual(
+      groupMaintenance(items, 'open', TODAY).map((section) => [section.key, section.data.map((item) => item.id)]),
+      [
+        ['overdue', ['late']],
+        ['today', ['today']],
+        ['upcoming', ['soon']],
+      ]
+    );
+    assert.deepEqual(
+      groupMaintenance(items, 'completed', TODAY).map((section) => section.data.map((item) => item.id)),
+      [['done']]
+    );
+    assert.deepEqual(groupMaintenance([], 'open', TODAY), []);
   });
 
   it('explains an empty schedule, and a fully completed one', () => {

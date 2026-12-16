@@ -1,7 +1,7 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Spacing, useTheme } from '@/core/theme';
+import { Control, Spacing, useTheme } from '@/core/theme';
 import { useCurrency, useRatesDate } from '@/db/hooks';
 import { changeCurrency } from '@/db/repositories/currency';
 import { taxRegionFor, taxTitle } from '@/domain/tax/taxRegions';
@@ -60,7 +60,7 @@ export function CurrencySelector() {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three - 2, minHeight: 46, borderTopWidth: StyleSheet.hairlineWidth },
+  row: { flexDirection: 'row', alignItems: 'center', gap: Control.pad, minHeight: Control.height, borderTopWidth: StyleSheet.hairlineWidth },
   radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   dot: { width: 10, height: 10, borderRadius: 5 },
   country: { flex: 1, fontSize: 15 },

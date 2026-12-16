@@ -1,6 +1,7 @@
 import * as ImagePicker from 'expo-image-picker';
 
 import { errorMessage } from '@/lib/errorMessage';
+import { ensureCachedFile } from '@/lib/mediaStorage';
 import { optionalModule } from '@/lib/optionalModule';
 
 import { isWholeImage, type CropPixels } from './cropFrame';
@@ -63,7 +64,7 @@ async function downscale(asset: ImagePicker.ImagePickerAsset, quality: number): 
     const saved = await rendered.saveAsync({ format: ImageManipulator.SaveFormat.JPEG, compress: quality });
     return { uri: saved.uri, mimeType: 'image/jpeg', fileName: original.fileName, width: saved.width, height: saved.height };
   } catch (error) {
-    console.log('Could not downscale the picture, keeping the original', error);
+    console.warn('Could not downscale the picture, keeping the original', error);
     return original;
   }
 }
@@ -98,7 +99,8 @@ export async function captureImage(
     const asset = result.canceled ? undefined : result.assets[0];
     if (!asset) return { status: 'canceled' };
 
-    return { status: 'ok', image: await downscale(asset, quality) };
+    const uri = asset.uri.startsWith('content:') ? await ensureCachedFile(asset.uri, asset.mimeType) : asset.uri;
+    return { status: 'ok', image: await downscale({ ...asset, uri }, quality) };
   } catch (error) {
     return { status: 'error', message: errorMessage(error) };
   }

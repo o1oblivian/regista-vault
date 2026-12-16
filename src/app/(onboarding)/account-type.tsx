@@ -57,7 +57,7 @@ export default function AccountTypeStep() {
       footer={
         <>
           <PrimaryButton
-            label={account === 'personal' ? 'Open my vault' : 'Continue'}
+            label={account === 'personal' ? 'Open my Regista' : 'Continue'}
             onPress={() => void next()}
             disabled={account === null}
             loading={isFinishing}

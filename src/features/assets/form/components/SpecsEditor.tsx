@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, TextInput, View, type TextStyle, type StyleProp } from 'react-native';
 
-import { Radius, useTheme } from '@/core/theme';
+import { Control, Radius, useTheme } from '@/core/theme';
 
 import { newSpecRow, type SpecRow } from '../formValues';
 
@@ -89,11 +89,11 @@ function SpecInput({
 
 const styles = StyleSheet.create({
   aligned: { textAlign: 'left' },
-  container: { gap: 10 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  container: { gap: Control.gap },
+  row: { flexDirection: 'row', alignItems: 'center', gap: Control.gap },
   input: {
-    minHeight: 44,
-    paddingHorizontal: 12,
+    minHeight: Control.height,
+    paddingHorizontal: Control.pad,
     borderRadius: Radius.chip,
     borderWidth: StyleSheet.hairlineWidth,
     fontSize: 14,

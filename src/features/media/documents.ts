@@ -1,7 +1,8 @@
 import * as DocumentPicker from 'expo-document-picker';
-import { Alert } from 'react-native';
+import { Alert, Platform } from 'react-native';
 
 import { errorMessage } from '@/lib/errorMessage';
+import { ensureCachedFile } from '@/lib/mediaStorage';
 import { ShareUnavailableError, shareFile } from '@/services/shareFile';
 
 import { previewKind } from './documentPreview';
@@ -22,12 +23,15 @@ export async function pickDocument(): Promise<PickedDocument | null> {
   try {
     const result = await DocumentPicker.getDocumentAsync({
       type: ['application/pdf', 'image/*'],
-      copyToCacheDirectory: true,
+      // On Android the picker's own copy sits in Expo Go's cache, which this app is refused permission
+      // to read, so a PDF comes back empty. Keep the content:// grant and copy it into our cache.
+      copyToCacheDirectory: Platform.OS !== 'android',
       multiple: false,
     });
     const asset = result.canceled ? undefined : result.assets[0];
     if (!asset) return null;
-    return { uri: asset.uri, name: asset.name, mimeType: asset.mimeType, sizeBytes: asset.size };
+    const uri = await ensureCachedFile(asset.uri, asset.mimeType);
+    return { uri, name: asset.name, mimeType: asset.mimeType, sizeBytes: asset.size };
   } catch (error) {
     Alert.alert('Could not open the file picker', errorMessage(error));
     return null;

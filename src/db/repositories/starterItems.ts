@@ -1,17 +1,22 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { assetVisible } from '../accountScope';
 import { dbFirst } from '../query';
 
 /**
- * Items saved on this phone that use up the free allowance: every live item, whoever it belongs to, and never the
- * sample items (`seed-` / `demo-`). It counts the phone, not the signed-in account, so signing out or signing in
- * with another address does not start a second allowance. Binned items are not counted: they are on their way out.
+ * Items in the vault that use up the free allowance. Counted: live rows this phone is showing right now.
+ * Not counted: sample items (`seed-` / `demo-`), anything in the Bin, another account's rows while they are
+ * hidden, and tombstones in `deleted_records`. There is no stored lifetime counter, so an empty vault is zero
+ * even when this phone used to hold items.
  */
 export async function countStarterItems(db: SQLiteDatabase): Promise<number> {
-  const row = await dbFirst<{ n: number }>(
+  const row = await dbFirst<{ n: number | string }>(
     db,
     `SELECT COUNT(*) AS n FROM assets
-     WHERE deleted_at IS NULL AND id NOT LIKE 'seed-%' AND id NOT LIKE 'demo-%'`
+     WHERE deleted_at IS NULL
+       AND id NOT LIKE 'seed-%' AND id NOT LIKE 'demo-%'
+       AND ${assetVisible()}`
   );
-  return row?.n ?? 0;
+  const count = Number(row?.n ?? 0);
+  return Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
 }

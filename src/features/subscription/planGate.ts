@@ -8,7 +8,7 @@ export interface PlanGateInput {
   plan: unknown;
   /** False in a build where no plan can be bought or recorded, so asking for one would lock people out. */
   canChoose: boolean;
-  /** Items saved on this phone, samples left out: undefined while that loads. */
+  /** Live items in the vault, samples and the Bin left out: undefined while that loads. */
   itemCount: number | undefined;
 }
 
@@ -16,17 +16,21 @@ export interface PlanGateInput {
  * Whether saving another item has to wait for a plan. Looking around, editing, exporting and the dossier for items
  * already saved never need a plan.
  *
- * The allowance belongs to the phone, not to who is signed in: the count is every item saved on it, so signing
- * out, or signing in with another address, never opens a second allowance. With fewer than `STARTER_ITEM_LIMIT`
- * items, saving is open. At that count the next save (the 7th when the limit is 6) is "needed", unless a plan is
- * active. Filling the form in is never blocked; only saving it is.
+ * The allowance is the vault on screen: live items, with samples and the Bin left out. Fewer than
+ * `STARTER_ITEM_LIMIT` of those, or a count that is not a real number, and saving is open. At that count the next
+ * save (the 7th when the limit is 6) is "needed", unless a plan is active. Filling the form in is never blocked;
+ * only saving it is. The warning is the same decision, so it cannot appear when the vault is under the limit.
  */
+export function allowanceReached(itemCount: number | undefined): boolean {
+  return typeof itemCount === 'number' && Number.isFinite(itemCount) && itemCount >= STARTER_ITEM_LIMIT;
+}
+
 export function planGate({ authStatus, plan, canChoose, itemCount }: PlanGateInput): PlanGate {
   if (authStatus === 'loading') return 'checking';
   if (!canChoose) return 'open';
   if (plan === undefined || itemCount === undefined) return 'checking';
   if (plan !== null) return 'open';
-  return itemCount < STARTER_ITEM_LIMIT ? 'open' : 'needed';
+  return allowanceReached(itemCount) ? 'needed' : 'open';
 }
 
 /** Free items left with no plan; 0 once used. */

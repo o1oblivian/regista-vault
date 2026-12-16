@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { PrimaryButton } from '@/components/PrimaryButton';
-import { HEADING_FONT, LABEL_FONT, useTheme } from '@/core/theme';
+import { Control, HEADING_FONT, LABEL_FONT, useTheme } from '@/core/theme';
 import { PLATFORM_URL } from '@/features/assets/resale/listing/platforms';
 import type { ListingPlatform } from '@/types/asset';
 
@@ -39,7 +39,7 @@ export function OpenMarketplace({
       },
       style: {
         display: 'flex',
-        minHeight: 52,
+        minHeight: Control.height,
         alignItems: 'center',
         justifyContent: 'center',
         boxSizing: 'border-box',

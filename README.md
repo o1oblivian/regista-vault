@@ -34,7 +34,7 @@ Tests run on plain Node (`node:test`, with `node:sqlite` for real migrations), s
 | `src/app/` | Routes only (Expo Router). Thin screens that compose features. |
 | `src/features/<name>/` | Everything for one area of the product: screens' building blocks, hooks and pure logic. See the list below. |
 | `src/domain/` | Pure rules and vocabulary that both the database and the features use: categories, account types, plan tiers, reminder schedules, tax regions. |
-| `src/db/` | SQLite connection, versioned migrations (`v1` to `v29`), repositories, live-query hooks. |
+| `src/db/` | SQLite connection, versioned migrations (`v1` to `v30`), repositories, live-query hooks. |
 | `src/services/` | Work that touches the outside world, one folder per concern: `auth`, `backup`, `dossier` (PDF), `export` (CSV and records packs), `household`, `purchases`, `supabase`, `sync`. `productCatalogSearch.ts` stays at the top because the Supabase edge functions import it. |
 | `src/core/` | App-wide plumbing: the Brass & Ink theme (`theme/`), start-up and splash handling (`startup/`). |
 | `src/lib/` | Small helpers with no feature knowledge: money, dates, CSV, retry, timeouts. A few wrap one Expo module (`haptics`, `mediaStorage`, `discardTemp`). |
@@ -56,4 +56,4 @@ More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Data and privacy
 
-The collection lives on the phone, and the first 6 items need no account. A plan, which lifts that limit, belongs to an account. Signing in can sync a household or crew and store a backup, through Supabase. A support message is stored and delivered by Resend. The privacy policy, which is the same text as in the app, is published at <https://o1oblivian.github.io/regista-vault/public/privacy.html>.
+The collection lives on the phone, and the first 15 items need no account. A plan, which lifts that limit, belongs to an account. Signing in can sync a household or crew and store a backup of each item, including its photos and documents, through Supabase. A support message is stored and delivered by Resend. The privacy policy, which is the same text as in the app, is published at <https://o1oblivian.github.io/regista-vault/public/privacy.html>.

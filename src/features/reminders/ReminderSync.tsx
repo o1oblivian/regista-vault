@@ -14,10 +14,13 @@ import {
   cancelAllReminders,
   configureNotificationHandler,
   enableBackgroundActions,
+  prepareAndroidReminderChannel,
 } from './scheduler';
 import { useReminderPlanState } from './useReminderPlan';
 
 configureNotificationHandler();
+// The high-importance channel has to exist before the first reminder is handed to the system.
+void prepareAndroidReminderChannel();
 
 function open(outcome: ResponseOutcome): void {
   if (outcome.type === 'openAsset') router.push({ pathname: '/asset/[id]', params: { id: outcome.assetId } });
@@ -49,13 +52,13 @@ export function ReminderSync() {
 
     // Buttons run without the app only once the system has the background handler. Find out before the first
     // schedule, so the buttons are registered the right way.
-    const apply = enableBackgroundActions(REMINDER_ACTION_TASK).then(() =>
-      enabled ? applyReminderPlan(plan) : cancelAllReminders()
-    );
+    const apply = prepareAndroidReminderChannel()
+      .then(() => enableBackgroundActions(REMINDER_ACTION_TASK))
+      .then(() => (enabled ? applyReminderPlan(plan) : cancelAllReminders()));
     apply.catch((error: unknown) => {
       // Let the next change retry instead of believing the schedule is in place.
       lastApplied.current = null;
-      console.log('Could not update reminders', error);
+      console.warn('Could not update reminders', error);
     });
   }, [enabled, plan, ready]);
 
@@ -63,7 +66,7 @@ export function ReminderSync() {
   useEffect(() => {
     if (!ready) return;
     pruneReminderOverrides(db, pendingServiceIds, Date.now()).catch((error: unknown) => {
-      console.log('Could not tidy reminder settings', error);
+      console.warn('Could not tidy reminder settings', error);
     });
   }, [db, ready, pendingServiceIds]);
 

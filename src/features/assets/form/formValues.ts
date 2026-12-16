@@ -1,4 +1,5 @@
 import { capitalizeItemName } from '@/domain/assets/itemName';
+import { DEFAULT_TIME, normalizeTime } from '@/domain/reminders/reminderSchedule';
 import { warrantyEndAfterPurchaseChange } from '@/domain/assets/warranty';
 import { isPackClass, parseWorkUse } from '@/domain/records/recordClass';
 import { isTaxRegionCode, taxRegionFor } from '@/domain/tax/taxRegions';
@@ -60,6 +61,8 @@ export interface AssetFormValues {
   location: string;
   maintenanceIntervalDays: string;
   nextServiceDate: string;
+  /** `HH:mm`. Empty until a next service date is set, then 09:00 unless the owner chose another time. */
+  nextServiceTime: string;
   serviceNotes: string;
   specs: SpecRow[];
 }
@@ -104,6 +107,7 @@ export function emptyFormValues(): AssetFormValues {
     location: '',
     maintenanceIntervalDays: '',
     nextServiceDate: '',
+    nextServiceTime: '',
     serviceNotes: '',
     specs: [newSpecRow()],
   };
@@ -124,7 +128,11 @@ export function purchaseDatePatch(
   };
 }
 
-export function valuesFromAsset(asset: Asset): AssetFormValues {
+export function valuesFromAsset(
+  asset: Asset,
+  /** The routine service row, when the screen has loaded it. Keeps a calibration date out of the service field. */
+  routine?: { date: string; time?: string }
+): AssetFormValues {
   const specs = Object.entries(asset.specs).map(([key, value]) => newSpecRow(key, value));
   return {
     photoUri: asset.photoUrl,
@@ -155,7 +163,10 @@ export function valuesFromAsset(asset: Asset): AssetFormValues {
     store: asset.store ?? '',
     location: asset.location,
     maintenanceIntervalDays: asset.maintenanceIntervalDays ? String(asset.maintenanceIntervalDays) : '',
-    nextServiceDate: asset.nextServiceDate ?? '',
+    nextServiceDate: routine ? routine.date : (asset.nextServiceDate ?? ''),
+    nextServiceTime: (routine ? routine.date : asset.nextServiceDate)
+      ? (routine?.time ?? asset.nextServiceTime ?? DEFAULT_TIME)
+      : '',
     serviceNotes: asset.serviceNotes ?? '',
     specs: specs.length > 0 ? specs : [newSpecRow()],
   };
@@ -236,6 +247,8 @@ export function toAssetInput(values: AssetFormValues): FormResult {
   // A service interval with no explicit date starts counting from today.
   const nextServiceDate =
     blankToUndefined(values.nextServiceDate) ?? (intervalDays ? addDaysIso(todayIso(), intervalDays) : undefined);
+  // A date with no chosen clock time is 9:00 AM. An interval that invents the date gets the same default.
+  const nextServiceTime = nextServiceDate ? (normalizeTime(values.nextServiceTime) ?? DEFAULT_TIME) : undefined;
 
   return {
     ok: true,
@@ -275,6 +288,7 @@ export function toAssetInput(values: AssetFormValues): FormResult {
       specs: Object.fromEntries(values.specs.map((row) => [row.key, row.value])),
       maintenanceIntervalDays: intervalDays,
       nextServiceDate,
+      nextServiceTime,
       serviceNotes: blankToUndefined(values.serviceNotes),
     },
   };

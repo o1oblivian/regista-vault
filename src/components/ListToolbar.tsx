@@ -3,7 +3,7 @@ import type { ComponentProps } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useRipple } from '@/components/useRipple';
-import { LABEL_FONT, Spacing, useTheme } from '@/core/theme';
+import { Control, LABEL_FONT, useTheme } from '@/core/theme';
 import { haptics } from '@/lib/haptics';
 
 export type ViewMode = 'list' | 'tiles';
@@ -106,10 +106,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: Spacing.three,
+    paddingHorizontal: Control.pad,
+    minHeight: Control.chip,
   },
-  menu: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, flexShrink: 1 },
+  menu: { flexDirection: 'row', alignItems: 'center', gap: Control.gap, flexShrink: 1 },
   label: { fontFamily: LABEL_FONT, fontSize: 12, letterSpacing: 2, textTransform: 'uppercase', flexShrink: 1 },
-  modes: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  mode: { paddingVertical: 6, borderBottomWidth: 2, borderBottomColor: 'transparent' },
+  modes: { flexDirection: 'row', alignItems: 'stretch', gap: Control.gap },
+  mode: { width: Control.chip, height: Control.chip, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent' },
 });

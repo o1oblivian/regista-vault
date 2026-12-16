@@ -85,6 +85,24 @@ export const CATEGORY_DEFAULTS: Readonly<Record<AssetCategory, CategoryDefaults>
     maintenanceSchedule: { intervalDays: 180, taskName: 'Service and wear-part inspection', estimatedCost: 120 },
     imageUrl: IMG.drillBlue,
   },
+  cars: {
+    warrantyMonths: 36,
+    estimatedPrice: 20000,
+    maintenanceSchedule: { intervalDays: 180, taskName: 'Scheduled service', estimatedCost: 350 },
+    imageUrl: NO_IMAGE,
+  },
+  garden: {
+    warrantyMonths: 24,
+    estimatedPrice: 800,
+    maintenanceSchedule: { intervalDays: 365, taskName: 'Service and blade or filter check', estimatedCost: 120 },
+    imageUrl: NO_IMAGE,
+  },
+  safety: {
+    warrantyMonths: 12,
+    estimatedPrice: 80,
+    maintenanceSchedule: { intervalDays: 180, taskName: 'Inspection and expiry check', estimatedCost: 20 },
+    imageUrl: NO_IMAGE,
+  },
   appliances: {
     warrantyMonths: 24,
     estimatedPrice: 900,
@@ -209,6 +227,12 @@ export const CATEGORY_DEFAULTS: Readonly<Record<AssetCategory, CategoryDefaults>
     warrantyMonths: 12,
     estimatedPrice: 5000,
     maintenanceSchedule: { intervalDays: 180, taskName: 'Safety inspection', estimatedCost: 300 },
+    imageUrl: NO_IMAGE,
+  },
+  grounds: {
+    warrantyMonths: 24,
+    estimatedPrice: 1200,
+    maintenanceSchedule: { intervalDays: 365, taskName: 'Service and safety check', estimatedCost: 150 },
     imageUrl: NO_IMAGE,
   },
   security: {

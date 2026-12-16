@@ -3,12 +3,15 @@ import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
 import { activateAccount } from '@/db/accountScope';
+import { enforceSampleDismissal } from '@/db/repositories/sampleItems';
 import { useAutoSync } from '@/db/hooks';
+import { planHasLiveSync } from '@/domain/subscription/liveSync';
 import { useAuth } from '@/features/auth/AuthContext';
 import {
   clearHouseholdEntitlement,
   refreshHouseholdEntitlement,
 } from '@/features/subscription/householdEntitlementStore';
+import { useEffectiveTierId } from '@/features/subscription/usePlan';
 import { SYNCED_TABLES } from '@/services/sync/syncChanges';
 import { consecutiveSyncFailures, isSyncRunning, lastSyncFinishedAt, runSync } from '@/services/sync/syncService';
 import {
@@ -23,8 +26,8 @@ const warn = (error: unknown) => console.warn('Could not switch sync off', error
 const isSyncedTable = (name: string) => (SYNCED_TABLES as readonly string[]).includes(name);
 
 /**
- * Renders nothing. Runs the background sync loop while someone is signed in, a Supabase project is set up and
- * Auto sync is on in Settings:
+ * Renders nothing. Runs the background sync loop while someone is signed in on a multi-seat plan (Residential
+ * Duo or Commercial Fleet) and live sync is on in Settings:
  *  - once on sign-in (which also creates or finds the workspace and assigns this phone's rows to it);
  *  - every couple of minutes while the app is open, backing off after failures;
  *  - when the app comes back to the foreground;
@@ -37,6 +40,7 @@ export function SyncRunner() {
   const db = useSQLiteContext();
   const { status, user } = useAuth();
   const { data: autoSync } = useAutoSync();
+  const liveSync = planHasLiveSync(useEffectiveTierId());
   const userId = user?.id ?? null;
   const email = user?.email;
   const name = user?.name;
@@ -58,6 +62,7 @@ export function SyncRunner() {
     // Scope lists to this account even when auto sync is off, and before a sync can assign rows.
     const ready = (async () => {
       await activateAccount(db, signedInId);
+      await enforceSampleDismissal(db);
       if (!active) return;
       if (!signedInId) {
         await deactivateWorkspace(db);
@@ -65,13 +70,13 @@ export function SyncRunner() {
       }
     })().catch(warn);
 
-    if (!signedInId || autoSync !== true) {
+    // A single-seat plan, or live sync switched off, runs nothing by itself. `undefined` on the switch means
+    // the saved choice has not been read yet, so wait for it rather than starting and stopping.
+    if (!signedInId || !liveSync || autoSync !== true) {
       return () => {
         active = false;
       };
     }
-    // Auto sync off: nothing runs by itself. "Sync now" in Settings still works. `undefined` means the saved
-    // choice has not been read yet, so wait for it rather than starting and stopping.
 
     const syncUser = { id: signedInId, email, name };
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -119,7 +124,7 @@ export function SyncRunner() {
       appState.remove();
       changes.remove();
     };
-  }, [db, status, userId, email, name, autoSync]);
+  }, [db, status, userId, email, name, autoSync, liveSync]);
 
   return null;
 }

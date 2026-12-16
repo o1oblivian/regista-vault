@@ -92,6 +92,27 @@ describe('workspace sync, on the device', () => {
     assert.equal(get('a2'), undefined);
   });
 
+  it('does not write a pulled sample item back onto the phone', async () => {
+    const { db, raw } = createTestDb();
+    await runMigrations(db, MIGRATIONS);
+    const changes = emptyChanges();
+    changes.assets.created.push(asset('seed-sample-tv', 3000, 'LG C4'));
+    changes.documents.created.push({
+      id: 'doc-sample',
+      asset_id: 'seed-sample-tv',
+      kind: 'receipt',
+      title: 'Receipt',
+      file_uri: 'file://r',
+      created_at: 3000,
+      updated_at: 3000,
+    });
+    await applyPulledChanges(db, 'w1', changes);
+    const sample = raw.prepare("SELECT id FROM assets WHERE id = 'seed-sample-tv'").get();
+    const document = raw.prepare("SELECT id FROM documents WHERE id = 'doc-sample'").get();
+    assert.equal(sample, undefined);
+    assert.equal(document, undefined);
+  });
+
   it('keeps one cursor per workspace', async () => {
     const { db } = createTestDb();
     await runMigrations(db, MIGRATIONS);

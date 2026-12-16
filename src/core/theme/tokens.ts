@@ -27,6 +27,18 @@ export const Spacing = {
 } as const;
 
 /**
+ * One measure for every control. Buttons, fields and the time boxes share `height`. Chips share `chip`.
+ * A row uses `gap`. A screen, card or sheet uses `pad`. Nothing else invents a height for a tappable box.
+ */
+export const Control = {
+  height: 52,
+  chip: 44,
+  gap: Spacing.two,
+  pad: Spacing.three,
+  padX: Spacing.three,
+} as const;
+
+/**
  * Square corners everywhere: the editorial, watch-boutique look is built from straight edges and hairlines.
  * The names stay so a component says what it is (a chip, a card, a pill), and one edit here changes the lot.
  * Circles (dots, avatars, rings) set their own radius and are unaffected.

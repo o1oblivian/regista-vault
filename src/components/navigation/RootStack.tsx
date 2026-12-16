@@ -55,6 +55,7 @@ export function RootStack() {
       <Stack.Screen name="maintenance/complete/[id]" options={{ ...modal, title: 'Complete service' }} />
       <Stack.Screen name="reminder/[id]" options={{ ...modal, title: 'Reminder times' }} />
       <Stack.Screen name="document/new" options={{ ...modal, title: 'Add document' }} />
+      <Stack.Screen name="receipt/import" options={{ ...modal, title: 'Add from a receipt' }} />
       <Stack.Screen name="verify" options={{ ...modal, title: 'Verify dossier' }} />
       <Stack.Screen name="contact" options={{ ...modal, title: 'Contact support' }} />
       <Stack.Screen name="privacy" options={{ ...modal, title: 'Privacy policy' }} />

@@ -6,9 +6,9 @@ import { RedRule } from '@/components/RedRule';
 import { SegmentedTabs } from '@/components/SegmentedTabs';
 import { SheetModal } from '@/components/SheetModal';
 import { useRipple } from '@/components/useRipple';
-import { DISPLAY_FONT, Spacing, useTheme } from '@/core/theme';
+import { Control, DISPLAY_FONT, Spacing, useTheme } from '@/core/theme';
 import { decksFor, type AccountType } from '@/domain/account/accountType';
-import { categoriesInDeck, deckOf, type CategoryDeck } from '@/domain/assets/categories';
+import { categoriesForMenu, deckOf, type CategoryDeck } from '@/domain/assets/categories';
 import type { AssetCategory } from '@/types/asset';
 
 import type { CategoryChoice } from '../logic/categoryCounts';
@@ -129,7 +129,10 @@ export function CategorySheet({ visible, onClose, value, onSelect, counts, total
           isSelected={value === 'sold'}
           onPress={() => choose('sold')}
         />
-        {categoriesInDeck(deck).map((entry) => (
+        <View style={styles.pinGap} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <View style={[styles.pinRule, { backgroundColor: colors.border }]} />
+        </View>
+        {categoriesForMenu(deck).map((entry) => (
           <Row
             key={entry.id}
             label={entry.label}
@@ -145,17 +148,19 @@ export function CategorySheet({ visible, onClose, value, onSelect, counts, total
 }
 
 const styles = StyleSheet.create({
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 40 },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: Control.height },
   heading: { fontFamily: DISPLAY_FONT, fontSize: 16, letterSpacing: 2, textTransform: 'uppercase' },
-  reset: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, paddingHorizontal: 10, height: 28 },
+  reset: { flexDirection: 'row', alignItems: 'center', gap: Control.gap, borderWidth: 1, paddingHorizontal: Control.pad, height: Control.chip },
   resetLabel: { fontFamily: DISPLAY_FONT, fontSize: 11, letterSpacing: 1.4, textTransform: 'uppercase' },
   switch: { marginTop: Spacing.one },
   rule: { marginTop: Spacing.two, marginBottom: Spacing.one },
+  pinGap: { paddingTop: Spacing.two, paddingBottom: Spacing.one },
+  pinRule: { height: 1, marginHorizontal: Spacing.two },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.three,
-    minHeight: 56,
+    minHeight: Control.height,
     paddingHorizontal: Spacing.two,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },

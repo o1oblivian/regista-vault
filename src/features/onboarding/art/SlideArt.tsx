@@ -4,6 +4,9 @@ import { SlideMark } from '../components/SlideMark';
 import type { WelcomeStep } from '../welcomeSteps';
 import { PLATE_HEIGHT, PLATE_WIDTH } from './collectionArt';
 import { CollectionPlate } from './CollectionPlate';
+import { InkPlate } from './InkPlate';
+import { RECEIPT_PLATE } from './receiptPlate';
+import { RECORD_PLATE } from './recordPlate';
 
 /** Narrower than this and the drawing is too small to read: the small mark stands in. */
 const MIN_PLATE_WIDTH = 170;
@@ -29,10 +32,14 @@ interface SlideArtProps {
 export function SlideArt({ id, active, color, labelColor, room }: SlideArtProps) {
   const plateWidth = Math.min(room.width, room.height * (PLATE_WIDTH / PLATE_HEIGHT), MAX_PLATE_WIDTH);
 
-  if (id === 'total' && plateWidth >= MIN_PLATE_WIDTH) {
+  if (plateWidth >= MIN_PLATE_WIDTH && (id === 'total' || id === 'scan' || id === 'packs')) {
     return (
       <View style={styles.plate}>
-        <CollectionPlate width={plateWidth} active={active} color={color} labelColor={labelColor} />
+        {id === 'total' ? (
+          <CollectionPlate width={plateWidth} active={active} color={color} labelColor={labelColor} />
+        ) : (
+          <InkPlate plate={id === 'scan' ? RECEIPT_PLATE : RECORD_PLATE} width={plateWidth} active={active} color={color} />
+        )}
       </View>
     );
   }

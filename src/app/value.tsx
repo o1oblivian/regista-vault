@@ -10,13 +10,15 @@ import { ThemedView } from '@/components/ThemedView';
 import { LINK_HIT_SLOP } from '@/components/hitSlop';
 import { useRipple } from '@/components/useRipple';
 import { HEADING_FONT, LABEL_FONT, Spacing, Typography, useTheme } from '@/core/theme';
-import { useActiveCurrency, useOwnAssets } from '@/db/hooks';
+import { useActiveCurrency, useAssets } from '@/db/hooks';
 import { CATEGORY_SHORT_LABELS } from '@/domain/assets/categories';
+import { isSampleId } from '@/domain/assets/sampleItems';
 import { AssetCard } from '@/features/assets/components/AssetCard';
 import { CategoryBasis } from '@/features/assets/components/CategoryBasis';
 import { CostBasisTotal } from '@/features/assets/components/CostBasisTotal';
 import { YearStrip } from '@/features/assets/components/YearStrip';
 import { ownedAssets } from '@/features/assets/logic/assetSelectors';
+import { isSamplePreview, RECORDED_COST_BASIS, SAMPLE_PREVIEW_BASIS } from '@/features/assets/logic/samplePreview';
 import { computeCategoryBreakdown } from '@/features/assets/logic/categoryBreakdown';
 import {
   bandsByYear,
@@ -94,7 +96,13 @@ export default function ValueScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const params = useLocalSearchParams<{ category?: string }>();
-  const { data: assets, isLoading } = useOwnAssets();
+  const { data: loaded, isLoading } = useAssets();
+  const preview = isSamplePreview(loaded ?? []);
+  // The holdings list follows the home total: samples only while the vault has nothing of the owner's.
+  const assets = useMemo(() => {
+    const rows = loaded ?? [];
+    return preview ? rows.filter((asset) => isSampleId(asset.id)) : rows.filter((asset) => !isSampleId(asset.id));
+  }, [loaded, preview]);
   const currency = useActiveCurrency();
   const [order, setOrder] = useState<Order>('high');
   const [isSortOpen, setIsSortOpen] = useState(false);
@@ -151,7 +159,7 @@ export default function ValueScreen() {
               valueStyle={[styles.total, { color: colors.text }]}
               codeStyle={[styles.currency, { color: colors.textSecondary }]}
             />
-            <Text style={[styles.basis, { color: colors.textMuted }]}>Based on recorded purchase cost</Text>
+            <Text style={[styles.basis, { color: colors.textMuted }]}>{preview ? SAMPLE_PREVIEW_BASIS : RECORDED_COST_BASIS}</Text>
             <Text style={[styles.count, { color: colors.textSecondary }]}>
               {yearInView === 'all' ? '' : `${yearInView} · `}
               {visible.length} {visible.length === 1 ? 'holding' : 'holdings'}

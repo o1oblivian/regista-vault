@@ -39,7 +39,7 @@ const GROUPS: readonly RegistryGroup[] = [
   { id: 'home-entertainment', segment: 'home', label: 'Entertainment', blurb: 'TVs, audio, cameras and consoles', defaultLocation: 'Living room' },
   { id: 'home-climate', segment: 'home', label: 'Climate & water', blurb: 'Air conditioning, heaters, hot water and solar', defaultLocation: 'Home' },
   { id: 'home-living', segment: 'home', label: 'Furniture & living', blurb: 'Sofas, beds, tables and desks', defaultLocation: 'Living room' },
-  { id: 'home-outdoor', segment: 'home', label: 'Garage & outdoor', blurb: 'Tools, mowers, bikes and barbecues', defaultLocation: 'Garage' },
+  { id: 'home-outdoor', segment: 'home', label: 'Garage & outdoor', blurb: 'Tools, mowers, cars, bikes and barbecues', defaultLocation: 'Garage' },
   { id: 'home-style', segment: 'home', label: 'Footwear & eyewear', blurb: 'Sneakers, boots, luggage and glasses', defaultLocation: 'Home' },
   { id: 'home-accessories', segment: 'home', label: 'Accessories', blurb: 'Belts, wallets, hats, cases, chargers and cables', defaultLocation: 'Home' },
   { id: 'home-active', segment: 'home', label: 'Fitness, sport & music', blurb: 'Gym gear, camping, scooters and instruments', defaultLocation: 'Garage' },
@@ -116,7 +116,7 @@ const TYPES: readonly RegistryType[] = [
     { id: 'fan', label: 'Fan', category: 'appliances', warrantyMonths: 12 },
     { id: 'hot-water', label: 'Hot water system', category: 'appliances', warrantyMonths: 60, service: { everyDays: 365, task: 'Check the relief valve and anode' }, specs: ['Capacity (L)', 'Energy source'] },
     { id: 'dehumidifier', label: 'Dehumidifier', category: 'appliances', warrantyMonths: 12 },
-    { id: 'solar', label: 'Solar & battery', category: 'appliances', warrantyMonths: 120, service: { everyDays: 365, task: 'Inspect and clean the panels' }, specs: ['System size (kW)', 'Inverter'] },
+    { id: 'solar', label: 'Solar & battery', category: 'garden', warrantyMonths: 120, service: { everyDays: 365, task: 'Inspect and clean the panels' }, specs: ['System size (kW)', 'Inverter'] },
   ]),
   ...typesFor('home-living', [
     { id: 'sofa', label: 'Sofa', category: 'furniture', warrantyMonths: 12 },
@@ -127,9 +127,12 @@ const TYPES: readonly RegistryType[] = [
   ]),
   ...typesFor('home-outdoor', [
     { id: 'power-tool', label: 'Power tool', category: 'machinery', warrantyMonths: 24, specs: ['Voltage'], keywords: 'drill saw' },
-    { id: 'mower', label: 'Lawn mower', category: 'machinery', warrantyMonths: 24, service: { everyDays: 365, task: 'Service the blades and engine' }, keywords: 'lawnmower' },
+    { id: 'mower', label: 'Lawn mower', category: 'garden', warrantyMonths: 24, service: { everyDays: 365, task: 'Service the blades and engine' }, keywords: 'lawnmower' },
     { id: 'bbq', label: 'Barbecue', category: 'appliances', warrantyMonths: 24, keywords: 'grill' },
-    { id: 'pressure-washer', label: 'Pressure washer', category: 'machinery', warrantyMonths: 24 },
+    { id: 'pressure-washer', label: 'Pressure washer', category: 'garden', warrantyMonths: 24, keywords: 'gurney' },
+    { id: 'first-aid', label: 'First aid kit', category: 'safety', warrantyMonths: 12, keywords: 'aed defibrillator ppe bandage' },
+    { id: 'extinguisher', label: 'Fire extinguisher', category: 'safety', warrantyMonths: 12, service: { everyDays: 180, task: 'Inspection' }, keywords: 'fire blanket' },
+    { id: 'car', label: 'Car or vehicle', category: 'cars', warrantyMonths: 36, service: { everyDays: 180, task: 'Scheduled service' }, specs: ['Registration', 'VIN', 'Odometer'], keywords: 'ute van truck trailer motorcycle motorbike sedan suv car' },
     { id: 'bike', label: 'Bike or e-bike', category: 'mobility', warrantyMonths: 24, service: { everyDays: 180, task: 'Service and brake check' }, specs: ['Frame number'], keywords: 'bicycle scooter' },
   ]),
   ...typesFor('home-style', [
@@ -198,6 +201,7 @@ const TYPES: readonly RegistryType[] = [
     { id: 'biz-cnc', label: 'CNC or lathe', category: 'plant', warrantyMonths: 12, service: { everyDays: 180, task: 'Lubrication and calibration' }, specs: ['Hours'] },
     { id: 'biz-welder', label: 'Welder', category: 'plant', warrantyMonths: 12, service: { everyDays: 365, task: 'Service and test' } },
     { id: 'biz-pump', label: 'Pump', category: 'plant', warrantyMonths: 12, service: { everyDays: 180, task: 'Seals and bearings check' } },
+    { id: 'biz-grounds', label: 'Mower or generator', category: 'grounds', warrantyMonths: 24, service: { everyDays: 365, task: 'Service and safety check' }, keywords: 'lawnmower solar pressure washer' },
   ]),
   ...typesFor('biz-tools', [
     { id: 'biz-power-tool', label: 'Power tool', category: 'trades', warrantyMonths: 24, service: { everyDays: 365, task: 'Test and tag' }, keywords: 'drill saw grinder' },
@@ -205,7 +209,7 @@ const TYPES: readonly RegistryType[] = [
     { id: 'biz-ladder', label: 'Ladders & access equipment', category: 'trades', warrantyMonths: 12, service: { everyDays: 365, task: 'Safety inspection' }, keywords: 'scaffold' },
   ]),
   ...typesFor('biz-vehicles', [
-    { id: 'biz-van', label: 'Van or ute', category: 'vehicles', warrantyMonths: 36, service: { everyDays: 180, task: 'Scheduled service' }, specs: ['Registration', 'VIN', 'Odometer'], keywords: 'truck vehicle' },
+    { id: 'biz-van', label: 'Van or ute', category: 'vehicles', warrantyMonths: 36, service: { everyDays: 180, task: 'Scheduled service' }, specs: ['Registration', 'VIN', 'Odometer'], keywords: 'car ute van truck trailer motorcycle motorbike sedan suv vehicle' },
     { id: 'biz-trailer', label: 'Trailer', category: 'vehicles', warrantyMonths: 12, service: { everyDays: 365, task: 'Safety check' }, specs: ['Registration'] },
     { id: 'biz-forklift', label: 'Forklift', category: 'warehouse', warrantyMonths: 12, service: { everyDays: 180, task: 'Safety inspection' }, specs: ['Capacity (kg)', 'Hours'] },
     { id: 'biz-ev-charger', label: 'EV charger', category: 'vehicles', warrantyMonths: 36, service: { everyDays: 365, task: 'Inspection' }, specs: ['Output (kW)'] },
@@ -292,6 +296,26 @@ export function describeType(type: RegistryType): string {
   const every =
     days % 365 === 0 ? (days === 365 ? 'yearly' : `every ${days / 365} yr`) : days % 30 === 0 ? `every ${days / 30} mo` : `every ${days} days`;
   return `${warranty} · service ${every}`;
+}
+
+/**
+ * The type a product name mentions, by its label or keyword as a whole word. "Smoothie blender" is a blender.
+ * The longest word wins, so "headphones" is not also a phone. Nothing is returned when the name mentions none.
+ */
+export function typeFromWords(text: string): RegistryType | undefined {
+  const tokens = new Set(text.toLowerCase().split(/[^a-z0-9]+/).filter((word) => word.length >= 4));
+  let best: RegistryType | undefined;
+  let bestLen = 0;
+  for (const type of TYPES) {
+    const words = `${type.label} ${type.keywords ?? ''}`.toLowerCase().split(/[^a-z0-9]+/).filter((word) => word.length >= 4);
+    for (const word of words) {
+      if (!tokens.has(word) || word.length < bestLen) continue;
+      if (word.length === bestLen && best) continue;
+      best = type;
+      bestLen = word.length;
+    }
+  }
+  return best;
 }
 
 /** Types matching a query by name, group or alternative words, in one segment or in both. Empty query matches nothing. */

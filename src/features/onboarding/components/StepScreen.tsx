@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { RedRule } from '@/components/RedRule';
 import { ThemedView } from '@/components/ThemedView';
-import { Spacing, Typography, useTheme } from '@/core/theme';
+import { Control, Spacing, Typography, useTheme } from '@/core/theme';
 
 interface StepScreenProps {
   /** Which step this is, counting from 1. */
@@ -67,7 +67,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: Spacing.four,
     paddingTop: Spacing.three,
-    minHeight: 44,
+    minHeight: Control.height,
   },
   brand: { ...Typography.micro, letterSpacing: 2.4 },
   step: { ...Typography.micro },

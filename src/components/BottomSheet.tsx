@@ -3,17 +3,19 @@ import { ScrollView, StyleSheet, Text } from 'react-native';
 
 import { RedRule } from '@/components/RedRule';
 import { SheetModal } from '@/components/SheetModal';
-import { DISPLAY_FONT, Spacing, useTheme } from '@/core/theme';
+import { Control, DISPLAY_FONT, useTheme } from '@/core/theme';
 
 interface BottomSheetProps {
   visible: boolean;
   title: string;
   onClose: () => void;
   children: ReactNode;
+  /** Space under the content, above the system navigation bar. */
+  bottomPadding?: number;
 }
 
 /** A slide-up sheet with a grabber, a tracked title and a red rule. Tapping outside it, or pulling it down, closes it. */
-export function BottomSheet({ visible, title, onClose, children }: BottomSheetProps) {
+export function BottomSheet({ visible, title, onClose, children, bottomPadding }: BottomSheetProps) {
   const colors = useTheme();
 
   return (
@@ -21,6 +23,7 @@ export function BottomSheet({ visible, title, onClose, children }: BottomSheetPr
       visible={visible}
       onClose={onClose}
       closeLabel={`Close ${title}`}
+      bottomPadding={bottomPadding}
       header={
         <>
           <Text style={[styles.heading, { color: colors.text }]} accessibilityRole="header">
@@ -29,7 +32,11 @@ export function BottomSheet({ visible, title, onClose, children }: BottomSheetPr
           <RedRule style={styles.rule} />
         </>
       }>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}>
         {children}
       </ScrollView>
     </SheetModal>
@@ -38,6 +45,7 @@ export function BottomSheet({ visible, title, onClose, children }: BottomSheetPr
 
 const styles = StyleSheet.create({
   heading: { fontFamily: DISPLAY_FONT, fontSize: 16, letterSpacing: 2, textTransform: 'uppercase' },
-  rule: { marginTop: Spacing.two, marginBottom: Spacing.three },
-  content: { gap: Spacing.three },
+  rule: { marginTop: Control.gap, marginBottom: Control.pad },
+  scroll: { flexShrink: 1 },
+  content: { gap: Control.pad },
 });

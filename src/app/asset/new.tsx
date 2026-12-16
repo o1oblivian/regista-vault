@@ -20,8 +20,9 @@ function firstParam(value: string | string[] | undefined): string | undefined {
 }
 
 /**
- * The item form, however it was reached (the Add screen, a scan, or a type shortcut). Anyone can fill it in. With
- * the free items used and no plan, saving asks for one instead, and the form stays as it is.
+ * The item form, however it was reached (the Add screen, a scan, or a type shortcut). Anyone can fill it in. The
+ * note above it shows only once the vault holds the free allowance of live items. Saving then asks for a plan,
+ * and the form stays as it is.
  */
 export default function NewAssetScreen() {
   const db = useSQLiteContext();

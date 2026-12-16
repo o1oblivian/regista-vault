@@ -5,7 +5,7 @@ import { useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ThemedView } from '@/components/ThemedView';
-import { SERIF_FONT, Spacing, useTheme } from '@/core/theme';
+import { Control, SERIF_FONT, Spacing, useTheme } from '@/core/theme';
 import { useAssets } from '@/db/hooks';
 import { categoryAllowed } from '@/domain/account/accountType';
 import { AssetSearchBar } from '@/features/assets/components/AssetSearchBar';
@@ -59,7 +59,7 @@ const NO_PRODUCTS: OnlineProduct[] = [];
  * The one place everything is added from. Type a name or model and real products appear as you type, or scan a
  * barcode or QR code from the icon. The scan reads the label, looks the product up, and when that has no photo
  * opens the product page so one can be taken from it. Under the search: enter the details yourself, or add a
- * receipt or document. Choosing a product opens the item form with the details already in it.
+ * receipt or document, or start an item from a receipt photo. Choosing a product opens the item form with the details already in it.
  */
 export function AddScreen() {
   const db = useSQLiteContext();
@@ -196,6 +196,12 @@ export function AddScreen() {
         ListFooterComponent={
           <View style={styles.actions}>
             <ActionRow
+              icon={{ ios: 'camera.viewfinder', android: 'photo_camera' }}
+              title="Add from a receipt"
+              hint="A photo or PDF. Store, date and total fill in when they can be read"
+              onPress={() => router.push('/receipt/import')}
+            />
+            <ActionRow
               icon={{ ios: 'square.and.pencil', android: 'edit' }}
               title={needle === '' ? 'Enter the details yourself' : `Add “${needle}” yourself`}
               hint="Name, category, serial and purchase details"
@@ -234,9 +240,9 @@ export function AddScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   field: { marginTop: Spacing.two, paddingHorizontal: Spacing.two },
-  scan: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  scan: { width: Control.height, height: Control.height, alignItems: 'center', justifyContent: 'center' },
   list: { paddingBottom: Spacing.six },
-  status: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.three, gap: Spacing.two, minHeight: 56 },
+  status: { paddingHorizontal: Control.pad, paddingVertical: Control.gap, gap: Control.gap, minHeight: Control.height },
   statusText: { fontFamily: SERIF_FONT, fontSize: 16, lineHeight: 23 },
   searchNote: { fontSize: 13, lineHeight: 18 },
   actions: { paddingTop: Spacing.four, gap: Spacing.two },

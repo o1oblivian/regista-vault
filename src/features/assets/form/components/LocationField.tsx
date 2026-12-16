@@ -16,6 +16,7 @@ import { InfoButton } from './InfoButton';
  */
 export function LocationField({
   accountType,
+  recordClass = '',
   currency,
   value,
   onChange,
@@ -24,6 +25,8 @@ export function LocationField({
   showInfo = true,
 }: {
   accountType: AccountType;
+  /** Work filing uses the workplace list, including on a Residential plan. */
+  recordClass?: string;
   currency: string;
   value: string;
   onChange: (place: string) => void;
@@ -33,22 +36,23 @@ export function LocationField({
   showInfo?: boolean;
 }) {
   const colors = useTheme();
-  const options = placesFor(accountType).map((place) => ({ value: place, label: placeLabel(place) }));
+  const workplace = accountType === 'business' || recordClass === 'work';
+  const options = placesFor(accountType, recordClass).map((place) => ({ value: place, label: placeLabel(place, workplace) }));
   const selected = options.find((option) => option.value.toLowerCase() === value.trim().toLowerCase())?.value;
 
   return (
     <View style={styles.block}>
       <View style={styles.labelRow}>
         <Text style={[styles.label, { color: colors.textSecondary }]}>Where is it kept?</Text>
-        {showInfo ? <InfoButton info={locationInfo(accountType, currency)} label="About where it is kept" /> : null}
+        {showInfo ? <InfoButton info={locationInfo(accountType, currency, recordClass)} label="About where it is kept" /> : null}
       </View>
-      <ChoiceChips options={options} selected={selected} onSelect={onChange} />
+      <ChoiceChips options={options} selected={selected} onSelect={onChange} wrap columns={2} />
       <FormField
         inputRef={inputRef}
         label="Other place"
         value={selected ? '' : value}
         onChangeText={onChange}
-        placeholder="Attic, van 2, site shed"
+        placeholder={workplace ? 'Bay 2, van 4, site container' : 'Attic, van 2, site shed'}
         autoCapitalize="words"
       />
       {error ? <Text style={[styles.error, { color: colors.tones.danger.foreground }]}>{error}</Text> : null}

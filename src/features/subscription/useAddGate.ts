@@ -15,7 +15,8 @@ import { useEffectiveTierId } from './usePlan';
  * plan chooser, or to a free account first when nobody is signed in (a plan belongs to an account). The form
  * stays open underneath, so nothing typed is lost.
  *
- * The count is every item on the phone, not the signed-in account's, so signing out is no way round the limit.
+ * The count is the live vault: samples, the Bin and another account's hidden rows are not in it, and neither is
+ * any stored lifetime counter. An empty vault never asks for a plan.
  */
 export function useAddGate(): { gate: PlanGate; askForPlan: (purpose?: PlanNeededFor) => void } {
   const { status } = useAuth();

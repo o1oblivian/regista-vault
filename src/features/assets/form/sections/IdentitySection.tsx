@@ -1,4 +1,5 @@
 import { Disclosure } from '@/components/Disclosure';
+import { WORK_SPEC } from '@/domain/assets/workRecord';
 import { PlateFieldNote, type usePlateNumber } from '@/features/scan/usePlateNumber';
 
 import { CategoryDetails } from '../components/CategoryDetails';
@@ -52,7 +53,17 @@ export function IdentitySection({
         />
       </FocusAnchor>
       <PlateFieldNote field="serialNumber" note={plate.note} />
-      <CategoryDetails category={values.category} itemType={values.itemType} rows={values.specs} onChange={(rows) => setValue('specs', rows)} />
+      <CategoryDetails
+        category={values.category}
+        itemType={values.itemType}
+        rows={values.specs}
+        onChange={(rows) => setValue('specs', rows)}
+        omitKeys={
+          values.recordClass === 'work'
+            ? [WORK_SPEC.assetTag, WORK_SPEC.assigned, WORK_SPEC.calibrationDue, WORK_SPEC.inspectionDue]
+            : []
+        }
+      />
     </Disclosure>
   );
 }

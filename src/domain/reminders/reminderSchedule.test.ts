@@ -5,7 +5,10 @@ import {
   DEFAULT_SCHEDULE,
   diffOverride,
   draftFromOverride,
+  clockFromTime,
+  describeServiceWhen,
   formatTimeLabel,
+  timeFromClock,
   normalizeTime,
   parseOverrides,
   parseSchedule,
@@ -30,11 +33,33 @@ describe('time of day', () => {
     assert.equal(normalizeTime(900), null);
   });
 
+  it('describes a next service as a date and a time, and 9:00 AM when the time was never chosen', () => {
+    assert.equal(describeServiceWhen(undefined, '14:00'), 'None scheduled');
+    assert.equal(describeServiceWhen('2026-12-20', undefined), `${describeServiceWhen('2026-12-20', '09:00')}`);
+    assert.match(describeServiceWhen('2026-12-20', '14:07'), /2:07 PM$/);
+  });
+
   it('writes the time the way the phone clock reads', () => {
     assert.equal(formatTimeLabel('07:00'), '7:00 AM');
     assert.equal(formatTimeLabel('13:00'), '1:00 PM');
     assert.equal(formatTimeLabel('00:15'), '12:15 AM');
     assert.equal(formatTimeLabel('12:00'), '12:00 PM');
+  });
+
+  it('turns a clock face into a 24 hour time, and rejects an hour or minute that is not on a clock', () => {
+    assert.deepEqual(clockFromTime('11:30'), { hour: '11', minute: '30', meridiem: 'AM' });
+    assert.deepEqual(clockFromTime('00:05'), { hour: '12', minute: '05', meridiem: 'AM' });
+    assert.deepEqual(clockFromTime('12:00'), { hour: '12', minute: '00', meridiem: 'PM' });
+    assert.deepEqual(clockFromTime('23:05'), { hour: '11', minute: '05', meridiem: 'PM' });
+    assert.equal(timeFromClock('11', '30', 'AM'), '11:30');
+    assert.equal(timeFromClock('11', '30', 'PM'), '23:30');
+    assert.equal(timeFromClock('12', '0', 'AM'), '00:00');
+    assert.equal(timeFromClock('12', '0', 'PM'), '12:00');
+    assert.equal(timeFromClock('9', '7', 'AM'), '09:07');
+    assert.equal(timeFromClock('0', '30', 'AM'), null);
+    assert.equal(timeFromClock('13', '00', 'PM'), null);
+    assert.equal(timeFromClock('11', '60', 'AM'), null);
+    assert.equal(timeFromClock('', '30', 'AM'), null);
   });
 });
 

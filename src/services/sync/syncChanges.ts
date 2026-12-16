@@ -1,6 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { dbAll, dbFirst, dbRun, dbTransaction } from '@/db/query';
+import { isSampleId } from '@/domain/assets/sampleItems';
 import { normalizeCategory } from '@/features/assets/legacyCategory';
 
 /**
@@ -37,7 +38,7 @@ export type SyncResult =
 const DEVICE_COLUMNS: Record<SyncedTable, readonly string[]> = {
   assets: ['photo_uri', 'receipt_uri'],
   documents: ['file_uri'],
-  maintenance_records: [],
+  maintenance_records: ['receipt_uri'],
 };
 
 export const emptyChanges = (): SyncChanges => ({
@@ -140,6 +141,10 @@ export const CATEGORIES_NEEDING_SERVER_MIGRATION: ReadonlySet<string> = new Set(
   'wine',
   'electronics',
   'accessories',
+  'cars',
+  'garden',
+  'safety',
+  'grounds',
 ]);
 
 export interface SkippedAsset {
@@ -200,6 +205,8 @@ export async function applyPulledChanges(db: SQLiteDatabase, workspaceId: string
       const columns = (await dbAll<{ name: string }>(db, `PRAGMA table_info(${table})`)).map((column) => column.name);
       const device = new Set(DEVICE_COLUMNS[table]);
       for (const incoming of [...changes[table].created, ...changes[table].updated]) {
+        const ownerId = table === 'assets' ? incoming.id : incoming.asset_id;
+        if (typeof ownerId === 'string' && isSampleId(ownerId)) continue;
         const row: Row = { ...incoming, workspace_id: workspaceId };
         for (const column of device) row[column] = '';
         const names = columns.filter((column) => column in row);

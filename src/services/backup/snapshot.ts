@@ -5,34 +5,33 @@ import { isSampleId } from '@/domain/assets/sampleItems';
 import { normalizeCategory } from '@/features/assets/legacyCategory';
 
 /**
- * The cloud backup format: every item, service record and document row as plain JSON, with media files
- * referred to by a portable name. Category, warranty dates and custom specs travel on the item row.
+ * The cloud backup format: every item, its photos, service record and document row as plain JSON, with media
+ * files referred to by a portable name. Category, warranty dates and custom specs travel on the item row.
  * This file has no file-system or network code so it can be tested against a real database.
- * Uploading and downloading lives in `backupService.ts`.
+ * Uploading and downloading lives in `backupService.ts`. Images are compressed there; this file only names them.
  */
-export const SNAPSHOT_FORMAT = 1;
+export const SNAPSHOT_FORMAT = 2;
+
+/** Format 1 backups were written before item photos were included. They still restore. */
+const LEGACY_FORMAT = 1;
 
 /** Insert order matters: children point at parents. */
-export const SNAPSHOT_TABLES = ['assets', 'maintenance_records', 'documents'] as const;
+export const SNAPSHOT_TABLES = ['assets', 'maintenance_records', 'documents', 'asset_photos'] as const;
 export type SnapshotTable = (typeof SNAPSHOT_TABLES)[number];
 
-/**
- * The columns that hold a path to a stored file that is backed up. Item photos are deliberately not here:
- * they stay on the phone, so the backup only holds the papers that matter (receipts, warranties, insurance).
- */
+/** The columns that hold a path to a stored file that is backed up with the item. */
 const MEDIA_COLUMNS: Readonly<Record<SnapshotTable, readonly string[]>> = {
-  assets: ['receipt_uri'],
+  assets: ['photo_uri', 'receipt_uri'],
   maintenance_records: [],
   documents: ['file_uri'],
+  asset_photos: ['uri'],
 };
-
-/** The document kinds worth the cloud space. Manuals and other files stay on the phone. */
-export const BACKED_UP_DOCUMENT_KINDS: readonly string[] = ['receipt', 'warranty', 'insurance'];
 
 /** Where each table keeps its parent, so a row whose parent is gone is not restored. */
 const PARENT_COLUMN: Readonly<Partial<Record<SnapshotTable, string>>> = {
   maintenance_records: 'asset_id',
   documents: 'asset_id',
+  asset_photos: 'asset_id',
 };
 
 type Row = Record<string, unknown>;
@@ -59,8 +58,8 @@ const PORTABLE = /^media:\/\/(photos|receipts|documents)\/([^/?#]+)$/;
 const IMAGE_EXTENSION = /^(jpe?g|png|heic|heif|webp|gif|bmp)$/i;
 
 /**
- * Receipt and warranty photos are stored in the cloud as JPEG. PDFs and other papers keep their name.
- * Item photos never reach this function: `photo_uri` is cleared before a backup is written.
+ * Photos of an item, a receipt or a warranty card are stored in the cloud as JPEG.
+ * PDFs and other papers keep their name.
  */
 export function cloudMediaName(file: string): string {
   const dot = file.lastIndexOf('.');
@@ -121,11 +120,9 @@ function isSampleRow(table: SnapshotTable, row: Row): boolean {
 export async function readSnapshot(db: SQLiteDatabase, now: number = Date.now()): Promise<Snapshot> {
   const tables = {} as Record<SnapshotTable, Row[]>;
   for (const table of SNAPSHOT_TABLES) {
-    const stored = (await dbAll<Row>(db, `SELECT * FROM ${table}`)).filter((row) => !isSampleRow(table, row));
-    const rows = table === 'documents' ? stored.filter((row) => BACKED_UP_DOCUMENT_KINDS.includes(String(row.kind))) : stored;
+    const rows = (await dbAll<Row>(db, `SELECT * FROM ${table}`)).filter((row) => !isSampleRow(table, row));
     tables[table] = rows.map((row) => {
       const copy: Row = { ...row };
-      if (table === 'assets') copy.photo_uri = '';
       for (const column of MEDIA_COLUMNS[table]) {
         const value = copy[column];
         if (typeof value === 'string') copy[column] = toPortableUri(value);
@@ -139,13 +136,30 @@ export async function readSnapshot(db: SQLiteDatabase, now: number = Date.now())
 /** Throws a plain-English error when `value` is not something this app wrote. */
 export function parseSnapshot(value: unknown): Snapshot {
   const candidate = value as Partial<Snapshot> | null;
-  if (!candidate || typeof candidate !== 'object' || candidate.format !== SNAPSHOT_FORMAT || !candidate.tables) {
+  if (
+    !candidate ||
+    typeof candidate !== 'object' ||
+    (candidate.format !== LEGACY_FORMAT && candidate.format !== SNAPSHOT_FORMAT) ||
+    !candidate.tables
+  ) {
     throw new SnapshotError('That backup is not in a format this version of Regista can read.');
   }
+  const tables = { ...candidate.tables } as Snapshot['tables'];
   for (const table of SNAPSHOT_TABLES) {
-    if (!Array.isArray(candidate.tables[table])) throw new SnapshotError('That backup is incomplete.');
+    if (Array.isArray(tables[table])) continue;
+    // Format 1 has no extra-photo table. An empty list restores nothing and deletes nothing.
+    if (table === 'asset_photos' && candidate.format === LEGACY_FORMAT) {
+      tables.asset_photos = [];
+      continue;
+    }
+    throw new SnapshotError('That backup is incomplete.');
   }
-  return candidate as Snapshot;
+  return {
+    format: candidate.format,
+    schemaVersion: typeof candidate.schemaVersion === 'number' ? candidate.schemaVersion : 0,
+    createdAt: typeof candidate.createdAt === 'number' ? candidate.createdAt : 0,
+    tables,
+  };
 }
 
 function quoteColumn(column: string): string {
@@ -181,7 +195,7 @@ export async function applySnapshot(
 
       for (const source of snapshot.tables[table]) {
         const id = source.id;
-        if (typeof id !== 'string') {
+        if (typeof id !== 'string' || isSampleRow(table, source)) {
           summary.skipped += 1;
           continue;
         }
@@ -218,8 +232,8 @@ export async function applySnapshot(
         const row: Row = { ...source };
         // Backups made before v17 carry the label as tax_class.
         if (table === 'assets' && row.filed_as == null && typeof row.tax_class === 'string') row.filed_as = row.tax_class;
-        // Photos are not backed up. Keep this phone's photo; a new row starts without one.
-        if (table === 'assets') {
+        // Format 1 cleared every cover photo. Keep the one already on this phone, and leave a new row without one.
+        if (table === 'assets' && snapshot.format < SNAPSHOT_FORMAT) {
           const local = existing ? await dbFirst<{ photo_uri: string }>(db, 'SELECT photo_uri FROM assets WHERE id = ?', [id]) : null;
           row.photo_uri = local?.photo_uri ?? '';
         }

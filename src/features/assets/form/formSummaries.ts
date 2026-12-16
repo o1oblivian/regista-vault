@@ -1,3 +1,4 @@
+import { describeServiceWhen } from '@/domain/reminders/reminderSchedule';
 import { RECORD_CLASS_LABELS, parseWorkUse } from '@/domain/records/recordClass';
 import { taxRegionFor } from '@/domain/tax/taxRegions';
 import { formatShortDate, isValidIsoDate } from '@/lib/dates';
@@ -27,7 +28,11 @@ export function warrantySummary(values: AssetFormValues): string {
 
 export function serviceSummary(values: AssetFormValues): string {
   const days = values.maintenanceIntervalDays.trim();
-  return days === '' ? 'Not scheduled' : `Every ${days} days`;
+  const when = isValidIsoDate(values.nextServiceDate) ? describeServiceWhen(values.nextServiceDate, values.nextServiceTime) : '';
+  if (days === '' && when === '') return 'Not scheduled';
+  if (days === '') return when;
+  if (when === '') return `Every ${days} days`;
+  return `Every ${days} days · ${when}`;
 }
 
 /** The tax lines and the filing, in one line. A record is always filed, so an unchosen file is named, not hidden. */

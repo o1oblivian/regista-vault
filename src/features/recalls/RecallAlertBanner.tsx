@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { LABEL_FONT, Spacing, useTheme } from '@/core/theme';
+import { Control, LABEL_FONT, Spacing, useTheme } from '@/core/theme';
 
 import { agencyLabel, type RecallMatch } from './recalls';
 
@@ -77,7 +77,7 @@ const styles = StyleSheet.create({
   headline: { fontSize: 17, fontWeight: '700', lineHeight: 22 },
   detail: { fontSize: 13, lineHeight: 18 },
   actions: { flexDirection: 'row', gap: Spacing.two, paddingTop: Spacing.two },
-  action: { minHeight: 40, paddingHorizontal: Spacing.three, justifyContent: 'center', borderWidth: 1.5, borderColor: 'transparent' },
+  action: { height: Control.chip, paddingHorizontal: Control.pad, justifyContent: 'center', borderWidth: 1.5, borderColor: 'transparent' },
   primary: { borderColor: INK },
   actionLabel: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.8, textTransform: 'uppercase' },
 });

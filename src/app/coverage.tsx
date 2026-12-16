@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -11,6 +11,7 @@ import { ToneBadge } from '@/components/ToneBadge';
 import { useRipple } from '@/components/useRipple';
 import { HEADING_FONT, Spacing, Typography, useTheme, type ToneName } from '@/core/theme';
 import { useOwnAssets } from '@/db/hooks';
+import { CoverageSheet } from '@/features/coverage/CoverageSheet';
 import { rankCoverage, summarizeCoverage, type CoverageRow } from '@/features/coverage/coverageStatus';
 import { useRecallWatch } from '@/features/recalls/useRecallWatch';
 import { todayIso } from '@/lib/dates';
@@ -40,7 +41,7 @@ const WARRANTY_TONE: Record<CoverageRow['status']['warranty'], ToneName> = {
 
 const SERVICE_TONE = { overdue: 'danger', soon: 'warning', ok: 'accent', none: 'accent' } as const satisfies Record<CoverageRow['status']['service'], ToneName>;
 
-function CoverageItem({ row }: { row: CoverageRow }) {
+function CoverageItem({ row, onPress }: { row: CoverageRow; onPress: () => void }) {
   const colors = useTheme();
   const ripple = useRipple();
   const { asset, status } = row;
@@ -49,7 +50,7 @@ function CoverageItem({ row }: { row: CoverageRow }) {
       accessibilityRole="button"
       accessibilityLabel={`${asset.name}. ${status.warrantyLabel}. ${status.serviceLabel}`}
       android_ripple={ripple}
-      onPress={() => router.push({ pathname: '/asset/[id]', params: { id: asset.id } })}
+      onPress={onPress}
       style={({ pressed }) => [
         styles.row,
         { backgroundColor: colors.backgroundElement, borderColor: colors.border, opacity: pressed ? 0.8 : 1 },
@@ -76,6 +77,8 @@ export default function CoverageScreen() {
   const summary = useMemo(() => summarizeCoverage(rows), [rows]);
   const sections = useMemo(() => sectionsOf(rows), [rows]);
   const recalls = useRecallWatch(assets, false);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const open = openId ? assets.find((asset) => asset.id === openId) : undefined;
 
   if (isLoading) return <ActivityIndicator style={styles.screen} color={colors.accent} />;
 
@@ -120,7 +123,7 @@ export default function CoverageScreen() {
         keyExtractor={(row) => row.asset.id}
         renderItem={({ item }) => (
           <View style={styles.rowWrap}>
-            <CoverageItem row={item} />
+            <CoverageItem row={item} onPress={() => setOpenId(item.asset.id)} />
           </View>
         )}
         renderSectionHeader={({ section }) => (
@@ -134,6 +137,7 @@ export default function CoverageScreen() {
         contentContainerStyle={[styles.content, { paddingBottom: Spacing.five + insets.bottom }]}
         showsVerticalScrollIndicator={false}
       />
+      {open ? <CoverageSheet asset={open} onClose={() => setOpenId(null)} /> : null}
     </ThemedView>
   );
 }

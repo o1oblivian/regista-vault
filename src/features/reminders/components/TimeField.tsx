@@ -1,91 +1,142 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { Radius, Spacing, useTheme } from '@/core/theme';
-import { formatTimeLabel, parseTime, toTime } from '@/domain/reminders/reminderSchedule';
+import { Control, LABEL_FONT, Spacing, useTheme } from '@/core/theme';
+import { clockFromTime, timeFromClock, type Meridiem } from '@/domain/reminders/reminderSchedule';
 import { haptics } from '@/lib/haptics';
 
-const MINUTE_STEP = 5;
+const TIME_ERROR = 'Use an hour from 1 to 12 and minutes from 0 to 59.';
 
 interface TimeFieldProps {
   /** `HH:mm`, 24 hour. */
   value: string;
+  /** Called with a real `HH:mm` as soon as the hour, minute and AM or PM make a time of day. */
   onChange: (next: string) => void;
-  /** Names the field for screen readers, such as "Default reminder time". */
+  /** Names the field for screen readers, such as "Reminder time". */
   label: string;
+  error?: string;
 }
 
-function Step({ label, onPress, glyph }: { label: string; onPress: () => void; glyph: string }) {
-  const colors = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      hitSlop={6}
-      onPress={() => {
-        haptics.select();
-        onPress();
-      }}
-      style={({ pressed }) => [styles.step, { borderColor: colors.border, opacity: pressed ? 0.6 : 1 }]}>
-      <Text style={[styles.glyph, { color: colors.text }]}>{glyph}</Text>
-    </Pressable>
-  );
+function digits(value: string): string {
+  return value.replace(/\D/g, '').slice(0, 2);
 }
 
 /**
- * A time of day without a native picker: hour, minute (in fives) and AM or PM, each with its own steppers.
- * It works the same in Expo Go and on the web, and needs nothing installed.
+ * The one time control: hour, minute and AM or PM, in a single row of equal height, with HOUR and MINUTE
+ * under the boxes. It is typed, needs no native picker, and looks the same on the phone and the web.
  */
-export function TimeField({ value, onChange, label }: TimeFieldProps) {
+export function TimeField({ value, onChange, label, error }: TimeFieldProps) {
   const colors = useTheme();
-  const { hour, minute } = parseTime(value);
-  const hour12 = hour % 12 === 0 ? 12 : hour % 12;
-  const isPm = hour >= 12;
+  const [draft, setDraft] = useState(() => clockFromTime(value));
+  const [synced, setSynced] = useState(value);
+  const [ownError, setOwnError] = useState<string | undefined>();
+
+  // A time that changed from outside, such as a reset, replaces what is shown. Our own edits are already in step.
+  if (value !== synced) {
+    setSynced(value);
+    setDraft(clockFromTime(value));
+    setOwnError(undefined);
+  }
+
+  const change = (next: { hour: string; minute: string; meridiem: Meridiem }) => {
+    setDraft(next);
+    const time = timeFromClock(next.hour, next.minute, next.meridiem);
+    setOwnError(time ? undefined : TIME_ERROR);
+    if (time) {
+      setSynced(time);
+      onChange(time);
+    }
+  };
+
+  const shown = error ?? ownError;
+  const borderColor = shown ? colors.danger : colors.border;
 
   return (
-    <View accessibilityLabel={`${label}, ${formatTimeLabel(value)}`} style={styles.root}>
-      <View style={styles.unit}>
-        <Step label={`${label}: later hour`} glyph="+" onPress={() => onChange(toTime(hour + 1, minute))} />
-        <Text style={[styles.value, { color: colors.text }]}>{String(hour12).padStart(2, '0')}</Text>
-        <Step label={`${label}: earlier hour`} glyph="−" onPress={() => onChange(toTime(hour - 1, minute))} />
+    <View accessibilityLabel={label} style={styles.root}>
+      <View style={styles.face}>
+        <View style={styles.part}>
+          <View style={[styles.box, { borderColor }]}>
+            <TextInput
+              accessibilityLabel={`${label} hour`}
+              value={draft.hour}
+              onChangeText={(next) => change({ ...draft, hour: digits(next) })}
+              keyboardType="number-pad"
+              inputMode="numeric"
+              maxLength={2}
+              selectTextOnFocus
+              placeholder="9"
+              placeholderTextColor={colors.textMuted}
+              style={[styles.input, { color: colors.text }]}
+            />
+          </View>
+          <Text style={[styles.caption, { color: colors.textMuted }]}>Hour</Text>
+        </View>
+        <Text style={[styles.colon, { color: colors.textSecondary }]}>:</Text>
+        <View style={styles.part}>
+          <View style={[styles.box, { borderColor }]}>
+            <TextInput
+              accessibilityLabel={`${label} minute`}
+              value={draft.minute}
+              onChangeText={(next) => change({ ...draft, minute: digits(next) })}
+              keyboardType="number-pad"
+              inputMode="numeric"
+              maxLength={2}
+              selectTextOnFocus
+              placeholder="00"
+              placeholderTextColor={colors.textMuted}
+              style={[styles.input, { color: colors.text }]}
+            />
+          </View>
+          <Text style={[styles.caption, { color: colors.textMuted }]}>Minute</Text>
+        </View>
+        <View style={[styles.meridiem, { borderColor }]}>
+          {(['AM', 'PM'] as const).map((half, index) => {
+            const selected = half === draft.meridiem;
+            return (
+              <Pressable
+                key={half}
+                accessibilityRole="radio"
+                accessibilityLabel={`${label} ${half}`}
+                accessibilityState={{ selected }}
+                onPress={() => {
+                  if (selected) return;
+                  haptics.select();
+                  change({ ...draft, meridiem: half });
+                }}
+                style={[
+                  styles.half,
+                  index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+                  selected && { backgroundColor: colors.inverse },
+                ]}>
+                <Text style={[styles.halfLabel, { color: selected ? colors.onInverse : colors.textSecondary }]}>{half}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
       </View>
-      <Text style={[styles.colon, { color: colors.textSecondary }]}>:</Text>
-      <View style={styles.unit}>
-        <Step label={`${label}: later minute`} glyph="+" onPress={() => onChange(toTime(hour, minute + MINUTE_STEP))} />
-        <Text style={[styles.value, { color: colors.text }]}>{String(minute).padStart(2, '0')}</Text>
-        <Step label={`${label}: earlier minute`} glyph="−" onPress={() => onChange(toTime(hour, minute - MINUTE_STEP))} />
-      </View>
-      <View style={[styles.meridiem, { borderColor: colors.border }]}>
-        {(['AM', 'PM'] as const).map((half) => {
-          const selected = (half === 'PM') === isPm;
-          return (
-            <Pressable
-              key={half}
-              accessibilityRole="radio"
-              accessibilityLabel={`${label}: ${half}`}
-              accessibilityState={{ selected }}
-              onPress={() => {
-                if (selected) return;
-                haptics.select();
-                onChange(toTime(hour + 12, minute));
-              }}
-              style={[styles.half, selected && { backgroundColor: colors.inverse }]}>
-              <Text style={[styles.halfLabel, { color: selected ? colors.onInverse : colors.textSecondary }]}>{half}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      {shown ? <Text style={[styles.error, { color: colors.tones.danger.foreground }]}>{shown}</Text> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.one },
-  unit: { alignItems: 'center', gap: Spacing.one },
-  step: { width: 40, height: 32, borderRadius: Radius.pill, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
-  glyph: { fontSize: 18, lineHeight: 22 },
-  value: { fontSize: 24, fontWeight: '600', fontVariant: ['tabular-nums'], minWidth: 40, textAlign: 'center' },
-  colon: { fontSize: 24, fontWeight: '600' },
-  meridiem: { marginLeft: Spacing.two, borderRadius: Radius.pill, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
-  half: { paddingHorizontal: 14, paddingVertical: 10 },
-  halfLabel: { fontSize: 13, fontWeight: '600' },
+  root: { gap: Spacing.two },
+  face: { flexDirection: 'row', alignItems: 'flex-start', gap: Control.gap },
+  part: { flex: 1, gap: Spacing.two },
+  box: { height: Control.height, borderWidth: StyleSheet.hairlineWidth, justifyContent: 'center', overflow: 'hidden' },
+  input: {
+    height: Control.height,
+    fontSize: 28,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+    textAlign: 'center',
+    textAlignVertical: 'center',
+    padding: 0,
+  },
+  caption: { fontFamily: LABEL_FONT, fontSize: 10, letterSpacing: 1.2, textTransform: 'uppercase', textAlign: 'center' },
+  colon: { fontSize: 28, lineHeight: Control.height, height: Control.height },
+  meridiem: { height: Control.height, width: Control.height, borderWidth: StyleSheet.hairlineWidth, alignSelf: 'flex-start' },
+  half: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  halfLabel: { fontFamily: LABEL_FONT, fontSize: 13, letterSpacing: 0.6 },
+  error: { fontSize: 12 },
 });

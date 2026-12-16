@@ -48,6 +48,16 @@ test('figures: a GST amount entered on the item is used instead of one eleventh'
   assert.equal(figures.basisCents, 106000);
 });
 
+test('figures: tax on top stays out of the cost, and a price with no tax records none', () => {
+  const extra = scheduleFigures({ purchasePrice: 1000, gstPaid: 100, priceTax: 'extra', workUsePct: 100 });
+  assert.equal(extra.exGstCents, 100000);
+  assert.equal(extra.gstCents, 10000);
+  assert.equal(extra.basisCents, 100000);
+  const hidden = scheduleFigures({ purchasePrice: 1000, priceTax: 'hidden' });
+  assert.equal(hidden.gstCents, 0);
+  assert.equal(hidden.exGstCents, 100000);
+});
+
 test('figures: work use defaults to 100 and a large purchase is a capital asset', () => {
   const figures = scheduleFigures({ purchasePrice: 62500 });
   assert.equal(figures.usePct, 100);
@@ -93,7 +103,7 @@ test('the CSV has the exact columns, a row per item and the summary block', () =
   ]);
   const rows = parseCsv(csv);
   assert.deepEqual(rows[0], [...SCHEDULE_HEADER]);
-  assert.equal(rows[0]?.length, 18);
+  assert.equal(rows[0]?.length, 22);
   assert.equal(rows[0]?.length, SCHEDULE_HEADER.length);
   assert.equal(rows[1]?.[0], '02/01/2026');
   assert.equal(rows[1]?.[11], 'No receipt on file');

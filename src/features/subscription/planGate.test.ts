@@ -10,8 +10,11 @@ import { createTestDb } from '@/test/sqliteTestDb';
 
 import {
   PLAN_NEEDED_NOTICE,
+  STARTER_SOFT_NUDGE_AT,
   allowanceReached,
+  approachingAllowance,
   itemRoom,
+  planApproachingNotice,
   planGate,
   planNeededCopy,
   starterItemsLeft,
@@ -61,6 +64,16 @@ describe('plan gate for saving items', () => {
   it('counts the free items left', () => {
     assert.equal(starterItemsLeft(0), STARTER_ITEM_LIMIT);
     assert.equal(starterItemsLeft(STARTER_ITEM_LIMIT + 3), 0);
+  });
+
+  it('nudges quietly from ten free items until the hard limit', () => {
+    assert.equal(STARTER_SOFT_NUDGE_AT, 10);
+    assert.equal(approachingAllowance(9), false);
+    assert.equal(approachingAllowance(10), true);
+    assert.equal(approachingAllowance(14), true);
+    assert.equal(approachingAllowance(15), false);
+    assert.match(planApproachingNotice(10), /5 free items left/);
+    assert.match(planApproachingNotice(14), /One free item left/);
   });
 
   it('leaves room for a bulk import only up to the free items, unless there is a plan', () => {

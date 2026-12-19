@@ -3,10 +3,12 @@ import { useEffect, useState } from 'react';
 import { Alert } from 'react-native';
 
 import { SettingRow } from '@/components/SettingRow';
-import { useAutoSync } from '@/db/hooks';
+import { useAutoSync, useBusinessProfile } from '@/db/hooks';
 import { setAutoSync } from '@/db/repositories/preferences';
 import { LIVE_SYNC_PLAN_LINE, planHasLiveSync } from '@/domain/subscription/liveSync';
-import { useEffectiveTierId } from '@/features/subscription/usePlan';
+import { offerPlanUpsell } from '@/features/subscription/offerPlanUpsell';
+import { liveSyncUpsellCopy, seatUpsellKind, upsellGroup } from '@/features/subscription/planUpsell';
+import { useEffectiveTierId, useLedger } from '@/features/subscription/usePlan';
 import { errorMessage } from '@/lib/errorMessage';
 import type { AccountUser } from '@/services/auth/authService';
 import { runSync } from '@/services/sync/syncService';
@@ -20,9 +22,17 @@ export function SyncControls({ user }: { user: AccountUser }) {
   const state = useSyncStatus();
   const { data: autoSync } = useAutoSync();
   const tierId = useEffectiveTierId();
+  const ledger = useLedger();
+  const profile = useBusinessProfile();
+  const commercial = ledger === 'business' || profile.trade !== null || profile.crew !== null;
   const planKnown = tierId !== undefined;
   const liveSync = planHasLiveSync(tierId);
   const [now, setNow] = useState(() => Date.now());
+
+  const offerLiveSyncPlan = () => {
+    const kind = seatUpsellKind(commercial);
+    offerPlanUpsell(true, liveSyncUpsellCopy(kind), upsellGroup(commercial));
+  };
 
   // Keeps "Synced 3 minutes ago" honest while the screen stays open.
   useEffect(() => {
@@ -52,19 +62,19 @@ export function SyncControls({ user }: { user: AccountUser }) {
         title="Live multi-device sync"
         subtitle={status}
         subtitleTone={state.phase === 'error' && isOn ? 'danger' : 'default'}
-        switchValue={isOn}
+        switchValue={liveSync ? isOn : undefined}
         onSwitch={liveSync ? change : undefined}
         switchDisabled={!liveSync || autoSync === undefined}
-        muted={!liveSync}
+        onPress={!liveSync && planKnown ? offerLiveSyncPlan : undefined}
       />
       <SettingRow
         icon={{ ios: 'bolt', android: 'bolt' }}
         title="Sync now"
         onPress={() => {
           if (liveSync) void runSync(db, user);
+          else if (planKnown) offerLiveSyncPlan();
         }}
         loading={liveSync && state.phase === 'syncing'}
-        muted={!liveSync}
       />
     </>
   );

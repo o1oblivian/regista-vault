@@ -26,6 +26,9 @@ export const PREFERENCE_KEYS = {
   warrantyReminderLeads: 'warranty_reminder_leads',
   valueTourSeen: 'value_tour_seen',
   keptNoteSeen: 'kept_note_seen',
+  accountOfferSeen: 'account_offer_seen',
+  installId: 'install_id',
+  appOpenDay: 'app_open_day',
   reviewAsked: 'review_asked',
   samplesDismissed: 'samples_dismissed',
   assetsView: 'assets_view',
@@ -111,6 +114,33 @@ export function getKeptNoteSeen(db: SQLiteDatabase): Promise<boolean> {
 
 export function setKeptNoteSeen(db: SQLiteDatabase): Promise<void> {
   return setBooleanPreference(db, PREFERENCE_KEYS.keptNoteSeen, true);
+}
+
+/** Whether the soft "create an account" sheet after the first guest save has been shown. It is shown once. */
+export function getAccountOfferSeen(db: SQLiteDatabase): Promise<boolean> {
+  return getBooleanPreference(db, PREFERENCE_KEYS.accountOfferSeen, false);
+}
+
+export function setAccountOfferSeen(db: SQLiteDatabase): Promise<void> {
+  return setBooleanPreference(db, PREFERENCE_KEYS.accountOfferSeen, true);
+}
+
+/** Random install id for the anonymous open counter. `null` until the first open is recorded. */
+export function getInstallId(db: SQLiteDatabase): Promise<string | null> {
+  return getTextPreference(db, PREFERENCE_KEYS.installId);
+}
+
+export function setInstallId(db: SQLiteDatabase, id: string): Promise<void> {
+  return setTextPreference(db, PREFERENCE_KEYS.installId, id);
+}
+
+/** Calendar day (YYYY-MM-DD) of the last successful anonymous open ping. */
+export function getAppOpenDay(db: SQLiteDatabase): Promise<string | null> {
+  return getTextPreference(db, PREFERENCE_KEYS.appOpenDay);
+}
+
+export function setAppOpenDay(db: SQLiteDatabase, day: string): Promise<void> {
+  return setTextPreference(db, PREFERENCE_KEYS.appOpenDay, day);
 }
 
 /** Whether the store's rating prompt has already been asked for on this phone. It is asked once. */

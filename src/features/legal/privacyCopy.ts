@@ -3,7 +3,7 @@ import { STARTER_ITEM_LIMIT } from '@/domain/subscription/tiers';
 import type { LegalSection } from './LegalDocument';
 
 /** When the policy last changed. Update it with the sentences, here and on the public page. */
-export const PRIVACY_UPDATED = '15 December 2026';
+export const PRIVACY_UPDATED = '19 December 2026';
 
 export const PRIVACY_LEDE = 'Your gear, on record. The record lives on your phone.';
 
@@ -33,11 +33,12 @@ export const PRIVACY_SECTIONS: readonly LegalSection[] = [
       'Viewing a PDF. The viewer loads a standard PDF library from a public content network. Your file stays on the phone.',
       'Reading a plate. The first time you read a printed plate, the reader downloads its text engine and language data from a public content network. The photo is read on the phone and is not uploaded.',
       'Things you start. A records pack, a spreadsheet or a listing goes only where you send it, through the share sheet or the marketplace you open. A resale search opens a marketplace in your browser with the item’s name.',
+      'Anonymous open count. Once a day while online, the app sends a random install id created on this phone, the platform (iOS, Android or web) and the app version to our database, so we can see how many phones open Regista. It does not include your email, your name, your items or your photos. Uninstalling the app removes that id from the phone; a new install gets a new id.',
     ],
   },
   {
     title: 'What we do not do',
-    body: 'Regista does not sell personal data, does not show advertising, and has no analytics or tracking tools. Your photos and your collection are not sent to a data broker.',
+    body: 'Regista does not sell personal data, does not show advertising, and does not use advertising trackers or data brokers. The only usage signal we collect is the anonymous open count described above. Your photos and your collection are not sent to a data broker.',
   },
   {
     title: 'Deleting your data',

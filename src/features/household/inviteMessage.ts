@@ -22,10 +22,19 @@ export function appStoreUrl(appleId?: string): string {
   return appleId && /^\d+$/.test(appleId) ? `https://apps.apple.com/app/id${appleId}` : APP_STORE_SEARCH_URL;
 }
 
-/** The 6-digit code inside a link or a typed field, or an empty string when there are not 6 digits. */
+/** New invites are 12 digits. A 6-digit code already shared still joins until that invite expires. */
+export const INVITE_CODE_LENGTH = 12;
+export const LEGACY_INVITE_CODE_LENGTH = 6;
+
+/** Digits typed so far, capped at a full new invite code. */
+export function inviteCodeDraft(value: string | null | undefined): string {
+  return (value ?? '').replace(/\D/g, '').slice(0, INVITE_CODE_LENGTH);
+}
+
+/** The invite code inside a link or a typed field, or an empty string when it is not a 6- or 12-digit code. */
 export function inviteCode(value: string | null | undefined): string {
-  const digits = (value ?? '').replace(/\D/g, '').slice(0, 6);
-  return digits.length === 6 ? digits : '';
+  const digits = (value ?? '').replace(/\D/g, '');
+  return digits.length === INVITE_CODE_LENGTH || digits.length === LEGACY_INVITE_CODE_LENGTH ? digits : '';
 }
 
 /** An https origin, or the public Regista host when nothing usable was configured. */

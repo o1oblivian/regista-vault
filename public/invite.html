@@ -13,7 +13,7 @@
     p.kicker { margin: 0 0 12px; font-size: 12px; letter-spacing: 0.22em; text-transform: uppercase; color: #808080; }
     h1 { margin: 0 0 16px; font-weight: 500; font-size: 32px; letter-spacing: 0.12em; text-transform: uppercase; }
     p { color: var(--muted); line-height: 1.5; }
-    .code { margin: 28px 0; font-size: 40px; letter-spacing: 0.4em; text-align: center; border: 1px solid var(--line); padding: 20px 8px 20px 20px; }
+    .code { margin: 28px 0; font-size: 28px; letter-spacing: 0.18em; text-align: center; border: 1px solid var(--line); padding: 20px 8px 20px 20px; word-break: break-all; }
     a.button, a.store { display: block; text-align: center; text-decoration: none; padding: 16px; margin: 12px 0; }
     a.button { background: #fff; color: #000; font-weight: 650; }
     a.store { color: #fff; border: 1px solid var(--line); }
@@ -24,7 +24,7 @@
     <p class="kicker" id="kicker">Regista</p>
     <h1 id="title">Invite</h1>
     <p id="lede">Open Regista and confirm this code. Installing the app does not join a crew or a household by itself.</p>
-    <p class="code" id="code">------</p>
+    <p class="code" id="code">------------</p>
     <a class="button" id="open" href="regista://join">Open in Regista</a>
     <a class="store" id="play" href="https://play.google.com/store/apps/details?id=com.regista.vault">Google Play</a>
     <a class="store" id="apple" href="https://apps.apple.com/search?term=Regista">App Store</a>
@@ -32,12 +32,13 @@
   </main>
   <script>
     const params = new URLSearchParams(location.search);
-    const code = (params.get('code') || '').replace(/\D/g, '').slice(0, 6);
+    const digits = (params.get('code') || '').replace(/\D/g, '');
+    const ready = digits.length === 12 || digits.length === 6;
+    const code = ready ? digits : '';
     const role = params.get('role') === 'technician' ? 'technician' : 'partner';
-    const ready = code.length === 6;
     document.getElementById('kicker').textContent = role === 'technician' ? 'Crew invite' : 'Household invite';
     document.getElementById('title').textContent = ready ? 'Confirm this code' : 'Invite link';
-    document.getElementById('code').textContent = ready ? code : '------';
+    document.getElementById('code').textContent = ready ? code : '------------';
     const appUrl = ready ? 'regista://join?code=' + code + '&role=' + role : 'regista://join';
     const play = 'https://play.google.com/store/apps/details?id=com.regista.vault';
     const android = /Android/i.test(navigator.userAgent);

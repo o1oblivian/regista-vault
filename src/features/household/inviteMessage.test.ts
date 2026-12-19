@@ -8,6 +8,8 @@ import {
   inviteShareMessage,
   inviteWebUrl,
   memberLine,
+  inviteCode,
+  inviteCodeDraft,
   parseInviteLink,
   redemptionIsInactive,
   resolveInviteOrigin,
@@ -17,45 +19,62 @@ import {
 
 describe('inviteShareMessage', () => {
   it('shares an https invite link with the code, role and store fallbacks', () => {
-    const message = inviteShareMessage('482913', 'technician');
+    const message = inviteShareMessage('482913017265', 'technician');
     assert.match(message, /Join my crew on Regista/);
-    assert.match(message, /Code: 482913/);
-    assert.ok(message.includes(inviteWebUrl('482913', 'technician')));
-    assert.match(message, /^https:\/\/regista\.app\/invite\.html\?code=482913&role=technician$/m);
+    assert.match(message, /Code: 482913017265/);
+    assert.ok(message.includes(inviteWebUrl('482913017265', 'technician')));
+    assert.match(message, /^https:\/\/regista\.app\/invite\.html\?code=482913017265&role=technician$/m);
     assert.equal(message.includes('regista://'), false);
     assert.ok(message.includes(APP_STORE_SEARCH_URL));
     assert.ok(message.includes(PLAY_STORE_URL));
   });
 
   it('uses a configured https origin and App Store id', () => {
-    const message = inviteShareMessage('100001', 'partner', {
+    const message = inviteShareMessage('100001992837', 'partner', {
       origin: 'https://vault.example.com/',
       appleId: '1234567890',
     });
-    assert.ok(message.includes('https://vault.example.com/invite.html?code=100001&role=partner'));
+    assert.ok(message.includes('https://vault.example.com/invite.html?code=100001992837&role=partner'));
     assert.ok(message.includes('https://apps.apple.com/app/id1234567890'));
+  });
+});
+
+describe('inviteCode', () => {
+  it('accepts a new 12-digit code and a 6-digit code already in the wild', () => {
+    assert.equal(inviteCode('4829 1301 7265'), '482913017265');
+    assert.equal(inviteCode('482913'), '482913');
+    assert.equal(inviteCode('12345'), '');
+    assert.equal(inviteCodeDraft('48291301726599'), '482913017265');
   });
 });
 
 describe('parseInviteLink', () => {
   it('reads an https invite page and a regista open link', () => {
-    assert.deepEqual(parseInviteLink('https://regista.app/invite.html?code=482913&role=technician'), {
-      code: '482913',
+    assert.deepEqual(parseInviteLink('https://regista.app/invite.html?code=482913017265&role=technician'), {
+      code: '482913017265',
       role: 'technician',
     });
-    assert.deepEqual(parseInviteLink('regista://join?code=100001&role=partner'), {
-      code: '100001',
+    assert.deepEqual(parseInviteLink('regista://join?code=100001992837&role=partner'), {
+      code: '100001992837',
       role: 'partner',
     });
-    assert.deepEqual(parseInviteLink('https://vault.example.com/invite?code=200002'), {
-      code: '200002',
+    assert.deepEqual(parseInviteLink('https://vault.example.com/invite?code=200002118374'), {
+      code: '200002118374',
       role: 'partner',
     });
   });
 
-  it('ignores links that are not invites or do not carry a 6-digit code', () => {
+  it('still reads a 6-digit code that was shared before invites grew', () => {
+    assert.deepEqual(parseInviteLink('https://regista.app/invite.html?code=482913&role=technician'), {
+      code: '482913',
+      role: 'technician',
+    });
+  });
+
+  it('ignores links that are not invites or do not carry a 6- or 12-digit code', () => {
     assert.equal(parseInviteLink('https://regista.app/privacy'), null);
     assert.equal(parseInviteLink('https://regista.app/invite.html?code=123'), null);
+    assert.equal(parseInviteLink('https://regista.app/invite.html?code=12345678901'), null);
     assert.equal(parseInviteLink('not a url'), null);
   });
 });

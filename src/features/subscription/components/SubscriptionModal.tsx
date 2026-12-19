@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { Alert, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -57,12 +57,18 @@ const GROUP_HEADLINE: Readonly<Record<PlanGroup, { title: string; blurb: string 
  * A partner or technician can read the same plan, including the lock and how data is kept.
  * They cannot change it, end it, or buy another one while the owner still has them linked.
  */
+function readPlanGroup(value: string | string[] | undefined): PlanGroup | null {
+  const raw = Array.isArray(value) ? value[0] : value;
+  return raw === 'industrial' || raw === 'residential' ? raw : null;
+}
+
 export function SubscriptionModal() {
   const db = useSQLiteContext();
   const colors = useTheme();
   const scheme = useThemeScheme();
   const insets = useSafeAreaInsets();
   const contentStyle = [styles.content, { paddingBottom: Spacing.six + insets.bottom }];
+  const params = useLocalSearchParams<{ group?: string }>();
   const { data: active, isLoading: planLoading } = useActiveSubscription();
   const currency = useActiveCurrency();
   const inherited = useHouseholdTier();
@@ -70,7 +76,7 @@ export function SubscriptionModal() {
   const picker = useChoosePlan();
   const pricing = useStorePrices();
   const { ownerId, isStoreBilling, canTestLocally } = picker;
-  const [pickedGroup, setPickedGroup] = useState<PlanGroup | null>(null);
+  const [pickedGroup, setPickedGroup] = useState<PlanGroup | null>(() => readPlanGroup(params.group));
   const [pendingTrade, setPendingTrade] = useState<SubscriptionTier | null>(null);
   const [otherBusy, setOtherBusy] = useState<'cancel' | 'restore' | null>(null);
   const busyTier: SubscriptionTierId | 'cancel' | 'restore' | null = picker.busyTier ?? otherBusy;

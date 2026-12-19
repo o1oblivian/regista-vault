@@ -2,6 +2,12 @@ import { STARTER_ITEM_LIMIT } from '@/domain/subscription/tiers';
 
 export type PlanGate = 'checking' | 'needed' | 'open';
 
+/**
+ * Quiet notice on the add form once this many free items are already saved. Still under the hard limit, so saving
+ * works; the line only says a plan will be needed soon.
+ */
+export const STARTER_SOFT_NUDGE_AT = 10;
+
 export interface PlanGateInput {
   authStatus: 'loading' | 'signedOut' | 'signedIn';
   /** The active plan: undefined while it loads, null when there is none. A signed-out phone has no plan. */
@@ -23,6 +29,16 @@ export interface PlanGateInput {
  */
 export function allowanceReached(itemCount: number | undefined): boolean {
   return typeof itemCount === 'number' && Number.isFinite(itemCount) && itemCount >= STARTER_ITEM_LIMIT;
+}
+
+/** True when the vault is filling the free allowance and a quiet plan nudge is worth showing. */
+export function approachingAllowance(itemCount: number | undefined): boolean {
+  return (
+    typeof itemCount === 'number' &&
+    Number.isFinite(itemCount) &&
+    itemCount >= STARTER_SOFT_NUDGE_AT &&
+    itemCount < STARTER_ITEM_LIMIT
+  );
 }
 
 export function planGate({ authStatus, plan, canChoose, itemCount }: PlanGateInput): PlanGate {
@@ -88,3 +104,16 @@ export function planNeededCopy(signedIn: boolean, purpose: PlanNeededFor = 'save
 
 /** The line above the form once the free items are used, so the limit is known before the form is filled in. */
 export const PLAN_NEEDED_NOTICE = `The ${STARTER_ITEM_LIMIT} free items on this phone are used. You can fill this one in, but saving it needs a plan.`;
+
+/** Quiet line while free items are running down, before saving is blocked. */
+export function planApproachingNotice(itemCount: number): string {
+  const left = starterItemsLeft(itemCount);
+  if (left === 1) {
+    return `One free item left of ${STARTER_ITEM_LIMIT}. A plan removes the limit when you need the next one.`;
+  }
+  return `${left} free items left of ${STARTER_ITEM_LIMIT}. A plan removes the limit when you need more.`;
+}
+
+/** Commercial setup without a Commercial plan: household categories until they choose one. */
+export const COMMERCIAL_PLAN_NOTICE =
+  'You set up for Commercial. A Commercial plan opens business categories by default and removes the item limit.';

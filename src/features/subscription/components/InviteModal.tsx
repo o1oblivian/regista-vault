@@ -11,6 +11,7 @@ import { ENV } from '@/config/env';
 import { DISPLAY_FONT, Spacing, Typography, useTheme } from '@/core/theme';
 import { useAuth } from '@/features/auth/AuthContext';
 import {
+  INVITE_CODE_LENGTH,
   inviteShareMessage,
   redemptionIsInactive,
   seatsOpen,
@@ -23,11 +24,18 @@ import { activeWorkspaceId } from '@/services/sync/workspaceService';
 
 export type InviteKind = InviteRole;
 
-/** A fresh 6-digit code, 100000 to 999999, from the device's random source. */
+/** A fresh 12-digit code from the device's random source. Leading zeroes are allowed. */
 export function newInviteCode(): string {
-  const [a = 0, b = 0, c = 0, d = 0] = Crypto.getRandomBytes(4);
-  const value = ((a << 24) | (b << 16) | (c << 8) | d) >>> 0;
-  return String(100_000 + (value % 900_000));
+  let code = '';
+  while (code.length < INVITE_CODE_LENGTH) {
+    const bytes = Crypto.getRandomBytes(INVITE_CODE_LENGTH);
+    for (const byte of bytes) {
+      if (byte >= 250) continue;
+      code += String(byte % 10);
+      if (code.length === INVITE_CODE_LENGTH) break;
+    }
+  }
+  return code;
 }
 
 const COPY: Record<InviteKind, { title: string; lede: string; button: string }> = {
@@ -174,6 +182,6 @@ const styles = StyleSheet.create({
   body: { gap: Spacing.three },
   heading: { fontFamily: DISPLAY_FONT, fontSize: 16, letterSpacing: 2, textTransform: 'uppercase' },
   lede: { fontSize: 14, lineHeight: 20 },
-  code: { fontSize: 44, letterSpacing: 10, textAlign: 'center', paddingVertical: Spacing.three, borderWidth: StyleSheet.hairlineWidth },
+  code: { fontSize: 28, letterSpacing: 3, textAlign: 'center', paddingVertical: Spacing.three, borderWidth: StyleSheet.hairlineWidth },
   note: { fontSize: 12, lineHeight: 17 },
 });

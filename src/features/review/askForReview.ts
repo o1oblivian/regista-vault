@@ -27,3 +27,8 @@ export async function askForReview(db: SQLiteDatabase, moment: ReviewMoment, ite
 export function askForReviewAfterExport(db: SQLiteDatabase): void {
   setTimeout(() => void askForReview(db, 'export'), REVIEW_DELAY_MS);
 }
+
+/** After a successful record-pack / dossier share. Same once-ever gate as export. */
+export function askForReviewAfterDossier(db: SQLiteDatabase): void {
+  setTimeout(() => void askForReview(db, 'dossier'), REVIEW_DELAY_MS);
+}

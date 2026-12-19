@@ -1,14 +1,20 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { REVIEW_ITEM_THRESHOLD, countItemsWithProof, shouldAskForReview } from './reviewPrompt';
+import {
+  REVIEW_ITEM_THRESHOLD,
+  countItemsWithProof,
+  countOwnItems,
+  shouldAskForReview,
+} from './reviewPrompt';
 
 describe('shouldAskForReview', () => {
-  it('asks after the first successful export', () => {
+  it('asks after the first successful export or dossier share', () => {
     assert.equal(shouldAskForReview({ alreadyAsked: false, moment: 'export' }), true);
+    assert.equal(shouldAskForReview({ alreadyAsked: false, moment: 'dossier' }), true);
   });
 
-  it('asks once the third item with a receipt is saved, and not before', () => {
+  it('asks once the third own item is saved, and not before', () => {
     assert.equal(REVIEW_ITEM_THRESHOLD, 3);
     assert.equal(shouldAskForReview({ alreadyAsked: false, moment: 'item', itemsWithProof: 2 }), false);
     assert.equal(shouldAskForReview({ alreadyAsked: false, moment: 'item', itemsWithProof: 3 }), true);
@@ -18,7 +24,17 @@ describe('shouldAskForReview', () => {
 
   it('never asks a second time, whatever the moment', () => {
     assert.equal(shouldAskForReview({ alreadyAsked: true, moment: 'export' }), false);
+    assert.equal(shouldAskForReview({ alreadyAsked: true, moment: 'dossier' }), false);
     assert.equal(shouldAskForReview({ alreadyAsked: true, moment: 'item', itemsWithProof: 10 }), false);
+  });
+});
+
+describe('countOwnItems', () => {
+  it('counts the owner\'s items and ignores samples', () => {
+    assert.equal(
+      countOwnItems([{ id: 'a' }, { id: 'b' }, { id: 'seed-sample-tv' }, { id: 'demo-watch' }]),
+      2
+    );
   });
 });
 

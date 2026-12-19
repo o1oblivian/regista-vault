@@ -12,6 +12,8 @@ import { SplashGate } from '@/core/startup/SplashGate';
 import { StartupErrorScreen } from '@/core/startup/StartupErrorScreen';
 import { keepSplashVisible, SPLASH_BACKGROUND } from '@/core/startup/splash';
 import { DATABASE_NAME, migrateDbIfNeeded } from '@/db/schema';
+import { AppOpenRunner } from '@/features/analytics/AppOpenRunner';
+import { AccountOfferRunner } from '@/features/auth/AccountOfferRunner';
 import { AuthProvider } from '@/features/auth/AuthContext';
 import { InviteLinkListener } from '@/features/household/InviteLinkListener';
 import { OnboardingGuard } from '@/features/onboarding/OnboardingGuard';
@@ -65,6 +67,7 @@ export default function RootLayout() {
                 options={{ enableChangeListener: true }}
                 useSuspense>
                 <SplashGate rootLaidOut={rootLaidOut} />
+                <AppOpenRunner />
                 <ReminderSync />
                 <RecallSync />
                 <PurchasesSync />
@@ -75,6 +78,7 @@ export default function RootLayout() {
                 <RootStack />
                 {/* After the stack, so the navigator exists before it redirects. */}
                 <OnboardingGuard />
+                <AccountOfferRunner />
               </SQLiteProvider>
             </Suspense>
           </AuthProvider>

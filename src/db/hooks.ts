@@ -13,6 +13,7 @@ import { getIssuedDossier } from './repositories/dossiers';
 import { getRatesDate } from './repositories/exchangeRates';
 import { getMaintenanceItem, listAssetMaintenance, listMaintenance } from './repositories/maintenance';
 import {
+  getAccountOfferSeen,
   getAssetsView,
   getAutoSync,
   getBusinessTrade,
@@ -148,6 +149,11 @@ export function useValueTourSeen() {
 /** Whether the note after the first save has already been shown. `undefined` while it loads. */
 export function useKeptNoteSeen() {
   return useLiveQuery(getKeptNoteSeen, ['app_meta']);
+}
+
+/** Whether the soft account sheet after a guest's first save has already been shown. `undefined` while it loads. */
+export function useAccountOfferSeen() {
+  return useLiveQuery(getAccountOfferSeen, ['app_meta']);
 }
 
 /** The owner's currency code. undefined while it loads. */

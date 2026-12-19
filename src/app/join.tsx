@@ -11,7 +11,14 @@ import { Spacing, useTheme } from '@/core/theme';
 import { dbFirst } from '@/db/query';
 import { FormField } from '@/features/assets/form/components/FormField';
 import { useAuth } from '@/features/auth/AuthContext';
-import { inviteCode, redemptionIsInactive, savedDeviceName, type InviteRole } from '@/features/household/inviteMessage';
+import {
+  INVITE_CODE_LENGTH,
+  inviteCode,
+  inviteCodeDraft,
+  redemptionIsInactive,
+  savedDeviceName,
+  type InviteRole,
+} from '@/features/household/inviteMessage';
 import { refreshHouseholdEntitlement } from '@/features/subscription/householdEntitlementStore';
 import { errorMessage } from '@/lib/errorMessage';
 import {
@@ -90,10 +97,10 @@ export default function JoinHouseholdScreen() {
       : inactive
         ? 'Joining a household is not available yet, so nothing can be linked from this screen for now.'
         : !signedIn
-          ? 'Sign in first, then enter the 6-digit code from your invite.'
+          ? 'Sign in first, then enter the 12-digit code from your invite.'
           : crew
-            ? 'Enter the 6-digit code from the crew invite. This account joins that crew if a seat is free.'
-            : 'Enter the 6-digit code from the household invite. This account joins that household if a seat is free.';
+            ? 'Enter the 12-digit code from the crew invite. This account joins that crew if a seat is free.'
+            : 'Enter the 12-digit code from the household invite. This account joins that household if a seat is free.';
   const redeem = async () => {
     if (!user || inactive) return;
     const unsynced = await unsyncedItemCount(db).catch(() => 0);
@@ -138,17 +145,17 @@ export default function JoinHouseholdScreen() {
           <FormField
             label="Invite code"
             value={code}
-            onChangeText={(value) => setCode(inviteCode(value) || value.replace(/\D/g, '').slice(0, 6))}
+            onChangeText={(value) => setCode(inviteCodeDraft(value))}
             keyboardType="number-pad"
-            maxLength={6}
-            placeholder="000000"
+            maxLength={INVITE_CODE_LENGTH}
+            placeholder="000000000000"
           />
           {note ? <Text style={[styles.note, { color: colors.danger }]}>{note}</Text> : null}
           {inactive ? null : signedIn ? (
             <PrimaryButton
               label={crew ? 'Link this account to the crew' : 'Link this account'}
               onPress={() => void redeem()}
-              disabled={code.length !== 6 || redemption === 'checking'}
+              disabled={!inviteCode(code) || redemption === 'checking'}
               loading={busy || redemption === 'checking'}
             />
           ) : (

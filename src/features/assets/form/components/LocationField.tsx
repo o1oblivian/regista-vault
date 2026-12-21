@@ -50,9 +50,10 @@ export function LocationField({
       <FormField
         inputRef={inputRef}
         label="Other place"
+        hideLabel
         value={selected ? '' : value}
         onChangeText={onChange}
-        placeholder={workplace ? 'Bay 2, van 4, site container' : 'Attic, van 2, site shed'}
+        placeholder="Other"
         autoCapitalize="words"
       />
       {error ? <Text style={[styles.error, { color: colors.tones.danger.foreground }]}>{error}</Text> : null}

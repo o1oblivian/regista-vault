@@ -2,9 +2,11 @@ import { Text } from 'react-native';
 
 import { Disclosure } from '@/components/Disclosure';
 import { useTheme } from '@/core/theme';
+import { useTaxRateOverrides } from '@/db/hooks';
 import { categoryForFiling, filingLedger, recordChoices, type AccountType } from '@/domain/account/accountType';
 import { isPackClass } from '@/domain/records/recordClass';
-import { suggestedTaxAmount } from '@/domain/tax/taxAmount';
+import { suggestedTaxAmount, suggestionRate } from '@/domain/tax/taxAmount';
+import { formatTaxRate, parseTaxRate, resolvedTaxRate, taxPresetFor } from '@/domain/tax/taxPresets';
 import type { RecordClass } from '@/types/asset';
 
 import { ClaimFields } from '../components/ClaimFields';
@@ -28,6 +30,7 @@ export function TaxClaimSection({
 }: SectionProps & { account: AccountType; initialRecordClass: RecordClass | '' }) {
   const colors = useTheme();
   const { values, errors, setValue } = form;
+  const { data: rateOverrides } = useTaxRateOverrides();
   const opened = editFocusOpens(focus);
   return (
     <FocusAnchor name="tax" active={focus === 'tax'} handles={targeting}>
@@ -44,11 +47,31 @@ export function TaxClaimSection({
         }>
         <PriceTaxFields
           currency={values.currency}
+          price={values.purchasePrice}
           taxRegion={values.taxRegion}
-          onTaxRegion={(code) => setValue('taxRegion', code)}
+          onTaxRegion={(code) => {
+            setValue('taxRegion', code);
+            const region = code === '' ? values.currency : code;
+            const preset = taxPresetFor(region);
+            const rate = formatTaxRate(resolvedTaxRate(region, rateOverrides ?? {}));
+            const mode = preset.inclusive ? 'included' : 'extra';
+            setValue('taxRate', rate);
+            setValue('priceTax', mode);
+            const next = suggestedTaxAmount(values.purchasePrice, mode, region, Number(rate), rateOverrides ?? {});
+            if (next !== null) setValue('gstPaid', next);
+          }}
           gstPaid={values.gstPaid}
           onGst={(text) => setValue('gstPaid', text)}
           gstError={errors.gstPaid}
+          taxRate={values.taxRate}
+          onTaxRate={(text) => {
+            setValue('taxRate', text);
+            const rate = parseTaxRate(text);
+            if (rate === null) return;
+            const next = suggestedTaxAmount(values.purchasePrice, values.priceTax, formTaxCode(values.currency, values.taxRegion), rate);
+            if (next !== null) setValue('gstPaid', next);
+          }}
+          rateError={errors.taxRate}
           priceTax={values.priceTax}
           onTaxMode={(mode: PriceTaxMode) => {
             setValue('priceTax', mode);
@@ -56,7 +79,10 @@ export function TaxClaimSection({
               setValue('gstPaid', '');
               return;
             }
-            const next = suggestedTaxAmount(values.purchasePrice, mode, formTaxCode(values.currency, values.taxRegion));
+            const taxCode = formTaxCode(values.currency, values.taxRegion);
+            const rate = suggestionRate(values.taxRate, taxCode, rateOverrides ?? {});
+            if (rate === null) return;
+            const next = suggestedTaxAmount(values.purchasePrice, mode, taxCode, rate);
             if (next !== null) setValue('gstPaid', next);
           }}
         />

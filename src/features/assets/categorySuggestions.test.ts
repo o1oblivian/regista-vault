@@ -42,13 +42,18 @@ const CLEAR: readonly (readonly [string, AssetCategory])[] = [
   ['Apple AirPods Pro 2', 'audio'],
   ['Samsung Galaxy Buds', 'audio'],
   ['Sonos Arc Soundbar', 'audio'],
-  ['LG C3 65 OLED TV', 'electronics'],
+  ['LG C3 65 OLED TV', 'appliances'],
+  ['tv', 'appliances'],
+  ['Samsung television', 'appliances'],
+  ['Sony Bravia', 'appliances'],
+  ['LG QLED', 'appliances'],
   ['Garmin Fenix 7', 'electronics'],
   ['Fitbit Charge 6', 'electronics'],
   ['Oura Ring Gen 3', 'electronics'],
   ['Kindle Paperwhite', 'electronics'],
   ['iPad Air', 'electronics'],
   ['Google Pixel 9 Pro', 'electronics'],
+  ['Galaxy 26 ultra', 'electronics'],
   ['Philips Hue Bridge', 'electronics'],
   ['Ring Video Doorbell', 'electronics'],
   ['Samsung 990 Pro SSD 2TB', 'tech'],
@@ -76,7 +81,7 @@ const CLEAR: readonly (readonly [string, AssetCategory])[] = [
 const LISTINGS: readonly (readonly [string, AssetCategory])[] = [
   ['Sony WH-1000XM5 Wireless Noise Canceling Headphones, Black', 'audio'],
   ['Apple iPhone 15 Pro Max 256GB Natural Titanium (Unlocked)', 'electronics'],
-  ['Samsung 55" Class QLED 4K Smart TV QN55Q60C', 'electronics'],
+  ['Samsung 55" Class QLED 4K Smart TV QN55Q60C', 'appliances'],
   ['Dyson V8 Absolute Cordless Vacuum Cleaner', 'appliances'],
   ['Instant Pot Duo 7-in-1 Electric Pressure Cooker, 6 Quart', 'appliances'],
   ['Bosch 12V Max Cordless Drill/Driver Kit', 'machinery'],
@@ -147,6 +152,10 @@ describe('category suggestions from a name', () => {
   it('reads the thing a name is about, not a model it mentions', () => {
     assert.equal(suggestCategories({ name: 'Apple iPhone 15 Case' })[0].category, 'accessories');
     assert.equal(suggestCategories({ name: 'Samsung Charger 45W' })[0].category, 'accessories');
+    assert.equal(suggestCategories({ name: 'Apple TV 4K' })[0].category, 'electronics');
+    assert.equal(suggestCategories({ name: 'Fire TV Stick' })[0].category, 'electronics');
+    assert.equal(suggestCategories({ name: 'Nintendo Switch OLED' })[0].category, 'gaming');
+    assert.equal(suggestCategories({ name: 'tv unit' })[0].category, 'furniture');
   });
 
   it('does not file an accessory under the device it is made for', () => {

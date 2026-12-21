@@ -311,7 +311,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.two,
     paddingVertical: Spacing.one,
   },
-  badgeText: { color: '#FFFFFF', fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 0.4 },
+  badgeText: { color: '#FFFFFF', fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.2, textTransform: 'uppercase' },
   actions: { gap: Spacing.two },
   actionRow: { flexDirection: 'row', gap: Spacing.two },
   action: { flex: 1, paddingHorizontal: Spacing.two },

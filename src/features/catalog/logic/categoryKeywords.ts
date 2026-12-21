@@ -45,7 +45,7 @@ export const CATEGORY_KEYWORDS: Readonly<Record<PersonalCategory, readonly strin
   outdoor: ['tent', 'camping', 'kayak', 'surfboard', 'snowboard', 'ski', 'skis', 'golf', 'fishing', 'paddleboard', 'hiking', 'canoe', 'racquet', 'racket'],
   // Devices that carry an IMEI or a serial number and are not computers. Before tech, so a phone is not tech.
   electronics: [
-    'phone', 'iphone', 'smartphone', 'tablet', 'ipad', 'smartwatch', 'tv', 'television', 'oled', 'projector',
+    'phone', 'iphone', 'smartphone', 'tablet', 'ipad', 'smartwatch', 'apple tv', 'fire tv', 'projector',
     'kindle', 'ereader', 'e reader', 'fitbit',
   ],
   tech: [
@@ -56,6 +56,7 @@ export const CATEGORY_KEYWORDS: Readonly<Record<PersonalCategory, readonly strin
     'coffee', 'espresso', 'fridge', 'refrigerator', 'freezer', 'washer', 'washing', 'dryer', 'dishwasher',
     'vacuum', 'oven', 'cooktop', 'blender', 'mixer', 'kettle', 'toaster', 'microwave', 'purifier',
     'humidifier', 'airfryer', 'fryer', 'cooker', 'grinder', 'juicer', 'appliance',
+    'tv', 'television', 'televisions', 'oled', 'qled', 'bravia',
     'blastboss', 'blendboss', 'foodi', 'nutribullet', 'thermomix',
   ],
   machinery: [

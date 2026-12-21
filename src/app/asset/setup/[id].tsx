@@ -17,7 +17,6 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { HeaderTextButton } from '@/components/HeaderTextButton';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { ThemedView } from '@/components/ThemedView';
 import { LINK_HIT_SLOP } from '@/components/hitSlop';
@@ -38,6 +37,7 @@ import { FormField } from '@/features/assets/form/components/FormField';
 import { KeptWithItem } from '@/features/assets/form/components/KeptWithItem';
 import { SaveLocationLine } from '@/features/assets/form/components/SaveLocationLine';
 import { parseDollars } from '@/features/assets/resale/resale';
+import { setupStepPlan } from '@/features/assets/setupSteps';
 import { claimPackSetupNote } from '@/features/records/recordPackCopy';
 import { useRecordPackShare } from '@/features/records/useRecordPackShare';
 import { areRemindersSupported } from '@/features/reminders/notificationsModule';
@@ -332,8 +332,8 @@ export default function AssetSetupScreen() {
   const hasReceipt = Boolean(asset?.receiptUrl) || (documents ?? []).some((d) => d.kind === 'receipt');
   const hasWarranty = (documents ?? []).some((d) => d.kind === 'warranty');
   const showDetails = detailsConfirmed || hasReceipt || (asset ? hasNoPrice(asset) : false);
-  // The details card sits between the receipt and the warranty card when it is there, so the steps count past it.
-  const warrantyStep = showDetails ? 3 : 2;
+  const steps = setupStepPlan(hasReceipt, hasWarranty, showDetails);
+  const proofStillOpen = !hasReceipt || !hasWarranty;
 
   const attach = async (kind: 'receipt' | 'warranty') => {
     if (!asset || busy) return;
@@ -354,10 +354,9 @@ export default function AssetSetupScreen() {
         options={{
           headerBackVisible: false,
           headerLeft: () => null,
-          headerRight: () => <HeaderTextButton label="Done" compact onPress={finish} />,
         }}
       />
-      {isLoading ? (
+      {isLoading || (asset && documents === undefined) ? (
         <ActivityIndicator style={styles.screen} />
       ) : asset ? (
         <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -365,45 +364,53 @@ export default function AssetSetupScreen() {
             contentContainerStyle={[styles.content, { paddingBottom: Spacing.six + insets.bottom }]}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}>
-            <Text style={[styles.lede, { color: colors.text }]}>{`${asset.name} is saved. Add its proof while you have the paperwork in hand.`}</Text>
+            <Text style={[styles.lede, { color: colors.text }]}>
+              {proofStillOpen
+                ? `${asset.name} is saved. Add its proof while you have the paperwork in hand.`
+                : `${asset.name} is saved.`}
+            </Text>
             <SaveLocationLine style={styles.note} />
             <KeptWithItem />
 
-            <StepCard step={1} title="Scan tax receipt / invoice" done={hasReceipt}>
-              <Text style={[styles.note, { color: colors.textSecondary }]}>
-                The receipt or invoice from the shop. It is the proof of when you bought it and what you paid.
-              </Text>
-              <PrimaryButton
-                label={hasReceipt ? 'Scan another receipt' : 'Scan receipt'}
-                variant={hasReceipt ? 'secondary' : 'primary'}
-                loading={busy === 'receipt'}
-                onPress={() => void attach('receipt')}
-              />
-            </StepCard>
+            {steps.receipt ? (
+              <StepCard step={steps.receipt} title="Scan tax receipt / invoice" done={hasReceipt}>
+                <Text style={[styles.note, { color: colors.textSecondary }]}>
+                  The receipt or invoice from the shop. It is the proof of when you bought it and what you paid.
+                </Text>
+                <PrimaryButton
+                  label={hasReceipt ? 'Scan another receipt' : 'Scan receipt'}
+                  variant={hasReceipt ? 'secondary' : 'primary'}
+                  loading={busy === 'receipt'}
+                  onPress={() => void attach('receipt')}
+                />
+              </StepCard>
+            ) : null}
 
-            {showDetails ? (
-              <StepCard step={2} title="What you paid" done={detailsConfirmed || !hasNoPrice(asset)}>
+            {steps.details ? (
+              <StepCard step={steps.details} title="What you paid" done={detailsConfirmed || !hasNoPrice(asset)}>
                 <ReceiptDetails asset={asset} hasReceipt={hasReceipt} onConfirmed={() => setDetailsConfirmed(true)} />
               </StepCard>
             ) : null}
 
-            <StepCard step={warrantyStep} title="Scan warranty card" done={hasWarranty}>
-              <Text style={[styles.note, { color: colors.textSecondary }]}>
-                The warranty sheet, guarantee certificate or serial card that came in the box.
-              </Text>
-              <PrimaryButton
-                label={hasWarranty ? 'Scan another card' : 'Scan warranty card'}
-                variant={hasWarranty ? 'secondary' : 'primary'}
-                loading={busy === 'warranty'}
-                onPress={() => void attach('warranty')}
-              />
-            </StepCard>
+            {steps.warranty ? (
+              <StepCard step={steps.warranty} title="Scan warranty card" done={hasWarranty}>
+                <Text style={[styles.note, { color: colors.textSecondary }]}>
+                  The warranty sheet, guarantee certificate or serial card that came in the box.
+                </Text>
+                <PrimaryButton
+                  label={hasWarranty ? 'Scan another card' : 'Scan warranty card'}
+                  variant={hasWarranty ? 'secondary' : 'primary'}
+                  loading={busy === 'warranty'}
+                  onPress={() => void attach('warranty')}
+                />
+              </StepCard>
+            ) : null}
 
-            <StepCard step={warrantyStep + 1} title="Maintenance & reminders" done={asset.maintenanceIntervalDays !== undefined}>
+            <StepCard step={steps.maintenance} title="Maintenance & reminders" done={asset.maintenanceIntervalDays !== undefined}>
               <ServiceSetup asset={asset} />
             </StepCard>
 
-            <ClaimPackStep step={warrantyStep + 2} asset={asset} />
+            <ClaimPackStep step={steps.claim} asset={asset} />
 
             <PrimaryButton label="Done" onPress={finish} />
             <Pressable

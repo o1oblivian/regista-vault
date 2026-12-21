@@ -1,8 +1,10 @@
 import { View } from 'react-native';
 
+import { useTaxRateOverrides } from '@/db/hooks';
 import { categoryForFiling, filingLedger, recordChoices, type AccountType } from '@/domain/account/accountType';
 import { isPackClass } from '@/domain/records/recordClass';
-import { suggestedTaxAmount } from '@/domain/tax/taxAmount';
+import { suggestedTaxAmount, suggestionRate } from '@/domain/tax/taxAmount';
+import { parseTaxRate } from '@/domain/tax/taxPresets';
 import type { RecordClass } from '@/types/asset';
 
 import { ClaimFields } from '../components/ClaimFields';
@@ -27,6 +29,8 @@ interface PurchaseStepProps {
 /** Step three: what it cost, where it was bought, and how it is filed for tax. */
 export function PurchaseStep({ form, account, initialRecordClass, filedAs, onChooseTax }: PurchaseStepProps) {
   const { values, errors, setValue } = form;
+  const { data: rateOverrides } = useTaxRateOverrides();
+  const taxCode = formTaxCode(values.currency, values.taxRegion);
   return (
     <View style={styles.block}>
       <PriceTaxFields
@@ -34,7 +38,9 @@ export function PurchaseStep({ form, account, initialRecordClass, filedAs, onCho
         price={values.purchasePrice}
         onPrice={(text) => {
           setValue('purchasePrice', text);
-          const next = suggestedTaxAmount(text, values.priceTax, formTaxCode(values.currency, values.taxRegion));
+          const rate = suggestionRate(values.taxRate, taxCode, rateOverrides ?? {});
+          if (rate === null) return;
+          const next = suggestedTaxAmount(text, values.priceTax, taxCode, rate);
           if (next !== null) setValue('gstPaid', next);
         }}
         priceError={errors.purchasePrice}
@@ -43,6 +49,15 @@ export function PurchaseStep({ form, account, initialRecordClass, filedAs, onCho
         gstPaid={values.gstPaid}
         onGst={(text) => setValue('gstPaid', text)}
         gstError={errors.gstPaid}
+        taxRate={values.taxRate}
+        onTaxRate={(text) => {
+          setValue('taxRate', text);
+          const rate = parseTaxRate(text);
+          if (rate === null) return;
+          const next = suggestedTaxAmount(values.purchasePrice, values.priceTax, taxCode, rate);
+          if (next !== null) setValue('gstPaid', next);
+        }}
+        rateError={errors.taxRate}
         priceTax={values.priceTax}
         onTaxMode={onChooseTax}
         allowRegionChange={false}
@@ -53,10 +68,10 @@ export function PurchaseStep({ form, account, initialRecordClass, filedAs, onCho
         specs={values.specs}
         onStore={(text) => setValue('store', text)}
         onSpecs={(specs) => setValue('specs', specs)}
-        info={purchasedFromInfo(formTaxCode(values.currency, values.taxRegion))}
+        info={purchasedFromInfo(taxCode)}
       />
       <FilingField
-        regionCode={formTaxCode(values.currency, values.taxRegion)}
+        regionCode={taxCode}
         options={recordChoices(account, initialRecordClass)}
         selected={filedAs === '' ? undefined : filedAs}
         onSelect={(record) => {
@@ -71,7 +86,7 @@ export function PurchaseStep({ form, account, initialRecordClass, filedAs, onCho
       />
       {isPackClass(filedAs) ? (
         <ClaimFields
-          regionCode={formTaxCode(values.currency, values.taxRegion)}
+          regionCode={taxCode}
           recordClass={filedAs}
           claimable={values.taxClaimable}
           onClaimable={(on) => setValue('taxClaimable', on)}

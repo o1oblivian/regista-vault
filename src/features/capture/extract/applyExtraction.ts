@@ -1,6 +1,8 @@
+import { extractedTaxIsUsable, formatTaxRate, rateFromAmounts } from '@/domain/tax/taxPresets';
 import { specValue, withSpecValue } from '@/features/assets/categoryFields';
 import { newSpecRow, type AssetFormValues } from '@/features/assets/form/formValues';
 import { addMonthsIso, isValidIsoDate } from '@/lib/dates';
+import { parseMoneyInput } from '@/lib/money';
 
 import type { ExtractedFields } from './parseDocumentText';
 
@@ -17,6 +19,10 @@ export interface ApplyOptions {
   today: string;
   /** What the tax on this item is called, for the "filled in" notice: GST, VAT, sales tax. Defaults to "tax". */
   taxName?: string;
+  /** The tax amount the form filled from the country default. A real receipt tax may replace it. */
+  defaultGst?: string;
+  /** Whether the price on the form already includes tax. Used to judge a receipt tax. */
+  inclusive?: boolean;
 }
 
 const WARRANTY_MONTHS = [12, 24, 36, 60];
@@ -40,8 +46,9 @@ function warrantyEndFor(values: AssetFormValues, newDate: string): string | unde
 }
 
 /**
- * Works out which blank fields a read can fill. Nothing the owner has typed is ever replaced: the purchase date is
- * treated as blank only while it still holds today's date, which is what a new item starts with.
+ * Works out which blank fields a read can fill. Nothing the owner has typed is replaced, except a tax amount that
+ * is still the country default: a real receipt tax takes its place. The purchase date is treated as blank only
+ * while it still holds today's date, which is what a new item starts with.
  */
 export function applyExtraction(values: AssetFormValues, found: ExtractedFields, options: ApplyOptions): AppliedExtraction {
   const patch: Partial<AssetFormValues> = {};
@@ -59,8 +66,12 @@ export function applyExtraction(values: AssetFormValues, found: ExtractedFields,
   if (found.price !== undefined && found.price > 0 && isBlank(values.purchasePrice)) {
     set('purchasePrice', formatPrice(found.price), 'price');
   }
-  if (found.gst !== undefined && isBlank(values.gstPaid)) {
+  if (found.gst !== undefined && receiptTaxFits(values, found, options)) {
     set('gstPaid', formatPrice(found.gst), options.taxName ?? 'tax');
+    const price = priceForTax(values, found);
+    const inclusive = options.inclusive ?? values.priceTax !== 'extra';
+    const derived = price === null ? null : rateFromAmounts(price, found.gst, inclusive);
+    if (derived !== null) set('taxRate', formatTaxRate(derived), options.taxName ?? 'tax');
   }
   if (found.priceTax && values.priceTax === '') set('priceTax', found.priceTax, options.taxName ?? 'tax');
   if (found.purchaseDate && values.purchaseDate === options.today && found.purchaseDate !== values.purchaseDate) {
@@ -81,6 +92,33 @@ export function applyExtraction(values: AssetFormValues, found: ExtractedFields,
   }
 
   return { patch, undo, filled };
+}
+
+function priceForTax(values: AssetFormValues, found: ExtractedFields): number | null {
+  if (!isBlank(values.purchasePrice)) return parseMoneyInput(values.purchasePrice);
+  if (found.price !== undefined && found.price > 0) return found.price;
+  return null;
+}
+
+function sameAmount(left: string, right: string): boolean {
+  const a = parseMoneyInput(left);
+  const b = parseMoneyInput(right);
+  return a !== null && b !== null && Math.round(a * 100) === Math.round(b * 100);
+}
+
+/**
+ * A receipt tax fills a blank field. It also replaces the country default, so the printed amount is kept.
+ * An amount the owner typed stays. A figure that is not a real tax, such as the ex-tax subtotal, is not used.
+ */
+function receiptTaxFits(values: AssetFormValues, found: ExtractedFields, options: ApplyOptions): boolean {
+  if (found.gst === undefined) return false;
+  const blank = isBlank(values.gstPaid);
+  const stillDefault = options.defaultGst !== undefined && sameAmount(values.gstPaid, options.defaultGst);
+  if (!blank && !stillDefault) return false;
+  const price = priceForTax(values, found);
+  if (price === null) return blank;
+  const inclusive = options.inclusive ?? (found.priceTax ?? values.priceTax) !== 'extra';
+  return extractedTaxIsUsable(price, found.gst, inclusive);
 }
 
 /** How a detail is named in the "filled in" notice. */

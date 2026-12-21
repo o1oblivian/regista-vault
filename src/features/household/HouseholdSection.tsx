@@ -6,6 +6,7 @@ import { PrimaryButton } from '@/components/PrimaryButton';
 import { SettingGroup, SettingRow } from '@/components/SettingRow';
 import { useBusinessProfile } from '@/db/hooks';
 import { useAuth } from '@/features/auth/AuthContext';
+import { useSettingsPanel } from '@/features/settings/SettingsAccordion';
 import { InviteModal, type InviteKind } from '@/features/subscription/components/InviteModal';
 import { offerPlanUpsell } from '@/features/subscription/offerPlanUpsell';
 import { seatUpsellCopy, seatUpsellKind, upsellGroup } from '@/features/subscription/planUpsell';
@@ -31,7 +32,7 @@ export function HouseholdSection({ source }: { source: ReturnType<typeof useHous
   const commercial = ledger === 'business' || profile.trade !== null || profile.crew !== null;
   const inviteKind: InviteKind = commercial ? 'technician' : 'partner';
   const [invite, setInvite] = useState<InviteKind | null>(null);
-  const [leaveOpen, setLeaveOpen] = useState(false);
+  const leavePanel = useSettingsPanel('leave-household');
   const [leaving, setLeaving] = useState(false);
 
   if (status !== 'signedIn' || !user) {
@@ -67,7 +68,7 @@ export function HouseholdSection({ source }: { source: ReturnType<typeof useHous
     void leaveHousehold(db, user, household.workspaceId)
       .then(() => runSync(db, user))
       .then(() => {
-        setLeaveOpen(false);
+        leavePanel.close();
         reload();
       })
       .catch((error: unknown) => {
@@ -95,9 +96,9 @@ export function HouseholdSection({ source }: { source: ReturnType<typeof useHous
             icon={{ ios: 'rectangle.portrait.and.arrow.right', android: 'logout' }}
             title="Leave household"
             subtitle="Shared items stay with the household. This account keeps its own sign-in."
-            expanded={leaveOpen}
-            onPress={() => setLeaveOpen((openRow) => !openRow)}
-            loading={leaving && !leaveOpen}
+            expanded={leavePanel.expanded}
+            onPress={leavePanel.toggle}
+            loading={leaving && !leavePanel.expanded}
           >
             <PrimaryButton label="Leave household" variant="danger" onPress={leave} loading={leaving} />
           </SettingRow>

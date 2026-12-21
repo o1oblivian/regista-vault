@@ -5,7 +5,7 @@ import { StyleSheet } from 'react-native';
 
 import { HeaderTextButton } from '@/components/HeaderTextButton';
 import { ThemedView } from '@/components/ThemedView';
-import { useBusinessProfile, useStarterItemCount } from '@/db/hooks';
+import { useStarterItemCount } from '@/db/hooks';
 import { createAsset } from '@/db/repositories/assets';
 import { AssetWizard } from '@/features/assets/form/AssetWizard';
 import { buildInitialValues, type NewAssetParams } from '@/features/assets/form/newItemValues';
@@ -13,7 +13,6 @@ import { findType } from '@/features/registry/registry';
 import { PlanNeededNotice } from '@/features/subscription/components/PlanNeededNotice';
 import { approachingAllowance } from '@/features/subscription/planGate';
 import { useAddGate } from '@/features/subscription/useAddGate';
-import { useEffectiveTierId, useLedger } from '@/features/subscription/usePlan';
 import type { NewAssetInput } from '@/types/asset';
 
 function firstParam(value: string | string[] | undefined): string | undefined {
@@ -24,8 +23,8 @@ function firstParam(value: string | string[] | undefined): string | undefined {
 
 /**
  * The item form, however it was reached (the Add screen, a scan, or a type shortcut). Anyone can fill it in. The
- * note above it shows the free allowance running down, a Commercial setup without a Commercial plan, or the hard
- * limit once saving needs a plan. Saving then asks for a plan, and the form stays as it is.
+ * note above it shows the free allowance running down, or the hard limit once saving needs a plan. The Commercial
+ * plan offer stays off this flow so the steps keep the form in view. Saving then asks for a plan, and the form stays as it is.
  */
 export default function NewAssetScreen() {
   const db = useSQLiteContext();
@@ -33,11 +32,6 @@ export default function NewAssetScreen() {
   const [initialValues] = useState(() => buildInitialValues(params));
   const { gate, askForPlan } = useAddGate();
   const { data: itemCount } = useStarterItemCount();
-  const tierId = useEffectiveTierId();
-  const ledger = useLedger();
-  const profile = useBusinessProfile();
-  const commercialIntent = profile.trade !== null || profile.crew !== null;
-  const needsCommercialPlan = commercialIntent && ledger !== 'business' && tierId !== undefined;
   // Saving the last free item makes the count reach the limit before the screen has closed. The note is for the next one.
   const [saved, setSaved] = useState(false);
 
@@ -64,11 +58,9 @@ export default function NewAssetScreen() {
   const notice =
     !saved && gate === 'needed'
       ? 'needed'
-      : !saved && needsCommercialPlan
-        ? 'commercial'
-        : !saved && gate === 'open' && approachingAllowance(itemCount)
-          ? 'approaching'
-          : null;
+      : !saved && gate === 'open' && approachingAllowance(itemCount)
+        ? 'approaching'
+        : null;
 
   return (
     <ThemedView style={styles.screen}>

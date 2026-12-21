@@ -22,6 +22,7 @@ import { CollectionExportSheet } from '@/features/settings/CollectionExportSheet
 import { CustomiseGroup } from '@/features/settings/CustomiseGroup';
 import { ProfileHeader } from '@/features/settings/ProfileHeader';
 import { ReminderScheduleRow } from '@/features/settings/ReminderScheduleRow';
+import { SettingsAccordionProvider } from '@/features/settings/SettingsAccordion';
 import { ReminderToggle } from '@/features/settings/ReminderToggle';
 import { VaultLockToggle } from '@/features/settings/VaultLockToggle';
 import { planSubtitle } from '@/features/settings/planSummary';
@@ -130,7 +131,8 @@ export default function SettingsScreen() {
 
   return (
     <ThemedView style={styles.screen}>
-      <SafeAreaView style={styles.screen} edges={['top']}>
+      <SettingsAccordionProvider>
+        <SafeAreaView style={styles.screen} edges={['top']}>
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <ProfileHeader />
 
@@ -238,7 +240,8 @@ export default function SettingsScreen() {
           exporting={isExporting}
           onExport={(filter) => void exportCsv(filter)}
         />
-      </SafeAreaView>
+        </SafeAreaView>
+      </SettingsAccordionProvider>
     </ThemedView>
   );
 }

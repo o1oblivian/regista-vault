@@ -6,6 +6,7 @@ import { ASSET_CATEGORIES } from '@/types/asset';
 import {
   CATEGORY_FIELDS,
   categoryFieldsFor,
+  looksCellular,
   mergeSpecRows,
   otherSpecRows,
   sameKey,
@@ -60,6 +61,38 @@ describe('category fields', () => {
       categoryFieldsFor('footwear').map((field) => field.key),
       CATEGORY_FIELDS.footwear.map((field) => field.key)
     );
+  });
+});
+
+describe('cellular IMEI', () => {
+  it('treats a phone type, a phone title, and a scan with an IMEI as cellular', () => {
+    assert.equal(looksCellular('phone', 'Anything'), true);
+    assert.equal(looksCellular('biz-phone', ''), true);
+    assert.equal(looksCellular('', 'iPhone 16 Pro'), true);
+    assert.equal(looksCellular('', 'Samsung Galaxy phone'), true);
+    assert.equal(looksCellular('', 'Galaxy 26 ultra'), true);
+    assert.equal(looksCellular('', 'Google Pixel 9 Pro'), true);
+    assert.equal(looksCellular('', 'Samsung Galaxy S24 Ultra'), true);
+    assert.equal(looksCellular('', 'Laptop', 'IMEI 490154203237518'), true);
+  });
+
+  it('leaves laptops, cameras, appliances and phone cases without an IMEI prompt', () => {
+    assert.equal(looksCellular('laptop', 'MacBook Pro'), false);
+    assert.equal(looksCellular('camera', 'Sony A7'), false);
+    assert.equal(looksCellular('', 'Breville espresso'), false);
+    assert.equal(looksCellular('', 'iPhone case'), false);
+    assert.equal(looksCellular('tablet', 'iPad'), false);
+    assert.equal(looksCellular('', 'Samsung Galaxy Buds'), false);
+    assert.equal(looksCellular('', 'Pixel Buds Pro'), false);
+    assert.equal(looksCellular('', 'Pixel Tablet'), false);
+    assert.equal(looksCellular('', 'Galaxy Watch6'), false);
+  });
+
+  it('adds both IMEI rows when a phone is filed outside Phones & Devices', () => {
+    const keys = categoryFieldsFor('tech', '', ['Galaxy 26 ultra']).map((field) => field.key);
+    assert.ok(keys.includes('IMEI'));
+    assert.ok(keys.includes('IMEI 2'));
+    assert.equal(categoryFieldsFor('tech', '', ['MacBook Pro']).some((field) => field.key === 'IMEI'), false);
   });
 });
 

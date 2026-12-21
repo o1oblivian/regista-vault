@@ -44,11 +44,11 @@ Every new build gets the next version in `app.json` (`expo.version`), one step a
 
 Apple closes a version once it has been accepted, and then refuses any further build of it with "Invalid Pre-Release Train. The train version '1.0.1' is closed for new build submissions." Codemagic reads the version from `app.json` and picks the build number itself (one above the latest on TestFlight and Play), so the version is the only number to change by hand.
 
-Last bumped: 1.0.7 (invite hardening, guest account offer, anonymous opens, review/plan nudges). Play `versionCode` 19 / iOS `buildNumber` 19. After that build, start from 1.0.8.
+Last bumped: 1.0.8 (locale currency and tax defaults, Add Item tax and category fixes, setup steps). Play `versionCode` 20 / iOS `buildNumber` 20. After that build, start from 1.0.9.
 
 When the free-items limit, the plan cards or what an account is needed for changes, change the privacy policy (`features/legal/privacyCopy.ts` and `public/privacy.html`), `public/delete-account.html`, the README and the Settings account row in the same commit.
 
-The 1.0.7 build ships JS and SQL changes on top of 1.0.6 native code, so it still has to be a fresh Codemagic build, not an over-the-air update. The solid modal header cannot be checked on Windows: open "Attach proof & set up" and the other modals on an iPhone running iOS 26 before submitting.
+The 1.0.8 build ships JS and SQL changes on top of 1.0.7 native code, so it still has to be a fresh Codemagic build, not an over-the-air update. The solid modal header cannot be checked on Windows: open "Attach proof & set up" and the other modals on an iPhone running iOS 26 before submitting.
 
 ## Build
 

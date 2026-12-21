@@ -1,5 +1,5 @@
 import { findType } from '@/features/registry/registry';
-import { isValidImei, normalizeImei, normalizeMac, normalizeVin } from '@/lib/identifiers';
+import { findImei, isValidImei, normalizeImei, normalizeMac, normalizeVin } from '@/lib/identifiers';
 import type { AssetCategory } from '@/types/asset';
 
 /**
@@ -124,6 +124,35 @@ export const CATEGORY_FIELDS: Readonly<Record<AssetCategory, readonly CategoryFi
   testing: [CALIBRATION, text('Range'), ASSET_TAG],
 };
 
+const CELLULAR_TYPES = new Set(['phone', 'biz-phone']);
+const CELLULAR_WORDS =
+  /\b(?:phones?|iphones?|smartphones?|cellphones?|cellular|imei|dual[\s-]?sim)\b|\b(?:mobile|cell) phones?\b/i;
+/** Model names that are a handset even when the title never says "phone". Tablets, watches, buds and cases stay out. */
+const HANDSET_MODEL =
+  /\bpixel\s+(?:\d{1,2}[a-z]?|fold)\b|\bgalaxy\s+(?:(?:s|z|a|m|f|note)\s*)?\d{1,2}\b|\bgalaxy\s+(?:z\s*)?(?:fold|flip|ultra)\b/i;
+const NOT_A_HANDSET = /\b(?:buds|watch|tab|tablet|book|ring|headphones?)\b/i;
+const PHONE_ACCESSORY = /\b(?:case|cover|charger|cable|protector|holder|mount|skin)\b/i;
+
+/** IMEI and the second SIM's IMEI. Both stay optional, and neither blocks the form when left blank. */
+export function isImeiKey(key: string): boolean {
+  return sameKey(key, 'IMEI') || sameKey(key, 'IMEI 2');
+}
+
+/**
+ * A phone, or another cellular device. The phone item types count, and so does a title or scan that names a
+ * phone or carries an IMEI. A phone case or charger does not.
+ */
+export function looksCellular(itemType: string, ...texts: string[]): boolean {
+  if (CELLULAR_TYPES.has(itemType)) return true;
+  return texts.some((text) => {
+    const value = text.trim();
+    if (value === '') return false;
+    if (PHONE_ACCESSORY.test(value) && !/\bimei\b/i.test(value) && findImei(value) === undefined) return false;
+    if (NOT_A_HANDSET.test(value) && !CELLULAR_WORDS.test(value) && findImei(value) === undefined) return false;
+    return CELLULAR_WORDS.test(value) || HANDSET_MODEL.test(value) || findImei(value) !== undefined;
+  });
+}
+
 /** A key compared without case, spacing or punctuation, so "IMEI" and "imei " are the same spec. */
 export function sameKey(a: string, b: string): boolean {
   const flat = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -134,12 +163,20 @@ export function sameKey(a: string, b: string): boolean {
  * The fields to show for an item: its category's, then any the registered item type adds (a "Phone" type brings
  * "Storage" and "IMEI"; one the category already has is not repeated). Both sets are plain text fields at worst.
  */
-export function categoryFieldsFor(category: AssetCategory | '', itemType = ''): CategoryField[] {
+export function categoryFieldsFor(category: AssetCategory | '', itemType = '', phoneText: readonly string[] = []): CategoryField[] {
   if (category === '') return [];
   const fields = [...CATEGORY_FIELDS[category]];
   const extra = itemType === '' ? [] : (findType(itemType)?.specs ?? []);
   for (const key of extra) {
     if (!fields.some((field) => sameKey(field.key, key))) fields.push(key.toLowerCase() === 'imei' ? IMEI : text(key));
+  }
+  // A phone filed under Computers, or any other category, still needs both IMEI rows. They stay optional.
+  if (looksCellular(itemType, ...phoneText)) {
+    if (!fields.some((field) => sameKey(field.key, 'IMEI'))) fields.unshift(IMEI);
+    if (!fields.some((field) => sameKey(field.key, 'IMEI 2'))) {
+      const at = fields.findIndex((field) => sameKey(field.key, 'IMEI'));
+      fields.splice(at + 1, 0, IMEI_2);
+    }
   }
   return fields;
 }

@@ -9,6 +9,8 @@ import { useLeadingSelection } from './useLeadingSelection';
 
 interface FormFieldProps extends Omit<TextInputProps, 'style' | 'value' | 'onChangeText'> {
   label: string;
+  /** Keeps the accessibility name and drops the visible label. Used when the placeholder already says what the field is. */
+  hideLabel?: boolean;
   value: string;
   onChangeText: (text: string) => void;
   error?: string;
@@ -25,6 +27,7 @@ interface FormFieldProps extends Omit<TextInputProps, 'style' | 'value' | 'onCha
 /** Labelled text input drawn as a single underline (the chosen accent while focused) with an inline validation message. */
 export function FormField({
   label,
+  hideLabel = false,
   value,
   onChangeText,
   error,
@@ -49,7 +52,7 @@ export function FormField({
 
   return (
     <View style={styles.container}>
-      {info ? (
+      {hideLabel ? null : info ? (
         <View style={styles.labelRow}>
           <Text style={[styles.label, { color: isFocused ? colors.accent : colors.textSecondary }]}>{label}</Text>
           <InfoButton info={info} label={`About ${label.toLowerCase()}`} />

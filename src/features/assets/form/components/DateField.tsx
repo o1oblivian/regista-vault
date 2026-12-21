@@ -82,6 +82,6 @@ const styles = StyleSheet.create({
   },
   valueButton: { flex: 1, minHeight: Control.height, justifyContent: 'center' },
   value: { fontSize: 16 },
-  clear: { fontSize: 13, fontWeight: '600' },
+  clear: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.4, textTransform: 'uppercase' },
   error: { fontSize: 12 },
 });

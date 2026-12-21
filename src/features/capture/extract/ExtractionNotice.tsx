@@ -1,7 +1,7 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { LINK_HIT_SLOP } from '@/components/hitSlop';
-import { Radius, Spacing, useTheme } from '@/core/theme';
+import { LABEL_FONT, Radius, Spacing, useTheme } from '@/core/theme';
 
 import { listLabels } from './applyExtraction';
 import type { ExtractionState } from './useExtraction';
@@ -81,5 +81,5 @@ const styles = StyleSheet.create({
   },
   text: { fontSize: 13, lineHeight: 18 },
   actions: { flexDirection: 'row', gap: Spacing.four },
-  action: { fontSize: 13, fontWeight: '600' },
+  action: { fontFamily: LABEL_FONT, fontSize: 12, letterSpacing: 1.4, textTransform: 'uppercase' },
 });

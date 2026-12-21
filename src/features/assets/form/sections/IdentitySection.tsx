@@ -56,6 +56,7 @@ export function IdentitySection({
       <CategoryDetails
         category={values.category}
         itemType={values.itemType}
+        itemName={values.name}
         rows={values.specs}
         onChange={(rows) => setValue('specs', rows)}
         omitKeys={

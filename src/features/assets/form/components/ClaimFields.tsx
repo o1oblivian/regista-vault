@@ -1,6 +1,6 @@
 import { StyleSheet, Switch, Text, View } from 'react-native';
 
-import { Spacing, useTheme } from '@/core/theme';
+import { LABEL_FONT, Spacing, useTheme } from '@/core/theme';
 import { taxRegionFor } from '@/domain/tax/taxRegions';
 
 import type { RecordClass } from '@/types/asset';
@@ -37,7 +37,7 @@ export function ClaimFields({ regionCode, recordClass, claimable, onClaimable, u
       <View style={styles.row}>
         <View style={styles.text}>
           <View style={styles.titleRow}>
-            <Text style={[styles.title, { color: colors.text }]}>Tax deductible / claimable</Text>
+            <Text style={[styles.title, { color: colors.textSecondary }]}>Tax deductible / claimable</Text>
             <InfoButton info={claimableInfo(regionCode, recordClass)} label="About tax deductible or claimable" />
           </View>
           <Text style={[styles.hint, { color: colors.textSecondary }]}>{claimHint(recordClass, tax)}</Text>
@@ -69,6 +69,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   text: { flex: 1, gap: Spacing.one },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  title: { fontSize: 16 },
+  title: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.2, textTransform: 'uppercase' },
   hint: { fontSize: 13, lineHeight: 18 },
 });

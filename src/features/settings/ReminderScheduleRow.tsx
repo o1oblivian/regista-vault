@@ -13,6 +13,8 @@ import { ReminderScheduleEditor } from '@/features/reminders/components/Reminder
 import { areRemindersSupported } from '@/features/reminders/notificationsModule';
 import { errorMessage } from '@/lib/errorMessage';
 
+import { useSettingsPanel } from './SettingsAccordion';
+
 /** Days and the one time, held until Save. Mounted only while the row is open. */
 function ScheduleEditor({ stored }: { stored: ReminderSchedule }) {
   const db = useSQLiteContext();
@@ -46,7 +48,7 @@ function ScheduleEditor({ stored }: { stored: ReminderSchedule }) {
 export function ReminderScheduleRow() {
   const { data: stored } = useReminderSchedule();
   const { data: enabled } = useRemindersEnabled();
-  const [open, setOpen] = useState(false);
+  const panel = useSettingsPanel('reminder-schedule');
 
   if (!areRemindersSupported() || !enabled || !stored) return null;
 
@@ -55,9 +57,9 @@ export function ReminderScheduleRow() {
       icon={{ ios: 'calendar.badge.clock', android: 'edit_calendar' }}
       title="Reminder schedule"
       value={summarizeOffsets(stored.offsets)}
-      expanded={open}
-      onPress={() => setOpen((current) => !current)}>
-      {open ? <ScheduleEditor key={JSON.stringify(stored)} stored={stored} /> : null}
+      expanded={panel.expanded}
+      onPress={panel.toggle}>
+      {panel.expanded ? <ScheduleEditor key={JSON.stringify(stored)} stored={stored} /> : null}
     </SettingRow>
   );
 }

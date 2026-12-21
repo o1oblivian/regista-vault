@@ -6,8 +6,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { HEADING_FONT, LABEL_FONT, Spacing, useTheme } from '@/core/theme';
+import { useTaxRateOverrides } from '@/db/hooks';
 import { categoryAllowed, categoryAllowedForFiling, categoryChoices, filingLedger } from '@/domain/account/accountType';
-import { suggestedTaxAmount } from '@/domain/tax/taxAmount';
+import { suggestedTaxAmount, suggestionRate } from '@/domain/tax/taxAmount';
 import { keptLocalPhoto, takePendingFormPhoto } from '@/features/add/itemPhoto';
 import { categoryStandInImage } from '@/features/add/photoChoice';
 import { useFormExtraction } from '@/features/capture/extract/useFormExtraction';
@@ -35,6 +36,7 @@ import { WRONG_CATEGORY } from './formChoices';
 import { computeFormProof } from './formProof';
 import { formErrors, newSpecRow, toAssetInput, type AssetFormValues, type PriceTaxMode } from './formValues';
 import { useAssetForm } from './useAssetForm';
+import { useTaxPrefill } from './useTaxPrefill';
 import { useCategorySuggestions } from './useCategorySuggestions';
 import { CategoryStep } from './wizard/CategoryStep';
 import { DetailsStep } from './wizard/DetailsStep';
@@ -64,6 +66,7 @@ interface AssetWizardProps {
 export function AssetWizard({ initialValues, scanSource, labelText, submitLabel, beforeSave, onSubmit }: AssetWizardProps) {
   const colors = useTheme();
   const db = useSQLiteContext();
+  const { data: rateOverrides } = useTaxRateOverrides();
   const account = useLedger();
   const commercial = account === 'business';
   const keptCategory = categoryAllowed(account, initialValues.category, '') ? initialValues.category : '';
@@ -73,6 +76,7 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
       : initialValues,
   );
   const { values, setValue, setErrors } = form;
+  useTaxPrefill(form);
   const extraction = useFormExtraction(form);
   const plate = usePlateNumber((field, value) => setValue(field, value));
   /** What the filing chips show. A Commercial plan starts on Work until the owner picks another filing. */
@@ -163,7 +167,7 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
   };
   const proof = computeFormProof(values);
   // The category's own fields (an IMEI, a size) are edited above; the free-form list holds only the rest.
-  const detailFields = categoryFieldsFor(values.category, values.itemType);
+  const detailFields = categoryFieldsFor(values.category, values.itemType, [values.name, scanned?.label ?? '']);
   const last = step === WIZARD_STEP_COUNT - 1;
 
   const chooseCategory = (category: AssetCategory) => {
@@ -178,7 +182,10 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
       setValue('gstPaid', '');
       return;
     }
-    const next = suggestedTaxAmount(values.purchasePrice, mode, formTaxCode(values.currency, values.taxRegion));
+    const taxCode = formTaxCode(values.currency, values.taxRegion);
+    const rate = suggestionRate(values.taxRate, taxCode, rateOverrides ?? {});
+    if (rate === null) return;
+    const next = suggestedTaxAmount(values.purchasePrice, mode, taxCode, rate);
     if (next !== null) setValue('gstPaid', next);
   };
 

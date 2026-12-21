@@ -1,3 +1,4 @@
+import { extractedTaxIsUsable } from '@/domain/tax/taxPresets';
 import { CATEGORY_KEYWORDS } from '@/features/catalog/logic/categoryKeywords';
 import { isValidIsoDate } from '@/lib/dates';
 
@@ -196,6 +197,40 @@ function smallerThan(amount: number, total: number | undefined): boolean {
 }
 
 /**
+ * The ex-tax subtotal wearing a tax label. The figure itself is too big to be the tax, and the gap up to
+ * the total is a plausible tax. A gift card can shrink the amount paid, so a printed tax is left alone
+ * unless that gap is itself a plausible tax.
+ */
+function looksLikeExTaxSubtotal(amount: number, total: number | undefined): boolean {
+  if (total === undefined || !smallerThan(amount, total)) return false;
+  if (extractedTaxIsUsable(total, amount, true)) return false;
+  const gap = Math.round((total - amount) * 100) / 100;
+  return extractedTaxIsUsable(total, gap, true);
+}
+
+/**
+ * Amounts that belong to a GST label. The cell under the label is usually the tax, but some receipts
+ * print the ex-GST subtotal there and the tax on the line after it.
+ */
+function gstAmounts(line: string, next: string, after: string, total: number | undefined): number[] {
+  const labelled = labelledAmounts(line, next, after).filter((amount) => smallerThan(amount, total));
+  const amounts = [...labelled];
+  const under = bareAmount(next);
+  const following = bareAmount(after);
+  if (under !== undefined && following !== undefined && under > following && smallerThan(following, total)) {
+    const sumsToTotal = total !== undefined && Math.abs(under + following - total) <= 0.05;
+    if (sumsToTotal || looksLikeExTaxSubtotal(under, total)) amounts.push(following);
+  }
+  const onLine = amountsOn(line).filter((amount) => smallerThan(amount, total));
+  const beside = bareAmount(next);
+  if (onLine.length === 1 && beside !== undefined && onLine[0] !== undefined && onLine[0] > beside) {
+    const sumsToTotal = total !== undefined && Math.abs(onLine[0] + beside - total) <= 0.05;
+    if (sumsToTotal || looksLikeExTaxSubtotal(onLine[0], total)) amounts.push(beside);
+  }
+  return amounts;
+}
+
+/**
  * The tax printed on the receipt. A GST or VAT label wins, including when the figure sits on the next line.
  * A price that merely says "incl. GST" is not the tax, and the ex-GST subtotal beside the tax is not either.
  */
@@ -211,16 +246,16 @@ export function findGst(text: string, total: number | undefined): number | undef
       continue;
     }
     if (!/^\s*(?:gst|vat|sales\s+tax)\b/i.test(line) || /\b(?:excl(?:uding)?|before)\b/i.test(line)) continue;
-    const amounts = labelledAmounts(line, next, all[index + 2] ?? '').filter((amount) => smallerThan(amount, total));
-    found.push(...amounts);
+    found.push(...gstAmounts(line, next, all[index + 2] ?? '', total));
   }
-  if (found.length === 0) return undefined;
+  const tax = found.filter((amount) => !looksLikeExTaxSubtotal(amount, total));
+  if (tax.length === 0) return undefined;
   if (total !== undefined) {
     const expected = total / 11;
-    const close = found.find((amount) => Math.abs(amount - expected) <= 0.05);
+    const close = tax.find((amount) => Math.abs(amount - expected) <= 0.05);
     if (close !== undefined) return close;
   }
-  return Math.min(...found);
+  return Math.min(...tax);
 }
 
 /**

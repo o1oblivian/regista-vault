@@ -190,8 +190,8 @@ describe('correctSpelling', () => {
 
 describe('inferCatalogCategory', () => {
   it('reads the kind of product from the title', () => {
-    assert.deepEqual(inferCatalogCategory('lg television 55 inch'), { category: 'electronics', warrantyMonths: 12 });
-    assert.deepEqual(inferCatalogCategory('55 inch oled tv'), { category: 'electronics', warrantyMonths: 12 });
+    assert.deepEqual(inferCatalogCategory('lg television 55 inch'), { category: 'appliances', warrantyMonths: 24 });
+    assert.deepEqual(inferCatalogCategory('55 inch oled tv'), { category: 'appliances', warrantyMonths: 24 });
     assert.deepEqual(inferCatalogCategory('cordless stick vacuum'), { category: 'appliances', warrantyMonths: 24 });
     assert.deepEqual(inferCatalogCategory('brushless drill driver'), { category: 'machinery', warrantyMonths: 36 });
     assert.deepEqual(inferCatalogCategory('wireless headphones'), { category: 'audio', warrantyMonths: 24 });
@@ -209,11 +209,14 @@ describe('inferCatalogCategory', () => {
     }
   });
 
-  it('keeps laptops and monitors under Tech, and phones, tablets and TVs under Electronics', () => {
+  it('keeps laptops and monitors under Tech, and phones and tablets under Electronics', () => {
     assert.equal(inferCatalogCategory('macbook air laptop')?.category, 'tech');
     assert.equal(inferCatalogCategory('27 inch monitor')?.category, 'tech');
     assert.equal(inferCatalogCategory('ipad tablet')?.category, 'electronics');
     assert.equal(inferCatalogCategory('samsung smartwatch')?.category, 'electronics');
+    assert.equal(inferCatalogCategory('apple tv 4k')?.category, 'electronics');
+    assert.equal(inferCatalogCategory('fire tv stick')?.category, 'electronics');
+    assert.equal(inferCatalogCategory('lg oled tv')?.category, 'appliances');
   });
 
   it('reads any word ending in "phone" as a phone, and headphones as audio', () => {
@@ -893,8 +896,8 @@ describe('searchProductCatalog', () => {
     });
     const products = await searchProductCatalog('lg television', fetchImpl);
     assert.deepEqual(products.map((product) => product.title), ['LG Television 55 Inch', 'LG Television 55 Inch Smart TV']);
-    assert.equal(products[0]?.category, 'electronics');
-    assert.equal(products[0]?.warrantyMonths, 12);
+    assert.equal(products[0]?.category, 'appliances');
+    assert.equal(products[0]?.warrantyMonths, 24);
 
     assert.equal(calls.length, 4);
     for (const call of calls) assert.match(call.headers?.['User-Agent'] ?? '', /Regista/);

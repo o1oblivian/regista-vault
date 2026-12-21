@@ -5,7 +5,7 @@ import { emptyFormValues } from '@/features/assets/form/formValues';
 
 import { applyExtraction, listLabels } from './applyExtraction';
 import { deviceRecognizer, extractFromImage, recognizerFrom } from './extractFromImage';
-import { findDate, findMerchant, findSerial, findTotal, parseDocumentText } from './parseDocumentText';
+import { findDate, findGst, findMerchant, findSerial, findTotal, parseDocumentText } from './parseDocumentText';
 
 const TODAY = '2026-12-08';
 const OPTIONS = { today: TODAY };
@@ -188,6 +188,27 @@ describe('totals', () => {
   });
 });
 
+describe('GST', () => {
+  it('takes the tax under the GST label, not the ex-GST subtotal printed above it', () => {
+    const text = 'Corner Shop\nTotal $51.94\nGST\n$47.22\n$4.72';
+    assert.equal(findTotal(text), 51.94);
+    assert.equal(findGst(text, 51.94), 4.72);
+    assert.equal(parseDocumentText(text, 'receipt', OPTIONS).gst, 4.72);
+  });
+
+  it('does not treat a lone ex-GST subtotal as the tax', () => {
+    assert.equal(findGst('Total $51.94\nGST\n$47.22', 51.94), undefined);
+  });
+
+  it('still reads a GST amount that sits under a rate line', () => {
+    assert.equal(findGst('Amount due\n£120.00\nVAT\n20%\n£20.00', 120), 20);
+  });
+
+  it('keeps the printed GST when a gift card made the amount paid smaller', () => {
+    assert.equal(findGst('GST: $12.55\nGrand Total: $44.70', 44.7), 12.55);
+  });
+});
+
 describe('merchant', () => {
   it('skips headings, phone numbers and addresses', () => {
     assert.equal(findMerchant('TAX INVOICE\nPh: 07 3333 4444\n12 Smith St\nBunnings Warehouse'), 'Bunnings Warehouse');
@@ -254,6 +275,39 @@ describe('applyExtraction', () => {
     const applied = applyExtraction(values, found, { today: TODAY, taxName: 'VAT' });
     assert.equal(applied.patch.gstPaid, undefined);
     assert.equal(applied.filled.includes('VAT'), false);
+  });
+
+  it('replaces the country default with a real receipt tax', () => {
+    const values = {
+      ...emptyFormValues(),
+      currency: 'AUD',
+      purchasePrice: '110',
+      gstPaid: '10.00',
+      priceTax: 'included' as const,
+      taxRate: '10',
+      purchaseDate: TODAY,
+    };
+    const applied = applyExtraction(values, { price: 110, gst: 8 }, { today: TODAY, taxName: 'GST', defaultGst: '10.00', inclusive: true });
+    assert.equal(applied.patch.gstPaid, '8');
+    assert.equal(applied.patch.taxRate, '7.84');
+  });
+
+  it('does not put an ex-tax subtotal into the tax field', () => {
+    const values = {
+      ...emptyFormValues(),
+      currency: 'AUD',
+      purchasePrice: '51.94',
+      gstPaid: '4.72',
+      priceTax: 'included' as const,
+      taxRate: '10',
+      purchaseDate: TODAY,
+    };
+    const applied = applyExtraction(
+      values,
+      { price: 51.94, gst: 47.22 },
+      { today: TODAY, taxName: 'GST', defaultGst: '4.72', inclusive: true }
+    );
+    assert.equal(applied.patch.gstPaid, undefined);
   });
 });
 

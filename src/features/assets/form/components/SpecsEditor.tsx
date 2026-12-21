@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, TextInput, View, type TextStyle, type StyleProp } from 'react-native';
 
-import { Control, Radius, useTheme } from '@/core/theme';
+import { Control, LABEL_FONT, Radius, useTheme } from '@/core/theme';
 
 import { newSpecRow, type SpecRow } from '../formValues';
 
@@ -102,5 +102,5 @@ const styles = StyleSheet.create({
   valueInput: { flex: 3 },
   wrap: { textAlignVertical: 'top', paddingVertical: 10 },
   remove: { fontSize: 16, paddingHorizontal: 4 },
-  add: { fontSize: 14, fontWeight: '600' },
+  add: { fontFamily: LABEL_FONT, fontSize: 12, letterSpacing: 1.4, textTransform: 'uppercase' },
 });

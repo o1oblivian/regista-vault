@@ -72,6 +72,8 @@ describe('category names', () => {
     assert.equal(CATEGORY_LABELS.garden, 'Garden, Lawn & Property');
     assert.equal(CATEGORY_LABELS.safety, 'Safety & Compliance');
     assert.equal(CATEGORY_LABELS.grounds, 'Garden, Lawn & Grounds');
+    assert.equal(CATEGORY_SHORT_LABELS.tech, 'Computers');
+    assert.equal(CATEGORY_SHORT_LABELS.electronics, 'Phones & Devices');
     assert.equal(CATEGORY_SHORT_LABELS.vehicles, 'Cars & Vehicles');
     assert.equal(CATEGORY_SHORT_LABELS.security, 'Safety & Compliance');
     for (const deck of ['personal', 'business'] as const) {

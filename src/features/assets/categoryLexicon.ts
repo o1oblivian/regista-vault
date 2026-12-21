@@ -128,7 +128,7 @@ const EXTRA: Partial<Record<AssetCategory, Cues>> = {
       'breville, dyson, kitchenaid, vitamix, nespresso, delonghi, de longhi, smeg, miele, ninja, instant pot, kenwood, magimix, ' +
       'cuisinart, bissell, roomba, irobot, roborock, ecovacs, electrolux, whirlpool, maytag, haier, fisher paykel, sodastream, ' +
       'keurig, krups, tefal, le creuset, staub, blendtec, ghd, shark',
-    lines: 'barista express, barista pro, bambino, oracle touch, airwrap, supersonic, thermomix, airfryer',
+    lines: 'barista express, barista pro, bambino, oracle touch, airwrap, supersonic, thermomix, airfryer, sony bravia',
   },
   mobility: {
     nouns: 'mountain bike, road bike, gravel bike, e bike, e scooter, longboard, electric scooter, balance bike, folding bike',
@@ -270,7 +270,7 @@ const EXTRA: Partial<Record<AssetCategory, Cues>> = {
 
 /** Model patterns for names that are a family plus a number, which a word list cannot hold. */
 export const LINE_PATTERNS: readonly { category: AssetCategory; pattern: RegExp; label: string }[] = [
-  { category: 'electronics', pattern: /\bgalaxy (?:s|z|a|m|f)\d{1,2}\b/, label: 'Galaxy' },
+  { category: 'electronics', pattern: /\bgalaxy (?:(?:s|z|a|m|f|note)\s*)?\d{1,2}\b/, label: 'Galaxy' },
   { category: 'electronics', pattern: /\bpixel (?:\d{1,2}|fold|tablet)\b/, label: 'Pixel' },
   { category: 'cameras', pattern: /\bhero ?\d{1,2}\b/, label: 'Hero' },
   { category: 'gaming', pattern: /\bps ?[2-5]\b/, label: 'PlayStation' },

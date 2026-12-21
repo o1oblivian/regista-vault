@@ -83,6 +83,8 @@ export function DetailsStep({ form, plate, scanned, scanWarning, detailFields, o
       <CategoryDetails
         category={values.category}
         itemType={values.itemType}
+        itemName={values.name}
+        scanText={scanned?.label ?? ''}
         rows={values.specs}
         onChange={(rows) => setValue('specs', rows)}
         omitKeys={work ? [WORK_SPEC.assetTag, WORK_SPEC.assigned, WORK_SPEC.calibrationDue, WORK_SPEC.inspectionDue] : []}

@@ -1,5 +1,8 @@
 import { useState } from 'react';
 
+import { useTaxRateOverrides } from '@/db/hooks';
+import { suggestedTaxAmount, suggestionRate } from '@/domain/tax/taxAmount';
+import { taxPresetFor } from '@/domain/tax/taxPresets';
 import { taxRegionFor } from '@/domain/tax/taxRegions';
 import type { AssetFormState } from '@/features/assets/form/useAssetForm';
 import { todayIso } from '@/lib/dates';
@@ -15,15 +18,31 @@ type FormHandle = Pick<AssetFormState, 'setMany' | 'current'>;
  */
 export function useFormExtraction(form: FormHandle) {
   const { state, run, reset } = useExtraction();
+  const { data: rateOverrides } = useTaxRateOverrides();
   const [subject, setSubject] = useState<'receipt' | 'label'>('receipt');
 
   const read = (uri: string, kind: 'receipt' | 'label') => {
     setSubject(kind);
     void run(uri, kind, (fields) => {
       const current = form.current();
+      const code = current.taxRegion === '' ? current.currency : current.taxRegion;
       // The tax is named for the country whose tax applies to this item: GST, VAT, sales tax.
-      const taxName = taxRegionFor(current.taxRegion === '' ? current.currency : current.taxRegion).name;
-      const applied = applyExtraction(current, fields, { today: todayIso(), taxName });
+      const taxName = taxRegionFor(code).name;
+      const preset = taxPresetFor(code);
+      const mode =
+        current.priceTax === 'included' || current.priceTax === 'extra' || current.priceTax === 'hidden'
+          ? current.priceTax
+          : (fields.priceTax ?? (preset.inclusive ? 'included' : 'extra'));
+      const priceText = current.purchasePrice.trim() !== '' ? current.purchasePrice : fields.price ? String(fields.price) : '';
+      const rate = suggestionRate(current.taxRate, code, rateOverrides ?? {});
+      const defaultGst =
+        rate === null || mode === 'hidden' ? undefined : (suggestedTaxAmount(priceText, mode, code, rate) ?? undefined);
+      const applied = applyExtraction(current, fields, {
+        today: todayIso(),
+        taxName,
+        defaultGst: defaultGst === '' ? undefined : defaultGst,
+        inclusive: mode !== 'extra',
+      });
       if (applied.filled.length > 0) form.setMany(applied.patch);
       return applied;
     });

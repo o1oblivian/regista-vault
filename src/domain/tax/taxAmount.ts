@@ -1,42 +1,41 @@
-/**
- * The usual rate printed on a receipt for this currency, as a fraction of the price. Null where the rate
- * depends on the state, or there is no general tax, so a typed amount is left alone.
- * Australia GST is 10%. These are starting figures for the amount field, not a ruling.
- */
-const STANDARD_RATES: Readonly<Record<string, number>> = {
-  AUD: 0.1,
-  NZD: 0.15,
-  GBP: 0.2,
-  EUR: 0.2,
-  CAD: 0.05,
-  SGD: 0.09,
-  INR: 0.18,
-  CHF: 0.081,
-  ZAR: 0.15,
-  AED: 0.05,
-  JPY: 0.1,
-};
+import { parseTaxRate, resolvedTaxRate, taxFigures, taxPresetFor, type TaxRateOverrides } from './taxPresets';
 
-export function standardTaxRate(regionCode: string): number | null {
-  return STANDARD_RATES[regionCode] ?? null;
+/**
+ * The usual rate printed on a receipt for this currency, as a fraction of the price.
+ * A saved Settings default wins over the country preset.
+ */
+export function standardTaxRate(regionCode: string, overrides: TaxRateOverrides = {}): number | null {
+  const preset = taxPresetFor(regionCode);
+  if (preset.currency === '' && preset.country === '') return resolvedTaxRate(regionCode, overrides) / 100;
+  return resolvedTaxRate(regionCode, overrides) / 100;
 }
 
 /**
- * The tax amount to put in the field when the price or the included / on top choice changes.
+ * The rate to recalculate with. A blank field uses the country default. A half-typed rate returns null so the
+ * tax amount is left alone until the number is valid.
+ */
+export function suggestionRate(rateText: string, regionCode: string, overrides: TaxRateOverrides = {}): number | null {
+  if (rateText.trim() === '') return resolvedTaxRate(regionCode, overrides);
+  return parseTaxRate(rateText);
+}
+
+/**
+ * The tax amount to put in the field when the price, the rate, or the included / on top choice changes.
  * Included takes the tax out of the price (AUD $110 is $10). On top adds it (AUD $100 is $10).
- * Returns null when this currency has no usual rate, so a typed sales-tax figure is not overwritten.
- * Returns '' when the price is empty or not a number.
+ * Returns '' when the price is empty or not a number. Returns null until a mode is chosen.
  */
 export function suggestedTaxAmount(
   priceText: string,
   mode: 'included' | 'extra' | 'hidden' | '',
   regionCode: string,
+  ratePercent?: number,
+  overrides: TaxRateOverrides = {},
 ): string | null {
   if (mode !== 'included' && mode !== 'extra') return null;
-  const rate = standardTaxRate(regionCode);
-  if (rate === null) return null;
+  const rate = ratePercent ?? resolvedTaxRate(regionCode, overrides);
+  const figures = taxFigures(priceText, rate, mode === 'included');
+  if (figures) return figures.taxAmount;
   const price = Number(priceText.replace(/,/g, '').trim());
   if (!Number.isFinite(price) || price <= 0) return '';
-  const amount = mode === 'included' ? (price * rate) / (1 + rate) : price * rate;
-  return (Math.round(amount * 100) / 100).toFixed(2);
+  return '';
 }

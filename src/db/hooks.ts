@@ -23,6 +23,7 @@ import {
   getReviewAsked,
   getValueTourSeen,
   getVaultLockRequired,
+  getTaxRateOverrides,
 } from './repositories/preferences';
 import { getReminderOverrides, getReminderSchedule, getWarrantyReminderLeads } from './repositories/reminderSettings';
 import { countStarterItems } from './repositories/starterItems';
@@ -159,6 +160,11 @@ export function useAccountOfferSeen() {
 /** The owner's currency code. undefined while it loads. */
 export function useCurrency() {
   return useLiveQuery(getCurrency, ['app_meta']);
+}
+
+/** Default tax rates saved in Settings, keyed by currency. */
+export function useTaxRateOverrides() {
+  return useLiveQuery(getTaxRateOverrides, ['app_meta']);
 }
 
 /**

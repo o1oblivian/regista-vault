@@ -210,7 +210,7 @@ export const PRODUCT_TYPE_RULES: readonly ProductTypeRule[] = [
   {
     category: 'electronics',
     warrantyMonths: 12,
-    words: ['smartphone', 'tablet', 'television', 'tv', 'oled', 'qled', 'projector', 'smartwatch', 'ereader', 'kindle'],
+    words: ['smartphone', 'tablet', 'projector', 'smartwatch', 'ereader', 'kindle'],
     suffixes: ['phone'],
   },
   {
@@ -225,6 +225,7 @@ export const PRODUCT_TYPE_RULES: readonly ProductTypeRule[] = [
       'fridge', 'refrigerator', 'freezer', 'washer', 'washing', 'dryer', 'dishwasher', 'vacuum', 'oven', 'cooktop',
       'blender', 'mixer', 'kettle', 'toaster', 'microwave', 'purifier', 'humidifier', 'dehumidifier', 'fryer',
       'airfryer', 'cooker', 'juicer', 'coffee', 'espresso', 'appliance',
+      'tv', 'television', 'oled', 'qled', 'bravia',
     ],
   },
   {
@@ -283,6 +284,9 @@ function isWord(token: string, word: string): boolean {
  */
 export function inferCatalogCategory(value: string): { category: string; warrantyMonths: number } | null {
   const tokens = wordsOf(value);
+  // Apple TV and Fire TV are streaming boxes. The bare word "tv" is the television.
+  const streamingBox = tokens.some((token, index) => token === 'tv' && (tokens[index - 1] === 'apple' || tokens[index - 1] === 'fire'));
+  if (streamingBox) return { category: 'electronics', warrantyMonths: 12 };
   for (const rule of PRODUCT_TYPE_RULES) {
     const hit = tokens.some(
       (token) =>

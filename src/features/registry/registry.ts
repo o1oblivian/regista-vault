@@ -103,7 +103,7 @@ const TYPES: readonly RegistryType[] = [
     { id: 'smartwatch', label: 'Smartwatch', category: 'electronics', warrantyMonths: 12 },
   ]),
   ...typesFor('home-entertainment', [
-    { id: 'tv', label: 'TV', category: 'electronics', warrantyMonths: 24, specs: ['Screen size', 'Panel type'], keywords: 'television oled' },
+    { id: 'tv', label: 'TV', category: 'appliances', warrantyMonths: 24, specs: ['Screen size', 'Panel type'], keywords: 'television oled qled bravia' },
     { id: 'audio', label: 'Soundbar & speakers', category: 'audio', warrantyMonths: 12, keywords: 'hifi sonos' },
     { id: 'console', label: 'Games console', category: 'gaming', warrantyMonths: 12, keywords: 'playstation xbox nintendo' },
     { id: 'camera', label: 'Camera', category: 'cameras', warrantyMonths: 12, specs: ['Shutter count'], keywords: 'dslr mirrorless gopro' },

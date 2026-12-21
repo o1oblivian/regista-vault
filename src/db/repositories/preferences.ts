@@ -1,6 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { DEFAULT_ACCOUNT_TYPE, parseAccountType, type AccountType } from '@/domain/account/accountType';
+import { parseTaxRate, type TaxRateOverrides } from '@/domain/tax/taxPresets';
 import {
   parseBusinessTrade,
   parseCrewSize,
@@ -33,6 +34,7 @@ export const PREFERENCE_KEYS = {
   samplesDismissed: 'samples_dismissed',
   assetsView: 'assets_view',
   businessName: 'business_name',
+  taxRateOverrides: 'tax_rate_overrides',
 } as const;
 
 export type PreferenceKey = (typeof PREFERENCE_KEYS)[keyof typeof PREFERENCE_KEYS];
@@ -239,4 +241,33 @@ export async function setCrewSize(db: SQLiteDatabase, crew: CrewSize): Promise<v
 
 export function setVaultLockRequired(db: SQLiteDatabase, required: boolean): Promise<void> {
   return setBooleanPreference(db, PREFERENCE_KEYS.vaultBiometricLock, required);
+}
+
+function parseTaxRateOverrides(raw: string | null): TaxRateOverrides {
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const overrides: Record<string, number> = {};
+    for (const [code, value] of Object.entries(parsed)) {
+      const rate = typeof value === 'number' ? value : parseTaxRate(String(value));
+      if (rate === null || rate < 0 || rate > 30) continue;
+      overrides[code.toUpperCase()] = rate;
+    }
+    return overrides;
+  } catch {
+    return {};
+  }
+}
+
+/** Saved default tax rates, keyed by currency. Missing currencies use the country preset. */
+export async function getTaxRateOverrides(db: SQLiteDatabase): Promise<TaxRateOverrides> {
+  return parseTaxRateOverrides(await getTextPreference(db, PREFERENCE_KEYS.taxRateOverrides));
+}
+
+/** Remembers a default rate the owner set in Settings for one currency. */
+export async function setTaxRateOverride(db: SQLiteDatabase, currency: string, rate: number): Promise<void> {
+  const current = { ...(await getTaxRateOverrides(db)) };
+  current[currency.toUpperCase()] = rate;
+  await setTextPreference(db, PREFERENCE_KEYS.taxRateOverrides, JSON.stringify(current));
 }

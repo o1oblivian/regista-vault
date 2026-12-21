@@ -55,7 +55,7 @@ export function CategoryPicker({ options, selected, onSelect, suggestions }: Cat
                   </View>
                   <View style={styles.text}>
                     <Text style={[styles.title, { color: chosen ? colors.accent : colors.text }]}>{label}</Text>
-                    <Text style={[styles.reason, { color: colors.textMuted }]}>
+                    <Text style={[styles.reason, { color: colors.textMuted }]} textBreakStrategy="simple">
                       {suggestion.best && !chosen ? `Best match. ${suggestion.reason}` : suggestion.reason}
                     </Text>
                   </View>
@@ -92,5 +92,5 @@ const styles = StyleSheet.create({
   icon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   text: { flex: 1, gap: 2 },
   title: { fontFamily: LABEL_FONT, fontSize: 12, letterSpacing: 1.2, textTransform: 'uppercase' },
-  reason: { fontSize: 12, lineHeight: 17 },
+  reason: { fontSize: 12, lineHeight: 16, textDecorationLine: 'none', includeFontPadding: false },
 });

@@ -1,12 +1,18 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { LABEL_FONT, SERIF_FONT, Spacing, useTheme } from '@/core/theme';
+import { useActiveCurrency, useTaxRateOverrides } from '@/db/hooks';
 import { capitalizeItemName } from '@/domain/assets/itemName';
+import { suggestedTaxAmount } from '@/domain/tax/taxAmount';
+import { formatTaxRate, parseTaxRate, resolvedTaxRate, taxPresetFor } from '@/domain/tax/taxPresets';
 import { FormField } from '@/features/assets/form/components/FormField';
+import { PriceTaxFields } from '@/features/assets/form/components/PriceTaxFields';
+import { emptyFormValues } from '@/features/assets/form/formValues';
+import { taxPrefillPatch } from '@/features/assets/form/taxPrefill';
 import { deviceRecognizer, extractFromImage, OCR_TIMEOUT_MS, type RecognizeText } from '@/features/capture/extract/extractFromImage';
 import { parseDocumentText } from '@/features/capture/extract/parseDocumentText';
 import { captureWithFeedback } from '@/features/media/acquireImage';
@@ -147,6 +153,33 @@ export function ReceiptImportScreen() {
   const [phase, setPhase] = useState<ReceiptPhase | 'reading' | null>(null);
   const [name, setName] = useState('');
   const [suggestion, setSuggestion] = useState<string | undefined>(undefined);
+  const currency = useActiveCurrency();
+  const { data: rateOverrides } = useTaxRateOverrides();
+  const [taxEdit, setTaxEdit] = useState<{ taxRate: string; priceTax: 'included' | 'extra' | 'hidden' | ''; gstPaid: string } | null>(null);
+  const taxSeed = useMemo(() => {
+    if (!file || !phase || phase === 'reading') {
+      return { taxRate: '', priceTax: '' as const, gstPaid: '' };
+    }
+    const patch = taxPrefillPatch(
+      {
+        ...emptyFormValues(),
+        currency,
+        purchasePrice: facts.price ?? '',
+        gstPaid: facts.gst ?? '',
+        priceTax: facts.priceTax ?? '',
+      },
+      rateOverrides ?? {}
+    );
+    const preset = taxPresetFor(currency);
+    return {
+      taxRate: patch?.taxRate ?? formatTaxRate(resolvedTaxRate(currency, rateOverrides ?? {})),
+      priceTax: patch?.priceTax ?? facts.priceTax ?? (preset.inclusive ? 'included' : 'extra'),
+      gstPaid: patch?.gstPaid ?? facts.gst ?? '',
+    };
+  }, [currency, facts, file, phase, rateOverrides]);
+  const taxRate = taxEdit?.taxRate ?? taxSeed.taxRate;
+  const priceTax = taxEdit?.priceTax ?? taxSeed.priceTax;
+  const gstPaid = taxEdit?.gstPaid ?? taxSeed.gstPaid;
 
   const accept = (next: ChosenFile) => {
     const token = generation.current + 1;
@@ -156,6 +189,7 @@ export function ReceiptImportScreen() {
     setPhase('reading');
     setSuggestion(undefined);
     setName('');
+    setTaxEdit(null);
     const onPhone = !nativeReader || next.kind === 'pdf';
     if (webReader && onPhone) setPageReader(true);
     const recognize = next.kind === 'pdf' ? (webReader ? recognizeReceiptPdf : null) : nativeReader ?? (webReader ? recognizeReceiptPhoto : null);
@@ -194,7 +228,7 @@ export function ReceiptImportScreen() {
     if (!file || name.trim() === '') return;
     haptics.tap();
     const titled = capitalizeItemName(name);
-    const draft = itemDraftFromFacts(facts, titled);
+    const draft = itemDraftFromFacts({ ...facts, ...(gstPaid ? { gst: gstPaid } : {}), ...(priceTax ? { priceTax } : {}) }, titled);
     router.push({
       pathname: '/asset/new',
       params: {
@@ -261,6 +295,32 @@ export function ReceiptImportScreen() {
               </View>
             ))}
             <Text style={[styles.note, { color: colors.textSecondary }]}>{receiptReadNote(file.kind, phase)}</Text>
+            <PriceTaxFields
+              currency={currency}
+              price={facts.price}
+              taxRegion=""
+              onTaxRegion={() => undefined}
+              gstPaid={gstPaid}
+              onGst={(text) => setTaxEdit({ taxRate, priceTax, gstPaid: text })}
+              taxRate={taxRate}
+              onTaxRate={(text) => {
+                const rate = parseTaxRate(text);
+                const next = rate !== null && facts.price ? suggestedTaxAmount(facts.price, priceTax, currency, rate) : null;
+                setTaxEdit({ taxRate: text, priceTax, gstPaid: next ?? gstPaid });
+              }}
+              priceTax={priceTax}
+              onTaxMode={(mode) => {
+                if (mode === 'hidden') {
+                  setTaxEdit({ taxRate, priceTax: mode, gstPaid: '' });
+                  return;
+                }
+                const rate = parseTaxRate(taxRate);
+                const next = facts.price ? suggestedTaxAmount(facts.price, mode, currency, rate ?? undefined) : null;
+                setTaxEdit({ taxRate, priceTax: mode, gstPaid: next ?? gstPaid });
+              }}
+              allowRegionChange={false}
+              allowHidden={false}
+            />
           </View>
         ) : null}
 

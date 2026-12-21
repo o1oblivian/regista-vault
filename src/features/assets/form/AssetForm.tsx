@@ -6,9 +6,10 @@ import { Disclosure } from '@/components/Disclosure';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { LINK_HIT_SLOP } from '@/components/hitSlop';
 import { Control, LABEL_FONT, Spacing, useTheme } from '@/core/theme';
+import { useTaxRateOverrides } from '@/db/hooks';
 import { categoryAllowedForFiling, categoryChoices, filingLedger } from '@/domain/account/accountType';
-import { suggestedTaxAmount } from '@/domain/tax/taxAmount';
 import { WORK_SPEC } from '@/domain/assets/workRecord';
+import { suggestedTaxAmount, suggestionRate } from '@/domain/tax/taxAmount';
 import { useFormExtraction } from '@/features/capture/extract/useFormExtraction';
 import { SEGMENT_LABELS, findGroup, findType } from '@/features/registry/registry';
 import { SerialScanModal } from '@/features/scan/components/SerialScanModal';
@@ -39,6 +40,7 @@ import { ServiceSection } from './sections/ServiceSection';
 import { TaxClaimSection } from './sections/TaxClaimSection';
 import { WarrantySection } from './sections/WarrantySection';
 import { useAssetForm } from './useAssetForm';
+import { useTaxPrefill } from './useTaxPrefill';
 import { useCategorySuggestions } from './useCategorySuggestions';
 import { FocusAnchor, useEditFocus, type EditContentHandle, type EditScrollHandle } from './useEditFocus';
 
@@ -57,8 +59,10 @@ interface AssetFormProps {
 /** Shared create and edit form for an asset passport. */
 export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, focus, onSubmit }: AssetFormProps) {
   const colors = useTheme();
+  const { data: rateOverrides } = useTaxRateOverrides();
   const account = useLedger();
   const form = useAssetForm(initialValues);
+  useTaxPrefill(form);
   const { values, errors, setValue, validate } = form;
   const extraction = useFormExtraction(form);
   const plate = usePlateNumber((field, value) => setValue(field, value));
@@ -87,7 +91,7 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
   const group = findGroup(type?.group);
   const registeredType = type && group ? `${SEGMENT_LABELS[group.segment]}  ·  ${group.label}  ·  ${type.label}` : null;
   // The category's own fields (an IMEI, a size) are edited above; the free-form list holds only the rest.
-  const detailFields = categoryFieldsFor(values.category, values.itemType);
+  const detailFields = categoryFieldsFor(values.category, values.itemType, [values.name]);
   const work = values.recordClass === 'work';
   const ownedFields: CategoryField[] = work
     ? [...detailFields, ...Object.values(WORK_SPEC).map((key) => ({ key, label: key }))]
@@ -198,7 +202,10 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
             value={values.purchasePrice}
             onChangeText={(t) => {
               setValue('purchasePrice', t);
-              const next = suggestedTaxAmount(t, values.priceTax, values.taxRegion === '' ? values.currency : values.taxRegion);
+              const taxCode = values.taxRegion === '' ? values.currency : values.taxRegion;
+              const rate = suggestionRate(values.taxRate, taxCode, rateOverrides ?? {});
+              if (rate === null) return;
+              const next = suggestedTaxAmount(t, values.priceTax, taxCode, rate);
               if (next !== null) setValue('gstPaid', next);
             }}
             error={errors.purchasePrice}

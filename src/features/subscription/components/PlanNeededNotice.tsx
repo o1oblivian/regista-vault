@@ -1,6 +1,6 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
 
-import { Spacing, useTheme } from '@/core/theme';
+import { LABEL_FONT, Spacing, useTheme } from '@/core/theme';
 import { useAuth } from '@/features/auth/AuthContext';
 
 import { offerPlanUpsell } from '../offerPlanUpsell';
@@ -55,5 +55,5 @@ export function PlanNeededNotice({ kind = 'needed', itemCount = 0 }: { kind?: No
 const styles = StyleSheet.create({
   box: { marginHorizontal: Spacing.three, marginTop: Spacing.two, borderWidth: 1, padding: Spacing.two + 2, gap: 6 },
   text: { fontSize: 13, lineHeight: 19 },
-  action: { fontSize: 13, lineHeight: 18, fontWeight: '600' },
+  action: { fontFamily: LABEL_FONT, fontSize: 12, letterSpacing: 1.4, textTransform: 'uppercase' },
 });

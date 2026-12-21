@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 
-import { Spacing } from '@/core/theme';
+import { LABEL_FONT, Spacing } from '@/core/theme';
 
 /** Styles shared by the steps of the add-item wizard. */
 export const stepStyles = StyleSheet.create({
@@ -9,5 +9,5 @@ export const stepStyles = StyleSheet.create({
   error: { fontSize: 12 },
   extended: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   extendedText: { flex: 1, gap: Spacing.one },
-  extendedTitle: { fontSize: 16 },
+  extendedTitle: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.2, textTransform: 'uppercase' },
 });

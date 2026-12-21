@@ -27,6 +27,20 @@ describe('wizard steps', () => {
     assert.equal(firstStepWithErrors(formErrors({ ...base, recordClass: 'personal' })), undefined);
   });
 
+  it('keeps a tax rate outside 0 to 30 on the price and tax step', () => {
+    const errors = formErrors({
+      ...emptyFormValues(),
+      name: 'Laptop',
+      category: 'tech',
+      location: 'Office',
+      purchasePrice: '1000',
+      recordClass: 'personal',
+      taxRate: '40',
+    });
+    assert.equal(errorsOnStep(errors, 2).taxRate, 'Enter a tax rate from 0 to 30, such as 10 or 8.25.');
+    assert.equal(firstStepWithErrors(errors), 2);
+  });
+
   it('puts a bad business-use share on the price and tax step', () => {
     const errors = formErrors({ ...emptyFormValues(), name: 'Laptop', category: 'tech', location: 'Office', purchasePrice: '1000', recordClass: 'personal', taxClaimable: true, workUsePct: '' });
     assert.ok(errorsOnStep(errors, 2).workUsePct);

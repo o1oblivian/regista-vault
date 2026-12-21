@@ -136,7 +136,12 @@ export async function writeCacheFile(bytes: Uint8Array, extension: string): Prom
 
 /** The bytes of a local file. A `content://` address is copied into the cache first. */
 export async function readLocalBytes(uri: string): Promise<Uint8Array> {
-  if (Platform.OS === 'web') return new File(fileUri(uri)).bytes();
+  if (Platform.OS === 'web') {
+    // The browser picker hands back a blob: address. Fetch reads that; a filesystem File cannot.
+    const response = await fetch(uri);
+    if (!response.ok) throw new Error('Could not read that file.');
+    return new Uint8Array(await response.arrayBuffer());
+  }
   const readable = await ensureCachedFile(uri);
   return readGrantedBytes(readable);
 }

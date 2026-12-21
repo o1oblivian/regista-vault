@@ -40,7 +40,7 @@ export function WarrantyStep({ form }: { form: AssetFormState }) {
       />
       <View style={styles.extended}>
         <View style={styles.extendedText}>
-          <Text style={[styles.extendedTitle, { color: colors.text }]}>Extended warranty</Text>
+          <Text style={[styles.extendedTitle, { color: colors.textSecondary }]}>Extended warranty</Text>
           <Text style={[styles.hint, { color: colors.textSecondary }]}>
             Turn this on only if you bought extra cover. Regista does not look one up.
           </Text>

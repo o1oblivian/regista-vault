@@ -1,5 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { currencyFromDevice } from '@/lib/localeCurrency';
 import { DEFAULT_CURRENCY, getActiveCurrency, isSupportedCurrency, setActiveCurrency } from '@/lib/money';
 
 import { dbFirst, dbRun, dbTransaction } from '../query';
@@ -24,9 +25,8 @@ export async function loadActiveCurrency(db: SQLiteDatabase): Promise<void> {
 /** The currency of the country the phone is set to, when Regista offers it. */
 export async function deviceCurrency(): Promise<string | null> {
   try {
-    const { getLocales } = await import('expo-localization');
-    const code = getLocales()[0]?.currencyCode;
-    return code && isSupportedCurrency(code) ? code : null;
+    const { getCalendars, getLocales } = await import('expo-localization');
+    return currencyFromDevice(getLocales(), getCalendars()[0]?.timeZone);
   } catch {
     return null;
   }

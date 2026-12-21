@@ -2,6 +2,7 @@ import { capitalizeItemName } from '@/domain/assets/itemName';
 import { DEFAULT_TIME, normalizeTime } from '@/domain/reminders/reminderSchedule';
 import { warrantyEndAfterPurchaseChange } from '@/domain/assets/warranty';
 import { isPackClass, parseWorkUse } from '@/domain/records/recordClass';
+import { parseTaxRate } from '@/domain/tax/taxPresets';
 import { isTaxRegionCode, taxRegionFor } from '@/domain/tax/taxRegions';
 import { addDaysIso, addMonthsIso, isValidIsoDate, todayIso } from '@/lib/dates';
 import { createId } from '@/lib/ids';
@@ -44,6 +45,8 @@ export interface AssetFormValues {
   currency: string;
   /** The tax amount (GST, VAT, sales tax) printed on the receipt, as typed. Optional, and never calculated. */
   gstPaid: string;
+  /** The tax rate as a percent, such as `10` or `8.25`. Empty until the country default is filled in. */
+  taxRate: string;
   /** Whether that tax is inside the price, on top, or not shown. Empty until the owner says. */
   priceTax: PriceTaxMode | '';
   /** What it would cost to replace today, as typed, in the same currency as the price. Optional. */
@@ -95,6 +98,7 @@ export function emptyFormValues(): AssetFormValues {
     purchasePrice: '',
     currency: getActiveCurrency(),
     gstPaid: '',
+    taxRate: '',
     priceTax: '',
     replacementValue: '',
     actualCashValue: '',
@@ -152,6 +156,7 @@ export function valuesFromAsset(
     purchasePrice: String(asset.originalPrice ?? asset.purchasePrice),
     currency: asset.originalCurrency ?? asset.currency,
     gstPaid: asset.gstPaid === undefined ? '' : String(asset.gstPaid),
+    taxRate: '',
     priceTax: asset.priceTax ?? '',
     replacementValue: asset.replacementValue === undefined ? '' : String(asset.replacementValue),
     actualCashValue: asset.actualCashValue === undefined ? '' : String(asset.actualCashValue),
@@ -198,6 +203,9 @@ export function formErrors(values: AssetFormValues): FormErrors {
   if (parseMoneyInput(values.purchasePrice) === null) errors.purchasePrice = 'Enter the price you paid.';
   if (values.gstPaid.trim() !== '' && parseMoneyInput(values.gstPaid) === null) {
     errors.gstPaid = `Enter the ${taxRegionFor(values.taxRegion || values.currency).name} amount as printed on the receipt.`;
+  }
+  if (values.taxRate.trim() !== '' && parseTaxRate(values.taxRate) === null) {
+    errors.taxRate = 'Enter a tax rate from 0 to 30, such as 10 or 8.25.';
   }
   if (values.recordClass === '') errors.recordClass = 'Choose how to file this record.';
 

@@ -13,6 +13,8 @@ import { getIssuedDossier } from './repositories/dossiers';
 import { getRatesDate } from './repositories/exchangeRates';
 import { getMaintenanceItem, listAssetMaintenance, listMaintenance } from './repositories/maintenance';
 import {
+  getAccessoryAsked,
+  getAccessoryNudge,
   getAccountOfferSeen,
   getAssetsView,
   getAutoSync,
@@ -155,6 +157,16 @@ export function useKeptNoteSeen() {
 /** Whether the soft account sheet after a guest's first save has already been shown. `undefined` while it loads. */
 export function useAccountOfferSeen() {
   return useLiveQuery(getAccountOfferSeen, ['app_meta']);
+}
+
+/** Item ids whose accessory card has already been answered. `undefined` while it loads. */
+export function useAccessoryAsked() {
+  return useLiveQuery(getAccessoryAsked, ['app_meta']);
+}
+
+/** The optional accessory reminder, or null when none is waiting. `undefined` while it loads. */
+export function useAccessoryNudge() {
+  return useLiveQuery(getAccessoryNudge, ['app_meta']);
 }
 
 /** The owner's currency code. undefined while it loads. */

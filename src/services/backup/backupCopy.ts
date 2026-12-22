@@ -1,4 +1,6 @@
-/** "Last backed up: Today at 2:25 PM" */
+const SAVED = 'Photos, receipts and warranties';
+
+/** "Today at 2:25 PM" */
 export function describeBackupTime(lastBackupAt: number, now: number = Date.now()): string {
   const date = new Date(lastBackupAt);
   const time = date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
@@ -7,24 +9,22 @@ export function describeBackupTime(lastBackupAt: number, now: number = Date.now(
   const today = new Date(now);
   today.setHours(0, 0, 0, 0);
   const days = Math.round((today.getTime() - day.getTime()) / 86_400_000);
-  if (days === 0) return `Last backed up: Today at ${time}`;
-  if (days === 1) return `Last backed up: Yesterday at ${time}`;
+  if (days === 0) return `Today at ${time}`;
+  if (days === 1) return `Yesterday at ${time}`;
   const when = date.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' });
-  return `Last backed up: ${when} at ${time}`;
+  return `${when} at ${time}`;
 }
 
-export const SIGN_IN_FOR_BACKUP = 'Sign in to enable cloud backup.';
-
-const INCLUDED = 'Photos, receipts and warranties included';
+export const SIGN_IN_FOR_BACKUP = 'Sign in to save a cloud backup';
 
 /** How long a backup that just finished still reads as "just now" rather than a clock time. */
 export const BACKUP_JUST_NOW_MS = 60_000;
 
-export const BACKED_UP_JUST_NOW = `Backed up just now · ${INCLUDED}`;
+export const BACKED_UP_JUST_NOW = `${SAVED} · Last backup: just now`;
 
 /**
  * The one line under "Back up now". A backup either exists or it does not, so exactly one of these is ever shown:
- * never "backed up" beside "no backup yet". A saved copy says that the item's photos and papers are in it.
+ * never "backed up" beside "no backup yet".
  */
 export function describeBackupLine(input: {
   signedIn: boolean;
@@ -36,17 +36,17 @@ export function describeBackupLine(input: {
 }): string {
   if (!input.signedIn) return SIGN_IN_FOR_BACKUP;
   if (input.problem) return input.problem;
-  if (input.lastBackupAt === undefined) return 'Checking your last backup…';
-  if (input.lastBackupAt === null) return 'Not backed up yet';
+  if (input.lastBackupAt === undefined) return 'Checking last backup…';
+  if (input.lastBackupAt === null) return `${SAVED} · Not backed up yet`;
   const now = input.now ?? Date.now();
   const age = now - input.lastBackupAt;
   if (age >= 0 && age < BACKUP_JUST_NOW_MS) return BACKED_UP_JUST_NOW;
-  return `${describeBackupTime(input.lastBackupAt, now)} · ${INCLUDED}`;
+  return `${SAVED} · Last backup: ${describeBackupTime(input.lastBackupAt, now)}`;
 }
 
 /** The same clock time, for the restore confirmation. */
 export function describeBackupMoment(at: number, now: number = Date.now()): string {
-  return describeBackupTime(at, now).replace('Last backed up: ', '');
+  return describeBackupTime(at, now);
 }
 
 /** What a finished backup tells the owner. Counts are of photos, receipts, warranties and other files. */

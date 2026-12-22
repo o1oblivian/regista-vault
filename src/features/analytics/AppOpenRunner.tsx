@@ -1,19 +1,30 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { recordAppOpen } from '@/services/analytics/appOpens';
 
-/** Sends the anonymous daily open ping once the database is ready, and again when returning to the app. */
+/** Sends the anonymous daily open ping once the database is ready, again on return, and when the web comes back online. */
 export function AppOpenRunner() {
   const db = useSQLiteContext();
 
   useEffect(() => {
-    void recordAppOpen(db);
+    const ping = () => {
+      void recordAppOpen(db);
+    };
+    ping();
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void recordAppOpen(db);
+      if (state === 'active') ping();
     });
-    return () => sub.remove();
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      window.addEventListener('online', ping);
+    }
+    return () => {
+      sub.remove();
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        window.removeEventListener('online', ping);
+      }
+    };
   }, [db]);
 
   return null;

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 
 import {
+  useAccessoryNudge,
   useAssets,
   useMaintenanceItems,
   useReminderOverrides,
@@ -43,13 +44,15 @@ export function useReminderPlanState(): ReminderPlanState {
   const { data: schedule } = useReminderSchedule();
   const { data: overrides } = useReminderOverrides();
   const { data: warrantyLeads } = useWarrantyReminderLeads();
+  const { data: accessoryNudge } = useAccessoryNudge();
   const tick = useForegroundTick();
   const ready =
     assets !== undefined &&
     maintenance !== undefined &&
     schedule !== undefined &&
     overrides !== undefined &&
-    warrantyLeads !== undefined;
+    warrantyLeads !== undefined &&
+    accessoryNudge !== undefined;
 
   return useMemo(
     () => ({
@@ -62,12 +65,13 @@ export function useReminderPlanState(): ReminderPlanState {
         overrides,
         warrantyLeads,
         platform: Platform.OS === 'android' ? 'android' : 'ios',
+        accessoryNudge,
       }),
       pendingServiceIds: new Set((maintenance ?? NO_MAINTENANCE).filter((item) => !item.completedDate).map((item) => item.id)),
     }),
     // `tick` is read only to refresh `now`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [ready, assets, maintenance, schedule, overrides, warrantyLeads, tick]
+    [ready, assets, maintenance, schedule, overrides, warrantyLeads, accessoryNudge, tick]
   );
 }
 

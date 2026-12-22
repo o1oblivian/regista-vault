@@ -2,6 +2,7 @@ import { File, Paths } from 'expo-file-system';
 import * as LegacyFS from 'expo-file-system/legacy';
 import * as Print from 'expo-print';
 
+import { confirmExportPdf } from '@/features/export/previewExportPdf';
 import { optionalModule } from '@/lib/optionalModule';
 import { withTimeout } from '@/lib/withTimeout';
 
@@ -93,6 +94,8 @@ export async function stageForSharing(uri: string, fileName: string): Promise<st
 }
 export interface ShareFileOptions {
   uri: string;
+  /** PDF bytes from `printToFileAsync`, used when the print file cannot be read back for the preview. */
+  base64?: string;
   /** The name the file is shared under, such as `records-pack.pdf`. */
   fileName: string;
   mimeType: string;
@@ -114,20 +117,39 @@ export async function shareFile({ uri, fileName, mimeType, uti, dialogTitle }: S
   await sharing.shareAsync(shareableUri, { mimeType, UTI: uti, dialogTitle });
 }
 
+async function printPdf(uri: string): Promise<void> {
+  try {
+    await Print.printAsync({ uri });
+  } catch (printError) {
+    if (printError instanceof Error && PRINT_DISMISSED.test(printError.message)) return;
+    throw printError;
+  }
+}
+
 /**
- * Opens the share sheet for a PDF. When this build cannot share (Expo Go, or a print file the share sheet
- * cannot see), the print preview opens on the same file instead of failing with "file could not be found".
+ * Opens the original PDF so it can be zoomed and checked, then shares or prints it. Closing leaves the
+ * file unsent. When this build cannot share (Expo Go, or a print file the share sheet cannot see), print opens
+ * on the same file instead of failing with "file could not be found".
+ * Resolves true when the owner shared or printed it, and false when they closed the preview.
  */
-export async function sharePdf(options: ShareFileOptions): Promise<void> {
+export async function sharePdf(options: ShareFileOptions): Promise<boolean> {
+  const choice = await confirmExportPdf({
+    title: options.dialogTitle,
+    uri: options.uri,
+    base64: options.base64,
+    canShare: true,
+  });
+  if (choice === 'cancel') return false;
+  if (choice === 'print') {
+    await printPdf(options.uri);
+    return true;
+  }
   try {
     await shareFile(options);
+    return true;
   } catch (error) {
     if (!(error instanceof ShareUnavailableError) && !(error instanceof ShareFileMissingError)) throw error;
-    try {
-      await Print.printAsync({ uri: options.uri });
-    } catch (printError) {
-      if (printError instanceof Error && PRINT_DISMISSED.test(printError.message)) return;
-      throw error;
-    }
+    await printPdf(options.uri);
+    return true;
   }
 }

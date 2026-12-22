@@ -43,8 +43,8 @@ export function ReminderToggle() {
   if (!isSupported) return null;
 
   const caption = isOn
-    ? `${plan.length} ${plan.length === 1 ? 'reminder' : 'reminders'} scheduled on this device.`
-    : 'A nudge before a warranty ends, and 7 days, 3 days and on the day a service is due. Nothing leaves this device.';
+    ? `Expirations and services · ${plan.length} scheduled`
+    : 'Off';
 
   return (
     <SettingRow

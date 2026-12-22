@@ -14,7 +14,7 @@ export function RootStack() {
       <Stack.Screen name="(onboarding)" options={{ gestureEnabled: false, animation: 'fade' }} />
       <Stack.Screen name="add" options={{ ...modal, title: 'Add' }} />
       <Stack.Screen name="value" options={{ ...modal, title: 'Cost basis' }} />
-      <Stack.Screen name="tax-summary" options={{ ...modal, title: 'Tax summary' }} />
+      <Stack.Screen name="tax-summary" options={{ ...modal, title: 'Export & Tax Summary' }} />
       <Stack.Screen name="find" options={{ ...modal, title: 'Find an item' }} />
       <Stack.Screen name="coverage" options={{ ...modal, title: 'Coverage' }} />
       <Stack.Screen name="recalls" options={{ ...modal, title: 'Recall watch' }} />
@@ -60,6 +60,7 @@ export function RootStack() {
       <Stack.Screen name="contact" options={{ ...modal, title: 'Contact support' }} />
       <Stack.Screen name="privacy" options={{ ...modal, title: 'Privacy policy' }} />
       <Stack.Screen name="terms" options={{ ...modal, title: 'Terms of use' }} />
+      <Stack.Screen name="analytics-check" options={{ ...modal, title: 'Open timestamps' }} />
       <Stack.Screen name="document/[id]" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
     </Stack>
   );

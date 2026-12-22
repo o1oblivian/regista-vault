@@ -158,6 +158,7 @@ export function buildHtml(content: DossierContent): string {
   const invoice = attachments.find((a) => a.kind === 'receipt');
   const warrantyCard = attachments.find((a) => a.kind === 'warranty');
   const otherAttachments = attachments.filter((a) => a !== invoice && a !== warrantyCard);
+  const papers = attachments.filter((attachment) => (attachment.kind === 'receipt' || attachment.kind === 'warranty') && attachment.image);
 
   const generatedLabel = generatedAt.toLocaleString('en-AU', {
     day: 'numeric',
@@ -242,6 +243,8 @@ export function buildHtml(content: DossierContent): string {
   .seal-text { flex: 1; min-width: 0; }
   .seal-note { margin: 8px 0 0; font-size: 8.5px; color: ${C.inkMuted}; }
   .hash { font-family: 'Courier New', Courier, monospace; font-size: 8.5px; letter-spacing: 0.6px; word-break: break-all; padding: 8px 10px; background: ${C.panel}; border-radius: 6px; color: ${C.ink}; }
+  .paper { page-break-before: always; break-before: page; padding-top: 8px; }
+  .paper img { display: block; max-width: 100%; max-height: 680px; margin: 12px auto 0; object-fit: contain; }
 </style></head>
 <body>
   <div class="masthead">
@@ -339,5 +342,14 @@ export function buildHtml(content: DossierContent): string {
       </div>
     </div>
   </div>
+  ${papers
+    .map(
+      (paper) => `<div class="paper">
+    <div class="label">${paper.kind === 'warranty' ? 'Warranty card' : 'Receipt'}</div>
+    <div class="strong">${esc(paper.title)}</div>
+    <img src="${esc(paper.image)}" />
+  </div>`
+    )
+    .join('')}
 </body></html>`;
 }

@@ -1,4 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,13 +19,16 @@ import { inTaxYear, taxYearsOf } from '@/domain/tax/taxYear';
 import { ChoiceChips } from '@/features/assets/form/components/ChoiceChips';
 import { EXPORT_NOTICE } from '@/features/records/disclaimers';
 import { RECORD_SCOPES, parseScope, scopeAssets, type RecordScope } from '@/features/records/recordScope';
+import { askForReviewAfterExport } from '@/features/review/askForReview';
 import { buildClaimSummary, groupHeading, unmarkedNote, type ClaimGroup, type ClaimLine } from '@/features/tax/claimSummary';
 import { isClaimable } from '@/features/tax/taxStatus';
 import { formatShortDate } from '@/lib/dates';
 import { errorMessage } from '@/lib/errorMessage';
 import { haptics } from '@/lib/haptics';
 import { formatMoney } from '@/lib/money';
-import { shareTaxSummaryCsv } from '@/services/export/taxSummaryService';
+import { confirmOwner } from '@/services/auth/biometricService';
+import { shareCollectionCsv } from '@/services/export/exportService';
+import { shareTaxSummaryPdf } from '@/services/export/taxSummaryService';
 
 const money = (amount: number, currency: string): string => formatMoney(amount, currency, true);
 
@@ -96,12 +100,13 @@ function LineRow({ line }: { line: ClaimLine }) {
  * entered; it never decides what can be claimed.
  */
 export default function TaxSummaryScreen() {
+  const db = useSQLiteContext();
   const colors = useTheme();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ scope?: string }>();
   const { data: assets, isLoading } = useOwnAssets();
   const { data: documents } = useDocuments();
-  const [exporting, setExporting] = useState(false);
+  const [exporting, setExporting] = useState<'csv' | 'pdf' | null>(null);
   const [scope, setScope] = useState<RecordScope>(parseScope(params.scope));
   const [yearKey, setYearKey] = useState('all');
   const currency = useActiveCurrency();
@@ -121,15 +126,39 @@ export default function TaxSummaryScreen() {
   const yearOptions = [{ value: 'all', label: 'All years' }, ...years.map((candidate) => ({ value: candidate.key, label: candidate.label }))];
   const period = year ? `${formatShortDate(year.start)} to ${formatShortDate(year.end)}` : undefined;
 
+  const schedule = year ? scoped.filter((asset) => inTaxYear(asset.purchaseDate, year)) : scoped;
+  const chosenPeriod = year && period ? { key: year.key, dates: period } : undefined;
+
   const exportCsv = async () => {
-    setExporting(true);
+    const owner = await confirmOwner('Confirm it is you to export your collection');
+    if (!owner.ok) {
+      if (owner.reason === 'failed') Alert.alert('Not exported', owner.message);
+      return;
+    }
+    setExporting('csv');
     try {
-      await shareTaxSummaryCsv(summary, scope, year && period ? { key: year.key, dates: period } : undefined);
-      haptics.success();
+      const exported = await shareCollectionCsv(db, { scope, claimableOnly: false });
+      if (exported === 0) Alert.alert('Nothing to export', 'No items match this choice.');
+      else {
+        haptics.success();
+        askForReviewAfterExport(db);
+      }
     } catch (error) {
       Alert.alert('Could not export', errorMessage(error));
     } finally {
-      setExporting(false);
+      setExporting(null);
+    }
+  };
+
+  const exportPdf = async () => {
+    setExporting('pdf');
+    try {
+      const forwarded = await shareTaxSummaryPdf(schedule, summary, scope, chosenPeriod);
+      if (forwarded) haptics.success();
+    } catch (error) {
+      Alert.alert('Could not export', errorMessage(error));
+    } finally {
+      setExporting(null);
     }
   };
 
@@ -139,7 +168,7 @@ export default function TaxSummaryScreen() {
     <ThemedView style={styles.screen}>
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: Spacing.six + insets.bottom }]} showsVerticalScrollIndicator={false}>
         <View style={styles.intro}>
-          <Text style={[styles.title, { color: colors.text }]}>Tax deductible / claimable</Text>
+          <Text style={[styles.title, { color: colors.text }]}>Export & Tax Summary</Text>
           <RedRule />
           <Text style={[styles.body, { color: colors.textSecondary }]}>
             Items you marked as ones you intend to claim, grouped by the country whose tax applies and the currency you paid in. Amounts are never
@@ -162,7 +191,23 @@ export default function TaxSummaryScreen() {
           summary.groups.map((group) => <GroupCard key={group.key} group={group} />)
         )}
         {unmarked !== '' ? <Text style={[styles.note, { color: colors.textMuted }]}>{unmarked}</Text> : null}
-        {summary.itemCount > 0 ? <PrimaryButton label="Export CSV" onPress={exportCsv} loading={exporting} /> : null}
+        <View style={styles.exports}>
+          <PrimaryButton
+            label="Export PDF"
+            onPress={() => void exportPdf()}
+            loading={exporting === 'pdf'}
+            disabled={exporting !== null || schedule.length === 0}
+            style={styles.exportButton}
+          />
+          <PrimaryButton
+            label="Export CSV"
+            variant="secondary"
+            onPress={() => void exportCsv()}
+            loading={exporting === 'csv'}
+            disabled={exporting !== null || scoped.length === 0}
+            style={styles.exportButton}
+          />
+        </View>
         <Text style={[styles.note, { color: colors.textMuted }]}>{EXPORT_NOTICE}</Text>
       </ScrollView>
     </ThemedView>
@@ -191,4 +236,6 @@ const styles = StyleSheet.create({
   lineMeta: { ...Typography.tabular, fontSize: 12 },
   amounts: { alignItems: 'flex-end', gap: 2 },
   lineAmount: { fontFamily: HEADING_FONT, ...Typography.tabular, fontSize: 14 },
+  exports: { flexDirection: 'row', gap: Spacing.two },
+  exportButton: { flex: 1 },
 });

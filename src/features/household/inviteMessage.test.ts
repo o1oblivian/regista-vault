@@ -139,18 +139,18 @@ describe('memberLine', () => {
   it('uses the role and email when no name was saved', () => {
     assert.deepEqual(memberLine(owner, 'someone-else'), {
       title: 'Owner · path102@yahoo.com',
-      subtitle: 'Pays for the plan. Can invite while a seat is open.',
+      subtitle: 'Pays for the plan',
     });
   });
 
   it('adds This device only on the signed-in account, and ignores a stored placeholder', () => {
     assert.deepEqual(memberLine({ ...owner, deviceName: 'This device' }, 'owner-1'), {
       title: 'Owner · path102@yahoo.com',
-      subtitle: 'This device\nPays for the plan. Can invite while a seat is open.',
+      subtitle: 'Pays for the plan · This device',
     });
     assert.deepEqual(memberLine({ ...owner, deviceName: 'This device' }, 'partner-1'), {
       title: 'Owner · path102@yahoo.com',
-      subtitle: 'Pays for the plan. Can invite while a seat is open.',
+      subtitle: 'Pays for the plan',
     });
   });
 
@@ -164,11 +164,11 @@ describe('memberLine', () => {
     };
     assert.deepEqual(memberLine(partner, 'partner-1'), {
       title: 'Path',
-      subtitle: "Partner · This device\nCan use this household's items. Cannot buy or invite.",
+      subtitle: 'Partner · This device',
     });
     assert.deepEqual(memberLine(partner, 'owner-1'), {
       title: 'Path',
-      subtitle: "Partner\nCan use this household's items. Cannot buy or invite.",
+      subtitle: 'Partner',
     });
   });
 
@@ -178,7 +178,7 @@ describe('memberLine', () => {
         { userId: 'tech-1', role: 'technician', displayName: 'Sam', deviceName: 'Pixel 8', email: 'sam@example.com' },
         'tech-1',
       ),
-      { title: 'Sam', subtitle: "Technician · Pixel 8 · This device\nCan use this crew's records. Cannot buy or invite." },
+      { title: 'Sam', subtitle: 'Technician · Pixel 8 · This device' },
     );
   });
 });

@@ -21,7 +21,7 @@ import type { Asset, VaultDocument } from '@/types/asset';
 import { EXPORT_NOTICE, PACK_DISCLAIMER } from './disclaimers';
 import { buildPackCsv } from './pack/packCsv';
 import { ROWS_FIRST_PAGE, ROWS_NEXT_PAGE, buildPackHtml, chunkRows } from './pack/packHtml';
-import { receiptFileKind, receiptRefsFor, sortForPack, summarisePack, type PackItem } from './pack/packItems';
+import { receiptFileKind, receiptRefsFor, sortForPack, summarisePack, warrantyRefsFor, type PackItem } from './pack/packItems';
 
 function asset(overrides: Partial<Asset> = {}): Asset {
   return {
@@ -231,6 +231,15 @@ describe('pack items', () => {
     assert.equal(orphan.length, 1);
   });
 
+  it('lists warranty cards oldest first and leaves receipts out of that list', () => {
+    const refs = warrantyRefsFor(asset(), [
+      doc({ id: 'w2', kind: 'warranty', title: 'Card', fileUri: 'file:///w2.jpg', createdAt: 2_000 }),
+      doc({ id: 'w1', kind: 'warranty', title: 'Card', fileUri: 'file:///w1.jpg', createdAt: 1_000 }),
+      doc({ id: 'd1', fileUri: 'file:///r1.jpg' }),
+    ]);
+    assert.deepEqual(refs.map((ref) => ref.fileUri), ['file:///w1.jpg', 'file:///w2.jpg']);
+  });
+
   it('sort by purchase date and summarise without calculating anything beyond counts and a price total', () => {
     const items = sortForPack([item({ id: 'b', purchaseDate: '2026-05-01' }), item({ id: 'a', purchaseDate: '2026-01-01' })]);
     assert.deepEqual(items.map((i) => i.asset.id), ['a', 'b']);
@@ -275,10 +284,13 @@ describe('PDF pack', () => {
     const html = buildPackHtml({ items, generatedAt });
     const pages = html.split('<div class="page">').length - 1;
     const footers = html.split(PACK_DISCLAIMER).length - 1;
-    // 30 rows: 10 on the first page, then 14 and 6 -> 3 schedule pages, 1 value summary page, 30 receipt pages.
-    assert.equal(pages, 34);
+    // 30 rows: 5 on the first page, then 8, 8, 8 and 1 -> 5 schedule pages, 2 value summary pages, 30 receipt pages.
+    assert.equal(pages, 37);
     assert.equal(footers, pages);
-    assert.match(html, /Page 34 of 34/);
+    assert.match(html, /Page 37 of 37/);
+    assert.match(html, /A4 landscape/);
+    assert.match(html, /font-size: 14px/);
+    assert.match(html, /user-scalable=yes/);
   });
 
   it('carries the exact disclaimer wording', () => {
@@ -301,8 +313,8 @@ describe('PDF pack', () => {
       generatedAt,
       preparedFor: 'Pat <Accountant>',
     });
-    // One schedule page, the value summary, then the single embeddable receipt.
-    assert.equal(html.split('<div class="page">').length - 1, 3);
+    // One schedule page, two value summary pages, then the single embeddable receipt.
+    assert.equal(html.split('<div class="page">').length - 1, 4);
     assert.match(html, /Value summary/);
     assert.match(html, /Work use 70%/);
     assert.match(html, /Collectible \/ Luxury/);
@@ -310,6 +322,17 @@ describe('PDF pack', () => {
     assert.match(html, /1 not embedded/);
     assert.match(html, /Prepared for Pat &lt;Accountant&gt;/);
     assert.equal(html.split('data:image/jpeg;base64,AAAA').length - 1, 1);
+  });
+
+  it('adds one full page for each warranty card image after the receipts', () => {
+    const html = buildPackHtml({
+      items: [{ ...item({ name: 'Laptop' }, [IMAGE_RECEIPT]), warranties: [{ ...IMAGE_RECEIPT, title: 'Warranty card' }] }],
+      generatedAt,
+    });
+    assert.equal(html.split('<div class="page">').length - 1, 5);
+    assert.match(html, /Warranty 1 of 1/);
+    assert.match(html, /Warranty card/);
+    assert.equal(html.split('data:image/jpeg;base64,AAAA').length - 1, 2);
   });
 
   it('shows the School / Kids file and its use share on the schedule, with the receipt embedded', () => {

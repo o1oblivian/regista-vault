@@ -78,8 +78,8 @@ function confirmMissingReceipts(failed: readonly { readError?: string }[], outco
 }
 
 /**
- * The export sheet. It says what is in the pack, then hands the file to the system share sheet so the owner
- * decides where it goes. The notice under the buttons is the mandatory record-keeping disclaimer.
+ * The export sheet. It says what is in the pack. The PDF opens in the app to be read. Share and print
+ * leave that preview open. The notice under the buttons is the mandatory record-keeping disclaimer.
  */
 export function RecordsPackSheet({ visible, onClose, assets, documents, recordClass }: RecordsPackSheetProps) {
   const colors = useTheme();
@@ -88,6 +88,7 @@ export function RecordsPackSheet({ visible, onClose, assets, documents, recordCl
   const insets = useSafeAreaInsets();
   const [preparedFor, setPreparedFor] = useState('');
   const [busy, setBusy] = useState<Busy>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   const refs = assets.map((asset) => receiptRefsFor(asset, documents));
   // A receipt counts only when its file is really on this device, not just recorded.
@@ -112,11 +113,13 @@ export function RecordsPackSheet({ visible, onClose, assets, documents, recordCl
       if (kind === 'preview') {
         const failed = pack.items.flatMap((item) => item.receipts).filter((receipt) => receipt.missing || (receipt.kind === 'image' && !receipt.dataUri));
         if (failed.length > 0 && !(await confirmMissingReceipts(failed, 'pdf'))) return;
-        await previewRecordsPackPdf(pack, preparedFor);
-      } else {
-        if (pack.summary.missingFiles > 0 && !(await confirmMissingReceipts(new Array(pack.summary.missingFiles).fill({}), 'csv'))) return;
-        await shareRecordsPackCsv(pack, recordClass);
+        setPreviewOpen(true);
+        const forwarded = await previewRecordsPackPdf(pack, preparedFor, recordClass).finally(() => setPreviewOpen(false));
+        if (forwarded) askForReviewAfterExport(db);
+        return;
       }
+      if (pack.summary.missingFiles > 0 && !(await confirmMissingReceipts(new Array(pack.summary.missingFiles).fill({}), 'csv'))) return;
+      await shareRecordsPackCsv(pack, recordClass);
       askForReviewAfterExport(db);
     } catch (error) {
       Alert.alert('Could not create the pack', errorMessage(error));
@@ -126,7 +129,7 @@ export function RecordsPackSheet({ visible, onClose, assets, documents, recordCl
   };
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={busy ? undefined : onClose} presentationStyle="pageSheet">
+    <Modal visible={visible && !previewOpen} animationType="slide" onRequestClose={busy ? undefined : onClose} presentationStyle="pageSheet">
       <KeyboardAvoidingView
         style={[styles.root, { backgroundColor: colors.background, paddingTop: Platform.OS === 'ios' ? Spacing.three : insets.top }]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -148,7 +151,7 @@ export function RecordsPackSheet({ visible, onClose, assets, documents, recordCl
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}>
           <Text style={[styles.lede, { color: colors.text }]}>
-            A schedule of the {plural(assets.length, 'item', 'items')} you picked, followed by their receipts at full size. The preview opens first, so you can check every page before printing, saving or sharing.
+            A schedule of the {plural(assets.length, 'item', 'items')} you picked, followed by their receipts and warranty cards at full size.
           </Text>
 
           <FactStrip

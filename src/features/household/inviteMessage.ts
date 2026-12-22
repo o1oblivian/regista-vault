@@ -103,11 +103,11 @@ export function memberRoleLabel(role: string): string {
   return 'Partner';
 }
 
-/** What this role can do, in the words under their name. A role label alone does not say that. */
+/** What this role is, in the words under the member. */
 export function roleCapability(role: string): string {
-  if (role === 'owner') return 'Pays for the plan. Can invite while a seat is open.';
-  if (role === 'technician') return "Can use this crew's records. Cannot buy or invite.";
-  return "Can use this household's items. Cannot buy or invite.";
+  if (role === 'owner') return 'Pays for the plan';
+  if (role === 'technician') return 'Technician';
+  return 'Partner';
 }
 
 /** The words the screen adds for the signed-in phone. They are never stored on the member. */
@@ -144,9 +144,10 @@ export function memberLine(member: MemberLine, currentUserId: string): { title: 
   const here = member.userId === currentUserId ? 'This device' : '';
   const capability = roleCapability(member.role);
   if (name === '') {
-    const where = [device, here].filter((part) => part !== '').join(' · ');
-    return { title: email ? `${role} · ${email}` : role, subtitle: [where, capability].filter((part) => part !== '').join('\n') };
+    const detail = member.role === 'owner' ? capability : '';
+    const where = [detail, device, here].filter((part) => part !== '').join(' · ');
+    return { title: email ? `${role} · ${email}` : role, subtitle: where === '' ? undefined : where };
   }
-  const where = [role, device, here].filter((part) => part !== '').join(' · ');
-  return { title: name, subtitle: `${where}\n${capability}` };
+  const where = [capability, device, here].filter((part) => part !== '').join(' · ');
+  return { title: name, subtitle: where };
 }

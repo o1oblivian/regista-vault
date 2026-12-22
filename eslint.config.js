@@ -22,7 +22,7 @@ module.exports = defineConfig([
             '^react-native',
             '^@react-native',
             '^@shopify/',
-            '\\.(aac|aiff|avif|bmp|caf|db|gif|heic|html|jpeg|jpg|json|m4a|m4v|mov|mp3|mp4|mpeg|mpg|otf|pdf|png|psd|svg|ttf|wav|webm|webp|xml|yaml|yml|zip)$',
+            '\\.(aac|aiff|avif|bmp|caf|db|gif|heic|html|jpeg|jpg|json|m4a|m4v|mov|mp3|mp4|mpeg|mpg|otf|pdf|png|psd|svg|ttf|txt|wav|webm|webp|xml|yaml|yml|zip)$',
           ],
         },
       ],

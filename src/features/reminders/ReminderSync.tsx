@@ -1,6 +1,7 @@
 import { router, useRootNavigationState } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useRef } from 'react';
+import { Platform } from 'react-native';
 
 import { useRemindersEnabled } from '@/db/hooks';
 import { pruneReminderOverrides } from '@/db/repositories/reminderSettings';
@@ -24,6 +25,9 @@ void prepareAndroidReminderChannel();
 
 function open(outcome: ResponseOutcome): void {
   if (outcome.type === 'openAsset') router.push({ pathname: '/asset/[id]', params: { id: outcome.assetId } });
+  else if (outcome.type === 'openAccessory') {
+    router.push({ pathname: '/asset/new', params: { purchaseDate: outcome.purchaseDate, store: outcome.store } });
+  }
   // A recall summary names no single item, so it opens the full list.
   else if (outcome.type === 'recalls') router.push('/recalls');
   else if (outcome.type === 'editTimes') router.push({ pathname: '/reminder/[id]', params: { id: outcome.itemId, focus: 'due' } });
@@ -45,7 +49,8 @@ export function ReminderSync() {
   const pendingOutcome = useRef<ResponseOutcome | null>(null);
 
   useEffect(() => {
-    if (enabled === undefined || !ready || !getNotifications()) return;
+    // Web preview has no notification scheduler. Calling it only retries a failure.
+    if (Platform.OS === 'web' || enabled === undefined || !ready || !getNotifications()) return;
     const signature = enabled ? reminderPlanSignature(plan) : 'off';
     if (signature === lastApplied.current) return;
     lastApplied.current = signature;

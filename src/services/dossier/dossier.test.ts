@@ -92,6 +92,21 @@ describe('buildHtml', () => {
     assert.ok(!html.includes('VERIFIED'));
   });
 
+  it('prints the receipt and warranty card images after the dossier', () => {
+    const html = buildHtml(
+      content({
+        attachments: [
+          { kind: 'receipt', title: 'Till receipt', fileUri: 'file://r.jpg', filedOn: '2026-01-01', fingerprint: 'abc', image: 'data:image/jpeg;base64,RECEIPT' },
+          { kind: 'warranty', title: 'Warranty card', fileUri: 'file://w.jpg', filedOn: '2026-01-02', fingerprint: 'def', image: 'data:image/jpeg;base64,WARRANTY' },
+        ],
+      })
+    );
+    assert.ok(html.includes('data:image/jpeg;base64,RECEIPT'));
+    assert.ok(html.includes('data:image/jpeg;base64,WARRANTY'));
+    assert.ok(html.includes('Till receipt'));
+    assert.ok(html.includes('Warranty card'));
+  });
+
   it('marks a readable file as saved, and writes the cover for an insurer or a buyer', () => {
     const insurer = buildHtml(
       content({

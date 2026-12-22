@@ -44,6 +44,8 @@ export interface ReminderPlanInput {
   platform?: 'ios' | 'android';
   /** iOS keeps at most 64 pending local notifications, so the plan stays under that. */
   limit?: number;
+  /** One optional reminder to add an accessory bought with an item. */
+  accessoryNudge?: { assetId: string; fireAt: string; store: string; purchaseDate: string } | null;
 }
 
 export const MAX_PENDING_REMINDERS = 60;
@@ -89,6 +91,7 @@ export function buildReminderPlan({
   warrantyLeads = {},
   platform = 'ios',
   limit = MAX_PENDING_REMINDERS,
+  accessoryNudge = null,
 }: ReminderPlanInput): PlannedReminder[] {
   const plan: PlannedReminder[] = [];
   const today = toIsoDate(now);
@@ -165,6 +168,21 @@ export function buildReminderPlan({
         assetId: item.assetId,
         data: { kind: 'service', itemId: item.id, stage: last.offset, final: last.final },
         category: categoryForStage({ ...last, role: 'due', next: undefined }, resolved.quickTimes, platform),
+      });
+    }
+  }
+
+  if (accessoryNudge) {
+    const asset = assets.find((item) => item.id === accessoryNudge.assetId);
+    if (asset && !soldIds.has(asset.id) && !isSampleId(asset.id)) {
+      const store = accessoryNudge.store.trim();
+      plan.push({
+        id: `accessory:${asset.id}:${accessoryNudge.fireAt}`,
+        fireAt: new Date(accessoryNudge.fireAt),
+        title: 'Add an accessory?',
+        body: store ? `Add an accessory bought with ${asset.name} at ${store}.` : `Add an accessory bought with ${asset.name}.`,
+        assetId: asset.id,
+        data: { type: 'accessory', store: accessoryNudge.store, purchaseDate: accessoryNudge.purchaseDate },
       });
     }
   }

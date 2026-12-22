@@ -7,11 +7,15 @@ import { formatMoney } from '@/lib/money';
 
 import { PACK_DISCLAIMER } from '../disclaimers';
 import { summarisePack, type PackItem, type PackReceipt } from './packItems';
-import { valueSummaryHtml } from './packValueSummary';
+import { valueSummaryPages } from './packValueSummary';
+
+/** A4 landscape in CSS pixels at 72 PPI, matching the PDF page size. */
+export const PACK_PAGE_WIDTH = 842;
+export const PACK_PAGE_HEIGHT = 595;
 
 /** Schedule rows that fit under the cover block on the first page, and on every later schedule page. */
-export const ROWS_FIRST_PAGE = 10;
-export const ROWS_NEXT_PAGE = 14;
+export const ROWS_FIRST_PAGE = 5;
+export const ROWS_NEXT_PAGE = 8;
 
 /** Splits the schedule rows across pages: a shorter first page (it carries the cover), then full pages. */
 export function chunkRows<T>(rows: readonly T[]): T[][] {
@@ -34,6 +38,14 @@ function receiptPages(items: readonly PackItem[]): ReceiptPage[] {
   const pages: Omit<ReceiptPage, 'number'>[] = [];
   for (const { asset, receipts } of items) {
     for (const receipt of receipts) if (receipt.dataUri) pages.push({ item: asset, receipt });
+  }
+  return pages.map((page, index) => ({ ...page, number: index + 1 }));
+}
+
+function warrantyPages(items: readonly PackItem[]): ReceiptPage[] {
+  const pages: Omit<ReceiptPage, 'number'>[] = [];
+  for (const { asset, warranties } of items) {
+    for (const warranty of warranties ?? []) if (warranty.dataUri) pages.push({ item: asset, receipt: warranty });
   }
   return pages.map((page, index) => ({ ...page, number: index + 1 }));
 }
@@ -68,9 +80,9 @@ function scheduleRow(item: PackItem, number: number): string {
 
 function tableHead(): string {
   return `<thead><tr>
-    <th style="width:5%">No.</th><th style="width:24%">Item</th><th style="width:15%">Serial</th>
-    <th style="width:13%">Purchased</th><th class="num" style="width:12%">Price paid</th>
-    <th style="width:17%">Record class</th><th style="width:14%">Receipts</th>
+    <th style="width:6%">No.</th><th style="width:22%">Item</th><th style="width:16%">Serial</th>
+    <th style="width:14%">Purchased</th><th class="num" style="width:13%">Price paid</th>
+    <th style="width:16%">Record class</th><th style="width:13%">Receipts</th>
   </tr></thead>`;
 }
 
@@ -94,18 +106,24 @@ export function buildPackHtml({ items, generatedAt, preparedFor }: PackHtmlConte
   const summary = summarisePack(items);
   const schedulePages = chunkRows(items);
   const receipts = receiptPages(items);
-  // The schedule pages, then one value summary page, then a page per receipt.
-  const totalPages = schedulePages.length + 1 + receipts.length;
+  const warranties = warrantyPages(items);
+  const summaryParts = valueSummaryPages(
+    items.map(({ asset }) => asset),
+    toIsoDate(generatedAt),
+    items[0]?.asset.currency ?? 'AUD'
+  );
+  // The schedule pages, then two value summary pages, then a page per receipt and per warranty card.
+  const totalPages = schedulePages.length + summaryParts.length + receipts.length + warranties.length;
   const summaryPageNumber = schedulePages.length + 1;
-  const summaryHtml = `<div class="page">
-    <div class="masthead"><div class="brand"><i></i>REGISTA &middot; RECORDS PACK</div><div class="sub">Value summary</div></div>
-    ${valueSummaryHtml(
-      items.map(({ asset }) => asset),
-      toIsoDate(generatedAt),
-      items[0]?.asset.currency ?? 'AUD'
-    )}
-    ${footer(summaryPageNumber, totalPages)}
-  </div>`;
+  const summaryHtml = summaryParts
+    .map(
+      (part, index) => `<div class="page">
+    <div class="masthead"><div class="brand"><i></i>REGISTA &middot; RECORDS PACK</div><div class="sub">Value summary${index === 0 ? '' : ' · continued'}</div></div>
+    ${part}
+    ${footer(summaryPageNumber + index, totalPages)}
+  </div>`
+    )
+    .join('');
   const generatedLabel = generatedAt.toLocaleString('en-AU', {
     day: 'numeric',
     month: 'long',
@@ -154,54 +172,68 @@ export function buildPackHtml({ items, generatedAt, preparedFor }: PackHtmlConte
       <div class="sub">${esc(receipt.title)} &middot; filed ${esc(formatShortDate(receipt.filedOn))}${item.serialNumber ? ` &middot; Serial ${esc(item.serialNumber)}` : ''}</div>
     </div>
     <div class="receipt"><img src="${esc(receipt.dataUri)}" /></div>
-    ${footer(summaryPageNumber + index + 1, totalPages)}
+    ${footer(summaryPageNumber + summaryParts.length + index, totalPages)}
+  </div>`
+    )
+    .join('');
+
+  const warrantyHtml = warranties
+    .map(
+      ({ item, receipt, number }, index) => `<div class="page">
+    <div class="masthead"><div class="brand"><i></i>REGISTA &middot; RECORDS PACK</div><div class="sub">Warranty ${number} of ${warranties.length}</div></div>
+    <div class="receipt-head">
+      <div class="strong">${esc(item.name)}</div>
+      <div class="sub">${esc(receipt.title)} &middot; filed ${esc(formatShortDate(receipt.filedOn))}${item.serialNumber ? ` &middot; Serial ${esc(item.serialNumber)}` : ''}</div>
+    </div>
+    <div class="receipt"><img src="${esc(receipt.dataUri)}" /></div>
+    ${footer(summaryPageNumber + summaryParts.length + receipts.length + index, totalPages)}
   </div>`
     )
     .join('');
 
   return `<!doctype html>
 <html><head><meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=${PACK_PAGE_WIDTH}, initial-scale=1.0, minimum-scale=0.4, maximum-scale=5.0, user-scalable=yes" />
 <style>
-  @page { margin: 0; }
+  @page { size: A4 landscape; margin: 0; }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; background: ${C.paper}; color: ${C.ink};
-    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 10.5px; line-height: 1.45; }
-  .page { position: relative; width: 595px; height: 838px; padding: 40px 40px 0; overflow: hidden; page-break-after: always; break-after: page; }
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 14px; line-height: 1.45; }
+  .page { position: relative; width: ${PACK_PAGE_WIDTH}px; height: ${PACK_PAGE_HEIGHT}px; padding: 28px 32px 0; overflow: hidden; page-break-after: always; break-after: page; }
   .page:last-child { page-break-after: auto; break-after: auto; }
   .mono { font-family: 'Courier New', Courier, monospace; font-variant-numeric: tabular-nums; }
-  .small { font-size: 9px; }
+  .small { font-size: 12px; }
   .muted { color: ${C.inkMuted}; }
   .strong { font-weight: 700; }
-  .sub { color: ${C.inkMuted}; font-size: 8.5px; margin-top: 1px; }
-  .cls { font-size: 9.5px; line-height: 1.25; font-weight: 600; }
+  .sub { color: ${C.inkMuted}; font-size: 12px; margin-top: 2px; }
+  .cls { font-size: 13px; line-height: 1.3; font-weight: 600; }
   .clip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .masthead { border-top: 3px solid ${C.ink}; padding-top: 10px; display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px; }
-  .brand { font-size: 8.5px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; }
+  .masthead { border-top: 3px solid ${C.ink}; padding-top: 10px; display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
+  .brand { font-size: 11px; font-weight: 700; letter-spacing: 1.6px; text-transform: uppercase; }
   .brand i { display: inline-block; width: 8px; height: 8px; background: ${C.accent}; margin-right: 8px; }
-  h1 { font-family: Georgia, 'Times New Roman', Times, serif; font-size: 28px; line-height: 1.1; letter-spacing: -0.5px; margin: 14px 0 4px; font-weight: 400; }
-  .lede { color: ${C.inkSoft}; font-size: 11px; margin-bottom: 14px; }
+  h1 { font-family: Georgia, 'Times New Roman', Times, serif; font-size: 28px; line-height: 1.1; letter-spacing: -0.5px; margin: 10px 0 4px; font-weight: 400; }
+  .lede { color: ${C.inkSoft}; font-size: 14px; margin-bottom: 10px; }
   .summary { display: flex; border-top: 1px solid ${C.rule}; border-bottom: 1px solid ${C.rule}; margin-bottom: 6px; }
-  .summary > div { flex: 1; padding: 8px 8px 8px 0; }
-  .label { font-size: 7.5px; letter-spacing: 1.6px; text-transform: uppercase; color: ${C.inkMuted}; margin-bottom: 3px; }
-  .value { font-size: 15px; font-weight: 600; }
-  .classes { margin-bottom: 16px; }
+  .summary > div { flex: 1; padding: 8px 12px 8px 0; }
+  .label { font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; color: ${C.inkMuted}; margin-bottom: 3px; }
+  .value { font-size: 16px; font-weight: 600; }
+  .classes { margin-bottom: 10px; }
   table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-  th { text-align: left; font-size: 7.5px; letter-spacing: 1.4px; text-transform: uppercase; color: ${C.inkMuted}; font-weight: 600; padding: 6px 6px 6px 0; border-bottom: 1px solid ${C.ink}; }
-  td { height: 46px; padding: 4px 6px 4px 0; border-bottom: 1px solid ${C.rule}; vertical-align: top; overflow: hidden; }
-  .num { text-align: right; font-family: 'Courier New', Courier, monospace; font-variant-numeric: tabular-nums; white-space: nowrap; padding-right: 8px; }
-  th.num { padding-right: 8px; }
+  th { text-align: left; font-size: 11px; letter-spacing: 0.6px; text-transform: uppercase; color: ${C.inkMuted}; font-weight: 600; padding: 8px 10px 8px 0; border-bottom: 1px solid ${C.ink}; }
+  td { height: 48px; padding: 8px 12px 8px 0; border-bottom: 1px solid ${C.rule}; vertical-align: top; overflow: hidden; }
+  .num { text-align: right; font-family: 'Courier New', Courier, monospace; font-variant-numeric: tabular-nums; white-space: nowrap; padding-right: 10px; }
+  th.num { padding-right: 10px; }
   .receipt-head { margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid ${C.rule}; }
-  .receipt { height: 600px; display: flex; align-items: center; justify-content: center; border: 1px solid ${C.rule}; background: ${C.panel}; }
-  .receipt img { max-width: 100%; max-height: 598px; object-fit: contain; }
-  h3 { font-size: 8.5px; letter-spacing: 2px; text-transform: uppercase; margin: 14px 0 4px; font-weight: 700; }
-  table.value td { height: 22px; padding: 3px 6px 3px 0; }
+  .receipt { height: 380px; display: flex; align-items: center; justify-content: center; border: 1px solid ${C.rule}; background: ${C.panel}; }
+  .receipt img { max-width: 100%; max-height: 376px; object-fit: contain; }
+  h3 { font-size: 12px; letter-spacing: 1.4px; text-transform: uppercase; margin: 12px 0 4px; font-weight: 700; }
+  table.value td { height: 24px; padding: 4px 10px 4px 0; font-size: 13px; }
   table.value tr.total td { font-weight: 700; border-top: 1px solid ${C.ink}; }
-  .rights { margin-top: 14px; padding-top: 8px; border-top: 1px solid ${C.rule}; }
-  .rights p { margin: 0 0 4px; color: ${C.inkSoft}; font-size: 8px; line-height: 1.5; }
-  .footer { position: absolute; left: 40px; right: 40px; bottom: 22px; border-top: 1px solid ${C.ink}; padding-top: 6px; }
-  .disclaimer { font-size: 7px; line-height: 1.4; color: ${C.inkSoft}; }
-  .pageno { margin-top: 4px; font-size: 7.5px; color: ${C.inkMuted}; text-align: right; }
+  .rights { margin-top: 10px; padding-top: 8px; border-top: 1px solid ${C.rule}; }
+  .rights p { margin: 0 0 3px; color: ${C.inkSoft}; font-size: 11px; line-height: 1.4; }
+  .footer { position: absolute; left: 32px; right: 32px; bottom: 16px; border-top: 1px solid ${C.ink}; padding-top: 6px; }
+  .disclaimer { font-size: 10px; line-height: 1.4; color: ${C.inkSoft}; }
+  .pageno { margin-top: 4px; font-size: 11px; color: ${C.inkMuted}; text-align: right; }
 </style></head>
-<body>${scheduleHtml}${summaryHtml}${receiptHtml}</body></html>`;
+<body>${scheduleHtml}${summaryHtml}${receiptHtml}${warrantyHtml}</body></html>`;
 }

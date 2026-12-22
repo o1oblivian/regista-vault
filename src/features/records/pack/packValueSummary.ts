@@ -5,8 +5,8 @@ import { escapeHtml as esc } from '@/lib/htmlText';
 import { formatMoney } from '@/lib/money';
 import type { Asset } from '@/types/asset';
 
-/** Rows kept per table; the rest are added together so the page always fits. */
-export const SUMMARY_ROWS = 8;
+/** Rows kept per table; the rest are added together so the landscape page always fits. */
+export const SUMMARY_ROWS = 6;
 
 /** The largest rows, with everything else added into one "All other" row. */
 export function limitRows(rows: readonly RollupRow[], limit: number = SUMMARY_ROWS): RollupRow[] {
@@ -42,30 +42,32 @@ function table(title: string, rows: readonly RollupRow[], total: RollupRow, curr
 }
 
 /**
- * The value summary page of the records pack: totals by category and by room for what was paid, what it would cost
- * to replace, and what it is worth today. A star marks any total that includes a figure Regista estimated because the
- * owner did not state it, and the page says how many items that covers.
+ * The value summary of the records pack, as two landscape pages: totals by category, then by room.
+ * A star marks any total that includes a figure Regista estimated because the owner did not state it.
  */
-export function valueSummaryHtml(assets: readonly Asset[], today: string, home: string): string {
+export function valueSummaryPages(assets: readonly Asset[], today: string, home: string): readonly [string, string] {
   const byCategory = rollUp(assets, (asset) => CATEGORY_LABELS[asset.category], home, today);
   const byRoom = rollUp(assets, (asset) => asset.location, home, today);
   const estimated = byCategory.total.estimated;
   const rights = rightsNoteFor(home);
+  const estimateNote = `<div class="sub">${
+    estimated > 0
+      ? `* ${estimated} of ${byCategory.total.count} items have no stated figure. For those, replacement cost uses the price paid and cash value is an estimate (straight-line decline, not an appraisal).`
+      : 'Every figure was stated by the owner.'
+  }</div>`;
 
-  return `<h1>Value summary</h1>
+  return [
+    `<h1>Value summary</h1>
     <div class="lede">Replacement cost is what the item would cost to replace today. Cash value is what it is worth now. Both are the owner's figures.</div>
-    ${table('By category', limitRows(byCategory.rows), byCategory.total, home)}
-    ${table('By room or location', limitRows(byRoom.rows), byRoom.total, home)}
-    <div class="sub">${
-      estimated > 0
-        ? `* ${estimated} of ${byCategory.total.count} items have no stated figure. For those, replacement cost uses the price paid and cash value is an estimate (straight-line decline, not an appraisal).`
-        : 'Every figure was stated by the owner.'
-    }</div>
+    ${table('By category', limitRows(byCategory.rows), byCategory.total, home)}`,
+    `${table('By room or location', limitRows(byRoom.rows), byRoom.total, home)}
+    ${estimateNote}
     ${
       rights
         ? `<div class="rights"><div class="label">${esc(rights.heading)}</div>${rights.body
             .map((paragraph) => `<p>${esc(paragraph)}</p>`)
             .join('')}<p class="muted">${esc(rights.source)}</p></div>`
         : ''
-    }`;
+    }`,
+  ];
 }

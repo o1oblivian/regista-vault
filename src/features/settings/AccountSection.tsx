@@ -22,7 +22,7 @@ export function AccountSection({ children }: { children?: ReactNode }) {
         <SettingRow
           icon={{ ios: 'rectangle.portrait.and.arrow.right', android: 'logout' }}
           title="Sign out"
-          subtitle="Your items stay on this phone."
+          subtitle="Items stay on this phone"
           onPress={() => void signOut()}
         />
       </SettingGroup>
@@ -36,8 +36,8 @@ export function AccountSection({ children }: { children?: ReactNode }) {
         title="Sign in or create account"
         subtitle={
           ACCOUNTS_AVAILABLE
-            ? `Sync across devices, keep a backup and choose a plan. Your first ${STARTER_ITEM_LIMIT} items need no account.`
-            : 'Regista works fully without an account.'
+            ? `Sync, backup and plans need an account. The first ${STARTER_ITEM_LIMIT} items do not.`
+            : 'Works without an account'
         }
         onPress={() => router.push('/account')}
         loading={status === 'loading'}
@@ -93,7 +93,7 @@ export function DeleteAccountSection() {
       <SettingRow
         icon={{ ios: 'trash', android: 'delete' }}
         title="Delete my account"
-        subtitle="Permanently removes your account, synced records and backup. Items on this phone are kept."
+        subtitle="Removes the account, synced records and backup. Items on this phone stay."
         destructive
         onPress={confirmDelete}
         loading={isDeleting}

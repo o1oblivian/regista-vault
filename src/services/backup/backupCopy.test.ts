@@ -42,15 +42,15 @@ describe('backup time', () => {
   it('says today with a clock time', () => {
     const at = Date.parse('2026-12-07T14:25:00');
     const time = new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-    assert.equal(describeBackupTime(at, Date.parse('2026-12-07T16:00:00')), `Last backed up: Today at ${time}`);
+    assert.equal(describeBackupTime(at, Date.parse('2026-12-07T16:00:00')), `Today at ${time}`);
     assert.equal(describeBackupMoment(at, Date.parse('2026-12-07T16:00:00')), `Today at ${time}`);
   });
 
   it('says yesterday, then a date', () => {
     const at = Date.parse('2026-12-06T09:05:00');
     const time = new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-    assert.equal(describeBackupTime(at, Date.parse('2026-12-07T16:00:00')), `Last backed up: Yesterday at ${time}`);
-    assert.match(describeBackupTime(at, Date.parse('2026-12-09T16:00:00')), /^Last backed up: 6 Dec 2026 at /);
+    assert.equal(describeBackupTime(at, Date.parse('2026-12-07T16:00:00')), `Yesterday at ${time}`);
+    assert.match(describeBackupTime(at, Date.parse('2026-12-09T16:00:00')), /^6 Dec 2026 at /);
   });
 });
 
@@ -62,9 +62,9 @@ describe('backup line', () => {
     assert.equal(describeBackupLine({ signedIn: false, lastBackupAt: at, problem: null, now }), SIGN_IN_FOR_BACKUP);
   });
 
-  it('says when the last backup was and that photos and papers are in it', () => {
+  it('says what a backup saves and when the last one was', () => {
     const line = describeBackupLine({ signedIn: true, lastBackupAt: at, problem: null, now });
-    assert.match(line, /^Last backed up: Today at .+ · Photos, receipts and warranties included$/);
+    assert.match(line, /^Photos, receipts and warranties · Last backup: Today at .+$/);
   });
 
   it('says a backup from the last minute happened just now', () => {
@@ -74,12 +74,12 @@ describe('backup line', () => {
 
   it('says there is no backup yet without ever saying one exists', () => {
     const line = describeBackupLine({ signedIn: true, lastBackupAt: null, problem: null, now });
-    assert.equal(line, 'Not backed up yet');
-    assert.doesNotMatch(line, /Last backed up/);
+    assert.equal(line, 'Photos, receipts and warranties · Not backed up yet');
+    assert.doesNotMatch(line, /Last backup:/);
   });
 
   it('shows the problem alone when the check failed, and waits while it is still being checked', () => {
     assert.equal(describeBackupLine({ signedIn: true, lastBackupAt: null, problem: 'You are offline.', now }), 'You are offline.');
-    assert.equal(describeBackupLine({ signedIn: true, lastBackupAt: undefined, problem: null, now }), 'Checking your last backup…');
+    assert.equal(describeBackupLine({ signedIn: true, lastBackupAt: undefined, problem: null, now }), 'Checking last backup…');
   });
 });

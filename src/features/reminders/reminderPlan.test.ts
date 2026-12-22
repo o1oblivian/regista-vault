@@ -285,6 +285,23 @@ describe('buildReminderPlan', () => {
     assert.equal(plan.length, 10);
   });
 
+  it('adds one accessory reminder when it is still in the future, and drops it once it has passed', () => {
+    const fireAt = new Date(2026, 5, 2, 9, 0, 0).toISOString();
+    const input = {
+      assets: [makeAsset({ id: 'a', name: 'Laptop', warrantyEndDate: '2026-06-02' })],
+      maintenance: [] as const,
+      now: NOW,
+      accessoryNudge: { assetId: 'a', fireAt, store: 'JB Hi-Fi', purchaseDate: '2026-06-01' },
+    };
+    const plan = buildReminderPlan(input);
+    const nudge = plan.find((reminder) => reminder.id.startsWith('accessory:'));
+    assert.ok(nudge);
+    assert.equal(nudge?.data?.type, 'accessory');
+    assert.match(nudge?.body ?? '', /JB Hi-Fi/);
+    const later = buildReminderPlan({ ...input, now: new Date(2026, 5, 2, 10, 0, 0) });
+    assert.equal(later.some((reminder) => reminder.id.startsWith('accessory:')), false);
+  });
+
   it('is deterministic: the same data gives the same signature', () => {
     const input = {
       assets: [makeAsset({ id: 'a', warrantyEndDate: '2026-09-01' })],

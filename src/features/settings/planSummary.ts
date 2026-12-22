@@ -10,7 +10,7 @@ export function planScope(commercial: boolean, trade: string | null, crew: CrewS
 
 /** The plan row's second line: the plan's status, then what it covers. */
 export function planSubtitle(status: string | null, commercial: boolean, trade: string | null, crew: CrewSize | null): string {
-  if (status === null) return 'See what each plan includes. File an item as Work / Business for trade categories.';
+  if (status === null) return 'See what each plan includes';
   return `${status}\n${planScope(commercial, trade, crew)}`;
 }
 

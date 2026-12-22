@@ -1,15 +1,17 @@
 import { File, Paths } from 'expo-file-system';
 import * as Print from 'expo-print';
+import { Platform } from 'react-native';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { lastServiceDates } from '@/db/repositories/maintenance';
 import { getBusinessName } from '@/db/repositories/preferences';
 import { buildAccountantScheduleCsv, type ScheduleItem } from '@/features/records/pack/accountantSchedule';
 import { buildPackCsv } from '@/features/records/pack/packCsv';
-import { buildPackHtml } from '@/features/records/pack/packHtml';
+import { PACK_PAGE_HEIGHT, PACK_PAGE_WIDTH, buildPackHtml } from '@/features/records/pack/packHtml';
 import { exportFileName, type RecordScope } from '@/features/records/recordScope';
 import {
   receiptRefsFor,
+  warrantyRefsFor,
   sortForPack,
   summarisePack,
   type PackItem,
@@ -17,6 +19,8 @@ import {
   type PackSummary,
   type ReceiptRef,
 } from '@/features/records/pack/packItems';
+import { confirmExportPdf } from '@/features/export/previewExportPdf';
+import { writeExportPdf } from '@/features/export/writeExportPdf';
 import { todayIso } from '@/lib/dates';
 import { errorMessage } from '@/lib/errorMessage';
 import { isFileOnDevice } from '@/lib/mediaStorage';
@@ -25,11 +29,9 @@ import type { Asset, VaultDocument } from '@/types/asset';
 
 import { imageMimeType } from '../dossier/format';
 import { fingerprintFile } from '../dossier/hashing';
+import { printHtml } from '../printHtml';
 import { shareFile } from '../shareFile';
 
-/** A4 in CSS pixels at 72 PPI, the unit `expo-print` uses. */
-const PAGE_WIDTH = 595;
-const PAGE_HEIGHT = 842;
 
 export interface RecordsPack {
   items: PackItem[];
@@ -64,37 +66,93 @@ export async function collectRecordsPack(
     for (const ref of receiptRefsFor(asset.asset, documents)) {
       receipts.push({ ...ref, ...(await readReceiptImage(ref)) });
     }
-    items.push({ asset: asset.asset, receipts });
+    const warranties: PackReceipt[] = [];
+    for (const ref of warrantyRefsFor(asset.asset, documents)) {
+      warranties.push({ ...ref, ...(await readReceiptImage(ref)) });
+    }
+    items.push({ asset: asset.asset, receipts, warranties });
   }
   return { items, summary: summarisePack(items) };
 }
 
-/** Builds the pack as a PDF in the cache directory. Receipts are embedded, so this can take a few seconds. */
-async function renderPackPdf(pack: RecordsPack, preparedFor?: string): Promise<string> {
-  const html = buildPackHtml({ items: pack.items, generatedAt: new Date(), preparedFor: preparedFor?.trim() || undefined });
-  const { uri } = await withTimeout(
-    () => Print.printToFileAsync({ html, width: PAGE_WIDTH, height: PAGE_HEIGHT }),
+/** Builds the pack as an A4 landscape PDF and writes a cache copy the share sheet can read. */
+async function renderPackPdf(html: string): Promise<string> {
+  const { uri, base64 } = await withTimeout(
+    () =>
+      Print.printToFileAsync({
+        html,
+        width: PACK_PAGE_WIDTH,
+        height: PACK_PAGE_HEIGHT,
+        base64: true,
+      }),
     'recordsPack.render'
   );
-  return uri;
+  const file = await writeExportPdf(uri, base64);
+  return file.uri;
+}
+
+async function printPack(html: string): Promise<void> {
+  if (Platform.OS === 'web') {
+    await printHtml(html);
+    return;
+  }
+  try {
+    await Print.printAsync({
+      html,
+      width: PACK_PAGE_WIDTH,
+      height: PACK_PAGE_HEIGHT,
+      orientation: Print.Orientation.landscape,
+    });
+  } catch (error) {
+    if (error instanceof Error && PRINT_DISMISSED.test(error.message)) return;
+    throw error;
+  }
+}
+
+async function sharePackPdf(html: string, scope: RecordScope): Promise<void> {
+  const uri = await renderPackPdf(html);
+  const name = exportFileName('regista-records-pack', { scope, claimableOnly: false }, todayIso(), 'pdf');
+  await shareFile({
+    uri,
+    fileName: name,
+    mimeType: 'application/pdf',
+    uti: 'com.adobe.pdf',
+    dialogTitle: 'Regista records pack (PDF)',
+  });
 }
 
 /** A closed print window is the owner changing their mind, not an error worth an alert. */
 const PRINT_DISMISSED = /cancel|dismiss|did not (start|complete)|not (start|complete)/i;
 
 /**
- * Builds the PDF, then opens the system print and preview sheet on the finished file so the owner can page
- * through the schedule and every receipt, zoom in, and only then print, save as PDF or share from there.
- * Resolves quietly when the sheet is closed without printing.
+ * Shows the records pack in the app. Share writes the PDF and opens the share sheet. Print opens the
+ * print spooler. Both leave the preview open. Resolves true when the owner shared or printed, and false
+ * when they closed the preview without doing either.
  */
-export async function previewRecordsPackPdf(pack: RecordsPack, preparedFor?: string): Promise<void> {
-  const uri = await renderPackPdf(pack, preparedFor);
-  try {
-    await Print.printAsync({ uri });
-  } catch (error) {
-    if (error instanceof Error && PRINT_DISMISSED.test(error.message)) return;
-    throw error;
-  }
+export async function previewRecordsPackPdf(
+  pack: RecordsPack,
+  preparedFor?: string,
+  scope: RecordScope = 'all'
+): Promise<boolean> {
+  const html = buildPackHtml({ items: pack.items, generatedAt: new Date(), preparedFor: preparedFor?.trim() || undefined });
+  let forwarded = false;
+  await confirmExportPdf({
+    title: 'Records pack',
+    html,
+    canShare: Platform.OS !== 'web',
+    onShare:
+      Platform.OS === 'web'
+        ? undefined
+        : async () => {
+            await sharePackPdf(html, scope);
+            forwarded = true;
+          },
+    onPrint: async () => {
+      await printPack(html);
+      forwarded = true;
+    },
+  });
+  return forwarded;
 }
 
 /** Writes the CSV pack to the cache directory and opens the share sheet. The file is named for the records it holds. */

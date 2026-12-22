@@ -11,7 +11,7 @@ export function ProfileHeader() {
   const isSignedIn = status === 'signedIn' && user !== null;
 
   const name = isSignedIn ? user?.name?.trim() || user?.email?.split('@')[0] || 'Your collection' : 'Welcome to Regista';
-  const caption = isSignedIn ? (user?.email ?? '') : 'Stored on this phone. Sign in to sync and back up.';
+  const caption = isSignedIn ? (user?.email ?? '') : 'Stored on this phone';
 
   return (
     <View style={styles.header}>

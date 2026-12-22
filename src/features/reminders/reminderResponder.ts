@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 
 import { listAssets } from '@/db/repositories/assets';
 import { completeMaintenance, getMaintenanceItem, listMaintenance } from '@/db/repositories/maintenance';
-import { getRemindersEnabled } from '@/db/repositories/preferences';
+import { clearAccessoryNudge, getAccessoryNudge, getRemindersEnabled } from '@/db/repositories/preferences';
 import {
   getReminderOverrides,
   getReminderSchedule,
@@ -29,7 +29,9 @@ export type ResponseOutcome =
   /** Show the list of product recalls. */
   | { type: 'recalls' }
   /** Open the time editor for one service. */
-  | { type: 'editTimes'; itemId: string };
+  | { type: 'editTimes'; itemId: string }
+  /** Open Add item with the purchase the accessory reminder was about. */
+  | { type: 'openAccessory'; store: string; purchaseDate: string };
 
 function responseKey(response: NativeNotificationResponse): string {
   return `${response.notification.request.identifier}|${response.actionIdentifier}|${response.notification.date ?? 0}`;
@@ -69,6 +71,19 @@ export async function handleReminderResponse(
   if (content?.type === 'recall') {
     markHandled(key);
     return { type: 'recalls' };
+  }
+  if (content?.type === 'accessory') {
+    markHandled(key);
+    try {
+      await clearAccessoryNudge(db);
+    } catch (error) {
+      console.error('Could not clear the accessory reminder', error);
+    }
+    return {
+      type: 'openAccessory',
+      store: typeof content.store === 'string' ? content.store : '',
+      purchaseDate: typeof content.purchaseDate === 'string' ? content.purchaseDate : '',
+    };
   }
   const data = stageData(content);
   const action = parseActionId(response.actionIdentifier, defaultActionIdentifier);
@@ -115,12 +130,13 @@ export async function handleReminderResponse(
  */
 export async function syncRemindersFromDb(db: SQLiteDatabase, now: Date = new Date()): Promise<void> {
   if (!(await getRemindersEnabled(db))) return;
-  const [assets, maintenance, schedule, overrides, warrantyLeads] = await Promise.all([
+  const [assets, maintenance, schedule, overrides, warrantyLeads, accessoryNudge] = await Promise.all([
     listAssets(db),
     listMaintenance(db),
     getReminderSchedule(db),
     getReminderOverrides(db),
     getWarrantyReminderLeads(db),
+    getAccessoryNudge(db),
   ]);
   const plan = buildReminderPlan({
     assets,
@@ -129,6 +145,7 @@ export async function syncRemindersFromDb(db: SQLiteDatabase, now: Date = new Da
     schedule,
     overrides,
     warrantyLeads,
+    accessoryNudge,
     platform: Platform.OS === 'android' ? 'android' : 'ios',
   });
   await applyReminderPlan(plan);

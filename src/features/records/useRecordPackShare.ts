@@ -29,7 +29,7 @@ export function useRecordPackShare(asset: Asset) {
     if (!maintenance || !documents || !photos || busy) return false;
     setBusy(audience);
     try {
-      await shareAssetDossier(
+      const forwarded = await shareAssetDossier(
         asset,
         maintenance,
         documents,
@@ -45,6 +45,7 @@ export function useRecordPackShare(asset: Asset) {
         audience,
         db
       );
+      if (!forwarded) return false;
       haptics.success();
       askForReviewAfterDossier(db);
       return true;

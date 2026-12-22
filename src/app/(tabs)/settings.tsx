@@ -9,16 +9,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { SettingGroup, SettingRow } from '@/components/SettingRow';
 import { ThemedView } from '@/components/ThemedView';
 import { Spacing, useTheme } from '@/core/theme';
-import { useBusinessProfile, useLibraryCounts, useOwnAssets } from '@/db/hooks';
+import { useBusinessProfile, useLibraryCounts } from '@/db/hooks';
 import { STARTER_ITEM_LIMIT, findTier, formatTierPrice } from '@/domain/subscription/tiers';
 import { useAuth } from '@/features/auth/AuthContext';
 import { HouseholdSection } from '@/features/household/HouseholdSection';
 import { useHousehold } from '@/features/household/useHousehold';
-import type { ScopeFilter } from '@/features/records/recordScope';
-import { askForReviewAfterExport } from '@/features/review/askForReview';
 import { AccountSection, DeleteAccountSection, SyncBackupSection } from '@/features/settings/AccountSection';
 import { BusinessNameRow } from '@/features/settings/BusinessNameRow';
-import { CollectionExportSheet } from '@/features/settings/CollectionExportSheet';
 import { CustomiseGroup } from '@/features/settings/CustomiseGroup';
 import { ProfileHeader } from '@/features/settings/ProfileHeader';
 import { ReminderScheduleRow } from '@/features/settings/ReminderScheduleRow';
@@ -31,12 +28,9 @@ import { planNeededCopy } from '@/features/subscription/planGate';
 import { useActiveSubscription, useLedger } from '@/features/subscription/usePlan';
 import { formatShortDate } from '@/lib/dates';
 import { errorMessage } from '@/lib/errorMessage';
-import { formatBytes } from '@/lib/format';
 import { haptics } from '@/lib/haptics';
 import { ensureCachedFile } from '@/lib/mediaStorage';
-import { confirmOwner } from '@/services/auth/biometricService';
 import { supportAvailable } from '@/services/contactSupport';
-import { shareCollectionCsv } from '@/services/export/exportService';
 import { importCollectionFromFile } from '@/services/export/importService';
 import { purchasesAvailable } from '@/services/purchases/purchasesService';
 
@@ -54,32 +48,7 @@ export default function SettingsScreen() {
   const householdSource = useHousehold();
   const commercial = useLedger() === 'business';
   const profile = useBusinessProfile();
-  const { data: assets } = useOwnAssets();
-  const [exportOpen, setExportOpen] = useState(false);
-  const [isExporting, setIsExporting] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
-
-  const exportCsv = async (filter: ScopeFilter) => {
-    const owner = await confirmOwner('Confirm it is you to export your collection');
-    if (!owner.ok) {
-      if (owner.reason === 'failed') Alert.alert('Not exported', owner.message);
-      return;
-    }
-    setIsExporting(true);
-    try {
-      const exported = await shareCollectionCsv(db, filter);
-      if (exported === 0) Alert.alert('Nothing to export', 'No items match this choice.');
-      else {
-        haptics.success();
-        setExportOpen(false);
-        askForReviewAfterExport(db);
-      }
-    } catch (error) {
-      Alert.alert('Could not export', errorMessage(error));
-    } finally {
-      setIsExporting(false);
-    }
-  };
 
   const importCsv = async () => {
     setIsImporting(true);
@@ -125,7 +94,8 @@ export default function SettingsScreen() {
   };
 
   const version = Constants.expoConfig?.version ?? '1.0.0';
-  const storage = `${counts?.assets ?? 0} items · ${counts?.documents ?? 0} documents · ${formatBytes(counts?.storageBytes ?? 0)}`;
+  const itemCount = counts?.assets ?? 0;
+  const exportSummary = `Generate PDF reports or CSV spreadsheets · ${itemCount} ${itemCount === 1 ? 'item' : 'items'}`;
   const sharedPlan = householdSource.coveringPlan;
   const planLoading = householdSource.loading && !subscription && !sharedPlan;
 
@@ -160,7 +130,7 @@ export default function SettingsScreen() {
             <SettingRow
               icon={{ ios: 'list.bullet.rectangle', android: 'view_list' }}
               title="Plans & features"
-              subtitle="Compare Residential & Commercial tiers, seats, and privacy"
+              subtitle="Compare tiers, seats and privacy"
               onPress={() => router.push('/plans-features')}
             />
           </AccountSection>
@@ -180,28 +150,22 @@ export default function SettingsScreen() {
           <SettingGroup index={6} title="Your data">
             <SettingRow
               icon={{ ios: 'square.and.arrow.up', android: 'upload' }}
-              title="Export to CSV"
-              subtitle={storage}
-              onPress={() => setExportOpen(true)}
+              title="Export & Tax Summary"
+              subtitle={exportSummary}
+              onPress={() => router.push('/tax-summary')}
             />
             <BusinessNameRow />
             <SettingRow
-              icon={{ ios: 'percent', android: 'receipt_long' }}
-              title="Tax summary"
-              subtitle="Items you mark as deductible or claimable, by country and currency."
-              onPress={() => router.push('/tax-summary')}
-            />
-            <SettingRow
               icon={{ ios: 'square.and.arrow.down', android: 'download' }}
               title="Import from CSV"
-              subtitle="Add items from a spreadsheet."
+              subtitle="Add items from a spreadsheet"
               onPress={importCsv}
               loading={isImporting}
             />
             <SettingRow
               icon={{ ios: 'trash', android: 'delete' }}
               title="Bin"
-              subtitle="Deleted items wait here before they are gone for good."
+              subtitle="Deleted items wait here before they are removed"
               value={counts && counts.binned > 0 ? String(counts.binned) : undefined}
               onPress={() => router.push('/bin')}
             />
@@ -212,34 +176,36 @@ export default function SettingsScreen() {
               <SettingRow
                 icon={{ ios: 'questionmark.circle', android: 'help' }}
                 title="Contact support"
+                subtitle="Questions about Regista"
                 onPress={() => router.push('/contact')}
               />
             ) : null}
             <SettingRow
               icon={{ ios: 'hand.raised', android: 'policy' }}
               title="Privacy policy"
-              subtitle="What stays on your phone and what can leave it."
+              subtitle="What stays on your phone and what can leave it"
               onPress={() => router.push('/privacy')}
             />
             <SettingRow
               icon={{ ios: 'doc.text', android: 'description' }}
               title="Terms of use"
-              subtitle="Resale figures are estimates, not a guaranteed price."
+              subtitle="App usage and estimate disclaimers"
               onPress={() => router.push('/terms')}
             />
+            {__DEV__ ? (
+              <SettingRow
+                icon={{ ios: 'clock', android: 'schedule' }}
+                title="Open timestamps"
+                subtitle="Developer tools · First open and ping debug"
+                onPress={() => router.push('/analytics-check')}
+              />
+            ) : null}
           </SettingGroup>
 
           <DeleteAccountSection />
 
           <Text style={[styles.version, { color: colors.textMuted }]}>Regista {version}</Text>
         </ScrollView>
-        <CollectionExportSheet
-          visible={exportOpen}
-          onClose={() => setExportOpen(false)}
-          assets={assets ?? []}
-          exporting={isExporting}
-          onExport={(filter) => void exportCsv(filter)}
-        />
         </SafeAreaView>
       </SettingsAccordionProvider>
     </ThemedView>

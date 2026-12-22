@@ -14,9 +14,11 @@ import { documentStatusLine } from '@/features/records/documentFiling';
 import { DocumentRow } from '@/features/vault/components/DocumentRow';
 import { DocumentTile } from '@/features/vault/components/DocumentTile';
 import { VaultLockOverlay } from '@/features/vault/components/VaultLockOverlay';
+import { VaultSearchField } from '@/features/vault/components/VaultSearchField';
 import { DOCUMENT_FILTERS, type DocumentFilterId } from '@/features/vault/documentKinds';
 import { openDocument } from '@/features/vault/openDocument';
 import { useVaultGate } from '@/features/vault/useVaultGate';
+import { filterDocuments } from '@/features/vault/vaultSearch';
 import type { VaultDocument } from '@/types/asset';
 
 const NO_DOCUMENTS: VaultDocument[] = [];
@@ -48,6 +50,7 @@ export default function VaultScreen() {
   const { data: lockRequired, isLoading: isLoadingLock } = useVaultLockRequired();
   const gate = useVaultGate(lockRequired ?? true);
   const [filter, setFilter] = useState<DocumentFilterId>('all');
+  const [query, setQuery] = useState('');
   const [viewMode, setViewMode] = useState<ViewMode>('list');
   const { width: windowWidth } = useWindowDimensions();
 
@@ -59,10 +62,12 @@ export default function VaultScreen() {
   const activeFilter = counts[filter] > 0 ? filter : 'all';
   // Only kinds that hold something are offered, so the row never lists an empty shelf.
   const offered = DOCUMENT_FILTERS.filter((option) => option.id === 'all' || counts[option.id] > 0);
-  const visible = activeFilter === 'all' ? documents : documents.filter((document) => document.kind === activeFilter);
+  const assetsById = new Map((assets ?? []).map((asset) => [asset.id, asset]));
+  const byKind = activeFilter === 'all' ? documents : documents.filter((document) => document.kind === activeFilter);
+  const visible = filterDocuments(byKind, assetsById, query);
+  const searching = query.trim() !== '';
   const countLabel = `${visible.length} ${visible.length === 1 ? 'document' : 'documents'}`;
   // A saved file is named by what it is, and by its folder when the item has one.
-  const assetsById = new Map((assets ?? []).map((asset) => [asset.id, asset]));
   const tagFor = (document: VaultDocument) =>
     documentStatusLine(document, document.assetId ? assetsById.get(document.assetId) : undefined);
 
@@ -82,6 +87,7 @@ export default function VaultScreen() {
           ))}
         </View>
       ) : null}
+      {documents.length > 0 ? <VaultSearchField query={query} onChange={setQuery} /> : null}
       <ListToolbar
         filterLabel={countLabel}
         viewMode={viewMode}
@@ -97,6 +103,8 @@ export default function VaultScreen() {
       title="Your vault is empty"
       hint="Tap + below, then Add a receipt or document. Files stay on this phone. Signed in, Back up now also saves each item’s photos, receipts, warranties and manuals."
     />
+  ) : searching ? (
+    <StudioEmptyState title="Nothing matches" hint="Try the document title, the item, the store, a serial, a model or a date." />
   ) : (
     <StudioEmptyState title="Nothing here" hint="No documents of this type yet." />
   );
@@ -144,6 +152,8 @@ export default function VaultScreen() {
               ListHeaderComponent={header}
               ListEmptyComponent={emptyState}
               contentContainerStyle={styles.content}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
               showsVerticalScrollIndicator={false}
             />
           </Animated.View>

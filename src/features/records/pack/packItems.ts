@@ -34,6 +34,8 @@ export interface PackReceipt extends ReceiptRef {
 export interface PackItem {
   asset: Asset;
   receipts: PackReceipt[];
+  /** Warranty card images attached after the receipts. Absent on older pack fixtures. */
+  warranties?: PackReceipt[];
 }
 
 /**
@@ -61,6 +63,21 @@ export function receiptRefsFor(asset: Asset, documents: readonly VaultDocument[]
     });
   }
   return refs;
+}
+
+/** Warranty cards filed for one item, oldest first. They go into the PDF the same way receipt images do. */
+export function warrantyRefsFor(asset: Asset, documents: readonly VaultDocument[]): ReceiptRef[] {
+  return documents
+    .filter((document) => document.assetId === asset.id && document.kind === 'warranty')
+    .sort((a, b) => a.createdAt - b.createdAt)
+    .map(
+      (document): ReceiptRef => ({
+        title: document.title,
+        fileUri: document.fileUri,
+        filedOn: isoFromTimestamp(document.createdAt),
+        kind: receiptFileKind(document.fileUri, document.mimeType),
+      })
+    );
 }
 
 /** Oldest purchase first, so the schedule and the receipt pages read in the order things were bought. */

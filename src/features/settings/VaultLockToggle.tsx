@@ -48,7 +48,7 @@ export function VaultLockToggle() {
     <SettingRow
       icon={{ ios: 'lock', android: 'lock' }}
       title="Lock the Vault"
-      subtitle="Ask once after you open the app. Documents stay open until you close it. The Luxury tab always asks for the device lock."
+      subtitle="Require device lock when opening the Vault"
       switchValue={isRequired ?? true}
       onSwitch={change}
       switchDisabled={isRequired === undefined || isBusy}

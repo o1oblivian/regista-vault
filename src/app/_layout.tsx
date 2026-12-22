@@ -13,6 +13,7 @@ import { StartupErrorScreen } from '@/core/startup/StartupErrorScreen';
 import { keepSplashVisible, SPLASH_BACKGROUND } from '@/core/startup/splash';
 import { DATABASE_NAME, migrateDbIfNeeded } from '@/db/schema';
 import { AppOpenRunner } from '@/features/analytics/AppOpenRunner';
+import { PdfExportPreviewHost } from '@/features/export/PdfExportPreviewHost';
 import { AccountOfferRunner } from '@/features/auth/AccountOfferRunner';
 import { AuthProvider } from '@/features/auth/AuthContext';
 import { InviteLinkListener } from '@/features/household/InviteLinkListener';
@@ -76,6 +77,7 @@ export default function RootLayout() {
                 <ThemedStatusBar />
                 <InviteLinkListener />
                 <RootStack />
+                <PdfExportPreviewHost />
                 {/* After the stack, so the navigator exists before it redirects. */}
                 <OnboardingGuard />
                 <AccountOfferRunner />

@@ -22,7 +22,7 @@ import { ThemedView } from '@/components/ThemedView';
 import { LINK_HIT_SLOP } from '@/components/hitSlop';
 import { useRipple } from '@/components/useRipple';
 import { HEADING_FONT, LABEL_FONT, Spacing, useTheme } from '@/core/theme';
-import { useAsset, useAssetDocuments, useReminderSchedule, useRemindersEnabled } from '@/db/hooks';
+import { useAccessoryAsked, useAccountOfferSeen, useAsset, useAssetDocuments, useOwnAssets, useReminderSchedule, useRemindersEnabled } from '@/db/hooks';
 import {
   MAX_SERVICE_INTERVAL_DAYS,
   clearRecurringService,
@@ -32,12 +32,16 @@ import {
 } from '@/db/repositories/intake';
 import { DEFAULT_SCHEDULE } from '@/domain/reminders/reminderSchedule';
 import { leaveAddFlow } from '@/features/add/addFlowNav';
+import { shouldAskAccessory } from '@/features/assets/accessoryPrompt';
+import { AccessoryPromptCard } from '@/features/assets/components/AccessoryPromptCard';
 import { DateField } from '@/features/assets/form/components/DateField';
 import { FormField } from '@/features/assets/form/components/FormField';
 import { KeptWithItem } from '@/features/assets/form/components/KeptWithItem';
 import { SaveLocationLine } from '@/features/assets/form/components/SaveLocationLine';
 import { parseDollars } from '@/features/assets/resale/resale';
 import { setupStepPlan } from '@/features/assets/setupSteps';
+import { shouldOfferAccount } from '@/features/auth/accountOffer';
+import { useAuth } from '@/features/auth/AuthContext';
 import { claimPackSetupNote } from '@/features/records/recordPackCopy';
 import { useRecordPackShare } from '@/features/records/useRecordPackShare';
 import { areRemindersSupported } from '@/features/reminders/notificationsModule';
@@ -325,15 +329,32 @@ export default function AssetSetupScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: asset, isLoading } = useAsset(id);
   const { data: documents } = useAssetDocuments(id);
+  const { data: ownAssets } = useOwnAssets();
+  const { data: accountOfferSeen } = useAccountOfferSeen();
+  const { data: accessoryAsked } = useAccessoryAsked();
+  const { status } = useAuth();
   const [busy, setBusy] = useState<'receipt' | 'warranty' | null>(null);
   /** Stays true once the details were confirmed, so the card does not vanish the moment a price is saved. */
   const [detailsConfirmed, setDetailsConfirmed] = useState(false);
+  const [accessoryAnswered, setAccessoryAnswered] = useState(false);
 
   const hasReceipt = Boolean(asset?.receiptUrl) || (documents ?? []).some((d) => d.kind === 'receipt');
   const hasWarranty = (documents ?? []).some((d) => d.kind === 'warranty');
   const showDetails = detailsConfirmed || hasReceipt || (asset ? hasNoPrice(asset) : false);
   const steps = setupStepPlan(hasReceipt, hasWarranty, showDetails);
   const proofStillOpen = !hasReceipt || !hasWarranty;
+  const accountOfferPending = shouldOfferAccount({
+    authStatus: status,
+    ownItemCount: ownAssets?.length,
+    alreadyOffered: accountOfferSeen,
+  });
+  const askAccessory =
+    !accessoryAnswered &&
+    shouldAskAccessory({
+      asset,
+      alreadyAsked: accessoryAsked === undefined || !asset ? undefined : accessoryAsked.includes(asset.id),
+      accountOfferPending: accountOfferSeen === undefined || ownAssets === undefined ? undefined : accountOfferPending,
+    });
 
   const attach = async (kind: 'receipt' | 'warranty') => {
     if (!asset || busy) return;
@@ -411,6 +432,8 @@ export default function AssetSetupScreen() {
             </StepCard>
 
             <ClaimPackStep step={steps.claim} asset={asset} />
+
+            {askAccessory ? <AccessoryPromptCard asset={asset} onAnswered={() => setAccessoryAnswered(true)} /> : null}
 
             <PrimaryButton label="Done" onPress={finish} />
             <Pressable

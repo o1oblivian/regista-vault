@@ -30,6 +30,11 @@ export const PREFERENCE_KEYS = {
   accountOfferSeen: 'account_offer_seen',
   installId: 'install_id',
   appOpenDay: 'app_open_day',
+  appFirstOpenAt: 'app_first_open_at',
+  appOpenPingAt: 'app_open_ping_at',
+  appOpenPingStatus: 'app_open_ping_status',
+  accessoryAsked: 'accessory_asked',
+  accessoryNudge: 'accessory_nudge',
   reviewAsked: 'review_asked',
   samplesDismissed: 'samples_dismissed',
   assetsView: 'assets_view',
@@ -143,6 +148,99 @@ export function getAppOpenDay(db: SQLiteDatabase): Promise<string | null> {
 
 export function setAppOpenDay(db: SQLiteDatabase, day: string): Promise<void> {
   return setTextPreference(db, PREFERENCE_KEYS.appOpenDay, day);
+}
+
+/** ISO time this phone first recorded an open. Written before any network call. */
+export function getAppFirstOpenAt(db: SQLiteDatabase): Promise<string | null> {
+  return getTextPreference(db, PREFERENCE_KEYS.appFirstOpenAt);
+}
+
+export function setAppFirstOpenAt(db: SQLiteDatabase, at: string): Promise<void> {
+  return setTextPreference(db, PREFERENCE_KEYS.appFirstOpenAt, at);
+}
+
+/** ISO time of the last anonymous open ping attempt, successful or not. */
+export function getAppOpenPingAt(db: SQLiteDatabase): Promise<string | null> {
+  return getTextPreference(db, PREFERENCE_KEYS.appOpenPingAt);
+}
+
+export function setAppOpenPingAt(db: SQLiteDatabase, at: string): Promise<void> {
+  return setTextPreference(db, PREFERENCE_KEYS.appOpenPingAt, at);
+}
+
+export type AppOpenPingStatus = 'pending' | 'sent' | 'failed';
+
+export function parseAppOpenPingStatus(value: string | null): AppOpenPingStatus | null {
+  return value === 'pending' || value === 'sent' || value === 'failed' ? value : null;
+}
+
+export function getAppOpenPingStatus(db: SQLiteDatabase): Promise<AppOpenPingStatus | null> {
+  return getTextPreference(db, PREFERENCE_KEYS.appOpenPingStatus).then(parseAppOpenPingStatus);
+}
+
+export function setAppOpenPingStatus(db: SQLiteDatabase, status: AppOpenPingStatus): Promise<void> {
+  return setTextPreference(db, PREFERENCE_KEYS.appOpenPingStatus, status);
+}
+
+function parseIdList(raw: string | null): string[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((id): id is string => typeof id === 'string' && id !== '');
+  } catch {
+    return [];
+  }
+}
+
+/** Item ids whose accessory card has already been answered. */
+export async function getAccessoryAsked(db: SQLiteDatabase): Promise<string[]> {
+  return parseIdList(await getTextPreference(db, PREFERENCE_KEYS.accessoryAsked));
+}
+
+export async function markAccessoryAsked(db: SQLiteDatabase, assetId: string): Promise<void> {
+  const current = await getAccessoryAsked(db);
+  if (current.includes(assetId)) return;
+  await setTextPreference(db, PREFERENCE_KEYS.accessoryAsked, JSON.stringify([...current, assetId]));
+}
+
+/** One optional reminder to add an accessory after a purchase. `null` when none is waiting. */
+export interface AccessoryNudge {
+  assetId: string;
+  /** When the reminder should fire, as an ISO timestamp. */
+  fireAt: string;
+  store: string;
+  purchaseDate: string;
+}
+
+export function parseAccessoryNudge(raw: string | null): AccessoryNudge | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<AccessoryNudge>;
+    if (typeof parsed.assetId !== 'string' || parsed.assetId === '') return null;
+    if (typeof parsed.fireAt !== 'string' || Number.isNaN(Date.parse(parsed.fireAt))) return null;
+    if (typeof parsed.store !== 'string' || typeof parsed.purchaseDate !== 'string') return null;
+    return {
+      assetId: parsed.assetId,
+      fireAt: parsed.fireAt,
+      store: parsed.store,
+      purchaseDate: parsed.purchaseDate,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function getAccessoryNudge(db: SQLiteDatabase): Promise<AccessoryNudge | null> {
+  return parseAccessoryNudge(await getTextPreference(db, PREFERENCE_KEYS.accessoryNudge));
+}
+
+export function setAccessoryNudge(db: SQLiteDatabase, nudge: AccessoryNudge): Promise<void> {
+  return setTextPreference(db, PREFERENCE_KEYS.accessoryNudge, JSON.stringify(nudge));
+}
+
+export function clearAccessoryNudge(db: SQLiteDatabase): Promise<void> {
+  return setTextPreference(db, PREFERENCE_KEYS.accessoryNudge, '');
 }
 
 /** Whether the store's rating prompt has already been asked for on this phone. It is asked once. */

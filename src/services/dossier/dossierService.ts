@@ -1,7 +1,9 @@
 import * as Print from 'expo-print';
+import { Platform } from 'react-native';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { getBusinessName } from '@/db/repositories/preferences';
+import { confirmExportPdf } from '@/features/export/previewExportPdf';
 import { rightsNoteFor } from '@/features/claims/consumerRights';
 import { claimValuesOf } from '@/features/claims/valuation';
 import { recordPackFileName, recordPackShareTitle, type RecordPackAudience } from '@/features/records/recordPackCopy';
@@ -9,6 +11,7 @@ import { toIsoDate } from '@/lib/dates';
 import { withTimeout } from '@/lib/withTimeout';
 import type { Asset, MaintenanceRecord, VaultDocument } from '@/types/asset';
 
+import { printHtml } from '../printHtml';
 import { sharePdf } from '../shareFile';
 import { gatherAttachments, plateImageSource } from './attachments';
 import { buildVerifyUrl } from './format';
@@ -43,7 +46,14 @@ export async function generateAssetDossierPDF(
   businessName = ''
 ): Promise<DossierResult> {
   const generatedAt = new Date();
-  const attachments = await gatherAttachments(asset, documents);
+  const filed = await gatherAttachments(asset, documents);
+  const attachments = await Promise.all(
+    filed.map(async (attachment) => {
+      if (attachment.kind !== 'receipt' && attachment.kind !== 'warranty') return attachment;
+      const image = await plateImageSource(attachment.fileUri);
+      return image ? { ...attachment, image } : attachment;
+    })
+  );
   const photoUris = extraPhotoUris.slice(0, MAX_EXTRA_PHOTOS);
   const photoFingerprints = await Promise.all(photoUris.map((uri) => fingerprintFile(uri)));
   const values = claimValuesOf(asset, toIsoDate(generatedAt));
@@ -109,14 +119,19 @@ export async function generateAssetDossierPDF(
     businessName: commercial ? businessName : '',
   });
 
-  const { uri } = await withTimeout(
-    () => Print.printToFileAsync({ html, width: PAGE_WIDTH, height: PAGE_HEIGHT }),
+  // The web print module prints the open page and returns no file, so the preview uses this document.
+  if (Platform.OS === 'web') {
+    return { uri: '', verificationHash, dossierId, verifyUrl, issuedAt: generatedAt.getTime(), html };
+  }
+
+  const { uri, base64 } = await withTimeout(
+    () => Print.printToFileAsync({ html, width: PAGE_WIDTH, height: PAGE_HEIGHT, base64: true }),
     'dossier.render'
   );
-  return { uri, verificationHash, dossierId, verifyUrl, issuedAt: generatedAt.getTime() };
+  return { uri, base64, verificationHash, dossierId, verifyUrl, issuedAt: generatedAt.getTime() };
 }
 
-/** Generates the record pack and opens the share sheet so it can be saved, printed or sent. */
+/** Generates the record pack, shows it for a zoomed check, then opens the share sheet so it can be saved, printed or sent. */
 export async function shareAssetDossier(
   asset: Asset,
   maintenance: readonly MaintenanceRecord[],
@@ -126,16 +141,26 @@ export async function shareAssetDossier(
   extraPhotoUris: readonly string[] = [],
   audience: RecordPackAudience = 'insurer',
   db?: SQLiteDatabase
-): Promise<DossierResult> {
+): Promise<boolean> {
   const businessName = db && asset.recordClass === 'work' ? await getBusinessName(db).catch(() => '') : '';
   const result = await generateAssetDossierPDF(asset, maintenance, documents, extraPhotoUris, audience, businessName);
   await onGenerated?.(result);
-  await sharePdf({
+  if (Platform.OS === 'web') {
+    const choice = await confirmExportPdf({
+      title: recordPackShareTitle(audience),
+      html: result.html,
+      canShare: false,
+    });
+    if (choice === 'cancel') return false;
+    if (result.html) await printHtml(result.html);
+    return true;
+  }
+  return sharePdf({
     uri: result.uri,
+    base64: result.base64,
     fileName: recordPackFileName(asset.name),
     mimeType: 'application/pdf',
     uti: 'com.adobe.pdf',
     dialogTitle: recordPackShareTitle(audience),
   });
-  return result;
 }

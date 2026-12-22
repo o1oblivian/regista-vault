@@ -89,7 +89,7 @@ export function BackupControls({ userId }: { userId: string | null }) {
       <SettingRow
         icon={{ ios: 'arrow.down.circle', android: 'download' }}
         title="Restore from backup"
-        subtitle="Bring your items back with their photos, receipts, warranties and manuals."
+        subtitle="Restore your saved items, warranties and receipts"
         onPress={() => void confirmRestore()}
         loading={restoring}
       />

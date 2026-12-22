@@ -41,7 +41,7 @@ export function HouseholdSection({ source }: { source: ReturnType<typeof useHous
         <SettingRow
           icon={{ ios: 'person.2', android: 'group' }}
           title="Sign in to join a household"
-          subtitle="Another account enters the invite code here after signing in."
+          subtitle="Join with an invite code after you sign in"
           onPress={() => router.push('/account')}
         />
       </SettingGroup>
@@ -52,14 +52,9 @@ export function HouseholdSection({ source }: { source: ReturnType<typeof useHous
   const me = household?.members.find((member) => member.userId === user.id);
   const isOwner = me?.role === 'owner';
   const linkedGuest = me != null && me.role !== 'owner';
-  const count = household
-    ? `${household.members.length} of ${household.maxLinked} ${household.maxLinked === 1 ? 'account' : 'accounts'} linked.`
-    : '';
   const footer = household
-    ? isOwner && open > 0
-      ? `${count} Another signed-in account can enter the code until the plan is full.`
-      : count
-    : 'Enter a code from the account that owns the household.';
+    ? `${household.members.length} of ${household.maxLinked} household ${household.maxLinked === 1 ? 'seat' : 'seats'} in use`
+    : 'Enter a code from the household owner';
 
   const leave = () => {
     if (!household || leaving) return;
@@ -95,7 +90,7 @@ export function HouseholdSection({ source }: { source: ReturnType<typeof useHous
           <SettingRow
             icon={{ ios: 'rectangle.portrait.and.arrow.right', android: 'logout' }}
             title="Leave household"
-            subtitle="Shared items stay with the household. This account keeps its own sign-in."
+            subtitle="Shared items stay with the household"
             expanded={leavePanel.expanded}
             onPress={leavePanel.toggle}
             loading={leaving && !leavePanel.expanded}
@@ -106,7 +101,7 @@ export function HouseholdSection({ source }: { source: ReturnType<typeof useHous
           <SettingRow
             icon={{ ios: 'number', android: 'pin' }}
             title="Enter invite code"
-            subtitle="Link this account to a household ledger."
+            subtitle="Link this account to a household"
             onPress={() => router.push('/join')}
           />
         )}
@@ -114,7 +109,7 @@ export function HouseholdSection({ source }: { source: ReturnType<typeof useHous
           <SettingRow
             icon={{ ios: 'square.and.arrow.up', android: 'share' }}
             title={commercial ? 'Share a crew invite' : 'Share an invite'}
-            subtitle={`${open} ${open === 1 ? 'seat' : 'seats'} still open on this plan.`}
+            subtitle={`${open} ${open === 1 ? 'seat' : 'seats'} open`}
             onPress={() => setInvite(inviteKind)}
           />
         ) : null}
@@ -122,11 +117,7 @@ export function HouseholdSection({ source }: { source: ReturnType<typeof useHous
           <SettingRow
             icon={{ ios: 'person.badge.plus', android: 'person_add' }}
             title={commercial ? 'Add crew accounts' : 'Invite a partner'}
-            subtitle={
-              commercial
-                ? 'Fleet adds unlimited crew seats and live sync on one ledger.'
-                : 'Duo links a second account to this collection with live sync.'
-            }
+            subtitle={commercial ? 'Fleet adds crew seats and live sync' : 'Duo links a second account'}
             onPress={() => {
               const kind = seatUpsellKind(commercial);
               offerPlanUpsell(true, seatUpsellCopy(kind), upsellGroup(commercial));

@@ -11,6 +11,10 @@ export interface DossierResult {
   verifyUrl: string;
   /** Epoch milliseconds the dossier was generated. */
   issuedAt: number;
+  /** The printable document. Present on the web, where a PDF file is not written. */
+  html?: string;
+  /** PDF bytes from the print module. Present on the phone so the preview does not have to read the print file. */
+  base64?: string;
 }
 
 /** A Vault file listed in the dossier's provenance matrix. */
@@ -21,4 +25,6 @@ export interface Attachment {
   filedOn: string;
   /** SHA-256 of the stored file's bytes, or null when the file could not be read. */
   fingerprint: string | null;
+  /** The receipt or warranty image, inlined so the PDF can show the original paper. */
+  image?: string;
 }

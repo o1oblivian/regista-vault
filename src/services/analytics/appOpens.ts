@@ -3,7 +3,16 @@ import * as Crypto from 'expo-crypto';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { Platform } from 'react-native';
 
-import { getAppOpenDay, getInstallId, setAppOpenDay, setInstallId } from '@/db/repositories/preferences';
+import {
+  getAppFirstOpenAt,
+  getAppOpenDay,
+  getInstallId,
+  setAppFirstOpenAt,
+  setAppOpenDay,
+  setAppOpenPingAt,
+  setAppOpenPingStatus,
+  setInstallId,
+} from '@/db/repositories/preferences';
 import { todayIso } from '@/lib/dates';
 import { getSupabase } from '@/services/supabase/client';
 
@@ -13,21 +22,31 @@ function platformLabel(): 'ios' | 'android' | 'web' | 'unknown' {
 }
 
 /**
- * One anonymous open ping per calendar day. Stores a random install id on the phone and asks Supabase to
- * upsert it. No email, items, or photos. Failures are ignored so a missing network never affects the vault.
+ * Writes the first-open time on this phone before any network call, then sends one anonymous open ping per
+ * calendar day. The day is saved only after the ping succeeds, so a failed call is tried again on the next
+ * foreground or when the device comes back online. No email, items, or photos. Failures never affect the vault.
  */
 export async function recordAppOpen(db: SQLiteDatabase): Promise<void> {
-  const supabase = getSupabase();
-  if (!supabase) return;
+  const now = new Date().toISOString();
+  if (!(await getAppFirstOpenAt(db))) await setAppFirstOpenAt(db, now);
 
   const today = todayIso();
   if ((await getAppOpenDay(db)) === today) return;
+
+  const supabase = getSupabase();
+  if (!supabase) {
+    await setAppOpenPingStatus(db, 'pending');
+    return;
+  }
 
   let installId = await getInstallId(db);
   if (!installId) {
     installId = Crypto.randomUUID();
     await setInstallId(db, installId);
   }
+
+  await setAppOpenPingAt(db, now);
+  await setAppOpenPingStatus(db, 'pending');
 
   const { error } = await supabase.rpc('record_app_open', {
     p_install_id: installId,
@@ -36,7 +55,9 @@ export async function recordAppOpen(db: SQLiteDatabase): Promise<void> {
   });
   if (error) {
     console.warn('[analytics] app open not recorded', error.message);
+    await setAppOpenPingStatus(db, 'failed');
     return;
   }
   await setAppOpenDay(db, today);
+  await setAppOpenPingStatus(db, 'sent');
 }

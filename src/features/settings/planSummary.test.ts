@@ -27,7 +27,7 @@ describe('plan summary', () => {
   });
 
   it('invites a choice when there is no plan yet', () => {
-    assert.match(planSubtitle(null, false, null, null), /^See what each plan includes\./);
+    assert.equal(planSubtitle(null, false, null, null), 'See what each plan includes');
   });
 });
 

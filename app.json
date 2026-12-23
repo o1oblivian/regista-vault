@@ -2,7 +2,7 @@
   "expo": {
     "name": "Regista",
     "slug": "regista",
-    "version": "1.0.8",
+    "version": "1.0.9",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "regista",
@@ -10,7 +10,7 @@
     "ios": {
       "icon": "./assets/icon.png",
       "bundleIdentifier": "com.regista.vault",
-      "buildNumber": "20",
+      "buildNumber": "21",
       "deploymentTarget": "16.4",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
@@ -26,7 +26,7 @@
     },
     "android": {
       "package": "com.regista.vault",
-      "versionCode": 20,
+      "versionCode": 21,
       "backgroundColor": "#000000",
       "allowBackup": false,
       "adaptiveIcon": {

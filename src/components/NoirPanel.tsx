@@ -11,23 +11,29 @@ interface NoirPanelProps {
 }
 
 /**
- * A full-bleed black panel, like the dark sections of a watchmaker's site. Everything inside it is drawn with
- * the dark palette whichever theme the app is in, so charts, text and badges stay legible without each one
- * knowing about the panel.
+ * A full-bleed panel for the cost basis and the tab heroes. Dark keeps the black band. Light uses navy, so the
+ * ivory page keeps its heritage contrast. Everything inside is drawn with the dark palette, so charts, text and
+ * badges stay legible without each one knowing about the panel.
  */
 export function NoirPanel({ children, style }: NoirPanelProps) {
   const parent = useContext(ThemeContext);
+  const light = parent?.scheme === 'light';
+  const background = light ? Colors.light.brand : Colors.dark.background;
   const value = useMemo(
     () =>
       parent
-        ? { ...parent, scheme: 'dark' as const, colors: applyAccent(Colors.dark, 'dark', parent.accent) }
+        ? {
+            ...parent,
+            scheme: 'dark' as const,
+            colors: { ...applyAccent(Colors.dark, 'dark', parent.accent), background },
+          }
         : null,
-    [parent]
+    [parent, background]
   );
 
   // On a dark page the panel is the page's own colour, so a hairline above and below keeps it a distinct band.
   const edge = parent?.scheme === 'dark' ? { borderColor: Colors.dark.border, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth } : null;
-  const panel = <View style={[styles.panel, { backgroundColor: Colors.dark.background }, edge, style]}>{children}</View>;
+  const panel = <View style={[styles.panel, { backgroundColor: background }, edge, style]}>{children}</View>;
   return value ? <ThemeContext.Provider value={value}>{panel}</ThemeContext.Provider> : panel;
 }
 

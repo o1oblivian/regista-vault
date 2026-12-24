@@ -35,7 +35,7 @@ export interface ThemePalette {
   border: string;
   borderSubtle: string;
 
-  /** The personal accent (ink by default): the primary action and focus only. Red is `danger`, never accent. */
+  /** The personal accent (navy ink by default on light): the primary action and focus only. Red is `danger`, never accent. */
   accent: string;
   brand: string;
   onBrand: string;

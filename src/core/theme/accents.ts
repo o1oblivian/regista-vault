@@ -50,7 +50,7 @@ export const ACCENTS: Record<AccentId, AccentDefinition> = {
   ink: {
     label: 'Ink',
     dark: { color: '#FFFFFF', fill: '#FFFFFF', on: '#000000' },
-    light: { color: '#000000', fill: '#000000', on: '#FFFFFF' },
+    light: { color: '#041E42', fill: '#041E42', on: '#FFFFFF' },
   },
   signal: {
     label: 'Signal red',

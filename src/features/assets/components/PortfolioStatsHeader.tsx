@@ -16,7 +16,7 @@ import { AllocationRibbon, ribbonTitle } from './AllocationRibbon';
 import { CostBasisTotal } from './CostBasisTotal';
 
 /**
- * Cost basis at a glance, on the black panel: the total of recorded purchase prices, the basis line, and
+ * Cost basis at a glance, on the hero panel: the total of recorded purchase prices, the basis line, and
  * the category ribbon that shows where it sits. Dragging across the ribbon turns the headline into that category.
  * The rest of the panel opens the holdings list. The figure counts up once as the view appears.
  */

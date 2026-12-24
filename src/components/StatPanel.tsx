@@ -23,7 +23,7 @@ interface StatPanelProps {
 }
 
 /**
- * The black hero panel shared by Maintenance, Vault and Settings: a headline, a line of context and a strip
+ * The hero panel shared by Maintenance, Vault and Settings: a headline, a line of context and a strip
  * of figures. Same shape as the home hero so every tab reads as one app.
  */
 export function StatPanel({ headline, headlineColor, caption, stats }: StatPanelProps) {

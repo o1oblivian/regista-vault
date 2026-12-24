@@ -30,6 +30,7 @@ import {
   serviceDateProblem,
   updatePurchaseDetails,
 } from '@/db/repositories/intake';
+import { markAccessoryAsked } from '@/db/repositories/preferences';
 import { DEFAULT_SCHEDULE } from '@/domain/reminders/reminderSchedule';
 import { leaveAddFlow } from '@/features/add/addFlowNav';
 import { shouldAskAccessory } from '@/features/assets/accessoryPrompt';
@@ -367,7 +368,12 @@ export default function AssetSetupScreen() {
   };
 
   // The item form is pushed over the Add screen, so a plain back would land on the Add search. Close the whole flow.
-  const finish = () => leaveAddFlow(router);
+  const finish = () => {
+    if (askAccessory && asset) {
+      void markAccessoryAsked(db, asset.id).catch(() => undefined);
+    }
+    leaveAddFlow(router);
+  };
 
   return (
     <ThemedView style={styles.screen}>

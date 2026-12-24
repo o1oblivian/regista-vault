@@ -73,18 +73,6 @@ export function AccessoryPromptCard({ asset, onAnswered }: { asset: Asset; onAns
     }
   };
 
-  const skip = async () => {
-    if (busy) return;
-    setBusy(true);
-    try {
-      await answer();
-    } catch (error) {
-      Alert.alert('Could not save that', errorMessage(error));
-    } finally {
-      setBusy(false);
-    }
-  };
-
   return (
     <View style={[styles.card, { borderColor: colors.border }]}>
       <Text style={[styles.step, { color: colors.textMuted }]}>Optional</Text>
@@ -96,7 +84,6 @@ export function AccessoryPromptCard({ asset, onAnswered }: { asset: Asset; onAns
       {areRemindersSupported() && Platform.OS !== 'web' ? (
         <PrimaryButton label="Remind me tomorrow" variant="secondary" onPress={() => void remindTomorrow()} disabled={busy} />
       ) : null}
-      <PrimaryButton label="Not now" variant="secondary" onPress={() => void skip()} disabled={busy} />
     </View>
   );
 }

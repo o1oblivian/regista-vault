@@ -12,9 +12,10 @@ import { AssetForm } from '@/features/assets/form/AssetForm';
 import { parseEditFocus } from '@/features/assets/form/editFocus';
 import { valuesFromAsset } from '@/features/assets/form/formValues';
 import { keepLast } from '@/features/assets/keepLast';
+import { VaultItemGate } from '@/features/vault/components/VaultItemGate';
 import type { NewAssetInput } from '@/types/asset';
 
-export default function EditAssetScreen() {
+function EditAssetScreen() {
   const db = useSQLiteContext();
   const { id, focus: focusParam } = useLocalSearchParams<{ id: string; focus?: string | string[] }>();
   const focus = parseEditFocus(focusParam);
@@ -65,3 +66,13 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   message: { padding: 24, textAlign: 'center' },
 });
+
+/** A Vault item asks for the unlock before any of the screen is built. */
+export default function GatedEditAssetScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return (
+    <VaultItemGate edit subject="asset" id={id}>
+      <EditAssetScreen />
+    </VaultItemGate>
+  );
+}

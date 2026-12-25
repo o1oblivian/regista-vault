@@ -22,6 +22,7 @@ import { useActiveCurrency } from '@/db/hooks';
 import type { PackClass } from '@/domain/records/recordClass';
 import { FormField } from '@/features/assets/form/components/FormField';
 import { askForReviewAfterExport } from '@/features/review/askForReview';
+import { VaultLockedNote } from '@/features/vault/components/VaultLockedNote';
 import { errorMessage } from '@/lib/errorMessage';
 import { isFileOnDevice } from '@/lib/mediaStorage';
 import { formatMoney } from '@/lib/money';
@@ -181,6 +182,8 @@ export function RecordsPackSheet({ visible, onClose, assets, documents, recordCl
               are listed in the schedule but cannot be placed in the PDF, so send the originals separately.
             </Text>
           ) : null}
+
+          <VaultLockedNote />
 
           <FormField
             label="Prepared for (optional)"

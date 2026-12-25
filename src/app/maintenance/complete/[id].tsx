@@ -12,12 +12,13 @@ import { Spacing, useTheme } from '@/core/theme';
 import { useAsset, useMaintenanceItem, useActiveCurrency } from '@/db/hooks';
 import { completeMaintenance } from '@/db/repositories/maintenance';
 import { FormField } from '@/features/assets/form/components/FormField';
+import { VaultItemGate } from '@/features/vault/components/VaultItemGate';
 import { addDaysIso, formatShortDate, todayIso } from '@/lib/dates';
 import { errorMessage } from '@/lib/errorMessage';
 import { parseMoneyInput } from '@/lib/money';
 
 /** Confirms a service as done today, with optional cost and notes, and schedules the next one. */
-export default function CompleteMaintenanceScreen() {
+function CompleteMaintenanceScreen() {
   const currency = useActiveCurrency();
   const db = useSQLiteContext();
   const colors = useTheme();
@@ -86,3 +87,13 @@ const styles = StyleSheet.create({
   message: { padding: Spacing.four, textAlign: 'center' },
   next: { fontSize: 13, lineHeight: 18 },
 });
+
+/** A Vault item asks for the unlock before any of the screen is built. */
+export default function GatedCompleteMaintenanceScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return (
+    <VaultItemGate edit subject="service" id={id}>
+      <CompleteMaintenanceScreen />
+    </VaultItemGate>
+  );
+}

@@ -128,7 +128,8 @@ interface DocumentLightboxProps {
   onClose: () => void;
   onShare: () => void;
   onPrint: () => void;
-  onDelete: () => void;
+  /** Left out when the paper may only be viewed. */
+  onDelete?: () => void;
 }
 
 /** Full-screen studio viewer: a darkroom backdrop, a pinch-to-zoom image and the document toolbar. */

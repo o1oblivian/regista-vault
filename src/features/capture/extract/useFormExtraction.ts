@@ -7,6 +7,7 @@ import { taxRegionFor } from '@/domain/tax/taxRegions';
 import type { AssetFormState } from '@/features/assets/form/useAssetForm';
 import { todayIso } from '@/lib/dates';
 
+import { guardBrand } from '../autofill/fieldGuards';
 import { applyExtraction } from './applyExtraction';
 import { useExtraction } from './useExtraction';
 
@@ -23,7 +24,9 @@ export function useFormExtraction(form: FormHandle) {
 
   const read = (uri: string, kind: 'receipt' | 'label') => {
     setSubject(kind);
-    void run(uri, kind, (fields) => {
+    void run(uri, kind, (found) => {
+      // A receipt often names the shop where a maker would be, and its numbers are not this unit's serial.
+      const fields = kind === 'receipt' ? { ...found, serialNumber: undefined, brand: guardBrand(found.brand) } : found;
       const current = form.current();
       const code = current.taxRegion === '' ? current.currency : current.taxRegion;
       // The tax is named for the country whose tax applies to this item: GST, VAT, sales tax.

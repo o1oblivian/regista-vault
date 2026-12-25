@@ -1,6 +1,8 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { dbFirst, dbRun } from '@/db/query';
+import { isVaultLocked } from '@/db/vaultSession';
+import { isVaultItem, vaultItemSql } from '@/domain/vault/vaultPrivacy';
 import { gtinKey } from '@/lib/identifiers';
 import { ASSET_CATEGORIES, type AssetCategory } from '@/types/asset';
 
@@ -16,6 +18,8 @@ export interface RememberedProduct {
   brand: string;
   modelNumber: string;
   category: AssetCategory;
+  /** Set when the item it was learned from is in the Vault. It is not recalled while the Vault is locked. */
+  vault?: true;
 }
 
 const PREFIX = 'mine:';
@@ -42,6 +46,7 @@ function parse(raw: string | undefined): RememberedProduct | null {
       brand: typeof data.brand === 'string' ? data.brand : '',
       modelNumber: typeof data.modelNumber === 'string' ? data.modelNumber : '',
       category: data.category as AssetCategory,
+      ...(data.vault === true ? { vault: true as const } : {}),
     };
   } catch {
     return null;
@@ -51,7 +56,12 @@ function parse(raw: string | undefined): RememberedProduct | null {
 async function read(db: SQLiteDatabase, key: string): Promise<RememberedProduct | null> {
   if (key === '') return null;
   const row = await dbFirst<{ value: string }>(db, 'SELECT value FROM app_meta WHERE key = ?', [key]);
-  return parse(row?.value);
+  const found = parse(row?.value);
+  if (!found || !isVaultLocked()) return found;
+  if (found.vault || isVaultItem(found)) return null;
+  // Products remembered before the mark existed are checked against the items themselves.
+  const held = await dbFirst(db, `SELECT 1 AS held FROM assets a WHERE a.name = ? AND ${vaultItemSql('a')} LIMIT 1`, [found.name]);
+  return held ? null : found;
 }
 
 /** Remembers a product under its barcode and its model number, replacing what was remembered before. */
@@ -66,6 +76,7 @@ export async function rememberProduct(
     brand: product.brand.trim(),
     modelNumber: product.modelNumber.trim(),
     category: product.category,
+    ...(product.vault ? { vault: true } : {}),
   });
   for (const key of [barcodeKey(keys.barcode), modelKey(keys.modelNumber)]) {
     if (key !== '') await dbRun(db, 'INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)', [key, value]);
@@ -95,7 +106,7 @@ export async function recallByQuery(db: SQLiteDatabase, query: string): Promise<
 /** What a saved item teaches the memory: its barcode (a "Barcode" spec), model, name, brand and category. */
 export async function rememberFromItem(
   db: SQLiteDatabase,
-  item: { name: string; brand: string; modelNumber: string; category: AssetCategory; specs: Record<string, string> }
+  item: { name: string; brand: string; modelNumber: string; category: AssetCategory; recordClass?: string; specs: Record<string, string> }
 ): Promise<void> {
   const entries = Object.entries(item.specs);
   // Demo data is not the owner's own knowledge of a product.
@@ -104,6 +115,6 @@ export async function rememberFromItem(
   await rememberProduct(
     db,
     { barcode, modelNumber: item.modelNumber },
-    { name: item.name, brand: item.brand, modelNumber: item.modelNumber, category: item.category }
+    { name: item.name, brand: item.brand, modelNumber: item.modelNumber, category: item.category, ...(isVaultItem(item) ? { vault: true as const } : {}) }
   );
 }

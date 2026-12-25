@@ -5,6 +5,8 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { lastServiceDates } from '@/db/repositories/maintenance';
 import { getBusinessName } from '@/db/repositories/preferences';
+import { isVaultLocked } from '@/db/vaultSession';
+import { visibleItems } from '@/domain/vault/vaultPrivacy';
 import { buildAccountantScheduleCsv, type ScheduleItem } from '@/features/records/pack/accountantSchedule';
 import { buildPackCsv } from '@/features/records/pack/packCsv';
 import { PACK_PAGE_HEIGHT, PACK_PAGE_WIDTH, buildPackHtml } from '@/features/records/pack/packHtml';
@@ -61,7 +63,7 @@ export async function collectRecordsPack(
   documents: readonly VaultDocument[]
 ): Promise<RecordsPack> {
   const items: PackItem[] = [];
-  for (const asset of sortForPack(assets.map((a) => ({ asset: a })))) {
+  for (const asset of sortForPack(visibleItems(assets, isVaultLocked()).map((a) => ({ asset: a })))) {
     const receipts: PackReceipt[] = [];
     for (const ref of receiptRefsFor(asset.asset, documents)) {
       receipts.push({ ...ref, ...(await readReceiptImage(ref)) });
@@ -194,7 +196,7 @@ export async function shareAccountantSchedule(
     ? await lastServiceDates(db, assets.map((asset) => asset.id)).catch(() => new Map<string, string>())
     : new Map<string, string>();
   const items: ScheduleItem[] = [];
-  for (const asset of assets) {
+  for (const asset of visibleItems(assets, isVaultLocked())) {
     const receipts = [];
     for (const ref of receiptRefsFor(asset, documents)) {
       receipts.push({

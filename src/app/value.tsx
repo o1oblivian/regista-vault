@@ -10,7 +10,7 @@ import { ThemedView } from '@/components/ThemedView';
 import { LINK_HIT_SLOP } from '@/components/hitSlop';
 import { useRipple } from '@/components/useRipple';
 import { HEADING_FONT, LABEL_FONT, Spacing, Typography, useTheme } from '@/core/theme';
-import { useActiveCurrency, useAssets } from '@/db/hooks';
+import { useActiveCurrency, useAssets, useAssetsIncludingVault } from '@/db/hooks';
 import { CATEGORY_SHORT_LABELS } from '@/domain/assets/categories';
 import { isSampleId } from '@/domain/assets/sampleItems';
 import { AssetCard } from '@/features/assets/components/AssetCard';
@@ -18,7 +18,7 @@ import { CategoryBasis } from '@/features/assets/components/CategoryBasis';
 import { CostBasisTotal } from '@/features/assets/components/CostBasisTotal';
 import { YearStrip } from '@/features/assets/components/YearStrip';
 import { ownedAssets } from '@/features/assets/logic/assetSelectors';
-import { isSamplePreview, RECORDED_COST_BASIS, SAMPLE_PREVIEW_BASIS } from '@/features/assets/logic/samplePreview';
+import { isSamplePreview, LOCKED_VAULT_BASIS, RECORDED_COST_BASIS, SAMPLE_PREVIEW_BASIS } from '@/features/assets/logic/samplePreview';
 import { computeCategoryBreakdown } from '@/features/assets/logic/categoryBreakdown';
 import {
   bandsByYear,
@@ -96,8 +96,10 @@ export default function ValueScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const params = useLocalSearchParams<{ category?: string }>();
-  const { data: loaded, isLoading } = useAssets();
-  const preview = isSamplePreview(loaded ?? []);
+  const { data: loaded, isLoading: listLoading } = useAssets();
+  const { data: everything, isLoading: totalLoading } = useAssetsIncludingVault();
+  const isLoading = listLoading || totalLoading;
+  const preview = isSamplePreview(everything ?? loaded ?? []);
   // The holdings list follows the home total: samples only while the vault has nothing of the owner's.
   const assets = useMemo(() => {
     const rows = loaded ?? [];
@@ -122,7 +124,14 @@ export default function ValueScreen() {
   const inYear = useMemo(() => inCostBasisYear(owned, yearInView), [owned, yearInView]);
   const visible = useMemo(() => sortAssets(inCategory(inYear, category), order), [inYear, category, order]);
   const rows = useMemo(() => basisRows(visible, yearInView === 'all'), [visible, yearInView]);
-  const total = useMemo(() => visible.reduce((sum, asset) => sum + asset.purchasePrice, 0), [visible]);
+  // The whole figure counts the locked Luxury Vault too, so locking never lowers it. A category's figure does not.
+  const counted = useMemo(() => {
+    if (category !== null) return visible;
+    const all = ownedAssets(everything ?? loaded ?? []).filter((asset) => isSampleId(asset.id) === preview);
+    return inCostBasisYear(all, yearInView);
+  }, [category, everything, loaded, preview, visible, yearInView]);
+  const includesLocked = counted.length > visible.length;
+  const total = useMemo(() => counted.reduce((sum, asset) => sum + asset.purchasePrice, 0), [counted]);
   const focused = category === null ? null : computeCategoryBreakdown(inYear).find((slice) => slice.category === category) ?? null;
 
   useEffect(() => {
@@ -159,7 +168,7 @@ export default function ValueScreen() {
               valueStyle={[styles.total, { color: colors.text }]}
               codeStyle={[styles.currency, { color: colors.textSecondary }]}
             />
-            <Text style={[styles.basis, { color: colors.textMuted }]}>{preview ? SAMPLE_PREVIEW_BASIS : RECORDED_COST_BASIS}</Text>
+            <Text style={[styles.basis, { color: colors.textMuted }]}>{preview ? SAMPLE_PREVIEW_BASIS : includesLocked ? LOCKED_VAULT_BASIS : RECORDED_COST_BASIS}</Text>
             <Text style={[styles.count, { color: colors.textSecondary }]}>
               {yearInView === 'all' ? '' : `${yearInView} · `}
               {visible.length} {visible.length === 1 ? 'holding' : 'holdings'}

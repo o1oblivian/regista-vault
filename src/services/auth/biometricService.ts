@@ -25,6 +25,15 @@ export async function getDeviceSecurity(): Promise<DeviceSecurity> {
   }
 }
 
+/**
+ * True only when the phone answered and has no screen lock. A check that failed is not that answer: the Vault stays
+ * locked, since opening it on an error would show what it hides.
+ */
+export async function deviceHasNoLock(): Promise<boolean> {
+  const result = await safeNative(() => LocalAuthentication.getEnrolledLevelAsync(), 'auth.enrolledLevel');
+  return result.ok && result.data === LocalAuthentication.SecurityLevel.NONE;
+}
+
 export type AuthOutcome = { ok: true } | { ok: false; reason: 'cancelled' | 'failed'; message: string };
 
 const CANCEL_ERRORS: readonly string[] = ['user_cancel', 'app_cancel', 'system_cancel'];

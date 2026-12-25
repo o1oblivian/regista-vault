@@ -32,6 +32,7 @@ import {
 } from '@/db/repositories/intake';
 import { markAccessoryAsked } from '@/db/repositories/preferences';
 import { DEFAULT_SCHEDULE } from '@/domain/reminders/reminderSchedule';
+import { endVaultEditing } from '@/db/vaultSession';
 import { leaveAddFlow } from '@/features/add/addFlowNav';
 import { shouldAskAccessory } from '@/features/assets/accessoryPrompt';
 import { AccessoryPromptCard } from '@/features/assets/components/AccessoryPromptCard';
@@ -49,6 +50,7 @@ import { areRemindersSupported } from '@/features/reminders/notificationsModule'
 import { reminderWhenText, serviceReminderMessage } from '@/features/reminders/reminderReadiness';
 import { turnOnReminders } from '@/features/reminders/turnOnReminders';
 import { attachImageToAsset } from '@/features/vault/attachProof';
+import { VaultItemGate } from '@/features/vault/components/VaultItemGate';
 import { daysBetweenIso, todayIso } from '@/lib/dates';
 import { errorMessage } from '@/lib/errorMessage';
 import { haptics } from '@/lib/haptics';
@@ -323,7 +325,7 @@ function ClaimPackStep({ step, asset }: { step: number; asset: Asset }) {
  * Shown straight after an item is saved: attach the receipt and warranty card while they are in hand, set up
  * servicing, and make the insurer PDF. Every step is optional and can be done later from the item page.
  */
-export default function AssetSetupScreen() {
+function AssetSetupScreen() {
   const db = useSQLiteContext();
   const colors = useTheme();
   const insets = useSafeAreaInsets();
@@ -445,7 +447,10 @@ export default function AssetSetupScreen() {
             <Pressable
               accessibilityRole="button"
               hitSlop={LINK_HIT_SLOP}
-              onPress={() => leaveAddFlow(router, { pathname: '/asset/[id]', params: { id } })}
+              onPress={() => {
+                endVaultEditing();
+                leaveAddFlow(router, { pathname: '/asset/[id]', params: { id } });
+              }}
               style={styles.view}>
               <Text style={[styles.viewLabel, { color: colors.textSecondary }]}>View the item</Text>
             </Pressable>
@@ -477,3 +482,13 @@ const styles = StyleSheet.create({
   view: { alignSelf: 'center', paddingVertical: Spacing.two },
   viewLabel: { fontSize: 13, textDecorationLine: 'underline' },
 });
+
+/** A Vault item asks for the unlock before any of the screen is built. */
+export default function GatedAssetSetupScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return (
+    <VaultItemGate edit subject="asset" id={id} hint="Your item is saved. Unlock the Vault to add its proof and reminders." onClose={() => leaveAddFlow(router)}>
+      <AssetSetupScreen />
+    </VaultItemGate>
+  );
+}

@@ -11,6 +11,7 @@ import {
   type Stage,
 } from '@/domain/reminders/reminderSchedule';
 import { WARRANTY_LEAD_DAYS } from '@/domain/reminders/warrantyReminders';
+import { isVaultItem } from '@/domain/vault/vaultPrivacy';
 import { addDaysIso, daysBetweenIso, formatShortDate, toIsoDate } from '@/lib/dates';
 import type { Asset, MaintenanceItem } from '@/types/asset';
 
@@ -49,6 +50,12 @@ export interface ReminderPlanInput {
 }
 
 export const MAX_PENDING_REMINDERS = 60;
+
+/** A notification shows on the lock screen, so for a Vault item it says nothing about it and offers no buttons. */
+function withoutDetails(reminder: PlannedReminder): PlannedReminder {
+  const { category: _buttons, ...rest } = reminder;
+  return { ...rest, title: 'A Vault item needs attention', body: 'Open Regista and unlock the Vault to see it.' };
+}
 
 function atTime(isoDate: string, time: string): Date {
   return stageFireAt(isoDate, 0, time);
@@ -187,7 +194,13 @@ export function buildReminderPlan({
     }
   }
 
+  const inVault = new Set([
+    ...assets.filter(isVaultItem).map((asset) => asset.id),
+    ...maintenance.filter((item) => item.isVaultItem).map((item) => item.assetId),
+  ]);
+
   return plan
+    .map((reminder) => (inVault.has(reminder.assetId) ? withoutDetails(reminder) : reminder))
     .filter((reminder) => reminder.fireAt.getTime() > now.getTime())
     .sort((a, b) => a.fireAt.getTime() - b.fireAt.getTime() || a.id.localeCompare(b.id))
     .slice(0, limit);

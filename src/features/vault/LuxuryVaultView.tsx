@@ -1,8 +1,10 @@
-import { useActiveCurrency } from '@/db/hooks';
+import { useActiveCurrency, useAssetsView } from '@/db/hooks';
+import { setAssetsView } from '@/db/repositories/preferences';
+import { beginVaultEditing } from '@/db/vaultSession';
 import { router } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { FlatList, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-
 import { FactStrip } from '@/components/FactStrip';
 import { ListToolbar, type ViewMode } from '@/components/ListToolbar';
 import { StudioEmptyState } from '@/components/StudioEmptyState';
@@ -18,7 +20,9 @@ import { useVaultGate } from './useVaultGate';
 
 const TILE_GAP = 12;
 
+/** Opening an item from here is what allows it to be edited. The tabs end that when they are back on screen. */
 function openAsset(asset: Asset) {
+  beginVaultEditing(asset.id);
   router.push({ pathname: '/asset/[id]', params: { id: asset.id } });
 }
 
@@ -29,9 +33,12 @@ function openAsset(asset: Asset) {
  * tab's own setting says; only a device with no screen lock at all is left open.
  */
 export function LuxuryVaultView({ assets, documents }: { assets: readonly Asset[]; documents: readonly VaultDocument[] }) {
+  const db = useSQLiteContext();
   const currency = useActiveCurrency();
-  const gate = useVaultGate(true);
-  const [viewMode, setViewMode] = useState<ViewMode>('list');
+  const gate = useVaultGate('luxury');
+  const { data: savedView } = useAssetsView();
+  const [chosenView, setChosenView] = useState<ViewMode | null>(null);
+  const viewMode = chosenView ?? savedView ?? 'list';
   const { width: windowWidth } = useWindowDimensions();
 
   if (gate.isLocked) {
@@ -56,6 +63,13 @@ export function LuxuryVaultView({ assets, documents }: { assets: readonly Asset[
   const items = luxuryAssets(assets);
   const summary = summariseLuxury(items, documents);
 
+  const onChangeViewMode = (mode: ViewMode) => {
+    setChosenView(mode);
+    void setAssetsView(db, mode).catch((error: unknown) => {
+      console.warn('[luxury] could not save the view', error);
+    });
+  };
+
   const header = (
     <View style={styles.header}>
       <FactStrip
@@ -68,7 +82,7 @@ export function LuxuryVaultView({ assets, documents }: { assets: readonly Asset[
       <ListToolbar
         filterLabel={`${items.length} ${items.length === 1 ? 'piece' : 'pieces'}`}
         viewMode={viewMode}
-        onChangeViewMode={setViewMode}
+        onChangeViewMode={onChangeViewMode}
       />
     </View>
   );

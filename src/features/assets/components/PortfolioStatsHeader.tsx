@@ -10,7 +10,7 @@ import { formatMoney } from '@/lib/money';
 import type { AssetCategory } from '@/types/asset';
 
 import { buildRibbon, ribbonCaption, ribbonSpokenSummary, type RibbonKey, type RibbonSegment } from '../logic/allocationRibbon';
-import { RECORDED_COST_BASIS, SAMPLE_PREVIEW_BASIS } from '../logic/samplePreview';
+import { LOCKED_VAULT_BASIS, RECORDED_COST_BASIS, SAMPLE_PREVIEW_BASIS } from '../logic/samplePreview';
 import type { PortfolioStats } from '../types';
 import { AllocationRibbon, ribbonTitle } from './AllocationRibbon';
 import { CostBasisTotal } from './CostBasisTotal';
@@ -23,10 +23,13 @@ import { CostBasisTotal } from './CostBasisTotal';
 export const PortfolioStatsHeader = memo(function PortfolioStatsHeader({
   stats,
   preview = false,
+  includesLocked = false,
 }: {
   stats: PortfolioStats;
   /** The figure and the chart are the sample items, because the vault has nothing of the owner's yet. */
   preview?: boolean;
+  /** The figure also counts items in the locked Luxury Vault, which the chart leaves out. */
+  includesLocked?: boolean;
 }) {
   const router = useRouter();
   const currency = useActiveCurrency();
@@ -34,7 +37,7 @@ export const PortfolioStatsHeader = memo(function PortfolioStatsHeader({
   const [focusedKey, setFocusedKey] = useState<RibbonKey | null>(null);
   const focused = focusedKey === null ? null : (segments.find((segment) => segment.key === focusedKey) ?? null);
 
-  const basis = preview ? SAMPLE_PREVIEW_BASIS : RECORDED_COST_BASIS;
+  const basis = preview ? SAMPLE_PREVIEW_BASIS : includesLocked ? LOCKED_VAULT_BASIS : RECORDED_COST_BASIS;
   const split = segments.length > 0 ? ` ${ribbonSpokenSummary(segments, ribbonTitle)}.` : '';
   const openHoldings = (category: AssetCategory | null) =>
     router.push(category ? { pathname: '/value', params: { category } } : '/value');

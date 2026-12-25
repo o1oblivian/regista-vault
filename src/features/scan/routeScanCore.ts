@@ -96,7 +96,8 @@ function linkGate(prompts: ScanPrompts): (address: string) => Promise<boolean> {
  *   whether to open it or add another.
  * - A web link is fetched, and opened in the browser, only after the person says so, unless it is a maker's own
  *   registration host. Declining still opens the form, with whatever the code itself said.
- * - A 1D code that is not a product number is a serial: it is placed in Serial and never looked up as a product.
+ * - A 1D code that is not a product number is never looked up as a product. It is kept as a "Label code" spec: Serial is
+ *   filled only from a serial printed and labelled on the plate.
  * - Step 1 opens only when the scan already has a product name or model and a photo. Anything less opens Find it online.
  *   A 1D miss searches `"<barcode>" OR <barcode> product` plus the label text. A QR that is a web address opens that
  *   exact URL. Structured QR text is parsed into the form and is never searched raw.

@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 import { InfoRow } from '@/components/InfoRow';
 import { LINK_HIT_SLOP } from '@/components/hitSlop';
 import { LABEL_FONT, useTheme } from '@/core/theme';
+import { useCanEditItem } from '@/db/hooks';
 import { WORK_SPEC, workSpec } from '@/domain/assets/workRecord';
 import { RECORD_CLASS_LABELS, isPackClass, shareHeading } from '@/domain/records/recordClass';
 import { itemTaxRegion, taxTitle } from '@/domain/tax/taxRegions';
@@ -26,6 +27,7 @@ const NOT_RECORDED = 'Not recorded';
  */
 export function DetailsSection({ asset }: { asset: Asset }) {
   const colors = useTheme();
+  const canEdit = useCanEditItem(asset);
   const region = itemTaxRegion(asset);
   const claim = claimLine(asset);
   const work = asset.recordClass === 'work';
@@ -58,9 +60,11 @@ export function DetailsSection({ asset }: { asset: Asset }) {
       {filled.map(([label, value]) => (
         <InfoRow key={label} label={label} value={value} />
       ))}
-      <Pressable accessibilityRole="button" accessibilityLabel="Edit tax and claim details" onPress={editTax} hitSlop={LINK_HIT_SLOP}>
-        <Text style={[styles.move, { color: colors.accent }]}>EDIT TAX & CLAIM</Text>
-      </Pressable>
+      {canEdit ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Edit tax and claim details" onPress={editTax} hitSlop={LINK_HIT_SLOP}>
+          <Text style={[styles.move, { color: colors.accent }]}>EDIT TAX & CLAIM</Text>
+        </Pressable>
+      ) : null}
     </Section>
   );
 }

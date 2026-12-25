@@ -10,6 +10,7 @@ import { useAssets } from '@/db/hooks';
 import { ROUTINE_SERVICE_TITLE, scheduleMaintenance } from '@/db/repositories/maintenance';
 import { CALIBRATION_TITLE, INSPECTION_TITLE } from '@/domain/assets/workRecord';
 import { DEFAULT_TIME } from '@/domain/reminders/reminderSchedule';
+import { isVaultItem } from '@/domain/vault/vaultPrivacy';
 import { ChoiceChips } from '@/features/assets/form/components/ChoiceChips';
 import { DateField } from '@/features/assets/form/components/DateField';
 import { FormField } from '@/features/assets/form/components/FormField';
@@ -41,7 +42,7 @@ export function ScheduleSheet({ onClose }: { onClose: () => void }) {
   const db = useSQLiteContext();
   const colors = useTheme();
   const { data } = useAssets();
-  const assets = data ?? NO_ASSETS;
+  const assets = useMemo(() => (data ?? NO_ASSETS).filter((asset) => !isVaultItem(asset)), [data]);
   const [query, setQuery] = useState('');
   const [assetId, setAssetId] = useState('');
   const [kind, setKind] = useState<Kind>(ROUTINE_SERVICE_TITLE);

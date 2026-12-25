@@ -21,5 +21,6 @@ export default function FindOnlineRoute() {
   const params = useLocalSearchParams();
   const q = typeof params.q === 'string' ? params.q : '';
   const photoQuery = typeof params.photoQuery === 'string' ? params.photoQuery : '';
-  return <FindOnline query={q} photoQuery={photoQuery} carry={carryFrom(params)} />;
+  const detailsOnly = params.detailsOnly === '1';
+  return <FindOnline query={q} photoQuery={photoQuery} carry={carryFrom(params)} detailsOnly={detailsOnly} />;
 }

@@ -18,6 +18,7 @@ import { getSamplesDismissed } from './preferences';
 import { rememberFromItem } from './productMemory';
 import { refreshAssetStatus } from './proof';
 import { dismissSamples } from './sampleItems';
+import { assertVaultEditable } from './vaultAccess';
 
 /** Editing never touches the receipt; use `replaceReceipt` so the vault stays in step. */
 export type UpdateAssetInput = Omit<NewAssetInput, 'receiptUrl' | 'warrantyCardUrl'>;
@@ -141,6 +142,7 @@ async function learnFrom(
 }
 
 export async function updateAsset(db: SQLiteDatabase, id: string, input: UpdateAssetInput): Promise<void> {
+  await assertVaultEditable(db, 'asset', id);
   const existing = await dbFirst<{ photo_uri: string }>(db, 'SELECT photo_uri FROM assets WHERE id = ?', [id]);
   if (!existing) throw new Error('Asset not found.');
 
@@ -212,6 +214,7 @@ export async function replaceReceipt(
   sourceUri: string,
   mimeType?: string
 ): Promise<void> {
+  await assertVaultEditable(db, 'asset', assetId);
   const asset = await dbFirst<{ name: string; receipt_uri: string | null }>(
     db,
     'SELECT name, receipt_uri FROM assets WHERE id = ?',

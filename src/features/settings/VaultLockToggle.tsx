@@ -48,7 +48,7 @@ export function VaultLockToggle() {
     <SettingRow
       icon={{ ios: 'lock', android: 'lock' }}
       title="Lock the Vault"
-      subtitle="Require device lock when opening the Vault"
+      subtitle="Require device lock when opening the Vault. Luxury has its own lock, which is always on"
       switchValue={isRequired ?? true}
       onSwitch={change}
       switchDisabled={isRequired === undefined || isBusy}

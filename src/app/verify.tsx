@@ -8,7 +8,7 @@ import { InfoRow } from '@/components/InfoRow';
 import { SectionCard } from '@/components/SectionCard';
 import { ThemedView } from '@/components/ThemedView';
 import { Radius, Spacing, Typography, useTheme, type ToneName } from '@/core/theme';
-import { useIssuedDossier } from '@/db/hooks';
+import { useVaultItemId, useIssuedDossier, useVaultLocked } from '@/db/hooks';
 
 type VerificationState = 'confirmed' | 'mismatch' | 'unknown' | 'malformed';
 
@@ -55,6 +55,9 @@ export default function VerifyDossierScreen() {
   const hash = (h ?? '').toUpperCase();
   const isWellFormed = id !== '' && HASH_PATTERN.test(hash);
   const { data: issued, isLoading } = useIssuedDossier(id);
+  const vaultLocked = useVaultLocked();
+  const { data: vaultItem } = useVaultItemId('asset', issued?.assetId ?? '');
+  const nameHidden = vaultLocked && vaultItem !== null;
 
   const state: VerificationState = !isWellFormed
     ? 'malformed'
@@ -84,7 +87,7 @@ export default function VerifyDossierScreen() {
               <InfoRow label="Reference" value={id} />
               {issued ? (
                 <>
-                  <InfoRow label="Item" value={issued.assetName} />
+                  <InfoRow label="Item" value={nameHidden ? 'Vault item (locked)' : issued.assetName} />
                   <InfoRow
                     label="Issued"
                     value={new Date(issued.issuedAt).toLocaleString('en-AU', {

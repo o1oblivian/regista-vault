@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import type { WebView as WebViewInstance, WebViewMessageEvent } from 'react-native-webview';
 
 import type { RecognizeText } from '@/features/capture/extract/extractFromImage';
+import { discardTemp } from '@/lib/discardTemp';
 import { errorMessage } from '@/lib/errorMessage';
 import { readLocalBase64 } from '@/lib/mediaStorage';
 import { optionalModule } from '@/lib/optionalModule';
@@ -113,6 +114,7 @@ async function plateImageUrl(uri: string): Promise<string> {
     }
   }
   const base64 = await readLocalBase64(target);
+  if (target !== uri) discardTemp(target);
   return `data:image/jpeg;base64,${base64}`;
 }
 

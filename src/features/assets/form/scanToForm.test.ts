@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 
 import { scanNotice } from '@/features/scan/readLabel';
 import { SAMPLE_SHOE_CODE, SAMPLE_SHOE_LABEL } from '@/features/scan/sampleLabel';
-import { applyResolvedScan, paramsForNewItem } from '@/features/scan/scanForm';
+import { applyResolvedScan, guardScan, paramsForNewItem } from '@/features/scan/scanForm';
 import { LOCAL_SCAN_DEPS, resolveScan } from '@/features/scan/scanResolution';
 import { type ScanDeps } from '@/features/scan/scanTypes';
 
@@ -26,13 +26,14 @@ const online = (overrides: Partial<ScanDeps> = {}): ScanDeps => ({
 });
 
 describe('a scanned label reaching the Add item form', () => {
-  it('arrives in the first form render, before any lookup: name, model, serial and the specs', async () => {
+  it('arrives in the first form render, before any lookup: name, model and the specs, with the batch kept out of Serial', async () => {
     const resolved = await resolveScan(UPC, LOCAL_SCAN_DEPS, SHOE_LABEL);
     const params = paramsForNewItem(resolved, UPC, SHOE_LABEL);
     const values = buildInitialValues(params);
     assert.equal(values.name, 'Progrid Omni 9');
     assert.equal(values.modelNumber, 'S101835-1003');
-    assert.equal(values.serialNumber, 'PO84700637748');
+    assert.equal(values.serialNumber, '');
+    assert.equal(values.specs.find((row) => row.key === 'Batch / PO')?.value, 'PO84700637748');
     assert.deepEqual(
       values.specs.filter((row) => row.value.trim() !== '').map((row) => row.key).sort(),
       ['Barcode', 'Batch / PO']
@@ -42,11 +43,11 @@ describe('a scanned label reaching the Add item form', () => {
   it('is finished by the online lookup without losing or blanking anything the label gave', async () => {
     const resolved = await resolveScan(UPC, LOCAL_SCAN_DEPS, SHOE_LABEL);
     const first = buildInitialValues(paramsForNewItem(resolved, UPC, SHOE_LABEL));
-    const later = applyResolvedScan(first, await resolveScan(UPC, online(), SHOE_LABEL));
+    const later = applyResolvedScan(first, guardScan(await resolveScan(UPC, online(), SHOE_LABEL), UPC, SHOE_LABEL));
     assert.equal(later.brand, 'Saucony');
     assert.equal(later.name, 'Saucony Progrid Omni 9');
     assert.equal(later.modelNumber, 'S101835-1003');
-    assert.equal(later.serialNumber, 'PO84700637748');
+    assert.equal(later.serialNumber, '');
   });
 
   it('keeps a photo and name the catalog supplied for a known code', async () => {
@@ -64,7 +65,7 @@ describe('a scanned label reaching the Add item form', () => {
     assert.equal(values.name, 'Saucony Originals ProGrid Omni 9 Men Sneaker');
     assert.equal(values.brand, 'Saucony');
     assert.equal(values.photoUri, 'https://images.example.com/omni.jpg');
-    assert.equal(values.serialNumber, 'PO84700637748');
+    assert.equal(values.serialNumber, '');
   });
 
   it('opens with a blank name when the label gave nothing and the code is unknown, which is why the screen explains it', async () => {
@@ -75,18 +76,18 @@ describe('a scanned label reaching the Add item form', () => {
     assert.equal(values.serialNumber, '');
   });
 
-  it('fills name, model, serial and barcode from the sample label, then the brand once listings agree', async () => {
+  it('fills name, model and barcode from the sample label, then the brand once listings agree', async () => {
     const opened = buildInitialValues(paramsForNewItem(await resolveScan(UPC, LOCAL_SCAN_DEPS, SHOE_LABEL), UPC, SHOE_LABEL));
     assert.equal(opened.name, 'Progrid Omni 9');
     assert.equal(opened.brand, '');
     assert.equal(opened.modelNumber, 'S101835-1003');
-    assert.equal(opened.serialNumber, 'PO84700637748');
+    assert.equal(opened.serialNumber, '');
     assert.equal(opened.specs.find((row) => row.key === 'Barcode')?.value, UPC);
-    const finished = applyResolvedScan(opened, await resolveScan(UPC, online(), SHOE_LABEL));
+    const finished = applyResolvedScan(opened, guardScan(await resolveScan(UPC, online(), SHOE_LABEL), UPC, SHOE_LABEL));
     assert.equal(finished.brand, 'Saucony');
     assert.equal(finished.name, 'Saucony Progrid Omni 9');
     assert.equal(finished.modelNumber, 'S101835-1003');
-    assert.equal(finished.serialNumber, 'PO84700637748');
+    assert.equal(finished.serialNumber, '');
     assert.equal(
       scanNotice(
         {
@@ -98,7 +99,7 @@ describe('a scanned label reaching the Add item form', () => {
         },
         { labelText: SHOE_LABEL, ocrAvailable: false }
       ),
-      undefined
+      'No serial number was read from the label.'
     );
   });
 

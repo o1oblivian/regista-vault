@@ -108,6 +108,82 @@ const PAGE_IMAGE_HELPERS = `
     } catch (e) {}
     return pageFacts;
   }
+  function plain(value) {
+    if (Array.isArray(value)) value = value[0];
+    if (typeof value === 'number') return String(value);
+    if (value && typeof value === 'object') return plain(value.name);
+    return textOf(value).slice(0, 200);
+  }
+  function specRow(row) {
+    if (!row || typeof row !== 'object') return null;
+    var value = row.value;
+    var unit = row.unitText || row.unitCode;
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      unit = unit || value.unitText || value.unitCode;
+      value = value.value;
+    }
+    if (Array.isArray(value) && value.length !== 1) return null;
+    var name = plain(row.name) || plain(row.propertyID);
+    value = plain(value);
+    return name && value ? { name: name, value: value, unit: plain(unit) } : null;
+  }
+  function readVisibleSpecs() {
+    var rows = [];
+    var wanted = /^(sku|mpn|model|manufacturer|(dust )?bin |([a-z]+ )*(capacity|power|wattage|voltage|volts)|energy |place settings)/i;
+    try {
+      var nodes = document.querySelectorAll('tr, dt, li, div, p, span');
+      for (var i = 0; i < nodes.length && i < 6000 && rows.length < 60; i += 1) {
+        var node = nodes[i];
+        var cells = node.children || [];
+        var name = '';
+        var value = '';
+        if (node.tagName === 'DT') {
+          name = textOf(node.textContent);
+          value = textOf(node.nextElementSibling && node.nextElementSibling.textContent);
+        } else if (cells.length === 2 && textOf(cells[0].textContent)) {
+          name = textOf(cells[0].textContent);
+          value = textOf(cells[1].textContent);
+        } else {
+          var line = textOf(node.textContent);
+          var pair = line.length <= 80 ? /^([^:]{2,40}):(.+)$/.exec(line) : null;
+          if (pair) { name = pair[1]; value = pair[2]; }
+        }
+        name = name.replace(/\\s*:\\s*$/, '').trim();
+        value = value.trim();
+        if (name.length <= 40 && value && value.length <= 60 && wanted.test(name)) rows.push({ name: name, value: value });
+      }
+    } catch (e) {}
+    return rows;
+  }
+  function readProduct() {
+    var products = [];
+    function visit(node, depth) {
+      if (!node || typeof node !== 'object' || depth > 6 || products.length >= 20) return;
+      if (Array.isArray(node)) { node.forEach(function (item) { visit(item, depth + 1); }); return; }
+      if (node['@graph']) visit(node['@graph'], depth + 1);
+      if (node.mainEntity) visit(node.mainEntity, depth + 1);
+      var types = [].concat(node['@type'] || []).map(function (type) { return String(type).toLowerCase(); });
+      if (!types.some(function (type) { return /(^|[/:])(product|productgroup|individualproduct|productmodel)$/.test(type); })) return;
+      products.push({
+        name: plain(node.name), brand: plain(node.brand), manufacturer: plain(node.manufacturer),
+        model: plain(node.model), mpn: plain(node.mpn), sku: plain(node.sku),
+        specs: [].concat(node.additionalProperty || []).slice(0, 80).map(specRow).filter(Boolean)
+      });
+    }
+    try {
+      if (document.querySelectorAll) {
+        var blocks = document.querySelectorAll('script[type="application/ld+json"]');
+        for (var i = 0; i < blocks.length; i += 1) {
+          try { visit(JSON.parse(blocks[i].textContent), 0); } catch (e) {}
+        }
+      }
+    } catch (e) {}
+    return {
+      url: (location && location.href) || '', title: textOf(document.title).slice(0, 300),
+      ogTitle: metaContent('og:title').slice(0, 300), ogBrand: metaContent('product:brand').slice(0, 200),
+      ogModel: metaContent('product:mfr_part_no').slice(0, 200), products: products, visible: readVisibleSpecs()
+    };
+  }
 `;
 
 /**
@@ -154,14 +230,14 @@ export const COLLECT_IMAGES_SCRIPT = `(function () {
       add(url, width, img.naturalHeight, 'page', img.alt, box.top + (window.pageYOffset || 0), Math.round(box.width * box.height));
     }
   } catch (e) {}
-  window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'images', title: document.title, url: location.href, images: out.slice(0, ${MAX_CANDIDATES}), details: readPageFacts() }));
+  window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'images', title: document.title, url: location.href, images: out.slice(0, ${MAX_CANDIDATES}), details: readPageFacts(), product: readProduct() }));
 })();
 true;`;
 
 /** Runs when the page loads, and again when Continue is tapped. Reports the name, brand, model and page address. */
 export const PAGE_DETAILS_SCRIPT = `(function () {
   ${PAGE_IMAGE_HELPERS}
-  window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'details', details: readPageFacts() }));
+  window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'details', details: readPageFacts(), product: readProduct() }));
 })();
 true;`;
 
@@ -243,7 +319,7 @@ export function pickModeScript(on: boolean): string {
     }
     window.__registaPick = false;
     outline(false);
-    window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'picked', url: best.url, page: location.href, alt: best.alt, details: readPageFacts() }));
+    window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'picked', url: best.url, page: location.href, alt: best.alt, details: readPageFacts(), product: readProduct() }));
   }, true);
 })();
 true;`;

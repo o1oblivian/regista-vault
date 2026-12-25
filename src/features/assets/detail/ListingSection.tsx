@@ -5,6 +5,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Control, LABEL_FONT, SERIF_FONT, Spacing, useTheme } from '@/core/theme';
+import { useCanEditItem } from '@/db/hooks';
 import { moveToBin } from '@/db/repositories/bin';
 import { markSold, snoozeListingCheck } from '@/db/repositories/saleRecord';
 import { isListingCheckDue, LISTING_PLATFORM_NAME, nextListingCheckAt } from '@/domain/assets/saleCheck';
@@ -23,6 +24,7 @@ import { SaleFlow } from './SaleFlow';
 export function ListingSection({ asset }: { asset: Asset }) {
   const db = useSQLiteContext();
   const colors = useTheme();
+  const canEdit = useCanEditItem(asset);
   const [saleOpen, setSaleOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
@@ -30,7 +32,7 @@ export function ListingSection({ asset }: { asset: Asset }) {
 
   const listed = asset.listingStatus === 'listed';
   const sold = asset.listingStatus === 'sold';
-  const due = listed && isListingCheckDue(asset, now);
+  const due = canEdit && listed && isListingCheckDue(asset, now);
   const platform = asset.listedPlatform ? LISTING_PLATFORM_NAME[asset.listedPlatform] : 'a marketplace';
   const asking = asset.listedPrice !== undefined ? formatMoney(asset.listedPrice, asset.currency) : '';
 
@@ -98,7 +100,7 @@ export function ListingSection({ asset }: { asset: Asset }) {
                 </Pressable>
               </View>
             </View>
-          ) : listed ? (
+          ) : listed && canEdit ? (
             <PrimaryButton label="Mark as Sold" variant="secondary" onPress={() => setSaleOpen(true)} />
           ) : null}
           {note ? <Text style={[styles.body, { color: colors.accent }]}>{note}</Text> : null}
@@ -106,7 +108,7 @@ export function ListingSection({ asset }: { asset: Asset }) {
       )}
       <SaleFlow
         asset={asset}
-        visible={saleOpen}
+        visible={saleOpen && canEdit}
         busy={busy}
         onConfirm={confirmSale}
         onKeep={() => setSaleOpen(false)}

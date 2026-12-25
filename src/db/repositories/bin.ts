@@ -6,6 +6,7 @@ import { assetVisible } from '../accountScope';
 import { rowToBinnedAsset } from '../mappers';
 import { dbAll, dbRun } from '../query';
 import type { AssetRow } from '../rows';
+import { assertVaultEditable, assertVaultOpen } from './vaultAccess';
 
 /** How long an item stays in the bin before it is deleted for good. */
 export const BIN_RETENTION_DAYS = 30;
@@ -23,11 +24,13 @@ export function binDaysLeft(deletedAt: number, now: number = Date.now()): number
  * restore brings back the whole item. Does nothing when the item is missing or already binned.
  */
 export async function moveToBin(db: SQLiteDatabase, id: string, now: number = Date.now()): Promise<void> {
+  await assertVaultEditable(db, 'asset', id);
   await dbRun(db, 'UPDATE assets SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL', [now, id]);
 }
 
 /** Brings an item back from the bin. Does nothing when it is not in the bin. */
 export async function restoreFromBin(db: SQLiteDatabase, id: string): Promise<void> {
+  await assertVaultOpen(db, 'asset', id);
   await dbRun(db, 'UPDATE assets SET deleted_at = NULL WHERE id = ? AND deleted_at IS NOT NULL', [id]);
 }
 

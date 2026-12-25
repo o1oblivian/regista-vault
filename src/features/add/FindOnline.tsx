@@ -30,6 +30,8 @@ import {
   type PageDetails,
 } from '@/features/catalog/online/pageImage';
 import { COLLECT_IMAGES_SCRIPT, PAGE_DETAILS_SCRIPT, pickModeScript } from '@/features/catalog/online/pageScripts';
+import type { ItemFacts } from '@/features/capture/autofill/itemFacts';
+import { productFacts } from '@/features/capture/autofill/productFacts';
 import { PhotoCropper } from '@/features/media/PhotoCropper';
 import type { CapturedImage } from '@/features/media/capture';
 import { itemNameFromQuery } from '@/features/scan/scanWebFallback';
@@ -37,7 +39,7 @@ import { haptics } from '@/lib/haptics';
 import { persistMedia } from '@/lib/mediaStorage';
 import { getWebView } from '@/lib/webView';
 
-import { rememberItemPhoto, stagePendingFormPhoto } from './itemPhoto';
+import { rememberItemPhoto, stagePendingFormPhoto, stagePendingPageFacts, stagePendingFormName } from './itemPhoto';
 
 const Browser = getWebView();
 
@@ -50,6 +52,8 @@ const USER_AGENT = Platform.select({
 interface FindOnlineProps {
   /** A product page, or words to search for one. Opened on arrival. */
   query: string;
+  /** When true, only product details are read; no photo cropper or photo buttons are shown. */
+  detailsOnly?: boolean;
   /** Words used to choose the product photo. Defaults to a search phrase from `query`. */
   photoQuery?: string;
   /**
@@ -66,12 +70,13 @@ const PHOTO_BLOCKED = 'This site blocked that photo, so it cannot be cropped. Pi
  * tap the exact picture. The picture is saved on the phone before the cropper opens. After a scan, continuing
  * opens the item form with what the scan already read.
  */
-export function FindOnline({ query, photoQuery, carry }: FindOnlineProps) {
+export function FindOnline({ query, photoQuery, carry, detailsOnly = false }: FindOnlineProps) {
   const colors = useTheme();
   const insets = useSafeAreaInsets();
   const browser = useRef<WebViewInstance>(null);
   const canGoBack = useRef(false);
   const detailsRef = useRef<PageDetails | null>(null);
+  const productRef = useRef<ItemFacts | null>(null);
   const goTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [typed, setTyped] = useState(query.trim());
   const [uri, setUri] = useState(() => webAddress(query));
@@ -80,6 +85,15 @@ export function FindOnline({ query, photoQuery, carry }: FindOnlineProps) {
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [framing, setFraming] = useState<CapturedImage | null>(null);
+  const prevQuery = useRef(query);
+
+  useEffect(() => {
+    if (query !== prevQuery.current) {
+      prevQuery.current = query;
+      setUri(webAddress(query));
+      setTyped(query.trim());
+    }
+  }, [query]);
 
   /** What the product is called. A page address or a barcode search is not a name. */
   const productName = itemNameFromQuery(photoQuery) || itemNameFromQuery(query) || itemNameFromQuery(searchPhrase(typed));
@@ -103,7 +117,14 @@ export function FindOnline({ query, photoQuery, carry }: FindOnlineProps) {
     const fromForm = params.fromForm === '1';
     delete params.fromForm;
     const named = productName !== '' && !/^https?:\/\//i.test(productName);
-    if (named && (params.name ?? '').trim() === '') params.name = productName;
+    const currentName = (params.name ?? '').trim();
+    const searchPhrase = params.photoQuery ?? params.q ?? '';
+    const genericName =
+      currentName !== '' &&
+      [params.category, searchPhrase, itemNameFromQuery(params.q ?? '')].some(
+        (value) => value !== undefined && value.trim() !== '' && currentName.toLowerCase() === value.trim().toLowerCase()
+      );
+    if (named && (currentName === '' || (genericName && params.nameLocked !== '1'))) params.name = productName;
     const raw = photo?.trim() ?? '';
     let stored = raw;
     if (raw && !/^https?:\/\//i.test(raw)) {
@@ -125,16 +146,32 @@ export function FindOnline({ query, photoQuery, carry }: FindOnlineProps) {
     } else if (stored) {
       params.photo = stored;
     }
-    // The form is already open under this screen. Going back keeps its fields and applies the cropped file there.
+    // Both ways on lead to the item form, which fills its blank fields from this.
+    stagePendingPageFacts(productRef.current);
     if (fromForm) {
+      if (detailsOnly) {
+        if (named && genericName && params.nameLocked !== '1') stagePendingFormName(productName);
+      } else {
+        // productRef is only set on a real page, so a search results title is never used as the name.
+        const title = productRef.current ? ((facts ?? detailsRef.current)?.name.trim() ?? '') : '';
+        // An empty name, or a few words with no model number, was only there to search with.
+        const typedName = carry?.name?.trim() ?? '';
+        const searchName = !/\d/.test(typedName) && typedName.split(/\s+/).length <= 3;
+        if (title && searchName) stagePendingFormName(title);
+      }
       router.back();
       return;
     }
     router.replace({ pathname: '/asset/new', params });
   };
 
-  const remember = (facts: PageDetails) => {
-    detailsRef.current = facts;
+  /** Keeps what the page said. Its brand and model are the checked ones, never a shop's name or stock number. */
+  const remember = (details: PageDetails, raw: string): PageDetails => {
+    const product = productFacts(raw);
+    productRef.current = product;
+    const checked = { ...details, brand: product?.brand ?? '', model: product?.modelNumber ?? '' };
+    detailsRef.current = checked;
+    return checked;
   };
 
   // Back inside the page first, so a few taps through a shop do not close the whole screen.
@@ -192,8 +229,8 @@ export function FindOnline({ query, photoQuery, carry }: FindOnlineProps) {
     const message = parsePageMessage(event.nativeEvent.data);
     if (!message) return;
     if (message.type === 'details') {
-      remember(message.details);
-      if (goTimer.current) goToItem(undefined, message.details);
+      const details = remember(message.details, event.nativeEvent.data);
+      if (goTimer.current) goToItem(undefined, details);
       return;
     }
     if (message.type === 'pickMiss') {
@@ -201,12 +238,12 @@ export function FindOnline({ query, photoQuery, carry }: FindOnlineProps) {
       return;
     }
     if (message.type === 'picked') {
-      remember(message.details);
+      remember(message.details, event.nativeEvent.data);
       setPicking(false);
       void keep(message.url, message.page);
       return;
     }
-    remember(message.details);
+    remember(message.details, event.nativeEvent.data);
     const best = pickBestImage(message.images, message.details.name || productName);
     if (!best) {
       setNotice('No product photo found on this page. Open the product’s own page, or tap Pick a photo.');
@@ -281,6 +318,9 @@ export function FindOnline({ query, photoQuery, carry }: FindOnlineProps) {
             domStorageEnabled
             onMessage={onMessage}
             onLoadStart={() => {
+              // The page being left must not describe the one being opened.
+              detailsRef.current = null;
+              productRef.current = null;
               setLoading(true);
               setPicking(false);
             }}
@@ -314,22 +354,24 @@ export function FindOnline({ query, photoQuery, carry }: FindOnlineProps) {
             {notice}
           </Text>
         ) : null}
-        <View style={styles.buttons}>
-          <PrimaryButton label="Use page photo" onPress={takePagePhoto} disabled={!canAct || picking} style={styles.button} />
-          <PrimaryButton
-            label={picking ? 'Stop picking' : 'Pick a photo'}
-            variant="secondary"
-            onPress={togglePicking}
-            disabled={!canAct}
-            style={styles.button}
-          />
-        </View>
+        {!detailsOnly ? (
+          <View style={styles.buttons}>
+            <PrimaryButton label="Use page photo" onPress={takePagePhoto} disabled={!canAct || picking} style={styles.button} />
+            <PrimaryButton
+              label={picking ? 'Stop picking' : 'Pick a photo'}
+              variant="secondary"
+              onPress={togglePicking}
+              disabled={!canAct}
+              style={styles.button}
+            />
+          </View>
+        ) : null}
         <Pressable accessibilityRole="button" accessibilityLabel="Continue to the item" onPress={continueToItem} disabled={busy} hitSlop={LINK_HIT_SLOP}>
           <Text style={[styles.library, { color: colors.accent }]}>Continue to the item</Text>
         </Pressable>
       </View>
 
-      {framing ? (
+      {!detailsOnly && framing ? (
         <PhotoCropper
           enhance
           image={framing}

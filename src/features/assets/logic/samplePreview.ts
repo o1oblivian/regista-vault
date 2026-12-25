@@ -11,6 +11,9 @@ export const RECORDED_COST_BASIS = 'Based on recorded purchase cost';
 /** The line under Cost basis while the only items on screen are samples. */
 export const SAMPLE_PREVIEW_BASIS = 'Sample preview · Based on sample purchase cost';
 
+/** The line under Cost basis while the figure counts items the list cannot show. */
+export const LOCKED_VAULT_BASIS = 'Includes items in the locked Luxury Vault';
+
 function isLive(asset: Asset): boolean {
   return asset.listingStatus !== 'sold';
 }
@@ -31,10 +34,18 @@ export function isSamplePreview(assets: readonly Asset[]): boolean {
 /**
  * Cost basis for the Assets screen. In preview it is the sample items (and the chart drawn from them).
  * Otherwise it is the owner's live items. The Sold archive does not change the figure. A chosen category does.
+ *
+ * `everything` also holds the items in a locked Luxury Vault. They count in the headline, so locking never lowers it,
+ * and nowhere else: a category's figure or the chart would say what kind of thing is locked away.
  */
-export function portfolioForHome(assets: readonly Asset[], category: CategoryChoice): { stats: PortfolioStats; preview: boolean } {
-  const preview = isSamplePreview(assets);
-  const live = assets.filter((asset) => isLive(asset) && (preview ? isSampleId(asset.id) : !isSampleId(asset.id)));
-  const inView = category === 'all' || category === 'sold' ? live : live.filter((asset) => asset.category === category);
-  return { stats: computePortfolioStats(inView), preview };
+export function portfolioForHome(assets: readonly Asset[], category: CategoryChoice, everything: readonly Asset[] = assets): { stats: PortfolioStats; preview: boolean; includesLocked: boolean } {
+  const preview = isSamplePreview(everything);
+  const counts = (asset: Asset) => isLive(asset) && isSampleId(asset.id) === preview;
+  const live = assets.filter(counts);
+  const whole = category === 'all' || category === 'sold';
+  const inView = whole ? live : live.filter((asset) => asset.category === category);
+  const stats = computePortfolioStats(inView);
+  const all = everything.filter(counts);
+  if (!whole || all.length === live.length) return { stats, preview, includesLocked: false };
+  return { stats: { ...stats, totalValue: all.reduce((sum, asset) => sum + asset.purchasePrice, 0) }, preview, includesLocked: true };
 }

@@ -70,7 +70,8 @@ const SIZE = text('Size');
 const MATERIAL = text('Material');
 const STORAGE = text('Storage', 'Storage', '256 GB');
 const VOLTAGE = text('Voltage', 'Voltage', '240 V');
-const POWER = text('Power (W)', 'Power (W)', '1000');
+// No example figure: greyed "1000" reads as a value the app guessed.
+const POWER = text('Power (W)');
 const MANUFACTURED = text('Manufacture date', 'Manufacture date', 'MM/YYYY, from the plate');
 const BATCH = code('Batch / PO', 'Batch or PO number');
 const ASSET_TAG = code('Asset tag');

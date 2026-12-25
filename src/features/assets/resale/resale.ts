@@ -1,6 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { dbFirst, dbRun } from '@/db/query';
+import { assertVaultEditable } from '@/db/repositories/vaultAccess';
 import { ASSET_CATEGORIES, type Asset, type AssetCategory } from '@/types/asset';
 
 /**
@@ -118,6 +119,7 @@ export async function addResaleEstimate(
   assetId: string,
   estimate: ResaleEstimate
 ): Promise<ResaleEstimate[]> {
+  await assertVaultEditable(db, 'asset', assetId);
   const history = (await getResaleHistory(db, assetId)).filter((entry) => entry.at !== estimate.at);
   history.push(estimate);
   history.sort((a, b) => a.at.localeCompare(b.at));

@@ -79,6 +79,7 @@ export interface MaintenanceItemRow extends MaintenanceRow {
   asset_photo_uri: string;
   asset_location: string;
   asset_filed_as: string | null;
+  asset_category?: string | null;
   asset_interval_days: number | null;
   asset_specs_json: string | null;
 }
@@ -87,6 +88,8 @@ export interface DocumentRow {
   id: string;
   asset_id: string | null;
   asset_name: string | null;
+  asset_category?: string | null;
+  asset_filed_as?: string | null;
   kind: DocumentKind;
   title: string;
   file_uri: string;

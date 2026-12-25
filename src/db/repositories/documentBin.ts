@@ -7,10 +7,11 @@ import { rowToBinnedDocument } from '../mappers';
 import { dbAll, dbFirst, dbRun, dbTransaction } from '../query';
 import type { DocumentRow } from '../rows';
 import { refreshAssetStatus } from './proof';
+import { assertVaultEditable, assertVaultOpen } from './vaultAccess';
 
 // Kept free of file-storage imports so this SQL can be tested against a real database.
 const DOCUMENT_SELECT = `
-  SELECT d.*, a.name AS asset_name
+  SELECT d.*, a.name AS asset_name, a.category AS asset_category, a.filed_as AS asset_filed_as
   FROM documents d
   LEFT JOIN assets a ON a.id = d.asset_id`;
 
@@ -20,6 +21,7 @@ const DOCUMENT_SELECT = `
  * gets it back on restore.
  */
 export async function deleteDocument(db: SQLiteDatabase, id: string, now: number = Date.now()): Promise<void> {
+  await assertVaultEditable(db, 'document', id);
   const document = await dbFirst<DocumentRow>(db, `${DOCUMENT_SELECT} WHERE d.id = ? AND d.deleted_at IS NULL`, [id]);
   if (!document) return;
 
@@ -36,6 +38,7 @@ export async function deleteDocument(db: SQLiteDatabase, id: string, now: number
 
 /** Brings a document back from the bin. A receipt becomes its item's primary receipt again if it has none. */
 export async function restoreDocument(db: SQLiteDatabase, id: string): Promise<void> {
+  await assertVaultOpen(db, 'document', id);
   const document = await dbFirst<DocumentRow>(db, `${DOCUMENT_SELECT} WHERE d.id = ? AND d.deleted_at IS NOT NULL`, [
     id,
   ]);

@@ -8,7 +8,9 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { StudioEmptyState } from '@/components/StudioEmptyState';
 import { ThemedView } from '@/components/ThemedView';
 import { Control, Spacing, useTheme } from '@/core/theme';
-import { useAssets, useDocuments, useVaultLockRequired } from '@/db/hooks';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useAssets, useAssetsView, useDocuments, useVaultLockRequired } from '@/db/hooks';
+import { setAssetsView } from '@/db/repositories/preferences';
 import { CategoryPill } from '@/features/assets/components/CategoryPill';
 import { documentStatusLine } from '@/features/records/documentFiling';
 import { DocumentRow } from '@/features/vault/components/DocumentRow';
@@ -41,17 +43,21 @@ function countByKind(documents: readonly VaultDocument[]): Record<DocumentFilter
 
 /**
  * Vault: every receipt, warranty card, manual and insurance document stored on this device, behind a
- * Face ID or fingerprint lock (the lock can be turned off in Settings).
+ * Face ID or fingerprint lock (the lock can be turned off in Settings). This lock is its own: it never opens Luxury, and
+ * papers that belong to a Luxury item appear only while Luxury is unlocked too.
  */
 export default function VaultScreen() {
   const colors = useTheme();
+  const db = useSQLiteContext();
   const { data, error, isLoading } = useDocuments();
   const { data: assets } = useAssets();
   const { data: lockRequired, isLoading: isLoadingLock } = useVaultLockRequired();
-  const gate = useVaultGate(lockRequired ?? true);
+  const gate = useVaultGate('documents', lockRequired ?? true);
+  const { data: savedView } = useAssetsView();
+  const [chosenView, setChosenView] = useState<ViewMode | null>(null);
+  const viewMode = chosenView ?? savedView ?? 'list';
   const [filter, setFilter] = useState<DocumentFilterId>('all');
   const [query, setQuery] = useState('');
-  const [viewMode, setViewMode] = useState<ViewMode>('list');
   const { width: windowWidth } = useWindowDimensions();
 
   const documents = data ?? NO_DOCUMENTS;
@@ -91,7 +97,10 @@ export default function VaultScreen() {
       <ListToolbar
         filterLabel={countLabel}
         viewMode={viewMode}
-        onChangeViewMode={setViewMode}
+        onChangeViewMode={(mode) => {
+          setChosenView(mode);
+          void setAssetsView(db, mode).catch(() => undefined);
+        }}
       />
     </View>
   );

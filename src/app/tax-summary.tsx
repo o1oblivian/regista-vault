@@ -22,6 +22,7 @@ import { RECORD_SCOPES, parseScope, scopeAssets, type RecordScope } from '@/feat
 import { askForReviewAfterExport } from '@/features/review/askForReview';
 import { buildClaimSummary, groupHeading, unmarkedNote, type ClaimGroup, type ClaimLine } from '@/features/tax/claimSummary';
 import { isClaimable } from '@/features/tax/taxStatus';
+import { VaultLockedNote } from '@/features/vault/components/VaultLockedNote';
 import { formatShortDate } from '@/lib/dates';
 import { errorMessage } from '@/lib/errorMessage';
 import { haptics } from '@/lib/haptics';
@@ -191,6 +192,7 @@ export default function TaxSummaryScreen() {
           summary.groups.map((group) => <GroupCard key={group.key} group={group} />)
         )}
         {unmarked !== '' ? <Text style={[styles.note, { color: colors.textMuted }]}>{unmarked}</Text> : null}
+        <VaultLockedNote />
         <View style={styles.exports}>
           <PrimaryButton
             label="Export PDF"

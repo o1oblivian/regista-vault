@@ -5,6 +5,7 @@ import { toCents } from '@/lib/money';
 import type { ListingPlatform } from '@/types/asset';
 
 import { dbRun } from '../query';
+import { assertVaultEditable } from './vaultAccess';
 
 export interface ListingRecord {
   platform: ListingPlatform;
@@ -16,6 +17,7 @@ export interface ListingRecord {
 
 /** Records a shared or opened listing and sets the first sold check-in three days later. A sold item is left as it is. */
 export async function markListed(db: SQLiteDatabase, assetId: string, listing: ListingRecord): Promise<void> {
+  await assertVaultEditable(db, 'asset', assetId);
   const checkAt = nextListingCheckAt(listing.at, listing.at);
   await dbRun(
     db,
@@ -29,6 +31,7 @@ export async function markListed(db: SQLiteDatabase, assetId: string, listing: L
 
 /** Moves the sold question to the next interval. The listing, price and status stay put. */
 export async function snoozeListingCheck(db: SQLiteDatabase, assetId: string, listedAt: number, now: number): Promise<void> {
+  await assertVaultEditable(db, 'asset', assetId);
   await dbRun(
     db,
     `UPDATE assets SET listing_check_at = ?, updated_at = ?
@@ -45,6 +48,7 @@ export interface SaleRecord {
 
 /** Records the sale. The item stays in the portfolio until the owner moves it to the bin. */
 export async function markSold(db: SQLiteDatabase, assetId: string, sale: SaleRecord): Promise<void> {
+  await assertVaultEditable(db, 'asset', assetId);
   await dbRun(
     db,
     `UPDATE assets

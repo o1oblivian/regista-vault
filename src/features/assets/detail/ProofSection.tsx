@@ -4,7 +4,7 @@ import { Alert, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useRipple } from '@/components/useRipple';
 import { Control, useTheme } from '@/core/theme';
-import { useAssetDocuments } from '@/db/hooks';
+import { useAssetDocuments, useCanEditItem } from '@/db/hooks';
 import { previewKind } from '@/features/media/documentPreview';
 import { shareDocument } from '@/features/media/documents';
 import { printDocument } from '@/features/media/printDocument';
@@ -45,6 +45,7 @@ function ProofBadge({ isDone }: { isDone: boolean }) {
 export function ProofSection({ asset }: { asset: Asset }) {
   const colors = useTheme();
   const ripple = useRipple();
+  const canEdit = useCanEditItem(asset);
   const { data } = useAssetDocuments(asset.id);
   const documents = data ?? NO_DOCUMENTS;
   const proof = useMemo(() => computeProofScore(asset, documents), [asset, documents]);
@@ -62,7 +63,16 @@ export function ProofSection({ asset }: { asset: Asset }) {
   }, [data, proof.tier]);
   const stopCelebrating = useCallback(() => setIsCelebrating(false), []);
 
+  /** With no editing allowed, a row still opens a file that is there, and does nothing else. */
+  const canGo = (key: ProofItemKey) => {
+    if (canEdit) return true;
+    const destination = resolveProofDestination(key, asset, documents);
+    if (destination.to !== 'document' && destination.to !== 'receipt-file') return false;
+    return previewKind(destination.document.fileUri, destination.document.mimeType) !== 'missing';
+  };
+
   const go = (key: ProofItemKey) => {
+    if (!canGo(key)) return;
     haptics.tap();
     const destination = resolveProofDestination(key, asset, documents);
     if (destination.to === 'document' || destination.to === 'receipt-file') {
@@ -86,6 +96,7 @@ export function ProofSection({ asset }: { asset: Asset }) {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={proof.next.hint}
+          disabled={!canGo(proof.next.key)}
           android_ripple={ripple}
           onPress={() => proof.next && go(proof.next.key)}
           style={({ pressed }) => [styles.next, { opacity: pressed ? 0.6 : 1 }]}>
@@ -101,20 +112,24 @@ export function ProofSection({ asset }: { asset: Asset }) {
         <View>
           {proof.items.map((item) => {
             const opensField = item.key === 'serial' || item.key === 'provider' || item.key === 'photo';
-            const status = item.isDone ? 'On file' : 'Add';
+            const opens = canGo(item.key);
+            const status = item.isDone ? 'On file' : canEdit ? 'Add' : 'Missing';
             const action = item.isDone ? (opensField ? 'Opens Edit item.' : 'Opens it.') : opensField ? 'Opens Edit item.' : 'Opens Add document.';
             return (
               <Pressable
                 key={item.key}
                 accessibilityRole="button"
-                accessibilityLabel={`${item.label}, ${item.isDone ? 'on file' : 'missing'}. ${action}`}
+                accessibilityLabel={`${item.label}, ${item.isDone ? 'on file' : 'missing'}.${opens ? ` ${action}` : ''}`}
+                disabled={!opens}
                 android_ripple={ripple}
                 onPress={() => go(item.key)}
                 style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}>
                 <ProofBadge isDone={item.isDone} />
                 <Text style={[styles.label, { color: item.isDone ? colors.text : colors.textSecondary }]}>{item.label}</Text>
                 <Text style={[styles.status, { color: colors.textMuted }]}>{status}</Text>
-                <SymbolView name={{ ios: 'chevron.right', android: 'chevron_right' }} tintColor={colors.textMuted} size={11} />
+                {opens ? (
+                  <SymbolView name={{ ios: 'chevron.right', android: 'chevron_right' }} tintColor={colors.textMuted} size={11} />
+                ) : null}
               </Pressable>
             );
           })}
@@ -128,10 +143,14 @@ export function ProofSection({ asset }: { asset: Asset }) {
             onClose={() => setReceiptView(null)}
             onShare={() => void shareDocument(receiptView.fileUri, receiptView.mimeType)}
             onPrint={() => void printDocument(receiptView.fileUri, receiptView.mimeType)}
-            onDelete={() => {
-              setReceiptView(null);
-              Alert.alert('Replace this receipt from Documents.', 'Choose Add, then Replace receipt, to file a new one.');
-            }}
+            onDelete={
+              canEdit
+                ? () => {
+                    setReceiptView(null);
+                    Alert.alert('Replace this receipt from Documents.', 'Choose Add, then Replace receipt, to file a new one.');
+                  }
+                : undefined
+            }
           />
         </Modal>
       ) : null}

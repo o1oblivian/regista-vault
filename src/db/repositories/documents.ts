@@ -9,9 +9,10 @@ import { rowToDocument } from '../mappers';
 import { dbAll, dbFirst, dbRun, dbTransaction } from '../query';
 import type { DocumentRow } from '../rows';
 import { refreshAssetStatus } from './proof';
+import { assertVaultEditable } from './vaultAccess';
 
 const DOCUMENT_SELECT = `
-  SELECT d.*, a.name AS asset_name
+  SELECT d.*, a.name AS asset_name, a.category AS asset_category, a.filed_as AS asset_filed_as
   FROM documents d
   LEFT JOIN assets a ON a.id = d.asset_id`;
 
@@ -77,6 +78,7 @@ export async function insertDocumentRow(
  * asset that has no receipt yet also becomes that asset's primary receipt.
  */
 export async function createDocument(db: SQLiteDatabase, input: NewDocumentInput): Promise<void> {
+  if (input.assetId) await assertVaultEditable(db, 'asset', input.assetId);
   const storedUri = await persistMedia(
     input.fileUri,
     input.kind === 'receipt' ? 'receipts' : 'documents',

@@ -1,3 +1,4 @@
+import type { ItemFacts } from '@/features/capture/autofill/itemFacts';
 import { createId } from '@/lib/ids';
 
 /**
@@ -7,6 +8,10 @@ import { createId } from '@/lib/ids';
 const remembered = new Map<string, string>();
 /** Set when Find it online returns to the form that is already open, instead of building a new one. */
 let pending: string | null = null;
+/** A product title read on a page, for the form that is already open. */
+let pendingName: string | null = null;
+/** What the product page said, for the item form that follows Find it online. */
+let pendingFacts: ItemFacts | null = null;
 
 export function rememberItemPhoto(uri: string): string {
   const id = createId('ph');
@@ -37,6 +42,15 @@ export function standInFor(photoUri: string, standIn: string | undefined): strin
   return next === '' ? undefined : next;
 }
 
+export function stagePendingFormName(name: string): void {
+  pendingName = name.trim() === '' ? null : name.trim();
+}
+
+export function takePendingFormName(): string | null {
+  const name = pendingName;
+  pendingName = null;
+  return name;
+}
 export function stagePendingFormPhoto(uri: string): void {
   pending = uri;
 }
@@ -45,4 +59,14 @@ export function takePendingFormPhoto(): string | null {
   const uri = pending;
   pending = null;
   return uri;
+}
+
+export function stagePendingPageFacts(facts: ItemFacts | null): void {
+  pendingFacts = facts;
+}
+
+export function takePendingPageFacts(): ItemFacts | null {
+  const facts = pendingFacts;
+  pendingFacts = null;
+  return facts;
 }

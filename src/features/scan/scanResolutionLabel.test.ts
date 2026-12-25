@@ -206,7 +206,8 @@ describe('paramsForNewItem', () => {
     assert.equal(params.scanSource, UPC);
     assert.equal(params.labelText, SHOE_LABEL);
     assert.equal(params.modelNumber, 'S101835-1003');
-    assert.equal(params.serialNumber, 'PO84700637748');
+    assert.equal(params.serialNumber, undefined);
+    assert.match(params.specsJson ?? '', /PO84700637748/);
     assert.equal(params.name, 'Progrid Omni 9');
   });
 

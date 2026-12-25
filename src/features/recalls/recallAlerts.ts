@@ -1,3 +1,5 @@
+import { isVaultItem } from '@/domain/vault/vaultPrivacy';
+
 import { agencyLabel, dismissKey, type RecallMatch } from './recalls';
 
 /** One system notification about a recall, ready to hand to the notification module. */
@@ -7,7 +9,7 @@ export interface RecallAlert {
   title: string;
   body: string;
   /** `assetId` opens the item when tapped; without it the Recall Watch screen opens. */
-  data: { type: 'recall'; assetId?: string; recallId?: string };
+  data: { type: 'recall'; assetId?: string; recallId?: string; vault?: true };
 }
 
 /** More new matches than this are announced as one summary, so a first check never floods the phone. */
@@ -25,9 +27,17 @@ export function pairKey(match: RecallMatch): string {
   return dismissKey(match.asset.id, match.recall.id);
 }
 
-/** The notification for one match: the item's name, the agency and a short hazard summary. */
+/** The notification for one match: the item's name, the agency and a short hazard summary. A Vault item is not named. */
 export function alertForMatch(match: RecallMatch): RecallAlert {
   const { asset, recall } = match;
+  if (isVaultItem(asset)) {
+    return {
+      id: `recall:${pairKey(match)}`,
+      title: 'A Vault item needs attention',
+      body: 'A recall notice may match it. Unlock the Vault to review it.',
+      data: { type: 'recall', assetId: asset.id, recallId: recall.id, vault: true },
+    };
+  }
   const what = clip(recall.hazard || recall.title, SUMMARY_LIMIT);
   return {
     id: `recall:${pairKey(match)}`,
@@ -43,13 +53,15 @@ export function planAlerts(fresh: readonly RecallMatch[]): RecallAlert[] {
   if (fresh.length <= MAX_SEPARATE_ALERTS) return fresh.map(alertForMatch);
 
   const first = fresh[0];
-  const names = [...new Set(fresh.map((match) => match.asset.name))];
-  const others = names.length - 1;
+  const items = new Map(fresh.map((match) => [match.asset.id, match.asset]));
+  const named = [...items.values()].find((asset) => !isVaultItem(asset));
+  const names = new Set([...items.values()].map((asset) => asset.name));
+  const others = names.size - 1;
   return [
     {
       id: `recall:summary:${first ? pairKey(first) : fresh.length}`,
       title: `${fresh.length} possible recalls match your items`,
-      body: `${names[0] ?? 'An item'}${others > 0 ? ` and ${others} more` : ''}. Open Recall Watch to review.`,
+      body: `${named?.name ?? 'A Vault item'}${others > 0 ? ` and ${others} more` : ''}. Open Recall Watch to review.`,
       data: { type: 'recall' },
     },
   ];

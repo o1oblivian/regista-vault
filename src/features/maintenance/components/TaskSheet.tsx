@@ -145,13 +145,13 @@ export function TaskSheet({ item, onClose, onMarkComplete }: TaskSheetProps) {
             ? `${title} · Due ${describeServiceWhen(item.dueDate, item.dueTime)}`
             : `${title} · Done ${formatShortDate(item.completedDate ?? item.dueDate)}`}
         </Text>
-        {pending ? (
+        {pending && !item.isVaultItem ? (
           <View style={styles.actions}>
             <PrimaryButton label="Mark complete" onPress={() => onMarkComplete(item)} style={styles.action} />
             <PrimaryButton label="Reschedule" variant="secondary" onPress={() => setRescheduling((open) => !open)} style={styles.action} />
           </View>
         ) : null}
-        {pending && rescheduling && stored ? (
+        {pending && !item.isVaultItem && rescheduling && stored ? (
           <RescheduleForm
             item={item}
             initial={stored}

@@ -12,6 +12,7 @@ import {
 import { isStandardWarrantyLeads, parseWarrantyReminderLeads } from '@/domain/reminders/warrantyReminders';
 
 import { getTextPreference, PREFERENCE_KEYS, setTextPreference } from './preferences';
+import { assertVaultEditable } from './vaultAccess';
 
 /**
  * The reminder cadence and times, saved on the phone in `app_meta`: one global schedule, and a small override
@@ -113,6 +114,7 @@ export function setWarrantyReminderLeads(
   leads: readonly number[] | undefined
 ): Promise<void> {
   const run = warrantyQueue.then(async () => {
+    await assertVaultEditable(db, 'asset', assetId);
     const saved = await getWarrantyReminderLeads(db);
     const clean = leads === undefined ? null : sanitizeOffsets([...leads]);
     if (!clean || isStandardWarrantyLeads(clean)) delete saved[assetId];

@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { RedRule } from '@/components/RedRule';
 import { useRipple } from '@/components/useRipple';
 import { HEADING_FONT, LABEL_FONT, SERIF_FONT, Spacing, useTheme } from '@/core/theme';
-import { useAssetDocuments, useAssetPhotos } from '@/db/hooks';
+import { useAssetDocuments, useAssetPhotos, useCanEditItem } from '@/db/hooks';
 import { daysUntil } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
 import type { Asset, VaultDocument } from '@/types/asset';
@@ -56,6 +56,7 @@ function Fact({ label, value, note, alert, first }: FactProps) {
 export function AssetHero({ asset }: { asset: Asset }) {
   const colors = useTheme();
   const ripple = useRipple();
+  const canEdit = useCanEditItem(asset);
   const { data } = useAssetDocuments(asset.id);
   const { data: extraPhotos } = useAssetPhotos(asset.id);
   const extras = keepLast('asset-photos', asset.id, extraPhotos) ?? NO_PHOTOS;
@@ -76,7 +77,7 @@ export function AssetHero({ asset }: { asset: Asset }) {
     <View>
       {hasPhoto ? (
         <PhotoGallery asset={asset} />
-      ) : (
+      ) : !canEdit ? null : (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Add a photo"

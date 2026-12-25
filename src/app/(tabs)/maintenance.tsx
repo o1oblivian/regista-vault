@@ -151,7 +151,7 @@ export default function MaintenanceScreen() {
                     setLogId(null);
                     setTaskId(row.id);
                   }}
-                  onDone={queue === 'open' ? (row) => openLog(row, false) : undefined}
+                  onDone={queue === 'open' && !item.isVaultItem ? (row) => openLog(row, false) : undefined}
                 />
               </View>
             )}

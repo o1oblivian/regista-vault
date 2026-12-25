@@ -15,7 +15,6 @@ export interface ReceiptFacts {
   priceTax?: 'included' | 'extra' | 'hidden';
   brand?: string;
   modelNumber?: string;
-  serialNumber?: string;
   /** The product named on the receipt. The shop is `store`, and is never used as this. */
   itemName?: string;
 }
@@ -51,7 +50,6 @@ export function factsFromExtraction(fields: ExtractedFields): ReceiptFacts {
   if (fields.priceTax) facts.priceTax = fields.priceTax;
   if (fields.brand) facts.brand = fields.brand;
   if (fields.modelNumber) facts.modelNumber = fields.modelNumber;
-  if (fields.serialNumber) facts.serialNumber = fields.serialNumber;
   if (fields.itemName) facts.itemName = fields.itemName;
   return facts;
 }
@@ -77,7 +75,7 @@ export function mergeReceiptFacts(primary: ReceiptFacts, fallback: ReceiptFacts)
 
 export function hasReceiptFacts(facts: ReceiptFacts): boolean {
   return Boolean(
-    facts.store || facts.purchaseDate || facts.price || facts.gst || facts.brand || facts.modelNumber || facts.serialNumber || facts.itemName
+    facts.store || facts.purchaseDate || facts.price || facts.gst || facts.brand || facts.modelNumber || facts.itemName
   );
 }
 
@@ -132,7 +130,6 @@ export function receiptFactRows(facts: ReceiptFacts): ReceiptFactRow[] {
     rows.push({ label: 'Tax', value: [amount, status].filter(Boolean).join(' · ') });
   }
   if (facts.modelNumber) rows.push({ label: 'Model', value: facts.modelNumber });
-  if (facts.serialNumber) rows.push({ label: 'Serial', value: facts.serialNumber });
   return rows;
 }
 

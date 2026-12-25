@@ -11,8 +11,9 @@ import { ThemedView } from '@/components/ThemedView';
 import { LINK_HIT_SLOP } from '@/components/hitSlop';
 import { useRipple } from '@/components/useRipple';
 import { LABEL_FONT, Spacing, useTheme } from '@/core/theme';
-import { useAsset } from '@/db/hooks';
+import { useAsset, useVaultEditingId } from '@/db/hooks';
 import { BIN_RETENTION_DAYS, moveToBin } from '@/db/repositories/bin';
+import { canEditItem } from '@/domain/vault/vaultPrivacy';
 import { AssetHero } from '@/features/assets/detail/AssetHero';
 import { DetailsSection } from '@/features/assets/detail/DetailsSection';
 import { DocumentsSection } from '@/features/assets/detail/DocumentsSection';
@@ -25,10 +26,11 @@ import { WarrantySection } from '@/features/assets/detail/WarrantySection';
 import { keepLast } from '@/features/assets/keepLast';
 import { RecallAlertBanner } from '@/features/recalls/RecallAlertBanner';
 import { useRecallWatch } from '@/features/recalls/useRecallWatch';
+import { VaultItemGate } from '@/features/vault/components/VaultItemGate';
 import { errorMessage } from '@/lib/errorMessage';
 
 /** One item: photo and the three facts first, then proof, warranty, service, documents and details. */
-export default function AssetDetailScreen() {
+function AssetDetailScreen() {
   const db = useSQLiteContext();
   const colors = useTheme();
   const iconRipple = useRipple(true);
@@ -38,6 +40,8 @@ export default function AssetDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, isLoading } = useAsset(id);
   const asset = keepLast('asset', id, data);
+  const editingId = useVaultEditingId();
+  const canEdit = asset ? canEditItem(asset, editingId) : false;
   const [remindersOpen, setRemindersOpen] = useState(false);
   const thisAsset = useMemo(() => (asset ? [asset] : []), [asset]);
   const recalls = useRecallWatch(thisAsset, false);
@@ -69,7 +73,7 @@ export default function AssetDetailScreen() {
         options={{
           // The name is the headline under the photo, so the bar does not say it a second time.
           title: '',
-          headerRight: asset
+          headerRight: asset && canEdit
             ? () => (
                 <View style={styles.headerActions}>
                   <Pressable
@@ -105,11 +109,17 @@ export default function AssetDetailScreen() {
             <ServiceSection asset={asset} />
             <ResaleSection asset={asset} />
             <RecordPack asset={asset} />
-            <Pressable accessibilityRole="button" onPress={confirmMoveToBin} hitSlop={LINK_HIT_SLOP} style={styles.bin}>
-              <Text style={[styles.binLabel, { color: colors.danger }]}>Move to bin</Text>
-            </Pressable>
+            {canEdit ? (
+              <Pressable accessibilityRole="button" onPress={confirmMoveToBin} hitSlop={LINK_HIT_SLOP} style={styles.bin}>
+                <Text style={[styles.binLabel, { color: colors.danger }]}>Move to bin</Text>
+              </Pressable>
+            ) : (
+              <ThemedText themeColor="textSecondary" style={styles.message}>
+                View only here. To change this item, open it from the Luxury tab.
+              </ThemedText>
+            )}
           </View>
-          <ReminderSheet asset={asset} visible={remindersOpen} onClose={() => setRemindersOpen(false)} />
+          <ReminderSheet asset={asset} visible={remindersOpen && canEdit} onClose={() => setRemindersOpen(false)} />
         </ScrollView>
       ) : isLoading ? (
         <ActivityIndicator style={styles.screen} />
@@ -131,3 +141,13 @@ const styles = StyleSheet.create({
   bin: { alignSelf: 'center', paddingVertical: Spacing.four },
   binLabel: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.8, textTransform: 'uppercase' },
 });
+
+/** A Vault item asks for the unlock before any of the screen is built. */
+export default function GatedAssetDetailScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return (
+    <VaultItemGate subject="asset" id={id}>
+      <AssetDetailScreen />
+    </VaultItemGate>
+  );
+}

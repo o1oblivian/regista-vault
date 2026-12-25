@@ -1,14 +1,9 @@
+import { isVaultItem, LUXURY_CATEGORIES } from '@/domain/vault/vaultPrivacy';
 import type { Asset, AssetCategory, VaultDocument } from '@/types/asset';
-
-/**
- * Categories that always belong on the Luxury tab, whatever record class the owner chose. Art & Collectibles
- * is here because this tab is for high-value collectibles, and a certificate of authenticity is expected for them.
- */
-export const LUXURY_CATEGORIES: readonly AssetCategory[] = ['watches', 'jewellery', 'bags', 'collectibles'];
 
 /** High-value collectibles, horology and luxury goods: anything filed as Collectible, or in a luxury category. */
 export function isLuxuryAsset(asset: Pick<Asset, 'recordClass' | 'category'>): boolean {
-  return asset.recordClass === 'collectible' || LUXURY_CATEGORIES.includes(asset.category);
+  return isVaultItem(asset);
 }
 
 /** Luxury items, most valuable first. */

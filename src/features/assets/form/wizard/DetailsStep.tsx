@@ -1,8 +1,11 @@
 import { Text, View } from 'react-native';
 
+import { PrimaryButton } from '@/components/PrimaryButton';
 import { useTheme } from '@/core/theme';
 import { WORK_SPEC } from '@/domain/assets/workRecord';
 import { mergeSpecRows, otherSpecRows, type CategoryField } from '@/features/assets/categoryFields';
+import { AutofillNotice } from '@/features/capture/autofill/AutofillNotice';
+import type { ItemAutofill } from '@/features/capture/autofill/useItemAutofill';
 import type { CodeLookup } from '@/features/scan/scanTypes';
 import { PlateFieldNote, type usePlateNumber } from '@/features/scan/usePlateNumber';
 
@@ -24,6 +27,9 @@ export interface ScannedSource {
 interface DetailsStepProps {
   form: AssetFormState;
   plate: ReturnType<typeof usePlateNumber>;
+  autofill: ItemAutofill;
+  /** Opens the product's page to read its details. Absent until there is something to search for. */
+  onFindOnline?: () => void;
   scanned: ScannedSource | null;
   /** A plain sentence about what the scan could not read, if anything. */
   scanWarning: string | null | undefined;
@@ -33,7 +39,7 @@ interface DetailsStepProps {
 }
 
 /** Step five: brand, model, serial, specs and servicing. Scanned values and label codes are offered here. */
-export function DetailsStep({ form, plate, scanned, scanWarning, detailFields, onUseLabelCode }: DetailsStepProps) {
+export function DetailsStep({ form, plate, autofill, onFindOnline, scanned, scanWarning, detailFields, onUseLabelCode }: DetailsStepProps) {
   const colors = useTheme();
   const { values, errors, setValue } = form;
   const work = values.recordClass === 'work';
@@ -42,6 +48,10 @@ export function DetailsStep({ form, plate, scanned, scanWarning, detailFields, o
     : detailFields;
   return (
     <View style={styles.block}>
+      {onFindOnline ? (
+        <PrimaryButton label="Find details online" variant="secondary" onPress={onFindOnline} disabled={autofill.busy} />
+      ) : null}
+      <AutofillNotice autofill={autofill} />
       <FormField label="Brand" value={values.brand} onChangeText={(text) => setValue('brand', text)} />
       <FormField
         label="Model number"
@@ -54,7 +64,7 @@ export function DetailsStep({ form, plate, scanned, scanWarning, detailFields, o
         pin={{
           label: 'Scan the model number',
           onPress: () => plate.pick('modelNumber'),
-          disabled: plate.scanning !== null,
+          disabled: plate.scanning !== null || autofill.busy,
         }}
       />
       <PlateFieldNote field="modelNumber" note={plate.note} />
@@ -70,7 +80,7 @@ export function DetailsStep({ form, plate, scanned, scanWarning, detailFields, o
         pin={{
           label: 'Scan the serial number',
           onPress: () => plate.pick('serialNumber'),
-          disabled: plate.scanning !== null,
+          disabled: plate.scanning !== null || autofill.busy,
         }}
       />
       <PlateFieldNote field="serialNumber" note={plate.note} />

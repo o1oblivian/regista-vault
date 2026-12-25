@@ -22,6 +22,7 @@ import { useAssetsView, useMaintenanceItems } from '@/db/hooks';
 import { setAssetsView } from '@/db/repositories/preferences';
 import { CATEGORY_LABELS } from '@/domain/assets/categories';
 import { isSampleId } from '@/domain/assets/sampleItems';
+import { isVaultItem } from '@/domain/vault/vaultPrivacy';
 import { SerialScanModal } from '@/features/scan/components/SerialScanModal';
 import { routeScannedCode } from '@/features/scan/routeScan';
 import { scanDeps } from '@/features/scan/scanDeps';
@@ -63,6 +64,8 @@ function openAsset(asset: Asset) {
 
 interface AllAssetsViewProps {
   assets: readonly Asset[];
+  /** The same items and any in the locked Luxury Vault. Used for the headline total only. */
+  everything: readonly Asset[];
   documents: readonly VaultDocument[];
   error: Error | null;
 }
@@ -71,7 +74,7 @@ interface AllAssetsViewProps {
  * The master register: the whole portfolio at a glance, one next step, then a searchable list filtered by
  * product category. Everything that adds or exports lives elsewhere (the + button, the Work tab, an item).
  */
-export function AllAssetsView({ assets, documents, error }: AllAssetsViewProps) {
+export function AllAssetsView({ assets, everything, documents, error }: AllAssetsViewProps) {
   const db = useSQLiteContext();
   const [category, setCategory] = useState<CategoryChoice>('all');
   const [query, setQuery] = useState('');
@@ -102,17 +105,18 @@ export function AllAssetsView({ assets, documents, error }: AllAssetsViewProps) 
   );
   // With no real items, the total and the chart are the sample preview. One real item, and they are the owner's only.
   // The Sold archive does not change the figure. A chosen category does.
-  const { stats, preview } = useMemo(
-    () => portfolioForHome(assets, activeCategory),
-    [assets, activeCategory],
+  const { stats, preview, includesLocked } = useMemo(
+    () => portfolioForHome(assets, activeCategory, everything),
+    [assets, activeCategory, everything],
   );
   const today = todayIso();
+  // A suggestion leads to a change, and a Luxury item is changed only from inside its Vault.
   // Suggestions are about the owner's own records. Nothing is suggested for the samples, or for an empty vault.
   const nextMoves = useMemo(
     () =>
       selectNextMoves({
-        assets: assets.filter((asset) => !isSampleId(asset.id)),
-        maintenance: maintenanceItems ?? NO_MAINTENANCE,
+        assets: assets.filter((asset) => !isSampleId(asset.id) && !isVaultItem(asset)),
+        maintenance: (maintenanceItems ?? NO_MAINTENANCE).filter((item) => !item.isVaultItem),
         documents: [...documents],
         today,
       }),
@@ -217,7 +221,7 @@ export function AllAssetsView({ assets, documents, error }: AllAssetsViewProps) 
   const header = (
     <View style={styles.header} onLayout={(event) => onHeaderLayout(event.nativeEvent.layout.height)}>
       {sampleCount > 0 ? <SampleItemsBanner count={sampleCount} onRemove={samples.remove} busy={samples.busy} /> : null}
-      <PortfolioStatsHeader stats={stats} preview={preview} />
+      <PortfolioStatsHeader stats={stats} preview={preview} includesLocked={includesLocked} />
       {nextMoves.length > 0 ? <NextMovesCarousel moves={nextMoves} /> : null}
       <CollectionToolbar
         countLabel={isFiltering ? ` · ${countLabel}` : countLabel}

@@ -1,11 +1,15 @@
-import { Tabs } from 'expo-router';
+import { Tabs, useFocusEffect } from 'expo-router';
+import { useCallback } from 'react';
 
 import { AppTabBar } from '@/components/navigation/AppTabBar';
 import { TabBarIcon } from '@/components/navigation/TabBarIcon';
 import { useTheme } from '@/core/theme';
+import { endVaultEditing } from '@/db/vaultSession';
 
 export default function TabsLayout() {
   const colors = useTheme();
+  // Back on the tabs means the Luxury item that was open has been left, so it is view only again.
+  useFocusEffect(useCallback(() => endVaultEditing(), []));
 
   return (
     <Tabs

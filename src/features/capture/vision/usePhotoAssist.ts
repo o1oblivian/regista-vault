@@ -6,6 +6,8 @@ import { DEFAULT_LOCATIONS } from '@/features/catalog/logic/defaultLocations';
 import { searchProducts } from '@/features/catalog/online/products';
 import type { AssetCategory } from '@/types/asset';
 
+import { guardBrand } from '../autofill/fieldGuards';
+import type { ItemFacts } from '../autofill/itemFacts';
 import { extractFromImage } from '../extract/extractFromImage';
 import { labelImage } from './labelImage';
 import { ocrHint } from './photoStatus';
@@ -21,6 +23,8 @@ export interface PhotoAssist {
   nameNote: string | null;
   /** True once a lookup filled the name and the owner has not typed over it. */
   nameSuggested: boolean;
+  /** Whether the owner explicitly typed a custom name, locking it against automatic replacement. */
+  nameLocked: boolean;
   /** A short line when the photo itself contained a brand, model or serial. */
   ocrNote: string | null;
   readPhoto: (uri: string) => void;
@@ -39,9 +43,11 @@ export interface PhotoAssist {
  */
 export function usePhotoAssist(
   form: Pick<AssetFormState, 'setValue' | 'current'>,
-  allowed: readonly AssetCategory[]
+  allowed: readonly AssetCategory[],
+  fillFacts: (facts: ItemFacts) => void
 ): PhotoAssist {
   const nameLocked = useRef(false);
+  const [nameLockedState, setNameLockedState] = useState(false);
   const categoryLocked = useRef(false);
   const generation = useRef(0);
   const [reading, setReading] = useState(false);
@@ -58,6 +64,7 @@ export function usePhotoAssist(
 
   const lockName = () => {
     nameLocked.current = true;
+    setNameLockedState(true);
     setNameSuggested(false);
   };
 
@@ -87,12 +94,11 @@ export function usePhotoAssist(
       try {
         const [labels, outcome] = await Promise.all([labelImage(uri), extractFromImage(uri, 'label')]);
         if (generation.current !== id) return;
-        const fields = outcome.status === 'found' ? outcome.fields : null;
+        // A serial number is taken only from a photo of the plate, on Step 5.
+        const fields = outcome.status === 'found' ? { ...outcome.fields, serialNumber: undefined } : null;
         setOcrNote(ocrHint(fields));
         const read = form.current();
-        if (fields?.serialNumber && read.serialNumber.trim() === '') form.setValue('serialNumber', fields.serialNumber);
-        if (fields?.modelNumber && read.modelNumber.trim() === '') form.setValue('modelNumber', fields.modelNumber);
-        if (fields?.brand && read.brand.trim() === '') form.setValue('brand', fields.brand);
+        if (fields) fillFacts({ modelNumber: fields.modelNumber, brand: guardBrand(fields.brand) });
         if (fields?.price && read.purchasePrice.trim() === '') form.setValue('purchasePrice', String(fields.price));
         const readText = fields ? [fields.brand, fields.modelNumber, fields.merchant].filter(Boolean).join(' ') : '';
         const fromPhoto = suggestCategory(`${labels.join(' ')} ${readText}`, allowed);
@@ -104,15 +110,13 @@ export function usePhotoAssist(
         if (generation.current !== id) return;
         const title = pickSuggestedName(results);
         const current = form.current();
-        if (title && !nameLocked.current && current.name.trim() === '') {
+        if (title && !nameLockedState && current.name.trim() === '') {
           form.setValue('name', title);
           setNameSuggested(true);
         }
         const top = results[0];
         if (!top) return;
-        const now = form.current();
-        if (top.brand.trim() !== '' && now.brand.trim() === '') form.setValue('brand', top.brand);
-        if (top.model.trim() !== '' && now.modelNumber.trim() === '') form.setValue('modelNumber', top.model);
+        // The first search result may be another product, so its brand and model are not put on this one.
         if (!fromPhoto) {
           const fromListing = suggestCategory(`${top.categoryPath} ${top.title}`, allowed);
           if (fromListing) applyCategory(fromListing, 'photo');
@@ -134,6 +138,7 @@ export function usePhotoAssist(
     categoryNote,
     nameNote,
     nameSuggested,
+    nameLocked: nameLockedState,
     ocrNote,
     readPhoto,
     lockName,

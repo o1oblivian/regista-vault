@@ -3,6 +3,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { createId } from '@/lib/ids';
 
 import { dbAll, dbFirst, dbRun, dbTransaction } from '../query';
+import { assertVaultEditable } from './vaultAccess';
 
 /** Loaded only when a photo file is copied or deleted, so SQL tests do not pull in React Native. */
 async function mediaStorage() {
@@ -34,6 +35,7 @@ export async function listAssetPhotos(db: SQLiteDatabase, assetId: string): Prom
 
 /** Copies a captured or picked image into permanent storage and adds it to the item. */
 export async function addAssetPhoto(db: SQLiteDatabase, assetId: string, sourceUri: string, mimeType?: string): Promise<void> {
+  await assertVaultEditable(db, 'asset', assetId);
   const { persistMedia, deleteMedia } = await mediaStorage();
   const stored = await persistMedia(sourceUri, 'photos', mimeType);
   try {
@@ -57,6 +59,7 @@ export async function addAssetPhoto(db: SQLiteDatabase, assetId: string, sourceU
 
 /** Removes an extra photo and its file. */
 export async function removeAssetPhoto(db: SQLiteDatabase, photoId: string): Promise<void> {
+  await assertVaultEditable(db, 'photo', photoId);
   const row = await dbFirst<PhotoRow>(db, 'SELECT id, asset_id, uri FROM asset_photos WHERE id = ?', [photoId]);
   if (!row) return;
   await dbRun(db, 'DELETE FROM asset_photos WHERE id = ?', [photoId]);
@@ -72,6 +75,7 @@ export async function removeAssetPhoto(db: SQLiteDatabase, photoId: string): Pro
  * The old cover takes that photo's place when it was a real image.
  */
 export async function makeCoverPhoto(db: SQLiteDatabase, assetId: string, photoId: string): Promise<string | null> {
+  await assertVaultEditable(db, 'asset', assetId);
   let cover: string | null = null;
   await dbTransaction(db, async () => {
     const extra = await dbFirst<PhotoRow>(db, 'SELECT id, asset_id, uri FROM asset_photos WHERE id = ? AND asset_id = ?', [photoId, assetId]);
@@ -94,6 +98,7 @@ export async function makeCoverPhoto(db: SQLiteDatabase, assetId: string, photoI
  * Returns the uri now stored on the item, or an empty string when none remains.
  */
 export async function removeCoverPhoto(db: SQLiteDatabase, assetId: string): Promise<string> {
+  await assertVaultEditable(db, 'asset', assetId);
   let nextUri = '';
   let oldUri = '';
   await dbTransaction(db, async () => {
@@ -132,6 +137,7 @@ export async function shiftGalleryPhoto(
   index: number,
   delta: -1 | 1
 ): Promise<string | null> {
+  await assertVaultEditable(db, 'asset', assetId);
   const asset = await dbFirst<{ photo_uri: string | null }>(db, 'SELECT photo_uri FROM assets WHERE id = ?', [assetId]);
   if (!asset) return null;
   const extras = await dbAll<{ id: string }>(

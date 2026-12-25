@@ -1,6 +1,7 @@
 import { CALIBRATION_TITLE, INSPECTION_TITLE, WORK_SPEC, workEvery } from '@/domain/assets/workRecord';
 import { normalizeTime } from '@/domain/reminders/reminderSchedule';
 import { isTaxRegionCode } from '@/domain/tax/taxRegions';
+import { isVaultItem } from '@/domain/vault/vaultPrivacy';
 import { convertAmount } from '@/lib/exchange';
 import { fromCents, getActiveCurrency } from '@/lib/money';
 import type {
@@ -41,6 +42,11 @@ export function parseSpecs(json: string): Record<string, string> {
   } catch {
     return {};
   }
+}
+
+/** The mark a document or service carries when the item it belongs to is in the Vault. */
+function vaultMark(row: { asset_category?: string | null; asset_filed_as?: string | null }): { isVaultItem?: true } {
+  return isVaultItem({ category: row.asset_category, recordClass: row.asset_filed_as }) ? { isVaultItem: true } : {};
 }
 
 export function rowToAsset(row: AssetRow): Asset {
@@ -146,6 +152,7 @@ export function rowToMaintenanceItem(row: MaintenanceItemRow, todayIso: string):
     assetPhotoUrl: row.asset_photo_uri,
     assetLocation: row.asset_location,
     assetRecordClass: row.asset_filed_as ?? '',
+    ...vaultMark(row),
     intervalDays: taskInterval(row, record.intervalDays),
   };
 }
@@ -157,6 +164,7 @@ export function rowToBinnedDocument(row: DocumentRow): BinnedDocument {
 export function rowToDocument(row: DocumentRow): VaultDocument {
   return {
     id: row.id,
+    ...vaultMark(row),
     assetId: orUndefined(row.asset_id),
     assetName: orUndefined(row.asset_name),
     kind: row.kind,

@@ -9,12 +9,14 @@ import { HEADING_FONT, LABEL_FONT, Spacing, useTheme } from '@/core/theme';
 import { useTaxRateOverrides } from '@/db/hooks';
 import { categoryAllowed, categoryAllowedForFiling, categoryChoices, filingLedger } from '@/domain/account/accountType';
 import { suggestedTaxAmount, suggestionRate } from '@/domain/tax/taxAmount';
-import { keptLocalPhoto, takePendingFormPhoto } from '@/features/add/itemPhoto';
+import { keptLocalPhoto, takePendingFormPhoto, takePendingPageFacts, takePendingFormName } from '@/features/add/itemPhoto';
 import { categoryStandInImage } from '@/features/add/photoChoice';
+import { useItemAutofill } from '@/features/capture/autofill/useItemAutofill';
 import { useFormExtraction } from '@/features/capture/extract/useFormExtraction';
 import { usePhotoAssist } from '@/features/capture/vision/usePhotoAssist';
 import { DEFAULT_LOCATIONS } from '@/features/catalog/logic/defaultLocations';
 import { findType } from '@/features/registry/registry';
+import { PlateReader } from '@/features/scan/components/PlateReader';
 import { SerialScanModal } from '@/features/scan/components/SerialScanModal';
 import { scanNotice } from '@/features/scan/readLabel';
 import { labelOcrAvailable } from '@/features/scan/sampleLabel';
@@ -77,7 +79,11 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
   );
   const { values, setValue, setErrors } = form;
   useTaxPrefill(form);
-  const extraction = useFormExtraction(form);
+  const autofill = useItemAutofill(form, labelText);
+  const extraction = useFormExtraction({
+    current: form.current,
+    setMany: (patch) => autofill.adopt('receipt', () => form.setMany(patch)),
+  });
   const plate = usePlateNumber((field, value) => setValue(field, value));
   /** What the filing chips show. A Commercial plan starts on Work until the owner picks another filing. */
   const filedAs = values.recordClass === '' && commercial ? 'work' : values.recordClass;
@@ -85,7 +91,7 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
   const shownCategory = values.category !== '' ? values.category : keptCategory;
   const categoryOptions = categoryChoices(ledger, shownCategory);
   const allowedCategories = categoryOptions.map((choice) => choice.value);
-  const assist = usePhotoAssist(form, allowedCategories);
+  const assist = usePhotoAssist(form, allowedCategories, autofill.fillFromPhoto);
   const photoRef = useRef<PhotoFieldHandle>(null);
   const [step, setStep] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
@@ -96,16 +102,23 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
   const scanKey = `${scanSource?.trim() ?? ''}\n${printedLabel}`.trim();
   const isResolving = scanKey !== '' && resolvedScan !== scanKey;
   const formRef = useRef(form);
+  const autofillRef = useRef(autofill);
   const insets = useSafeAreaInsets();
 
   useEffect(() => {
     formRef.current = form;
+    autofillRef.current = autofill;
   });
 
   useFocusEffect(
     useCallback(() => {
       const uri = takePendingFormPhoto();
       if (uri) formRef.current.setValue('photoUri', uri);
+      const pendingName = takePendingFormName();
+      // Find online only stages a name when it should replace the one on the form.
+      if (pendingName) formRef.current.setValue('name', pendingName);
+      const facts = takePendingPageFacts();
+      if (facts) autofillRef.current.fillFromPage(facts);
     }, [])
   );
 
@@ -120,7 +133,9 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
       .then((resolved) => {
         if (cancelled) return;
         const local = formRef.current.current().photoUri;
-        applyScanToForm(formRef.current, resolved, account, keptCategory);
+        autofillRef.current.adopt('barcode lookup', () =>
+          applyScanToForm(formRef.current, resolved, account, keptCategory, { source: raw, labelText: printedLabel })
+        );
         // A photo the person cropped is already on the phone. The lookup must not swap it for a catalog image or clear it.
         const kept = keptLocalPhoto(local);
         if (kept) formRef.current.setValue('photoUri', kept);
@@ -200,15 +215,18 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
     { name: values.name, brand: values.brand, modelNumber: values.modelNumber },
     scanSource ?? ''
   );
-  const findPhotoOnline = () => {
+  const findPhotoOnline = (detailsOnly = false) => {
     const sourceLink = values.specs.find((row) => row.key.trim().toLowerCase() === 'source')?.value ?? '';
-    const address = productPageUrl(sourceLink) ?? productPageUrl(scanSource ?? '') ?? photoQuery;
+    // A photo search starts fresh from the current name. Only the details lookup goes back to a known page.
+    const address = detailsOnly ? (productPageUrl(sourceLink) ?? productPageUrl(scanSource ?? '') ?? photoQuery) : photoQuery;
     if (!address) return;
     const params: Record<string, string> = { q: address, photoQuery: photoQuery || address, fromForm: '1' };
+    if (detailsOnly) params.detailsOnly = '1';
     const put = (key: string, value: string | undefined) => {
       const text = value?.trim() ?? '';
       if (text) params[key] = text;
     };
+    put('nameLocked', assist.nameLocked ? '1' : undefined);
     put('name', values.name);
     put('brand', values.brand);
     put('modelNumber', values.modelNumber);
@@ -311,7 +329,7 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
             photoRef={photoRef}
             isResolving={isResolving}
             canFindPhoto={photoQuery !== ''}
-            onFindPhoto={findPhotoOnline}
+            onFindPhoto={() => findPhotoOnline()}
           />
         ) : null}
         {step === 1 ? (
@@ -338,6 +356,8 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
           <DetailsStep
             form={form}
             plate={plate}
+            autofill={autofill}
+            onFindOnline={photoQuery !== '' ? () => findPhotoOnline(true) : undefined}
             scanned={scanned}
             scanWarning={scanWarning}
             detailFields={detailFields}
@@ -362,6 +382,7 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
           style={styles.footerButton}
         />
       </View>
+      {autofill.needsPageReader ? <PlateReader onStatus={() => undefined} /> : null}
       <SerialScanModal
         visible={plate.scanning !== null}
         onClose={plate.close}

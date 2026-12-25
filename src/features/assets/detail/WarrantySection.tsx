@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { Alert, Pressable } from 'react-native';
 
 import { InfoRow } from '@/components/InfoRow';
-import { useAssetDocuments } from '@/db/hooks';
+import { useAssetDocuments, useCanEditItem } from '@/db/hooks';
 import { useAuth } from '@/features/auth/AuthContext';
 import { formatShortDate } from '@/lib/dates';
 import { errorMessage } from '@/lib/errorMessage';
@@ -16,6 +16,7 @@ import { Section } from './Section';
 export function WarrantySection({ asset }: { asset: Asset }) {
   const { data: documents } = useAssetDocuments(asset.id);
   const { user } = useAuth();
+  const canEdit = useCanEditItem(asset);
 
   const draftClaim = async () => {
     try {
@@ -29,7 +30,8 @@ export function WarrantySection({ asset }: { asset: Asset }) {
     <Section title="Warranty" action={{ label: 'Email provider', onPress: () => void draftClaim() }}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Warranty provider. Opens Edit."
+        accessibilityLabel={canEdit ? 'Warranty provider. Opens Edit.' : 'Warranty provider'}
+        disabled={!canEdit}
         onPress={() => router.push({ pathname: '/asset/edit/[id]', params: editItemParams(asset.id, 'warrantyProvider') })}>
         <InfoRow label="Provider" value={asset.warrantyProvider ?? 'Not recorded'} />
       </Pressable>

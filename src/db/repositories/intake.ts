@@ -6,6 +6,7 @@ import { toCents } from '@/lib/money';
 
 import { dbFirst, dbRun, dbTransaction } from '../query';
 import { applyScheduledService, ROUTINE_SERVICE_TITLE } from './maintenance';
+import { assertVaultEditable } from './vaultAccess';
 
 export const MAX_SERVICE_INTERVAL_DAYS = 3650;
 
@@ -23,6 +24,7 @@ export interface PurchaseDetails {
  * moves with the new one, so an item bought last year does not keep a first year that starts today.
  */
 export async function updatePurchaseDetails(db: SQLiteDatabase, assetId: string, details: PurchaseDetails): Promise<void> {
+  await assertVaultEditable(db, 'asset', assetId);
   if (!(details.price > 0)) throw new Error('Enter the amount paid.');
   if (!isValidIsoDate(details.date)) throw new Error('Enter the purchase date as YYYY-MM-DD.');
   const store = details.store?.trim();
@@ -58,6 +60,7 @@ export function serviceDateProblem(isoDate: string, today: string = todayIso()):
  * follows from that record, so the notification dates appear with it. Service history lives in `maintenance_records`.
  */
 export async function scheduleRecurringService(db: SQLiteDatabase, assetId: string, days: number, firstDue?: string): Promise<string> {
+  await assertVaultEditable(db, 'asset', assetId);
   if (!Number.isInteger(days) || days < 1 || days > MAX_SERVICE_INTERVAL_DAYS) {
     throw new Error(`Enter a whole number of days from 1 to ${MAX_SERVICE_INTERVAL_DAYS}.`);
   }
@@ -75,6 +78,7 @@ export async function scheduleRecurringService(db: SQLiteDatabase, assetId: stri
 
 /** Turns recurring servicing off: clears the interval and any pending service. Past services are kept. */
 export async function clearRecurringService(db: SQLiteDatabase, assetId: string): Promise<void> {
+  await assertVaultEditable(db, 'asset', assetId);
   await dbTransaction(db, async () => {
     await dbRun(db, 'UPDATE assets SET maintenance_interval_days = NULL, updated_at = ? WHERE id = ?', [Date.now(), assetId]);
     await applyScheduledService(db, assetId, undefined);

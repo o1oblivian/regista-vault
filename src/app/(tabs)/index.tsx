@@ -6,7 +6,7 @@ import { BrandBar } from '@/components/BrandBar';
 import { SegmentedTabs } from '@/components/SegmentedTabs';
 import { ThemedView } from '@/components/ThemedView';
 import { useGilt, useTheme } from '@/core/theme';
-import { useAssets, useDocuments } from '@/db/hooks';
+import { useAssets, useAssetsIncludingVault, useDocuments } from '@/db/hooks';
 import { registerTabs } from '@/features/assets/logic/registerTabs';
 import { AllAssetsView } from '@/features/assets/views/AllAssetsView';
 import { RecallAlertBanner } from '@/features/recalls/RecallAlertBanner';
@@ -34,6 +34,7 @@ export default function AssetsScreen() {
   const gilt = useGilt();
   const [tab, setTab] = useState<RegisterTab>('all');
   const { data, error, isLoading } = useAssets();
+  const { data: everything, isLoading: totalLoading } = useAssetsIncludingVault();
   const { data: documentData } = useDocuments();
 
   const assets = data ?? NO_ASSETS;
@@ -62,10 +63,10 @@ export default function AssetsScreen() {
         {activeTab === 'luxury' ? null : (
           <RecallAlertBanner alerts={recalls.alerts} scope="list" onAcknowledge={() => void recalls.acknowledge(recalls.alerts)} />
         )}
-        {isLoading ? (
+        {isLoading || totalLoading ? (
           <ActivityIndicator style={styles.loader} color={colors.accent} />
         ) : activeTab === 'all' ? (
-          <AllAssetsView assets={assets} documents={documents} error={error ?? null} />
+          <AllAssetsView assets={assets} everything={everything ?? assets} documents={documents} error={error ?? null} />
         ) : activeTab === 'school' || activeTab === 'work' ? (
           // Work and School are the same view, one file each. The key gives each its own selection and filter.
           <RecordsView key={activeTab} recordClass={activeTab} assets={assets} documents={documents} />

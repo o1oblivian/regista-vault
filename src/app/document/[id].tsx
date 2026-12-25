@@ -6,24 +6,27 @@ import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
 
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { useTheme } from '@/core/theme';
-import { useDocument, useDocuments } from '@/db/hooks';
+import { useDocument, useDocuments, useVaultEditingId } from '@/db/hooks';
 import { BIN_RETENTION_DAYS } from '@/db/repositories/bin';
 import { deleteDocument } from '@/db/repositories/documentBin';
 import { shareDocument } from '@/features/media/documents';
 import { printDocument } from '@/features/media/printDocument';
 import { DocumentLightbox } from '@/features/vault/components/DocumentLightbox';
+import { VaultItemGate } from '@/features/vault/components/VaultItemGate';
 import { swipeLane } from '@/features/vault/documentLane';
 import { errorMessage } from '@/lib/errorMessage';
 import type { VaultDocument } from '@/types/asset';
 
 /** Studio Lightbox: opens a vault document full screen. Sharing, printing and deleting are explicit actions. */
-export default function DocumentLightboxScreen() {
+function DocumentLightboxScreen() {
   const db = useSQLiteContext();
   const colors = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: documents, isLoading: listLoading } = useDocuments();
   const { data: single, isLoading: singleLoading } = useDocument(id);
   const document = documents?.find((item) => item.id === id) ?? single ?? null;
+  const editingId = useVaultEditingId();
+  const canDelete = !document?.isVaultItem || document.assetId === editingId;
   const waiting = document == null && (listLoading || singleLoading);
   const lane = document ? swipeLane(documents ?? [document], document) : [];
 
@@ -77,7 +80,7 @@ export default function DocumentLightboxScreen() {
         onClose={router.back}
         onShare={() => void shareDocument(document.fileUri, document.mimeType)}
         onPrint={() => void printDocument(document.fileUri, document.mimeType)}
-        onDelete={() => confirmDelete(document)}
+        onDelete={canDelete ? () => confirmDelete(document) : undefined}
       />
     </>
   );
@@ -87,3 +90,13 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 },
   message: { fontSize: 15 },
 });
+
+/** A Vault item asks for the unlock before any of the screen is built. */
+export default function GatedDocumentLightboxScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return (
+    <VaultItemGate subject="document" id={id}>
+      <DocumentLightboxScreen />
+    </VaultItemGate>
+  );
+}

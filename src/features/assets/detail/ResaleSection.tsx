@@ -6,7 +6,7 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { useRipple } from '@/components/useRipple';
 import { Control, HEADING_FONT, LABEL_FONT, Typography, useTheme } from '@/core/theme';
-import { useActiveCurrency } from '@/db/hooks';
+import { useActiveCurrency, useCanEditItem } from '@/db/hooks';
 import { RESALE_NOTICE } from '@/features/records/disclaimers';
 import { todayIso } from '@/lib/dates';
 import { errorMessage } from '@/lib/errorMessage';
@@ -36,6 +36,7 @@ export function ResaleSection({ asset }: { asset: Asset }) {
   const colors = useTheme();
   const ripple = useRipple();
   const currency = useActiveCurrency();
+  const canEdit = useCanEditItem(asset);
   const [history, setHistory] = useState<ResaleEstimate[]>([]);
   const [editOpen, setEditOpen] = useState(false);
   const [listOpen, setListOpen] = useState(false);
@@ -83,7 +84,7 @@ export function ResaleSection({ asset }: { asset: Asset }) {
         {saved ? 'Your figure. ' : calculated > 0 ? 'Estimated from the price paid and the age of the item. ' : ''}
         An estimate only, not a guaranteed sale price.
       </Text>
-      <View style={styles.actions}>
+      {canEdit ? <View style={styles.actions}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Edit resale value"
@@ -109,11 +110,11 @@ export function ResaleSection({ asset }: { asset: Asset }) {
             <Text style={[styles.actionLabel, { color: colors.text }]}>List</Text>
           </Pressable>
         ) : null}
-      </View>
+      </View> : null}
       <ListingSection asset={asset} />
 
       <BottomSheet
-        visible={editOpen}
+        visible={editOpen && canEdit}
         title="Edit resale"
         onClose={() => setEditOpen(false)}>
         <Text style={[styles.caption, { color: colors.textSecondary }]}>{RESALE_NOTICE}</Text>
@@ -135,7 +136,7 @@ export function ResaleSection({ asset }: { asset: Asset }) {
         />
       </BottomSheet>
 
-      <BottomSheet visible={listOpen} title="List" onClose={() => setListOpen(false)}>
+      <BottomSheet visible={listOpen && canEdit} title="List" onClose={() => setListOpen(false)}>
         <ListBuilder asset={asset} price={shown} currency={currency} active={listOpen} onPrice={savePrice} />
       </BottomSheet>
     </Section>

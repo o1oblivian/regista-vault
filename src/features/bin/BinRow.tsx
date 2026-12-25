@@ -7,6 +7,7 @@ import { Card } from '@/components/Card';
 import { LINK_HIT_SLOP } from '@/components/hitSlop';
 import { HEADING_FONT, LABEL_FONT, Spacing, Typography, useTheme } from '@/core/theme';
 import { binDaysLeft } from '@/db/repositories/bin';
+import { isVaultItem } from '@/domain/vault/vaultPrivacy';
 import { isImageDocument } from '@/features/media/documents';
 import { kindLabel } from '@/features/registry/registry';
 import { DOCUMENT_KIND_LABELS } from '@/features/vault/documentKinds';
@@ -25,7 +26,8 @@ interface BinRowProps {
   /** A photo or a document preview; documents without an image preview show an icon. */
   imageUri?: string;
   onRestore: () => void;
-  onDeleteForever: () => void;
+  /** Left out for a Luxury item, which cannot be deleted from outside its Vault. */
+  onDeleteForever?: () => void;
 }
 
 /** One thing in the bin: what it was, how long it has left, and the two things you can do about it. */
@@ -53,13 +55,13 @@ const BinRow = memo(function BinRow({ title, subtitle, deletedAt, imageUri, onRe
           <Pressable accessibilityRole="button" accessibilityLabel={`Restore ${title}`} hitSlop={LINK_HIT_SLOP} onPress={onRestore}>
             <Text style={[styles.action, { color: colors.text }]}>Restore</Text>
           </Pressable>
-          <Pressable
+          {onDeleteForever ? <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Delete ${title} forever`}
             hitSlop={LINK_HIT_SLOP}
             onPress={onDeleteForever}>
             <Text style={[styles.action, { color: colors.danger }]}>Delete forever</Text>
-          </Pressable>
+          </Pressable> : null}
         </View>
       </View>
     </Card>
@@ -80,7 +82,7 @@ export function BinnedAssetRow({ asset, onRestore, onDeleteForever }: BinnedAsse
       deletedAt={asset.deletedAt}
       imageUri={asset.photoUrl}
       onRestore={() => onRestore(asset)}
-      onDeleteForever={() => onDeleteForever(asset)}
+      onDeleteForever={isVaultItem(asset) ? undefined : () => onDeleteForever(asset)}
     />
   );
 }
@@ -102,7 +104,7 @@ export function BinnedDocumentRow({ document, onRestore, onDeleteForever }: Binn
       deletedAt={document.deletedAt}
       imageUri={isImage ? document.fileUri : undefined}
       onRestore={() => onRestore(document)}
-      onDeleteForever={() => onDeleteForever(document)}
+      onDeleteForever={document.isVaultItem ? undefined : () => onDeleteForever(document)}
     />
   );
 }

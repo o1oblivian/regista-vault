@@ -10,9 +10,9 @@ import { ThemedView } from '@/components/ThemedView';
 import { Spacing, Typography, useTheme } from '@/core/theme';
 import { useBinnedAssets, useBinnedDocuments } from '@/db/hooks';
 import { BIN_RETENTION_DAYS, restoreFromBin } from '@/db/repositories/bin';
-import { deleteBinnedAssetForever, emptyBin } from '@/db/repositories/binPurge';
+import { deleteBinnedAssetForever, deleteBinnedDocumentForever, emptyBin } from '@/db/repositories/binPurge';
 import { restoreDocument } from '@/db/repositories/documentBin';
-import { deleteDocumentForever } from '@/db/repositories/documents';
+import { isVaultItem } from '@/domain/vault/vaultPrivacy';
 import { BinnedAssetRow, BinnedDocumentRow } from '@/features/bin/BinRow';
 import { useAddGate } from '@/features/subscription/useAddGate';
 import { errorMessage } from '@/lib/errorMessage';
@@ -41,7 +41,8 @@ export default function BinScreen() {
     }
     return result;
   }, [assets, documents]);
-  const count = (assets?.length ?? 0) + (documents?.length ?? 0);
+  // Luxury items stay in the bin when it is emptied, so they are not in the number the owner confirms.
+  const count = (assets ?? []).filter((asset) => !isVaultItem(asset)).length + (documents ?? []).filter((document) => !document.isVaultItem).length;
 
   const { gate, askForPlan } = useAddGate();
 
@@ -102,7 +103,7 @@ export default function BinScreen() {
           text: 'Delete forever',
           style: 'destructive',
           onPress: () => {
-            deleteDocumentForever(db, document.id).then(
+            deleteBinnedDocumentForever(db, document.id).then(
               () => haptics.thud(),
               (error: unknown) => showError('Could not delete', error)
             );
@@ -151,7 +152,7 @@ export default function BinScreen() {
           showsVerticalScrollIndicator={false}
           stickySectionHeadersEnabled={false}
           ListHeaderComponent={
-            count > 0 ? (
+            sections.length > 0 ? (
               <Text style={[styles.note, { color: colors.textSecondary }]}>
                 Deleted for good after {BIN_RETENTION_DAYS} days.
               </Text>

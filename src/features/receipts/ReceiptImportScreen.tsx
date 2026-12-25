@@ -241,7 +241,6 @@ export function ReceiptImportScreen() {
         ...(draft.priceTax ? { priceTax: draft.priceTax } : {}),
         ...(draft.brand ? { brand: draft.brand } : {}),
         ...(draft.modelNumber ? { modelNumber: draft.modelNumber } : {}),
-        ...(draft.serialNumber ? { serialNumber: draft.serialNumber } : {}),
         ...(draft.category ? { category: draft.category } : {}),
         ...(draft.type ? { type: draft.type } : {}),
         ...(draft.warrantyMonths ? { warrantyMonths: draft.warrantyMonths } : {}),

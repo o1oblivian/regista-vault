@@ -132,31 +132,51 @@ function colourFact(text: string): LabelFact | undefined {
 // ---- Electrical rating -------------------------------------------------------------------------------------------
 
 const RATING_CONTEXT = /\b(?:hz|input|rated|rating|ac|volts?|watts?|power)\b|~/i;
-const VOLTAGE = /(?:^|[^A-Za-z0-9.])(\d{2,3}(?:\s?[-–~]\s?\d{2,3})?)\s?V(?:\s?(?:AC|DC))?(?![A-Za-z0-9])/;
-const POWER = /(?:^|[^A-Za-z0-9.])(\d{2,5}(?:\.\d)?)\s?W(?![A-Za-z0-9])/;
+const VOLTAGE = /(?<![A-Za-z0-9.])(\d{2,3}(?:\s?V?\s?[-–~]\s?\d{2,3})?)\s?V(?:\s?(?:AC|DC))?(?![A-Za-z0-9])/g;
+/** The first group catches the low end of a range such as 1850-2200W, which is not one rating. */
+const POWER = /(?<![A-Za-z0-9.,])(\d[\d.,]*\s?(?:[kK]?W)?\s?[-–~]\s?)?(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s?([kK]?W)(?![A-Za-z0-9])/g;
+
+/** The plate's lines without what the item gives out: a charger's "Output: 20V 65W" is not what it runs on. */
+function inputLines(text: string): string[] {
+  const all = linesOf(text);
+  return all
+    .filter((_, index) => !/^(?:rated\s+)?output\s*:?$/i.test(all[index - 1] ?? ''))
+    .map((line) => line.replace(/\boutput\b.*?(?=\binput\b|$)/gi, ' ').trim());
+}
+
+/** The only value stated. Two different ones cannot both be the rating, so neither is used. */
+function onlyOne(values: readonly string[]): string | undefined {
+  return new Set(values).size === 1 ? values[0] : undefined;
+}
 
 function voltageFact(text: string): LabelFact | undefined {
-  for (const line of linesOf(text)) {
+  const found: string[] = [];
+  for (const line of inputLines(text)) {
     if (!RATING_CONTEXT.test(line)) continue;
-    const raw = VOLTAGE.exec(line)?.[1];
-    if (!raw) continue;
-    const range = raw.replace(/\s*[–~]\s*/g, '-').replace(/\s+/g, '');
-    const numbers = range.split('-').map(Number);
-    // Mains voltages only: a "12V" or "5V" is a charger's output, and the rating plate's input is what is wanted.
-    if (numbers.every((number) => number >= 100 && number <= 480)) return { key: 'Voltage', value: `${range} V` };
+    for (const match of line.matchAll(VOLTAGE)) {
+      const range = (match[1] ?? '').replace(/[\sV]/g, '').replace(/[–~]/g, '-');
+      // Mains voltages only: a "12V" or "5V" is a charger's output, and the rating plate's input is what is wanted.
+      if (range.split('-').every((part) => Number(part) >= 100 && Number(part) <= 480)) found.push(`${range} V`);
+    }
   }
-  return undefined;
+  const value = onlyOne(found);
+  return value ? { key: 'Voltage', value } : undefined;
 }
 
 function powerFact(text: string): LabelFact | undefined {
-  for (const line of linesOf(text)) {
-    if (!RATING_CONTEXT.test(line)) continue;
-    const raw = POWER.exec(line)?.[1];
-    if (raw) return { key: 'Power (W)', value: raw };
+  const found: string[] = [];
+  for (const line of inputLines(text)) {
+    // A figure on a line of its own is the rating cell of a plate that was read cell by cell.
+    if (!RATING_CONTEXT.test(line) && !/^[\d.,]+\s?[kK]?W$/.test(line)) continue;
+    for (const [, low, amount = '', unit = ''] of line.matchAll(POWER)) {
+      if (low) return undefined;
+      const watts = Number(amount.replace(/,/g, '')) * (/k/i.test(unit) ? 1000 : 1);
+      if (watts >= 10 && watts < 100_000) found.push(String(Math.round(watts * 10) / 10));
+    }
   }
-  return undefined;
+  const value = onlyOne(found);
+  return value ? { key: 'Power (W)', value } : undefined;
 }
-
 // ---- Manufacture date --------------------------------------------------------------------------------------------
 
 const MONTHS = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';

@@ -76,15 +76,27 @@ export function cleanPageDetails(raw: { name?: string; brand?: string; model?: s
   const named = productTitleParts(title);
   const name = named.title && !looksLikeLocator(named.title) && !isStoreBoilerplate(named.title) ? named.title : '';
   let brand = tidy(raw.brand ?? '');
-  if (!brand || looksLikeLocator(brand) || brand.length > 40) brand = brandFromHost(url);
+  if (!brand || looksLikeLocator(brand) || brand.length > 40) {
+    // A shop's address is not a brand. A maker's own site is, when the product is named after it.
+    const host = brandFromHost(url);
+    brand = host && name.toLowerCase().includes(host.toLowerCase()) ? host : '';
+  }
   if (model && (looksLikeLocator(model) || model.toLowerCase() === name.toLowerCase())) model = '';
   return { name, brand, model, url };
 }
 
-/**
- * Fills only the blank item fields from the page. A name, brand, model or source the scan already has stays.
- * A photo chosen on the page replaces whatever photo the scan carried.
- */
+/** Removes campaign and click-tracking query parameters from a product page address. */
+export function stripTrackingParams(url: string): string {
+  try {
+    const parsed = new URL(url);
+    for (const key of [...parsed.searchParams.keys()]) {
+      if (/^(?:utm_|gclid|gclsrc|gad_|gbraid|wbraid|srsltid|fbclid|msclkid|mc_|_ga)/i.test(key)) parsed.searchParams.delete(key);
+    }
+    return parsed.toString();
+  } catch {
+    return url;
+  }
+}
 export function fieldsFromPage(
   existing: Record<string, string>,
   details: PageDetails | null,
@@ -97,7 +109,7 @@ export function fieldsFromPage(
   if (blank('name') && details.name) next.name = details.name;
   if (blank('brand') && details.brand) next.brand = details.brand;
   if (blank('modelNumber') && details.model) next.modelNumber = details.model;
-  if (blank('sourceUrl') && details.url) next.sourceUrl = details.url;
+  if (blank('sourceUrl') && details.url) next.sourceUrl = stripTrackingParams(details.url);
   return next;
 }
 

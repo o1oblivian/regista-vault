@@ -3,8 +3,8 @@ import { AppState, Platform } from 'react-native';
 
 import {
   useAccessoryNudge,
-  useAssets,
-  useMaintenanceItems,
+  useAssetsIncludingVault,
+  useMaintenanceIncludingVault,
   useReminderOverrides,
   useReminderSchedule,
   useWarrantyReminderLeads,
@@ -37,10 +37,13 @@ export interface ReminderPlanState {
   pendingServiceIds: ReadonlySet<string>;
 }
 
-/** The reminders implied by the current collection and the owner's schedule, rebuilt whenever either changes. */
+/**
+ * Vault items are included even while it is locked, or locking would cancel their reminders. The plan never names them.
+ * The reminders implied by the current collection and the owner's schedule, rebuilt whenever either changes.
+ */
 export function useReminderPlanState(): ReminderPlanState {
-  const { data: assets } = useAssets();
-  const { data: maintenance } = useMaintenanceItems();
+  const { data: assets } = useAssetsIncludingVault();
+  const { data: maintenance } = useMaintenanceIncludingVault();
   const { data: schedule } = useReminderSchedule();
   const { data: overrides } = useReminderOverrides();
   const { data: warrantyLeads } = useWarrantyReminderLeads();

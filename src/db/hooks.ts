@@ -1,6 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { useCallback } from 'react';
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
 
+import { canEditItem, isVaultItem, visibleItems, visibleRecords } from '@/domain/vault/vaultPrivacy';
 import { getActiveCurrency } from '@/lib/money';
 
 import { listAssetPhotos } from './repositories/assetPhotos';
@@ -30,22 +31,63 @@ import {
 import { getReminderOverrides, getReminderSchedule, getWarrantyReminderLeads } from './repositories/reminderSettings';
 import { countStarterItems } from './repositories/starterItems';
 import { getLibraryCounts } from './repositories/stats';
-import { useLiveQuery } from './useLiveQuery';
+import { vaultItemId, type VaultSubject } from './repositories/vaultAccess';
+import { useLiveQuery, type LiveQueryState } from './useLiveQuery';
+import { isVaultLocked, subscribeToVault, vaultEditingId, type VaultName } from './vaultSession';
 
 /**
  * Screen-facing data hooks. Each one is live: a write anywhere in the app
  * (a new asset, a completed service, a deleted document) refreshes every
  * screen that depends on the affected tables.
+ *
+ * While the Vault is locked, these leave its items out. That is decided as the screen draws, so locking hides them at
+ * once. The few `IncludingVault` hooks are for work that shows nothing, such as scheduling reminders.
  */
+
+/** Whether one of the two Vaults is locked right now. The Luxury Vault is the one that hides items. */
+export function useVaultLocked(vault: VaultName = 'luxury'): boolean {
+  const read = () => isVaultLocked(vault);
+  return useSyncExternalStore(subscribeToVault, read, read);
+}
+
+/** The Luxury item that may be changed now, or null. */
+export function useVaultEditingId(): string | null {
+  return useSyncExternalStore(subscribeToVault, vaultEditingId, vaultEditingId);
+}
+
+/** Whether to show an item's edit, delete, tax and service controls. */
+export function useCanEditItem(item: { id: string; recordClass?: string | null; category?: string | null }): boolean {
+  return canEditItem(item, useVaultEditingId());
+}
+
+function useOutsideVault<T>(state: LiveQueryState<T[]>, visible: (items: readonly T[], locked: boolean) => T[]): LiveQueryState<T[]> {
+  const locked = useVaultLocked();
+  const { data } = state;
+  const shown = useMemo(() => (data ? visible(data, locked) : undefined), [data, locked, visible]);
+  return { ...state, data: shown };
+}
+
+/** The Luxury item that an item, document or service belongs to, or null for none. `undefined` while it loads. */
+export function useVaultItemId(subject: VaultSubject, id: string) {
+  const query = useCallback(async (db: SQLiteDatabase) => ({ id, item: await vaultItemId(db, subject, id) }), [subject, id]);
+  const { data, error } = useLiveQuery(query, ['assets', 'documents', 'maintenance_records']);
+  // An answer about the previous id says nothing about this one.
+  return { data: data?.id === id ? data.item : undefined, error };
+}
 
 /** Every live item, the sample items included: what the home list shows. */
 export function useAssets() {
+  return useOutsideVault(useLiveQuery(listAssets, ['assets', 'app_meta']), visibleItems);
+}
+
+/** Every live item, locked or not. For the headline total and reminders. Never show the name, photo or price of one. */
+export function useAssetsIncludingVault() {
   return useLiveQuery(listAssets, ['assets', 'app_meta']);
 }
 
 /** The owner's own items, with no samples. For anything that totals, ranks or reports on what they have. */
 export function useOwnAssets() {
-  return useLiveQuery(listOwnAssets, ['assets', 'app_meta']);
+  return useOutsideVault(useLiveQuery(listOwnAssets, ['assets', 'app_meta']), visibleItems);
 }
 
 /** The extra photos of one item (its cover is the asset's own photo). */
@@ -56,26 +98,36 @@ export function useAssetPhotos(assetId: string) {
 
 /** Items in the bin, most recently deleted first. */
 export function useBinnedAssets() {
-  return useLiveQuery(listBinnedAssets, ['assets', 'app_meta']);
+  return useOutsideVault(useLiveQuery(listBinnedAssets, ['assets', 'app_meta']), visibleItems);
 }
 
 /** Documents in the bin, most recently deleted first. */
 export function useBinnedDocuments() {
-  return useLiveQuery(listBinnedDocuments, ['documents', 'assets', 'app_meta']);
+  return useOutsideVault(useLiveQuery(listBinnedDocuments, ['documents', 'assets', 'app_meta']), visibleRecords);
 }
 
+/** One item. A Vault item reads as missing while the Vault is locked; its screens ask for the unlock first. */
 export function useAsset(id: string) {
+  const locked = useVaultLocked();
   const query = useCallback((db: SQLiteDatabase) => getAsset(db, id), [id]);
-  return useLiveQuery(query, ['assets', 'app_meta']);
+  const state = useLiveQuery(query, ['assets', 'app_meta']);
+  return locked && state.data && isVaultItem(state.data) ? { ...state, data: null } : state;
 }
 
 export function useMaintenanceItems() {
+  return useOutsideVault(useLiveQuery(listMaintenance, ['maintenance_records', 'assets', 'app_meta']), visibleRecords);
+}
+
+/** Every service, locked or not. Never show what it is for. */
+export function useMaintenanceIncludingVault() {
   return useLiveQuery(listMaintenance, ['maintenance_records', 'assets', 'app_meta']);
 }
 
 export function useMaintenanceItem(id: string) {
   const query = useCallback((db: SQLiteDatabase) => getMaintenanceItem(db, id), [id]);
-  return useLiveQuery(query, ['maintenance_records', 'assets']);
+  const locked = useVaultLocked();
+  const state = useLiveQuery(query, ['maintenance_records', 'assets']);
+  return locked && state.data?.isVaultItem ? { ...state, data: null } : state;
 }
 
 export function useAssetMaintenance(assetId: string) {
@@ -84,16 +136,20 @@ export function useAssetMaintenance(assetId: string) {
 }
 
 export function useDocuments() {
-  return useLiveQuery(listDocuments, ['documents', 'assets', 'app_meta']);
+  return useOutsideVault(useLiveQuery(listDocuments, ['documents', 'assets', 'app_meta']), visibleRecords);
 }
 
 export function useDocument(id: string) {
   const query = useCallback((db: SQLiteDatabase) => getDocument(db, id), [id]);
-  return useLiveQuery(query, ['documents', 'assets']);
+  const locked = useVaultLocked();
+  const state = useLiveQuery(query, ['documents', 'assets']);
+  return locked && state.data?.isVaultItem ? { ...state, data: null } : state;
 }
 
 export function useLibraryCounts() {
-  return useLiveQuery(getLibraryCounts, ['assets', 'documents', 'maintenance_records', 'app_meta']);
+  const locked = useVaultLocked();
+  const query = useCallback((db: SQLiteDatabase) => getLibraryCounts(db, locked), [locked]);
+  return useLiveQuery(query, ['assets', 'documents', 'maintenance_records', 'app_meta']);
 }
 
 /** Whether the Vault requires biometrics. Defaults to true until the user turns it off. */

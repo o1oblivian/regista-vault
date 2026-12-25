@@ -19,12 +19,13 @@ import { parseSpecs, rowToMaintenance, rowToMaintenanceItem } from '../mappers';
 import { serializeSpecs } from './assetRow';
 import { dbAll, dbFirst, dbRun, dbTransaction } from '../query';
 import type { MaintenanceItemRow, MaintenanceRow } from '../rows';
+import { assertVaultEditable } from './vaultAccess';
 
 export const ROUTINE_SERVICE_TITLE = 'Routine service';
 
 const ITEM_SELECT = `
   SELECT m.*, a.name AS asset_name, a.photo_uri AS asset_photo_uri, a.location AS asset_location,
-         a.filed_as AS asset_filed_as, a.maintenance_interval_days AS asset_interval_days, a.specs_json AS asset_specs_json
+         a.filed_as AS asset_filed_as, a.category AS asset_category, a.maintenance_interval_days AS asset_interval_days, a.specs_json AS asset_specs_json
   FROM maintenance_records m
   JOIN assets a ON a.id = m.asset_id AND a.deleted_at IS NULL`;
 
@@ -146,11 +147,12 @@ export function saveNextServiceSchedule(
   nextServiceDate: string | undefined,
   nextServiceTime?: string
 ): Promise<void> {
-  const run = nextServiceQueue.then(() =>
-    dbTransaction(db, async () => {
+  const run = nextServiceQueue.then(async () => {
+    await assertVaultEditable(db, 'asset', assetId);
+    await dbTransaction(db, async () => {
       await applyScheduledService(db, assetId, nextServiceDate, ROUTINE_SERVICE_TITLE, nextServiceTime);
-    })
-  );
+    });
+  });
   nextServiceQueue = run.catch(() => undefined);
   return run;
 }
@@ -196,6 +198,7 @@ export interface LogServiceInput {
  * was waiting for has been done. A routine service reminder counts as the same thing as "Service". All in one transaction.
  */
 export async function logServiceEntry(db: SQLiteDatabase, assetId: string, input: LogServiceInput): Promise<void> {
+  await assertVaultEditable(db, 'asset', assetId);
   const title = input.title.trim();
   if (title === '') throw new Error('Say what was done.');
   const date = input.date ?? todayIso();
@@ -313,6 +316,7 @@ function spanForTask(title: string, own: number | null, specsJson: string | null
  * an earlier day. All in one transaction, so every screen watching these tables sees a consistent result.
  */
 export async function completeMaintenance(db: SQLiteDatabase, recordId: string, input: CompleteMaintenanceInput): Promise<void> {
+  await assertVaultEditable(db, 'service', recordId);
   const completedDate = input.completedDate ?? todayIso();
   if (!isValidIsoDate(completedDate) || completedDate > todayIso()) throw new Error('Pick today or an earlier day.');
   const receiptUri = input.receiptUri ? await (await import('@/lib/mediaStorage')).persistMedia(input.receiptUri, 'receipts') : null;
@@ -398,6 +402,7 @@ async function rememberNamedSchedule(
  * A pending task with the same title is moved to the new date rather than duplicated.
  */
 export async function scheduleMaintenance(db: SQLiteDatabase, assetId: string, input: ScheduleMaintenanceInput): Promise<void> {
+  await assertVaultEditable(db, 'asset', assetId);
   const title = input.title.trim();
   if (title === '') throw new Error('Say what to schedule.');
   if (!isValidIsoDate(input.dueDate)) throw new Error('Pick the day it is due.');
@@ -422,6 +427,7 @@ export async function scheduleMaintenance(db: SQLiteDatabase, assetId: string, i
  * Reminder lead times are stored separately and are not touched here.
  */
 export async function rescheduleMaintenance(db: SQLiteDatabase, recordId: string, input: ScheduleMaintenanceInput): Promise<void> {
+  await assertVaultEditable(db, 'service', recordId);
   if (!isValidIsoDate(input.dueDate)) throw new Error('Pick the day it is due.');
   const intervalDays = cleanInterval(input.intervalDays);
   await dbTransaction(db, async () => {

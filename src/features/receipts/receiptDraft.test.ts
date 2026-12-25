@@ -43,14 +43,14 @@ describe('a receipt turned into an item draft', () => {
     assert.equal(facts.price, '549');
     assert.equal(facts.gst, '49.91');
     assert.equal(facts.priceTax, 'included');
-    assert.equal(facts.serialNumber, '4127893-A');
+    assert.equal('serialNumber' in facts, false, 'only a rating plate gives a serial number');
     assert.equal(facts.itemName, 'Sony WH-1000XM6 Headphones');
     assert.equal(suggestedItemName(facts), 'Sony WH-1000XM6 Headphones');
   });
 
   it('shows only the lines that were read', () => {
     const labels = receiptFactRows(facts).map((row) => row.label);
-    assert.deepEqual(labels, ['Store', 'Date', 'Total', 'Tax', 'Model', 'Serial']);
+    assert.deepEqual(labels, ['Store', 'Date', 'Total', 'Tax', 'Model']);
     assert.equal(receiptFactRows(facts).find((row) => row.label === 'Date')?.value, '12 Mar 2026');
     assert.equal(receiptFactRows(facts).find((row) => row.label === 'Total')?.value, '$549');
     assert.equal(receiptFactRows(facts).find((row) => row.label === 'Tax')?.value, '$49.91 · included');

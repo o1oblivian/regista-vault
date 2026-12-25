@@ -8,8 +8,9 @@ import { PrimaryButton } from '@/components/PrimaryButton';
 import { SectionCard } from '@/components/SectionCard';
 import { ThemedView } from '@/components/ThemedView';
 import { Spacing, useTheme } from '@/core/theme';
-import { useAssets } from '@/db/hooks';
+import { useAssets, useVaultEditingId } from '@/db/hooks';
 import { createDocument } from '@/db/repositories/documents';
+import { canEditItem } from '@/domain/vault/vaultPrivacy';
 import { leaveAddFlow } from '@/features/add/addFlowNav';
 import { ChoiceChips } from '@/features/assets/form/components/ChoiceChips';
 import { FormField } from '@/features/assets/form/components/FormField';
@@ -61,6 +62,7 @@ export default function NewDocumentScreen() {
   const colors = useTheme();
   const params = useLocalSearchParams<NewDocumentParams>();
   const { data: assets } = useAssets();
+  const editingId = useVaultEditingId();
 
   const [file, setFile] = useState<SelectedFile | null>(() => fileFromParams(params));
   const [title, setTitle] = useState(() => (params.fileUri ? SCANNED_TITLE : ''));
@@ -73,7 +75,8 @@ export default function NewDocumentScreen() {
   const [savedCount, setSavedCount] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
-  const itemList = useMemo(() => assets ?? [], [assets]);
+  // A Luxury item takes new papers only while it is open from inside the Vault.
+  const itemList = useMemo(() => (assets ?? []).filter((asset) => canEditItem(asset, editingId)), [assets, editingId]);
   const suggestion = useSuggestedAsset(file?.uri ?? null, file?.mimeType, itemList);
 
   const select = (selected: SelectedFile | null) => {

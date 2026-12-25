@@ -10,6 +10,7 @@ import {
   getWarrantyReminderLeads,
   updateReminderOverride,
 } from '@/db/repositories/reminderSettings';
+import { VaultLockedError } from '@/db/repositories/vaultAccess';
 import { resolveSchedule, timeForStage } from '@/domain/reminders/reminderSchedule';
 import { keyValueStore } from '@/lib/keyValueStore';
 
@@ -70,6 +71,8 @@ export async function handleReminderResponse(
   const content = response.notification.request.content.data;
   if (content?.type === 'recall') {
     markHandled(key);
+    // The recall list leaves a locked item out, so a Vault alert opens the item, which asks for the unlock.
+    if (content.vault === true && typeof content.assetId === 'string') return { type: 'openAsset', assetId: content.assetId };
     return { type: 'recalls' };
   }
   if (content?.type === 'accessory') {
@@ -119,6 +122,8 @@ export async function handleReminderResponse(
     );
     return { type: 'none' };
   } catch (error) {
+    // A button on a reminder set before its item went into the Vault.
+    if (error instanceof VaultLockedError && assetId) return { type: 'openAsset', assetId };
     console.error('Could not apply the reminder action', error);
     return { type: 'none' };
   }

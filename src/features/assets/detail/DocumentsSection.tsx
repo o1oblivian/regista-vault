@@ -7,7 +7,7 @@ import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'rea
 import { AssetPhoto } from '@/components/AssetPhoto';
 import { useRipple } from '@/components/useRipple';
 import { Control, LABEL_FONT, Spacing, useTheme } from '@/core/theme';
-import { useAssetDocuments } from '@/db/hooks';
+import { useAssetDocuments, useCanEditItem } from '@/db/hooks';
 import { deleteDocument } from '@/db/repositories/documentBin';
 import { createDocument } from '@/db/repositories/documents';
 import { acquireImage } from '@/features/media/acquireImage';
@@ -69,6 +69,7 @@ export function DocumentsSection({ asset }: { asset: Asset }) {
   const db = useSQLiteContext();
   const colors = useTheme();
   const ripple = useRipple();
+  const canEdit = useCanEditItem(asset);
   const { data } = useAssetDocuments(asset.id);
   const documents = data ?? NO_DOCUMENTS;
   const withFiles = documents.filter((document) => document.fileUri.trim() !== '');
@@ -120,8 +121,8 @@ export function DocumentsSection({ asset }: { asset: Asset }) {
   ];
 
   return (
-    <Section title="Documents" action={{ label: isAdding ? 'Cancel' : 'Add', onPress: () => setIsAdding((open) => !open) }}>
-      {isAdding ? (
+    <Section title="Documents" action={canEdit ? { label: isAdding ? 'Cancel' : 'Add', onPress: () => setIsAdding((open) => !open) } : undefined}>
+      {isAdding && canEdit ? (
         <View style={styles.options}>
           {options.map((option) => (
             <Pressable
@@ -142,7 +143,8 @@ export function DocumentsSection({ asset }: { asset: Asset }) {
         <Pressable
           key={document.id}
           accessibilityRole="button"
-          accessibilityLabel={`${DOCUMENT_KIND_LABELS[document.kind]}. Add the file.`}
+          accessibilityLabel={`${DOCUMENT_KIND_LABELS[document.kind]}. ${canEdit ? 'Add the file.' : 'No file.'}`}
+          disabled={!canEdit}
           android_ripple={ripple}
           onPress={choose(document.kind === 'warranty' ? saveWarranty : document.kind === 'receipt' ? scanReceipt : options[2].run)}
           style={styles.missing}>
@@ -175,10 +177,14 @@ export function DocumentsSection({ asset }: { asset: Asset }) {
             onClose={() => setLoose(null)}
             onShare={() => void shareDocument(loose.fileUri, loose.mimeType)}
             onPrint={() => void printDocument(loose.fileUri, loose.mimeType)}
-            onDelete={() => {
-              setLoose(null);
-              Alert.alert('Replace this receipt from Add.', 'Choose Replace receipt to file a new one.');
-            }}
+            onDelete={
+              canEdit
+                ? () => {
+                    setLoose(null);
+                    Alert.alert('Replace this receipt from Add.', 'Choose Replace receipt to file a new one.');
+                  }
+                : undefined
+            }
           />
         </Modal>
       ) : null}

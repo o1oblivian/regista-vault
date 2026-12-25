@@ -21,6 +21,7 @@ import {
 } from '@/domain/reminders/reminderSchedule';
 import { selectedReminderDays } from '@/features/reminders/components/DayChips';
 import { ReminderScheduleEditor } from '@/features/reminders/components/ReminderScheduleEditor';
+import { VaultItemGate } from '@/features/vault/components/VaultItemGate';
 import { formatShortDate } from '@/lib/dates';
 import { errorMessage } from '@/lib/errorMessage';
 import { haptics } from '@/lib/haptics';
@@ -59,7 +60,7 @@ function ServiceReminders({
  * The reminders for one service: which days, and the one time they share. It starts from the owner's defaults and
  * saves only what differs, so changing the defaults later still reaches every service that has not been touched.
  */
-export default function ReminderTimesScreen() {
+function ReminderTimesScreen() {
   const db = useSQLiteContext();
   const colors = useTheme();
   const ripple = useRipple();
@@ -135,3 +136,13 @@ const styles = StyleSheet.create({
   reset: { height: Control.chip, justifyContent: 'center', marginTop: Spacing.two },
   resetLabel: { fontSize: 15, fontWeight: '600' },
 });
+
+/** A Vault item asks for the unlock before any of the screen is built. */
+export default function GatedReminderTimesScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return (
+    <VaultItemGate edit subject="service" id={id}>
+      <ReminderTimesScreen />
+    </VaultItemGate>
+  );
+}

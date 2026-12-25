@@ -20,6 +20,7 @@ import { InviteLinkListener } from '@/features/household/InviteLinkListener';
 import { OnboardingGuard } from '@/features/onboarding/OnboardingGuard';
 import { BackupRunner } from '@/features/backup/BackupRunner';
 import { SyncRunner } from '@/features/sync/SyncRunner';
+import { VaultSessionRunner } from '@/features/vault/VaultSessionRunner';
 import { PurchasesSync } from '@/features/subscription/PurchasesSync';
 // Defines the reminder button handler as the bundle loads, so a press with the app closed finds it.
 import '@/features/reminders/reminderBackground';
@@ -69,6 +70,7 @@ export default function RootLayout() {
                 useSuspense>
                 <SplashGate rootLaidOut={rootLaidOut} />
                 <AppOpenRunner />
+                <VaultSessionRunner />
                 <ReminderSync />
                 <RecallSync />
                 <PurchasesSync />

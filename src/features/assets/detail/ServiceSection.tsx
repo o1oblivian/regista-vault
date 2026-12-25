@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { InfoRow } from '@/components/InfoRow';
 import { LINK_HIT_SLOP } from '@/components/hitSlop';
 import { LABEL_FONT, useTheme } from '@/core/theme';
-import { useAssetDocuments, useAssetMaintenance } from '@/db/hooks';
+import { useAssetDocuments, useAssetMaintenance, useCanEditItem } from '@/db/hooks';
 import { openDocument } from '@/features/vault/openDocument';
 import { describeServiceWhen } from '@/domain/reminders/reminderSchedule';
 import { formatShortDate } from '@/lib/dates';
@@ -28,6 +28,7 @@ function describeCompleted(record: MaintenanceRecord, currency: string): string 
 /** The next service with a one-tap completion, then any notes and history. One quiet line when nothing is planned. */
 export function ServiceSection({ asset }: { asset: Asset }) {
   const colors = useTheme();
+  const canEdit = useCanEditItem(asset);
   const [logging, setLogging] = useState(false);
   const { data } = useAssetMaintenance(asset.id);
   const { data: documentData } = useAssetDocuments(asset.id);
@@ -46,7 +47,7 @@ export function ServiceSection({ asset }: { asset: Asset }) {
   return (
     <Section
       title="Service"
-      action={pending ? { label: 'Mark done', onPress: markDone } : { label: 'Schedule', onPress: schedule }}>
+      action={!canEdit ? undefined : pending ? { label: 'Mark done', onPress: markDone } : { label: 'Schedule', onPress: schedule }}>
       {pending ? (
         <View style={styles.pending}>
           <View style={styles.pendingText}>
@@ -63,12 +64,14 @@ export function ServiceSection({ asset }: { asset: Asset }) {
       ) : (
         <InfoRow label="Next service" value="None scheduled" />
       )}
-      <Pressable accessibilityRole="button" accessibilityLabel="Log service, calibration, inspection or repair" hitSlop={LINK_HIT_SLOP} onPress={() => setLogging(true)}>
-        <Text style={[styles.log, { color: colors.accent }]}>LOG WORK</Text>
-      </Pressable>
-      {logging ? <LogServiceSheet asset={asset} visible onClose={() => setLogging(false)} /> : null}
+      {canEdit ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Log service, calibration, inspection or repair" hitSlop={LINK_HIT_SLOP} onPress={() => setLogging(true)}>
+          <Text style={[styles.log, { color: colors.accent }]}>LOG WORK</Text>
+        </Pressable>
+      ) : null}
+      {logging && canEdit ? <LogServiceSheet asset={asset} visible onClose={() => setLogging(false)} /> : null}
       {asset.serviceNotes ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="Notes. Opens Edit." onPress={editNotes}>
+        <Pressable accessibilityRole="button" accessibilityLabel={canEdit ? 'Notes. Opens Edit.' : 'Notes'} disabled={!canEdit} onPress={editNotes}>
           <InfoRow label="Notes" value={asset.serviceNotes} />
         </Pressable>
       ) : null}

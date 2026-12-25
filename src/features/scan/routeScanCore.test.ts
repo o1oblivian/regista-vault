@@ -260,11 +260,12 @@ describe('routeScan: links', () => {
 });
 
 describe('routeScan: a serial printed as bars', () => {
-  it('goes to the Serial field and is never looked up as a product', async () => {
+  it('is kept as a label code, not a serial, and is never looked up as a product', async () => {
     const { env, calls } = setup();
     assert.equal(await run({ code: 'R13X3099F3A4', symbol: 'identifier' }, env), 'new-item');
     assert.equal(calls.resolved[0]?.raw, '');
-    assert.equal(calls.newItems[0]?.serialNumber, 'R13X3099F3A4');
+    assert.equal(calls.newItems[0]?.serialNumber, undefined);
+    assert.match(calls.newItems[0]?.specsJson ?? '', /Label code.*R13X3099F3A4/);
     // The form is not told to look the serial up again as a barcode or a model.
     assert.equal(calls.newItems[0]?.scanSource, undefined);
   });
@@ -274,7 +275,8 @@ describe('routeScan: a serial printed as bars', () => {
     await run({ code: 'R13X3099F3A4', symbol: 'identifier', label: 'Model: DB351SDANZ' }, env);
     const params = calls.online[0] ?? calls.newItems[0];
     assert.equal(params?.modelNumber, 'DB351SDANZ');
-    assert.equal(params?.serialNumber, 'R13X3099F3A4');
+    assert.equal(params?.serialNumber, undefined);
+    assert.match(params?.specsJson ?? '', /Label code.*R13X3099F3A4/);
   });
 
   it('keeps it as a label code when the label already has a different serial', async () => {

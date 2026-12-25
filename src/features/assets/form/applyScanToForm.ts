@@ -1,5 +1,5 @@
 import { categoryAllowed, type AccountType } from '@/domain/account/accountType';
-import { applyResolvedScan } from '@/features/scan/scanForm';
+import { applyResolvedScan, guardScan } from '@/features/scan/scanForm';
 import { type ResolvedScan } from '@/features/scan/scanTypes';
 import { downloadPhotoOrKeepUrl } from '@/lib/mediaStorage';
 import type { AssetCategory } from '@/types/asset';
@@ -23,9 +23,10 @@ export function applyScanToForm(
   form: Pick<AssetFormState, 'current' | 'setMany'>,
   scan: ResolvedScan,
   account: AccountType,
-  kept: AssetCategory | ''
+  kept: AssetCategory | '',
+  read: { source: string; labelText: string }
 ): void {
-  const next = applyResolvedScan(form.current(), scan);
+  const next = applyResolvedScan(form.current(), guardScan(scan, read.source, read.labelText));
   const category = categoryAllowed(account, next.category, kept) ? next.category : form.current().category;
   form.setMany({ ...next, category });
 }

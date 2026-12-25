@@ -7,6 +7,7 @@ import { HeaderTextButton } from '@/components/HeaderTextButton';
 import { ThemedView } from '@/components/ThemedView';
 import { useStarterItemCount } from '@/db/hooks';
 import { createAsset } from '@/db/repositories/assets';
+import { beginVaultEditing } from '@/db/vaultSession';
 import { AssetWizard } from '@/features/assets/form/AssetWizard';
 import { buildInitialValues, type NewAssetParams } from '@/features/assets/form/newItemValues';
 import { findType } from '@/features/registry/registry';
@@ -51,6 +52,8 @@ export default function NewAssetScreen() {
       setSaved(false);
       throw error;
     }
+    // A Luxury item can have its proof and reminders set up straight after it is added, once the Vault is unlocked.
+    beginVaultEditing(id);
     // Not an empty page: go straight to attaching proof and setting up servicing for the new item.
     router.replace({ pathname: '/asset/setup/[id]', params: { id } });
   };

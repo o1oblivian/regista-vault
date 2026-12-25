@@ -1,5 +1,6 @@
 import { applyDraft, categoryFromDraft, type AddDraft } from '@/features/add/draft';
 import { rememberedItemPhoto } from '@/features/add/itemPhoto';
+import { guardBrand } from '@/features/capture/autofill/fieldGuards';
 import { applyRegistryType } from '@/features/registry/applyType';
 import { findType } from '@/features/registry/registry';
 
@@ -40,6 +41,7 @@ export function buildInitialValues({
   const kept = rememberedItemPhoto(ref?.trim());
   const start = applyDraft(registered ? applyRegistryType(base, registered) : base, {
     ...draft,
+    brand: guardBrand(draft.brand),
     photo: kept ?? draft.photo,
   });
   // A scan or a chosen type can name the category. Otherwise it stays unselected, rather than Tech.

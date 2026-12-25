@@ -43,6 +43,13 @@ export function tidy(value: string): string {
 const RETAILER =
   'nordstrom(?:\\s+rack)?|amazon(?:\\.com)?|walmart|ebay|target|sephora|mecca|myer|david\\s+jones|farfetch|net-?a-porter|ssense|mr\\.?\\s*porter|stockx|goat|bloomingdale\'?s?|neiman(?:\\s+marcus)?|saks(?:\\s+fifth\\s+avenue)?|selfridges|harrods|boots|ulta|cult\\s+beauty|space\\s*nk|best\\s*buy|jb\\s*hi-?fi|harvey\\s*norman|chemist\\s*warehouse|priceline|iherb|lookfantastic|asos|the\\s+iconic';
 
+const RETAILER_ONLY = new RegExp(`^(?:the\\s+)?(?:${RETAILER})(?:\\s+(?:au|australia|us|usa|uk|store|online|marketplace))?$`, 'i');
+
+/** True when the whole value is a known shop's name, and not a product or a maker. */
+export function isRetailerName(value: string): boolean {
+  return RETAILER_ONLY.test(tidy(value));
+}
+
 /** What separates the pieces of a page title. Only a spaced dash splits, so "Wi-Fi" and "T-Shirt" stay whole. */
 const TITLE_SEPARATOR = /(\s*\|\s*|\s+[•·–—]\s+|\s+-\s+)/;
 

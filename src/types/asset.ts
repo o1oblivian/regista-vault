@@ -204,6 +204,8 @@ export interface MaintenanceItem extends MaintenanceRecord {
   assetLocation: string;
   /** How the item is filed, so a workplace place can use its longer label. */
   assetRecordClass: string;
+  /** Set when the item is in the Vault, so this stays hidden while the Vault is locked. */
+  isVaultItem?: true;
 }
 
 export const DOCUMENT_KINDS = ['receipt', 'warranty', 'manual', 'insurance', 'other'] as const;
@@ -211,6 +213,8 @@ export type DocumentKind = (typeof DOCUMENT_KINDS)[number];
 
 export interface VaultDocument {
   id: string;
+  /** Set when its item is in the Vault, so this stays hidden while the Vault is locked. */
+  isVaultItem?: true;
   assetId?: string;
   assetName?: string;
   kind: DocumentKind;

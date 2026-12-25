@@ -8,7 +8,8 @@ import { useTheme } from '@/core/theme';
 interface LightboxControlsProps {
   onShare: () => void;
   onPrint: () => void;
-  onDelete: () => void;
+  /** Left out when the paper may only be viewed. Delete and its menu are then not shown. */
+  onDelete?: () => void;
 }
 
 interface ControlProps {
@@ -57,7 +58,7 @@ export function LightboxControls({ onShare, onPrint, onDelete }: LightboxControl
         />
       ) : null}
       <View style={[styles.dock, { paddingBottom: Math.max(insets.bottom, 12) }]}>
-        {menuOpen ? (
+        {menuOpen && onDelete ? (
           <View style={[styles.menu, { backgroundColor: colors.backgroundSheet, borderColor: colors.border }]}>
             <Pressable
               accessibilityRole="menuitem"
@@ -80,12 +81,12 @@ export function LightboxControls({ onShare, onPrint, onDelete }: LightboxControl
             symbol={{ ios: 'printer', android: 'print' }}
             onPress={closeThen(onPrint)}
           />
-          <Control
+          {onDelete ? <Control
             label="More"
             symbol={{ ios: 'ellipsis', android: 'more_horiz' }}
             onPress={() => setMenuOpen((open) => !open)}
             accessibilityState={{ expanded: menuOpen }}
-          />
+          /> : null}
         </View>
       </View>
     </>

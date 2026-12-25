@@ -12,10 +12,11 @@
 // Add another by writing a function that returns Product[] and putting it in the lists below.
 //
 // Deploy:  supabase functions deploy product-lookup
-// Optional: supabase secrets set UPCITEMDB_USER_KEY=...
+// Needs:   supabase/migrations/0024_upc_daily_cap.sql, or UPCitemdb is skipped and only the free catalogs answer.
+// Optional: supabase secrets set UPCITEMDB_USER_KEY=...   (add UPCITEMDB_PLAN=pro on the PRO plan)
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided to functions automatically.
 
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 
 import { CatalogSearchError, searchProductCatalog } from '../../../src/services/productCatalogSearch.ts';
 import { clientKey, createRateLimiter, declaresTooLarge } from '../_shared/rateLimit.ts';
@@ -29,6 +30,7 @@ import {
   parseUpcItems,
   type Product,
 } from './normalise.ts';
+import { upcQuota, type UpcRequestKind } from './upcQuota.ts';
 
 const HIT_DAYS = 30;
 /** A miss is kept briefly, so a typo typed twice does not spend two lookups, but a new listing is found soon. */
@@ -65,10 +67,30 @@ function upcBase(): string {
     : 'https://api.upcitemdb.com/prod/trial';
 }
 
-const searchUpc = async (query: string): Promise<Product[]> =>
-  parseUpcItems(
+/**
+ * Takes one request from the daily UPCitemdb allowance shared by every caller. When the count cannot be read,
+ * UPCitemdb is skipped rather than called uncounted; the free catalogs still answer.
+ */
+async function takeUpcRequest(admin: SupabaseClient, kind: UpcRequestKind): Promise<void> {
+  const quota = upcQuota(kind, Boolean(Deno.env.get('UPCITEMDB_USER_KEY')), Deno.env.get('UPCITEMDB_PLAN'));
+  const { data: allowed, error } = await admin.rpc('take_upc_request', {
+    p_kind: kind,
+    p_kind_limit: quota.kindLimit,
+    p_total_limit: quota.totalLimit,
+  });
+  if (error) {
+    console.error('take_upc_request failed', error);
+    throw new Error('The UPCitemdb allowance could not be checked.');
+  }
+  if (allowed !== true) throw new RateLimited('Daily lookup limit reached.');
+}
+
+const searchUpc = async (admin: SupabaseClient, query: string): Promise<Product[]> => {
+  await takeUpcRequest(admin, 'search');
+  return parseUpcItems(
     await getJson(`${upcBase()}/search?s=${encodeURIComponent(query)}&match_mode=0&type=product&offset=0`, upcHeaders())
   );
+};
 
 /** Free name search. A busy barcode catalog must not erase a television these sources already found. */
 const searchCatalog = async (query: string): Promise<Product[]> => {
@@ -91,8 +113,10 @@ const searchCatalog = async (query: string): Promise<Product[]> => {
   }
 };
 
-const lookupUpc = async (barcode: string): Promise<Product[]> =>
-  parseUpcItems(await getJson(`${upcBase()}/lookup?upc=${encodeURIComponent(barcode)}`, upcHeaders()));
+const lookupUpc = async (admin: SupabaseClient, barcode: string): Promise<Product[]> => {
+  await takeUpcRequest(admin, 'lookup');
+  return parseUpcItems(await getJson(`${upcBase()}/lookup?upc=${encodeURIComponent(barcode)}`, upcHeaders()));
+};
 
 const FACT_HOSTS = [
   'https://world.openfoodfacts.org',
@@ -194,7 +218,7 @@ Deno.serve(async (request) => {
 
   try {
     const products = await ask(
-      barcode !== null ? [lookupUpc(barcode), lookupOpenFacts(barcode)] : [searchUpc(query), searchCatalog(query)]
+      barcode !== null ? [lookupUpc(admin, barcode), lookupOpenFacts(barcode)] : [searchUpc(admin, query), searchCatalog(query)]
     );
     if (products.length === 0 && cachedProducts && cachedProducts.length > 0) {
       return json({ products: cachedProducts, cached: true, stale: true });

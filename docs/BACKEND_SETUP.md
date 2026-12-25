@@ -70,13 +70,16 @@ allows about 100 searches a day and no more. The `product-lookup` Edge Function 
 every answer in Supabase, so a product anyone has looked up once is instant afterwards.
 
 1. Run `supabase/migrations/0002_product_cache.sql` (SQL Editor, or `supabase db push`). The table has row level
-   security on and no policies, so only the function can touch it.
+   security on and no policies, so only the function can touch it. Then run `0024_upc_daily_cap.sql`, before
+   deploying: it counts UPCitemdb requests across all callers, and without it the function skips UPCitemdb.
 2. Deploy both functions. The app calls them for different requests:
    - `supabase functions deploy product-lookup`: barcode lookups, cached in the table above.
    - `supabase functions deploy lookup-product`: typed names and product photos. It needs no table and no key; it
      shares its search code with the phone (`src/services/productCatalogSearch.ts`), so that file must keep its path.
 3. Optional, for a higher daily limit and better results: buy a UPCitemdb plan and run
    `supabase secrets set UPCITEMDB_USER_KEY=<your key>`. The key stays on the server.
+   The daily cap follows the plan: free (100 requests, at most 40 of them searches) without a key, DEV (20,000
+   lookups and 2,000 searches) with one. On PRO also run `supabase secrets set UPCITEMDB_PLAN=pro`.
 4. Nothing to set in the app. When `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` are set, it uses
    the functions first and the direct lookup only if a function cannot answer.
 

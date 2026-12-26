@@ -22,6 +22,7 @@ import { BackupRunner } from '@/features/backup/BackupRunner';
 import { SyncRunner } from '@/features/sync/SyncRunner';
 import { VaultSessionRunner } from '@/features/vault/VaultSessionRunner';
 import { PurchasesSync } from '@/features/subscription/PurchasesSync';
+import { PaywallIntroRunner } from '@/features/subscription/PaywallIntroRunner';
 // Defines the reminder button handler as the bundle loads, so a press with the app closed finds it.
 import '@/features/reminders/reminderBackground';
 import { ReminderSync } from '@/features/reminders/ReminderSync';
@@ -83,6 +84,7 @@ export default function RootLayout() {
                 {/* After the stack, so the navigator exists before it redirects. */}
                 <OnboardingGuard />
                 <AccountOfferRunner />
+                <PaywallIntroRunner />
               </SQLiteProvider>
             </Suspense>
           </AuthProvider>

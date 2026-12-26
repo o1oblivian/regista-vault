@@ -1,4 +1,4 @@
-import { formatTierAmount, findTier, tiersForGroup } from '@/domain/subscription/tiers';
+import { formatTierAmount, findTier, groupOfTier, tiersForGroup } from '@/domain/subscription/tiers';
 import { UNLIMITED_SCREENS, type SubscriptionTierId } from '@/types/subscription';
 
 /** One status line for a partner or technician. The seat count is the same one Household uses. */
@@ -124,6 +124,29 @@ export function changePlanWarning(currentName: string, linked: boolean, differen
   if (differentLedger) return `This replaces ${currentName}. The categories change with the plan. Items stay.`;
   if (linked) return `This replaces ${currentName}. The linked account loses this plan. Items stay.`;
   return `This replaces ${currentName}. Items stay.`;
+}
+
+/** Title, body, and button labels for the confirmation shown before a plan change. */
+export function changePlanConfirm(
+  currentId: SubscriptionTierId,
+  nextId: SubscriptionTierId,
+  currentName: string,
+  linked: boolean,
+): { title: string; body: string; confirm: string; cancel: string } {
+  if (currentId === 'RESIDENTIAL_DUO' && nextId === 'INDUSTRIAL_FLEET') {
+    return {
+      title: 'Upgrade to Commercial Fleet?',
+      body: `Your existing items stay safe. Because Commercial and Residential use different categories, your linked account will be removed from ${currentName}—you can re-invite them as a technician seat anytime on your Fleet ledger.`,
+      confirm: 'Upgrade to Fleet',
+      cancel: 'Keep plan',
+    };
+  }
+  return {
+    title: `Change to ${findTier(nextId).name}?`,
+    body: changePlanWarning(currentName, linked, groupOfTier(nextId) !== groupOfTier(currentId)),
+    confirm: 'Change plan',
+    cancel: 'Keep plan',
+  };
 }
 
 /** The sentence above End plan. */

@@ -15,12 +15,14 @@ import { withTimeout } from '@/lib/withTimeout';
 import type { SubscriptionTierId } from '@/types/subscription';
 
 import { entitlementForTier, isoDay, tierFromActiveEntitlements } from './entitlements';
-import { MISSING_PACKAGE_MESSAGE, describeOfferings, packageForTier } from './offeringLookup';
+import { MISSING_PACKAGE_MESSAGE, describeOfferings, offeringForPurchase, packageForTier } from './offeringLookup';
 import { customerInfoFromPurchase, isPurchaseCancelled } from './purchaseResult';
 import { auditPricing, storePricesFrom, type StorePrices } from './storePricing';
 
 type PurchasesModule = typeof import('react-native-purchases');
-type CustomerInfo = Awaited<ReturnType<PurchasesModule['default']['getCustomerInfo']>>;
+export type CustomerInfo = Awaited<ReturnType<PurchasesModule['default']['getCustomerInfo']>>;
+type Offerings = Awaited<ReturnType<PurchasesModule['default']['getOfferings']>>;
+export type CurrentOffering = NonNullable<Offerings['current']>;
 
 // Native-backed and absent from Expo Go, so it is loaded lazily: without it the Plans screen simply says
 // purchases are unavailable and the rest of the app is untouched.
@@ -131,6 +133,33 @@ export async function fetchStorePrices(): Promise<StorePrices | null> {
     return prices;
   } catch (error) {
     console.warn('Could not read store prices', error);
+    return null;
+  }
+}
+
+/**
+ * Reads the customer info again from RevenueCat after a purchase or restore, so the local plan is written from the
+ * store's latest answer rather than only the callback payload. Null when purchases are unavailable or the read fails.
+ */
+export async function refreshCustomerInfo(): Promise<CustomerInfo | null> {
+  if (!configurePurchases()) return null;
+  try {
+    return await withTimeout(() => getModule()!.default.getCustomerInfo(), 'getCustomerInfo', 10_000);
+  } catch (error) {
+    console.warn('Could not refresh the customer info', error);
+    return null;
+  }
+}
+
+/** RevenueCat's current offering (or `default` when there is no current one). Null when unavailable or unreachable. */
+export async function fetchCurrentOffering(): Promise<CurrentOffering | null> {
+  if (!configurePurchases()) return null;
+  try {
+    const offerings = await withTimeout(() => getModule()!.default.getOfferings(), 'getOfferings', 10_000);
+    const offering = offeringForPurchase(offerings);
+    return offering ? (offering as CurrentOffering) : null;
+  } catch (error) {
+    console.warn('Could not read the current offering', error);
     return null;
   }
 }

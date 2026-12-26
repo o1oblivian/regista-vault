@@ -16,7 +16,6 @@ interface PlanManagerProps {
   includes: readonly string[];
   changes: readonly PlanChange[];
   onPickTier: (tierId: SubscriptionTierId) => void;
-  endWarning: string;
   endLabel: string;
   onEnd: () => void;
   endBusy: boolean;
@@ -33,7 +32,6 @@ export function PlanManager({
   includes,
   changes,
   onPickTier,
-  endWarning,
   endLabel,
   onEnd,
   endBusy,
@@ -58,7 +56,6 @@ export function PlanManager({
         ))}
       </SettingGroup>
 
-      <Text style={[styles.warning, { color: colors.textSecondary }]}>{endWarning}</Text>
       <PrimaryButton label={endLabel} variant="danger" onPress={onEnd} loading={endBusy} disabled={actionsDisabled && !endBusy} />
       {note ? <Text style={[styles.note, { color: colors.textMuted }]}>{note}</Text> : null}
     </View>
@@ -67,6 +64,5 @@ export function PlanManager({
 
 const styles = StyleSheet.create({
   block: { gap: Spacing.three },
-  warning: { fontSize: 14, lineHeight: 20 },
   note: { fontSize: 12, lineHeight: 17, textAlign: 'center' },
 });

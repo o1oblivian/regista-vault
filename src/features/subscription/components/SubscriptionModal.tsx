@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import { Alert, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,7 +15,6 @@ import { STARTER_ITEM_LIMIT, findTier, formatTierAmount, groupOfTier, tiersForGr
 import { useHousehold } from '@/features/household/useHousehold';
 import { formatShortDate } from '@/lib/dates';
 import { errorMessage } from '@/lib/errorMessage';
-import { hostedPaywallAvailable } from '@/services/purchases/paywallService';
 import { manageSubscription, restorePurchases, syncSubscription } from '@/services/purchases/purchasesService';
 import { billingNote, offeringCurrency, planPriceLabel } from '@/services/purchases/storePricing';
 import { cancelActivePlan } from '@/services/purchases/subscriptionService';
@@ -24,7 +23,7 @@ import type { PlanGroup, SubscriptionTier, SubscriptionTierId } from '@/types/su
 import { useHouseholdTier } from '../householdEntitlementStore';
 import { planTone } from '../planAccents';
 import {
-  changePlanConfirm,
+  changePlanWarning,
   endPlanWarning,
   linkedAccountLine,
   planChanges,
@@ -40,7 +39,6 @@ import { PlanCard } from './PlanCard';
 import { PlanManager } from './PlanManager';
 import { PlanSegmentedControl } from './PlanSegmentedControl';
 import { PriceContextLine } from './PriceContextLine';
-import { RevenueCatPaywallModal } from './RevenueCatPaywallModal';
 
 const GROUP_HEADLINE: Readonly<Record<PlanGroup, { title: string; blurb: string }>> = {
   residential: {
@@ -54,10 +52,10 @@ const GROUP_HEADLINE: Readonly<Record<PlanGroup, { title: string; blurb: string 
 };
 
 /**
- * Plans. An account with no plan gets RevenueCat's hosted paywall when this build can present it, and the shop
- * below is the fallback for builds without it. An account that already has a plan sees that plan, the renewal date,
- * and a quiet way to change or end it. A partner or technician can read the same plan, including the lock and how
- * data is kept. They cannot change it, end it, or buy another one while the owner still has them linked.
+ * Plans. An account with no plan sees the shop, with one filled button on the plan worth choosing.
+ * An account that already has a plan sees that plan, the renewal date, and a quiet way to change or end it.
+ * A partner or technician can read the same plan, including the lock and how data is kept.
+ * They cannot change it, end it, or buy another one while the owner still has them linked.
  */
 function readPlanGroup(value: string | string[] | undefined): PlanGroup | null {
   const raw = Array.isArray(value) ? value[0] : value;
@@ -80,12 +78,6 @@ export function SubscriptionModal() {
   const { ownerId, isStoreBilling, canTestLocally } = picker;
   const [pickedGroup, setPickedGroup] = useState<PlanGroup | null>(() => readPlanGroup(params.group));
   const [pendingTrade, setPendingTrade] = useState<SubscriptionTier | null>(null);
-  const [paywallUnavailable, setPaywallUnavailable] = useState(false);
-  const dismissPaywall = useCallback(() => {
-    if (router.canGoBack()) router.back();
-    else router.replace('/(tabs)');
-  }, []);
-  const fallbackToCustomPlans = useCallback(() => setPaywallUnavailable(true), []);
   const [otherBusy, setOtherBusy] = useState<'cancel' | 'restore' | null>(null);
   const busyTier: SubscriptionTierId | 'cancel' | 'restore' | null = picker.busyTier ?? otherBusy;
   const storedProfile = useBusinessProfile();
@@ -171,10 +163,9 @@ export function SubscriptionModal() {
   const pickTier = (tierId: SubscriptionTierId) => {
     if (!active || busyTier) return;
     const next = findTier(tierId);
-    const confirm = changePlanConfirm(active.tierId, tierId, active.name, linked);
-    Alert.alert(confirm.title, confirm.body, [
-      { text: confirm.cancel, style: 'cancel' },
-      { text: confirm.confirm, onPress: () => choose(next) },
+    Alert.alert(`Change to ${next.name}?`, changePlanWarning(active.name, linked, next.group !== groupOfTier(active.tierId)), [
+      { text: 'Keep plan', style: 'cancel' },
+      { text: 'Change plan', onPress: () => choose(next) },
     ]);
   };
 
@@ -240,6 +231,7 @@ export function SubscriptionModal() {
           includes={planIncludes(tier.id)}
           changes={planChanges(tier.id, priceTag)}
           onPickTier={pickTier}
+          endWarning={endPlanWarning(linked)}
           endLabel={isStoreBilling ? 'Manage or cancel in store' : 'End plan'}
           onEnd={end}
           endBusy={busyTier === 'cancel'}
@@ -256,16 +248,6 @@ export function SubscriptionModal() {
           />
         ) : null}
       </ScrollView>
-    );
-  }
-
-  if (hostedPaywallAvailable() && !paywallUnavailable) {
-    return (
-      <RevenueCatPaywallModal
-        visible
-        onDismiss={dismissPaywall}
-        onUnavailable={fallbackToCustomPlans}
-      />
     );
   }
 

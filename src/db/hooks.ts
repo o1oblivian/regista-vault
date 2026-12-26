@@ -22,7 +22,6 @@ import {
   getBusinessTrade,
   getCrewSize,
   getKeptNoteSeen,
-  getPaywallIntroSeen,
   getRemindersEnabled,
   getReviewAsked,
   getValueTourSeen,
@@ -214,11 +213,6 @@ export function useKeptNoteSeen() {
 /** Whether the soft account sheet after a guest's first save has already been shown. `undefined` while it loads. */
 export function useAccountOfferSeen() {
   return useLiveQuery(getAccountOfferSeen, ['app_meta']);
-}
-
-/** Whether the one-time hosted paywall after setup has already been shown. `undefined` while it loads. */
-export function usePaywallIntroSeen() {
-  return useLiveQuery(getPaywallIntroSeen, ['app_meta']);
 }
 
 /** Item ids whose accessory card has already been answered. `undefined` while it loads. */

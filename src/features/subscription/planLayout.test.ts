@@ -4,7 +4,6 @@ import { describe, it } from 'node:test';
 import { STARTER_ITEM_LIMIT, SUBSCRIPTION_TIERS, findTier } from '@/domain/subscription/tiers';
 
 import {
-  changePlanConfirm,
   changePlanWarning,
   endPlanWarning,
   linkedAccountLine,
@@ -133,26 +132,5 @@ describe('plan warnings', () => {
     assert.match(changePlanWarning('Residential Duo', true, false), /linked account loses this plan/);
     assert.equal(endPlanWarning(true), 'The linked account loses this plan. Items stay.');
     assert.match(endPlanWarning(false), /removes the plan/);
-  });
-});
-
-describe('changePlanConfirm', () => {
-  it('frames Duo to Fleet as an upgrade and explains the linked account removal', () => {
-    assert.deepEqual(changePlanConfirm('RESIDENTIAL_DUO', 'INDUSTRIAL_FLEET', 'Residential Duo', true), {
-      title: 'Upgrade to Commercial Fleet?',
-      body: 'Your existing items stay safe. Because Commercial and Residential use different categories, your linked account will be removed from Residential Duo—you can re-invite them as a technician seat anytime on your Fleet ledger.',
-      confirm: 'Upgrade to Fleet',
-      cancel: 'Keep plan',
-    });
-  });
-
-  it('keeps the standard confirmation for every other plan change', () => {
-    assert.deepEqual(changePlanConfirm('RESIDENTIAL_DUO', 'INDUSTRIAL_SOLO', 'Residential Duo', true), {
-      title: 'Change to Commercial Solo?',
-      body: 'This replaces Residential Duo. Commercial and Residential use different categories. The linked account loses this plan. Items stay.',
-      confirm: 'Change plan',
-      cancel: 'Keep plan',
-    });
-    assert.equal(changePlanConfirm('RESIDENTIAL_DUO', 'RESIDENTIAL_SINGLE', 'Residential Duo', false).title, 'Change to Residential Solo?');
   });
 });

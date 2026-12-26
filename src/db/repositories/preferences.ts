@@ -28,7 +28,6 @@ export const PREFERENCE_KEYS = {
   valueTourSeen: 'value_tour_seen',
   keptNoteSeen: 'kept_note_seen',
   accountOfferSeen: 'account_offer_seen',
-  paywallIntroSeen: 'paywall_intro_seen',
   installId: 'install_id',
   appOpenDay: 'app_open_day',
   appFirstOpenAt: 'app_first_open_at',
@@ -131,15 +130,6 @@ export function getAccountOfferSeen(db: SQLiteDatabase): Promise<boolean> {
 
 export function setAccountOfferSeen(db: SQLiteDatabase): Promise<void> {
   return setBooleanPreference(db, PREFERENCE_KEYS.accountOfferSeen, true);
-}
-
-/** Whether the one-time hosted paywall after setup has been shown on this phone. It is shown once. */
-export function getPaywallIntroSeen(db: SQLiteDatabase): Promise<boolean> {
-  return getBooleanPreference(db, PREFERENCE_KEYS.paywallIntroSeen, false);
-}
-
-export function setPaywallIntroSeen(db: SQLiteDatabase): Promise<void> {
-  return setBooleanPreference(db, PREFERENCE_KEYS.paywallIntroSeen, true);
 }
 
 /** Random install id for the anonymous open counter. `null` until the first open is recorded. */

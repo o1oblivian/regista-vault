@@ -11,8 +11,10 @@ import { withTimeout } from '@/lib/withTimeout';
 import { deviceRecognizer, OCR_TIMEOUT_MS } from '../extract/extractFromImage';
 import {
   currentFact,
+  hasPageDetails,
   mergeItemFacts,
   noteOrigins,
+  pageFillOutcome,
   pruneOrigins,
   undoItemFacts,
   type FactOrigin,
@@ -78,6 +80,10 @@ export function useItemAutofill(form: Pick<AssetFormState, 'setMany' | 'current'
   };
 
   const fill = (source: AutofillSource, facts: ItemFacts, before = form.current()) => {
+    if (source === 'product page' && !hasPageDetails(facts)) {
+      setState({ status: 'nothing', source });
+      return;
+    }
     const now = form.current();
     const emptied = FACT_KEYS.filter((key) => currentFact(before, key) !== '' && currentFact(now, key) === '');
     const { patch, filled, origins: next } = mergeItemFacts(now, origins.current, facts, source, emptied);
@@ -88,7 +94,8 @@ export function useItemAutofill(form: Pick<AssetFormState, 'setMany' | 'current'
       if (filled.length > 0) setState((shown) => (shown.status === 'idle' ? { status: 'filled', source, filled } : shown));
       return;
     }
-    setState(filled.length > 0 ? { status: 'filled', source, filled } : { status: 'nothing', source });
+    const filledNow = filled.length > 0 && (source !== 'product page' || pageFillOutcome(filled) === 'filled');
+    setState(filledNow ? { status: 'filled', source, filled } : { status: 'nothing', source });
   };
 
   const readPlate = async () => {

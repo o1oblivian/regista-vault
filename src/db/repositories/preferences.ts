@@ -9,6 +9,8 @@ import {
   type CrewSize,
 } from '@/domain/account/businessProfile';
 
+import { parseLanguagePreference, type LanguagePreference } from '@/lib/i18n/languages';
+
 import { ACTIVE_USER_KEY, NULL_OWNER_KEY } from '../accountScope';
 import { dbFirst, dbRun } from '../query';
 
@@ -22,6 +24,7 @@ export const PREFERENCE_KEYS = {
   businessTrade: 'business_trade',
   crewSize: 'crew_size',
   autoSync: 'auto_sync',
+  language: 'language',
   reminderSchedule: 'reminder_schedule',
   reminderOverrides: 'reminder_overrides',
   warrantyReminderLeads: 'warranty_reminder_leads',
@@ -103,6 +106,15 @@ export function getAutoSync(db: SQLiteDatabase): Promise<boolean> {
 
 export function setAutoSync(db: SQLiteDatabase, enabled: boolean): Promise<void> {
   return setBooleanPreference(db, PREFERENCE_KEYS.autoSync, enabled);
+}
+
+/** The app language choice. Auto until the owner picks one; kept independent of country and currency. */
+export async function getLanguage(db: SQLiteDatabase): Promise<LanguagePreference> {
+  return parseLanguagePreference(await getTextPreference(db, PREFERENCE_KEYS.language));
+}
+
+export function setLanguage(db: SQLiteDatabase, preference: LanguagePreference): Promise<void> {
+  return setTextPreference(db, PREFERENCE_KEYS.language, preference);
 }
 
 /** Whether the three-slide tour before sign-in has been shown on this phone. It is shown once. */

@@ -100,20 +100,35 @@ function fromUrl(text: string): QrAssetPayload | null {
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
   const payload: QrAssetPayload = { sourceUrl: url.toString() };
   for (const [key, value] of url.searchParams) applyParam(payload, key, value);
-  // A GS1 Digital Link names this very unit: its serial (AI 21) and lot (AI 10).
+  // A GS1 Digital Link names this very unit: its GTIN, serial, lot, part and dates.
   const link = digitalLinkParts(url);
+  if (link.gtin && !payload.gtin) payload.gtin = link.gtin;
   if (link.serial && !payload.serialNumber) payload.serialNumber = link.serial;
-  if (link.lot) payload.specs = [...(payload.specs ?? []), { key: 'Batch / PO', value: link.lot }];
+  if (link.part && !payload.model) payload.model = link.part;
+  if (link.manufactureDate && !payload.manufactureDate) payload.manufactureDate = link.manufactureDate;
+  if (link.expiryDate && !payload.expiryDate) payload.expiryDate = link.expiryDate;
+  if (link.lot) {
+    if (!payload.batchLot) payload.batchLot = link.lot;
+    if (!payload.specs?.some((row) => row.key === 'Batch / PO')) {
+      payload.specs = [...(payload.specs ?? []), { key: 'Batch / PO', value: link.lot }];
+    }
+  }
   return payload;
 }
 
-/** A GS1 element string: the serial (AI 21) names the unit and the lot (AI 10) goes to Batch / PO. The GTIN is the lookup. */
+/** A GS1 element string: the serial (AI 21) names the unit, the lot (AI 10) goes to Batch / PO, and dates/part stay separate. */
 function fromGs1(text: string): QrAssetPayload | null {
   const parts = gs1Parts(text);
   if (!parts) return null;
-  const payload: QrAssetPayload = {};
+  const payload: QrAssetPayload = { gtin: parts.gtin };
   if (parts.serial) payload.serialNumber = parts.serial;
-  if (parts.lot) payload.specs = [{ key: 'Batch / PO', value: parts.lot }];
+  if (parts.part) payload.model = parts.part;
+  if (parts.manufactureDate) payload.manufactureDate = parts.manufactureDate;
+  if (parts.expiryDate) payload.expiryDate = parts.expiryDate;
+  if (parts.lot) {
+    payload.batchLot = parts.lot;
+    payload.specs = [{ key: 'Batch / PO', value: parts.lot }];
+  }
   return payload;
 }
 

@@ -222,6 +222,10 @@ export async function applyPulledChanges(db: SQLiteDatabase, workspaceId: string
         applied += 1;
       }
       for (const id of changes[table].deleted) {
+        if (table === 'assets') {
+          // A main item gone from the server unlinks its accessories instead of leaving a dangling id.
+          await dbRun(db, 'UPDATE assets SET parent_asset_id = NULL WHERE parent_asset_id = ?', [id]);
+        }
         await dbRun(db, `DELETE FROM ${table} WHERE id = ? AND workspace_id = ?`, [id, workspaceId]);
         applied += 1;
       }

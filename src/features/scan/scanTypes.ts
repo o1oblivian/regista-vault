@@ -31,6 +31,16 @@ export interface ResolvedScan {
   brand?: string;
   modelNumber?: string;
   serialNumber?: string;
+  /** Normalized product number carried by the code or payload. */
+  gtin?: string;
+  /** Lot, batch or purchase-order number, separate from the unit serial. */
+  batchLot?: string;
+  /** Production/packaging date from the code or payload, as `YYYY-MM-DD`. */
+  manufactureDate?: string;
+  /** Expiry or best-before date from the code or payload, as `YYYY-MM-DD`. */
+  expiryDate?: string;
+  /** Manual link carried by the code, a catalog sheet or the page. */
+  manualUrl?: string;
   /** Set when the code, the page, or a known maker points at one. Otherwise the form leaves it unchosen. */
   category?: AssetCategory;
   /**

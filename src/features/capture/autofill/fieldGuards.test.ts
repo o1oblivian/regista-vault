@@ -13,6 +13,12 @@ describe('guardBrand', () => {
     }
   });
 
+  it('never infers a brand from generic catalog or index path words', () => {
+    for (const word of ['Products', 'Collections', 'Shop', 'Category', 'Items', 'Catalog', 'Store', 'Browse', 'Search']) {
+      assert.equal(guardBrand(word, { url: `https://${word.toLowerCase()}.example.com/p/1`, name: word }), undefined, word);
+    }
+  });
+
   it('cuts a shop off the end and keeps makers', () => {
     assert.equal(guardBrand('Sony | JB Hi-Fi'), 'Sony');
     for (const maker of ['Breville', 'LG', 'Apple', 'Samsung', 'IKEA', 'Amazon Basics', 'Target Darts', 'Black & Decker']) {

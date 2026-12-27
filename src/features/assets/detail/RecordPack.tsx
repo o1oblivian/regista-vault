@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Control, LABEL_FONT, SERIF_FONT, Spacing, useTheme } from '@/core/theme';
@@ -26,14 +27,14 @@ export function RecordPack({ asset }: { asset: Asset }) {
           accessibilityLabel={recordPackShareTitle('insurer')}
           busy={busy === 'insurer'}
           disabled={!ready || busy !== null}
-          onPress={() => void share('insurer')}
+          onPress={() => share('insurer')}
         />
         <PackButton
           label="For a buyer"
           accessibilityLabel={recordPackShareTitle('buyer')}
           busy={busy === 'buyer'}
           disabled={!ready || busy !== null}
-          onPress={() => void share('buyer')}
+          onPress={() => share('buyer')}
         />
       </View>
     </Section>
@@ -51,16 +52,25 @@ function PackButton({
   accessibilityLabel: string;
   busy: boolean;
   disabled: boolean;
-  onPress: () => void;
+  onPress: () => Promise<unknown> | void;
 }) {
   const colors = useTheme();
+  // One tap, one export: blocks a second press in the same frame before the busy prop renders.
+  const tapped = useRef(false);
+  const handlePress = () => {
+    if (tapped.current || disabled) return;
+    tapped.current = true;
+    void Promise.resolve(onPress()).finally(() => {
+      tapped.current = false;
+    });
+  };
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled, busy }}
       disabled={disabled}
-      onPress={onPress}
+      onPress={handlePress}
       style={({ pressed }) => [
         styles.button,
         { borderColor: colors.text, opacity: disabled && !busy ? 0.4 : pressed ? 0.6 : 1 },

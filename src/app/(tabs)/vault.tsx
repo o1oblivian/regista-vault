@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, FlatList, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -48,6 +49,7 @@ function countByKind(documents: readonly VaultDocument[]): Record<DocumentFilter
  */
 export default function VaultScreen() {
   const colors = useTheme();
+  const { t } = useTranslation();
   const db = useSQLiteContext();
   const { data, error, isLoading } = useDocuments();
   const { data: assets } = useAssets();
@@ -72,21 +74,24 @@ export default function VaultScreen() {
   const byKind = activeFilter === 'all' ? documents : documents.filter((document) => document.kind === activeFilter);
   const visible = filterDocuments(byKind, assetsById, query);
   const searching = query.trim() !== '';
-  const countLabel = `${visible.length} ${visible.length === 1 ? 'document' : 'documents'}`;
+  const countLabel = t('vault.documentCount', {
+    count: visible.length,
+    kind: t(visible.length === 1 ? 'vault.documentOne' : 'vault.documentMany'),
+  });
   // A saved file is named by what it is, and by its folder when the item has one.
   const tagFor = (document: VaultDocument) =>
     documentStatusLine(document, document.assetId ? assetsById.get(document.assetId) : undefined);
 
   const header = (
     <View style={styles.header}>
-      <ScreenHeader title="Vault" subtitle="Receipts, warranties, manuals and insurance papers." />
+      <ScreenHeader title={t('vault.title')} subtitle={t('vault.subtitle')} />
       {offered.length > 1 ? (
         <View style={styles.pills}>
           {offered.map((option) => (
             <CategoryPill
               key={option.id}
               fill
-              label={option.label}
+              label={t(`vault.filter${option.id.charAt(0).toUpperCase()}${option.id.slice(1)}`)}
               isSelected={activeFilter === option.id}
               onPress={() => setFilter(option.id)}
             />
@@ -106,16 +111,13 @@ export default function VaultScreen() {
   );
 
   const emptyState = error ? (
-    <StudioEmptyState title="Could not load documents" hint={error.message} />
+    <StudioEmptyState title={t('vault.couldNotLoadDocuments')} hint={error.message} />
   ) : documents.length === 0 ? (
-    <StudioEmptyState
-      title="Your vault is empty"
-      hint="Tap + below, then Add a receipt or document. Files stay on this phone. Signed in, Back up now also saves each item’s photos, receipts, warranties and manuals."
-    />
+    <StudioEmptyState title={t('vault.emptyTitle')} hint={t('vault.emptyHint')} />
   ) : searching ? (
-    <StudioEmptyState title="Nothing matches" hint="Try the document title, the item, the store, a serial, a model or a date." />
+    <StudioEmptyState title={t('vault.noMatchTitle')} hint={t('vault.noMatchHint')} />
   ) : (
-    <StudioEmptyState title="Nothing here" hint="No documents of this type yet." />
+    <StudioEmptyState title={t('vault.nothingHereTitle')} hint={t('vault.nothingHereHint')} />
   );
 
   return (
@@ -126,7 +128,7 @@ export default function VaultScreen() {
         ) : gate.isLocked ? (
           <>
             <View style={styles.header}>
-              <ScreenHeader title="Vault" subtitle="Locked" />
+              <ScreenHeader title={t('vault.title')} subtitle={t('vault.locked')} />
             </View>
             <VaultLockOverlay
               isAuthenticating={gate.isAuthenticating}

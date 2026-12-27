@@ -29,6 +29,8 @@ export interface AssetFormValues {
   modelNumber: string;
   /** Empty until the owner or a scan chooses one. A new item does not start on Tech. */
   category: AssetCategory | '';
+  /** The main item this accessory belongs to, or '' when standalone. */
+  parentAssetId: string;
   /** Registry type id, or '' when the item was entered without one. */
   itemType: string;
   /** The owner's own filing label, or '' when they have not chosen one. */
@@ -89,6 +91,7 @@ export function emptyFormValues(): AssetFormValues {
     brand: '',
     modelNumber: '',
     category: '',
+    parentAssetId: '',
     itemType: '',
     recordClass: '',
     workUsePct: '100',
@@ -147,6 +150,7 @@ export function valuesFromAsset(
     brand: asset.brand,
     modelNumber: asset.modelNumber,
     category: asset.category,
+    parentAssetId: asset.parentAssetId ?? '',
     itemType: asset.itemType ?? '',
     recordClass: asset.recordClass ?? '',
     workUsePct: String(asset.workUsePct ?? 100),
@@ -266,6 +270,7 @@ export function toAssetInput(values: AssetFormValues): FormResult {
       brand: values.brand.trim(),
       modelNumber: values.modelNumber.trim(),
       category: values.category,
+      parentAssetId: blankToUndefined(values.parentAssetId),
       priceTax: values.priceTax === '' ? undefined : values.priceTax,
       itemType: blankToUndefined(values.itemType),
       recordClass: values.recordClass === '' ? undefined : values.recordClass,

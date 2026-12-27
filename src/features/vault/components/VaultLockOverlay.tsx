@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, {
   FadeIn,
@@ -44,14 +45,20 @@ export function VaultLockOverlay({
   isGranted,
   message,
   onUnlock,
-  lockedTitle = 'Biometric Vault Locked',
-  unlockedTitle = 'Vault unlocked',
-  lockedHint = 'Authenticate with Face ID / Fingerprint to view purchase invoices and certificates.',
-  unlockedHint = 'Welcome back. Your invoices and certificates are ready.',
-  unlockLabel = 'Unlock Vault',
+  lockedTitle,
+  unlockedTitle,
+  lockedHint,
+  unlockedHint,
+  unlockLabel,
   crestLabel,
 }: VaultLockOverlayProps) {
+  const { t } = useTranslation();
   const colors = useTheme();
+  const titleLocked = lockedTitle ?? t('vault.lockTitle');
+  const titleUnlocked = unlockedTitle ?? t('vault.unlockedTitle');
+  const hintLocked = lockedHint ?? t('vault.lockHint');
+  const hintUnlocked = unlockedHint ?? t('vault.unlockedHint');
+  const cta = unlockLabel ?? t('vault.unlock');
   const spring = useSharedValue(1);
 
   useEffect(() => {
@@ -77,11 +84,11 @@ export function VaultLockOverlay({
       </View>
 
       <Animated.Text key={isGranted ? 'granted' : 'locked'} entering={FadeIn.duration(300)} style={[styles.title, { color: colors.text }]}>
-        {isGranted ? unlockedTitle : lockedTitle}
+        {isGranted ? titleUnlocked : titleLocked}
       </Animated.Text>
-      <Text style={[styles.hint, { color: colors.textSecondary }]}>{isGranted ? unlockedHint : lockedHint}</Text>
+      <Text style={[styles.hint, { color: colors.textSecondary }]}>{isGranted ? hintUnlocked : hintLocked}</Text>
       {isGranted ? null : (
-        <PrimaryButton label={unlockLabel} onPress={onUnlock} loading={isAuthenticating} style={styles.button} />
+        <PrimaryButton label={cta} onPress={onUnlock} loading={isAuthenticating} style={styles.button} />
       )}
       {message !== '' ? (
         <Text style={[styles.message, { color: colors.tones.danger.foreground }]} accessibilityLiveRegion="polite">

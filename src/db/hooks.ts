@@ -5,6 +5,7 @@ import { canEditItem, isVaultItem, visibleItems, visibleRecords } from '@/domain
 import { getActiveCurrency } from '@/lib/money';
 
 import { listAssetPhotos } from './repositories/assetPhotos';
+import { listLinkedAccessories } from './repositories/assetLinks';
 import { getAsset, listAssets, listOwnAssets } from './repositories/assets';
 import { listBinnedAssets } from './repositories/bin';
 import { getCurrency } from './repositories/currency';
@@ -83,6 +84,12 @@ export function useAssets() {
 /** Every live item, locked or not. For the headline total and reminders. Never show the name, photo or price of one. */
 export function useAssetsIncludingVault() {
   return useLiveQuery(listAssets, ['assets', 'app_meta']);
+}
+
+/** Live accessories linked to a main item. `undefined` while it loads. */
+export function useLinkedAccessories(parentId: string) {
+  const query = useCallback((db: SQLiteDatabase) => listLinkedAccessories(db, parentId), [parentId]);
+  return useOutsideVault(useLiveQuery(query, ['assets', 'app_meta']), visibleItems);
 }
 
 /** The owner's own items, with no samples. For anything that totals, ranks or reports on what they have. */

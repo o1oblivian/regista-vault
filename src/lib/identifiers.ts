@@ -80,6 +80,16 @@ export function isValidGtin(code: string): boolean {
 }
 
 /**
+ * A UPC-A, EAN-8, EAN-13 or GTIN-14 in compact digits, with spaces and dashes removed. Undefined when the
+ * shape or check digit is wrong. The digits themselves are kept at the length they were printed so the barcode
+ * spec and the lookup code stay what the pack carried.
+ */
+export function normalizeGtin(value: string): string | undefined {
+  const digits = value.replace(/[\s-]+/g, '');
+  return isValidGtin(digits) ? digits : undefined;
+}
+
+/**
  * The 12-digit UPC-A a UPC-E (the 8-digit "zero-suppressed" code on small packs) stands for. Catalogs list the
  * UPC-A, so a UPC-E that is looked up as it was scanned finds nothing. Undefined when the digits are not a UPC-E:
  * the number system is not 0 or 1, or the expanded number has the wrong check digit.

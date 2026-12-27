@@ -2,7 +2,7 @@ import 'react-native-gesture-handler';
 
 import type { ErrorBoundaryProps } from 'expo-router';
 import { SQLiteProvider } from 'expo-sqlite';
-import { Suspense, useState } from 'react';
+import { Suspense, useCallback, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import { RootStack } from '@/components/navigation/RootStack';
@@ -24,6 +24,7 @@ import { VaultSessionRunner } from '@/features/vault/VaultSessionRunner';
 import { PurchasesSync } from '@/features/subscription/PurchasesSync';
 // Defines the reminder button handler as the bundle loads, so a press with the app closed finds it.
 import '@/features/reminders/reminderBackground';
+import { LanguageBootstrap } from '@/features/settings/LanguageBootstrap';
 import { ReminderSync } from '@/features/reminders/ReminderSync';
 // Defines the background recall task as the bundle loads, so a background launch finds it.
 import '@/features/recalls/recallBackground';
@@ -53,6 +54,8 @@ export default function RootLayout() {
   // The native splash stays up (see `keepSplashVisible`) while the bundled serif loads, so titles never flash in a fallback face.
   const areFontsReady = useBrandFonts();
   const [rootLaidOut, setRootLaidOut] = useState(false);
+  const [languageReady, setLanguageReady] = useState(false);
+  const onLanguageReady = useCallback(() => setLanguageReady(true), []);
   if (!areFontsReady) return null;
 
   return (
@@ -68,21 +71,26 @@ export default function RootLayout() {
                 onInit={migrateDbIfNeeded}
                 options={{ enableChangeListener: true }}
                 useSuspense>
-                <SplashGate rootLaidOut={rootLaidOut} />
-                <AppOpenRunner />
-                <VaultSessionRunner />
-                <ReminderSync />
-                <RecallSync />
-                <PurchasesSync />
-                <BackupRunner />
-                <SyncRunner />
-                <ThemedStatusBar />
-                <InviteLinkListener />
-                <RootStack />
-                <PdfExportPreviewHost />
-                {/* After the stack, so the navigator exists before it redirects. */}
-                <OnboardingGuard />
-                <AccountOfferRunner />
+                <SplashGate rootLaidOut={rootLaidOut && languageReady} />
+                <LanguageBootstrap onReady={onLanguageReady} />
+                {languageReady ? (
+                  <>
+                    <AppOpenRunner />
+                    <VaultSessionRunner />
+                    <ReminderSync />
+                    <RecallSync />
+                    <PurchasesSync />
+                    <BackupRunner />
+                    <SyncRunner />
+                    <ThemedStatusBar />
+                    <InviteLinkListener />
+                    <RootStack />
+                    <PdfExportPreviewHost />
+                    {/* After the stack, so the navigator exists before it redirects. */}
+                    <OnboardingGuard />
+                    <AccountOfferRunner />
+                  </>
+                ) : null}
               </SQLiteProvider>
             </Suspense>
           </AuthProvider>

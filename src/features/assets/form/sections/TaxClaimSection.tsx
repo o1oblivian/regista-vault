@@ -15,6 +15,7 @@ import { FormField } from '../components/FormField';
 import { PriceTaxFields } from '../components/PriceTaxFields';
 import { editFocusOpens } from '../editFocus';
 import { formTaxCode } from '../fieldInfo';
+import { showsTaxClaimFields } from '../fieldGates';
 import { taxAndClaimSummary } from '../formSummaries';
 import type { PriceTaxMode } from '../formValues';
 import { FocusAnchor } from '../useEditFocus';
@@ -99,16 +100,18 @@ export function TaxClaimSection({
           }}
           error={errors.recordClass}
         />
-        <ClaimFields
-          regionCode={formTaxCode(values.currency, values.taxRegion)}
-          recordClass={values.recordClass}
-          claimable={values.taxClaimable}
-          onClaimable={(on) => setValue('taxClaimable', on)}
-          usePct={values.workUsePct}
-          onUsePct={(t) => setValue('workUsePct', t)}
-          usePctError={errors.workUsePct}
-          askUse={isPackClass(values.recordClass)}
-        />
+        {showsTaxClaimFields(values) ? (
+          <ClaimFields
+            regionCode={formTaxCode(values.currency, values.taxRegion)}
+            recordClass={values.recordClass}
+            claimable={values.taxClaimable}
+            onClaimable={(on) => setValue('taxClaimable', on)}
+            usePct={values.workUsePct}
+            onUsePct={(t) => setValue('workUsePct', t)}
+            usePctError={errors.workUsePct}
+            askUse={isPackClass(values.recordClass)}
+          />
+        ) : null}
         <FormField label={`Replacement cost today (${values.currency})`} value={values.replacementValue} onChangeText={(t) => setValue('replacementValue', t)} error={errors.replacementValue} keyboardType="decimal-pad" />
         <FormField label={`Worth today, actual cash value (${values.currency})`} value={values.actualCashValue} onChangeText={(t) => setValue('actualCashValue', t)} error={errors.actualCashValue} keyboardType="decimal-pad" />
         <Text style={[styles.hint, { color: colors.textSecondary }]}>

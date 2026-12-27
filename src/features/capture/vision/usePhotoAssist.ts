@@ -19,6 +19,8 @@ export interface PhotoAssist {
   reading: boolean;
   /** Set when the category was filled in for them. Null once they pick one themselves. */
   categoryNote: string | null;
+  /** True once the owner tapped a category themselves, so automatic choices must leave it alone. */
+  categoryLocked: boolean;
   /** Set when the name was filled in, or while a lookup is still running. */
   nameNote: string | null;
   /** True once a lookup filled the name and the owner has not typed over it. */
@@ -52,6 +54,7 @@ export function usePhotoAssist(
   const generation = useRef(0);
   const [reading, setReading] = useState(false);
   const [categoryNote, setCategoryNote] = useState<string | null>(null);
+  const [categoryLockedState, setCategoryLockedState] = useState(false);
   const [nameSuggested, setNameSuggested] = useState(false);
   const [ocrNote, setOcrNote] = useState<string | null>(null);
 
@@ -70,6 +73,7 @@ export function usePhotoAssist(
 
   const lockCategory = () => {
     categoryLocked.current = true;
+    setCategoryLockedState(true);
     setCategoryNote(null);
   };
 
@@ -136,6 +140,7 @@ export function usePhotoAssist(
   return {
     reading,
     categoryNote,
+    categoryLocked: categoryLockedState,
     nameNote,
     nameSuggested,
     nameLocked: nameLockedState,

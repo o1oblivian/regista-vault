@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import { memo, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { NoirPanel } from '@/components/NoirPanel';
@@ -31,6 +32,7 @@ export const PortfolioStatsHeader = memo(function PortfolioStatsHeader({
   /** The figure also counts items in the locked Luxury Vault, which the chart leaves out. */
   includesLocked?: boolean;
 }) {
+  const { t } = useTranslation();
   const router = useRouter();
   const currency = useActiveCurrency();
   const segments = useMemo(() => buildRibbon(stats.breakdown), [stats.breakdown]);
@@ -49,7 +51,7 @@ export const PortfolioStatsHeader = memo(function PortfolioStatsHeader({
       <Pressable
         onPress={() => router.push('/value')}
         accessibilityRole="button"
-        accessibilityLabel={`Cost basis ${formatMoney(stats.totalValue, currency)}.${split} ${basis}. See every holding.`}
+        accessibilityLabel={`${t('assets.costBasis')} ${formatMoney(stats.totalValue, currency)}.${split} ${basis}. See every holding.`}
         style={({ pressed }) => [StyleSheet.absoluteFill, pressed && styles.pressed]}
       />
       <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -61,12 +63,13 @@ export const PortfolioStatsHeader = memo(function PortfolioStatsHeader({
 });
 
 function Headline({ value, focused, basis }: { value: number; focused: RibbonSegment | null; basis: string }) {
+  const { t } = useTranslation();
   const colors = useTheme();
   const currency = useActiveCurrency();
 
   return (
     <View style={styles.headline}>
-      <Text style={[styles.ledgerLabel, { color: colors.textSecondary }]}>{focused ? ribbonTitle(focused) : 'Cost basis'}</Text>
+      <Text style={[styles.ledgerLabel, { color: colors.textSecondary }]}>{focused ? ribbonTitle(focused) : t('assets.costBasis')}</Text>
       {focused ? (
         <Text style={[styles.ledgerValue, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
           {formatMoney(Math.round(focused.value), currency)}

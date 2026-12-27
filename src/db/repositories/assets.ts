@@ -11,6 +11,7 @@ import { assetVisible } from '../accountScope';
 import { rowToAsset } from '../mappers';
 import { dbAll, dbFirst, dbRun, dbTransaction } from '../query';
 import type { AssetRow, DocumentRow } from '../rows';
+import { assertValidParent, clearAccessoryLinks } from './assetLinks';
 import { cleanStore, insertAssetRow, serializeSpecs } from './assetRow';
 import { insertDocumentRow } from './documents';
 import { applyScheduledService, syncWorkSchedules } from './maintenance';
@@ -79,6 +80,7 @@ export async function createAssetWithStoredPhoto(
   serviceTitle?: string
 ): Promise<string> {
   const id = createId('asset');
+  await assertValidParent(db, id, input.parentAssetId?.trim() || null);
   let receiptUri: string | undefined;
   let warrantyCardUri: string | undefined;
 
@@ -145,6 +147,8 @@ export async function updateAsset(db: SQLiteDatabase, id: string, input: UpdateA
   await assertVaultEditable(db, 'asset', id);
   const existing = await dbFirst<{ photo_uri: string }>(db, 'SELECT photo_uri FROM assets WHERE id = ?', [id]);
   if (!existing) throw new Error('Asset not found.');
+  const parentId = input.parentAssetId?.trim() || null;
+  await assertValidParent(db, id, parentId);
 
   const photoChanged = input.photoUrl !== existing.photo_uri;
   const photoUri = photoChanged ? await persistMedia(input.photoUrl, 'photos') : existing.photo_uri;
@@ -154,7 +158,7 @@ export async function updateAsset(db: SQLiteDatabase, id: string, input: UpdateA
       await dbRun(
         db,
         `UPDATE assets SET
-           name = ?, second_name = ?, brand = ?, model_number = ?, category = ?, serial_number = ?,
+           name = ?, second_name = ?, brand = ?, model_number = ?, category = ?, parent_asset_id = ?, serial_number = ?,
            purchase_price_cents = ?, currency = ?, purchase_date = ?, warranty_end_date = ?,
            warranty_provider = ?, photo_uri = ?, location = ?, specs_json = ?,
            maintenance_interval_days = ?, service_notes = ?, updated_at = ?, store = ?, item_type = ?,
@@ -168,6 +172,7 @@ export async function updateAsset(db: SQLiteDatabase, id: string, input: UpdateA
           input.brand.trim(),
           input.modelNumber.trim(),
           input.category,
+          parentId,
           input.serialNumber ?? null,
           toCents(input.purchasePrice),
           input.currency,
@@ -263,6 +268,8 @@ export async function deleteAssetForever(db: SQLiteDatabase, id: string): Promis
   );
 
   await dbTransaction(db, async () => {
+    // Accessories stay as their own items: the link is cleared, not the accessory.
+    await clearAccessoryLinks(db, id);
     await dbRun(db, 'DELETE FROM documents WHERE asset_id = ?', [id]);
     await dbRun(db, 'DELETE FROM maintenance_records WHERE asset_id = ?', [id]);
     await dbRun(db, 'DELETE FROM assets WHERE id = ?', [id]);

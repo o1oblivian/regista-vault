@@ -10,6 +10,8 @@ export interface AssetRow {
   brand: string;
   model_number: string;
   category: AssetCategory;
+  /** The main item this accessory belongs to; null when standalone. */
+  parent_asset_id?: string | null;
   item_type?: string | null;
   filed_as?: RecordClass | null;
   work_use_pct?: number;

@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 import { Disclosure } from '@/components/Disclosure';
 import { DEFAULT_TIME, normalizeTime } from '@/domain/reminders/reminderSchedule';
 import { TimeField } from '@/features/reminders/components/TimeField';
@@ -5,8 +7,10 @@ import { isValidIsoDate } from '@/lib/dates';
 
 import { DateField } from '../components/DateField';
 import { FormField } from '../components/FormField';
+import { MoreToggle } from '../components/MoreToggle';
 import { WorkRecordFields } from '../components/WorkRecordFields';
 import { editFocusOpens } from '../editFocus';
+import { hasScheduleSpecs } from '../fieldGates';
 import { serviceSummary } from '../formSummaries';
 import { FocusAnchor } from '../useEditFocus';
 import type { SectionProps } from './sectionShared';
@@ -15,6 +19,7 @@ import type { SectionProps } from './sectionShared';
 export function ServiceSection({ form, focus, targeting }: SectionProps) {
   const { values, errors, setValue } = form;
   const opened = editFocusOpens(focus);
+  const [cadenceOpen, setCadenceOpen] = useState(() => hasScheduleSpecs(values.specs));
   return (
     <Disclosure
       title="Service"
@@ -29,7 +34,6 @@ export function ServiceSection({ form, focus, targeting }: SectionProps) {
           onChangeText={(t) => setValue('maintenanceIntervalDays', t)}
           error={errors.maintenanceIntervalDays}
           keyboardType="number-pad"
-          placeholder="180"
         />
       </FocusAnchor>
       <DateField
@@ -50,12 +54,19 @@ export function ServiceSection({ form, focus, targeting }: SectionProps) {
           onChange={(time) => setValue('nextServiceTime', time)}
         />
       ) : null}
-      <WorkRecordFields
-        part="schedule"
-        recordClass={values.recordClass}
-        rows={values.specs}
-        onChange={(rows) => setValue('specs', rows)}
-      />
+      {values.recordClass === 'work' ? (
+        <>
+          <MoreToggle label="Calibration & inspection" open={cadenceOpen} onPress={() => setCadenceOpen((open) => !open)} />
+          {cadenceOpen ? (
+            <WorkRecordFields
+              part="schedule"
+              recordClass={values.recordClass}
+              rows={values.specs}
+              onChange={(rows) => setValue('specs', rows)}
+            />
+          ) : null}
+        </>
+      ) : null}
       <FocusAnchor name="notes" active={focus === 'notes'} handles={targeting}>
         <FormField
           inputRef={targeting.bindInput.notes}

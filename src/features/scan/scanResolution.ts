@@ -5,6 +5,8 @@ import { findKnownWarranty } from '@/features/catalog/online/knownWarranties';
 import { parsePageFacts } from '@/features/catalog/online/pageFacts';
 import { bestHttpsImage } from '@/features/catalog/online/productImage';
 import type { OnlineProduct } from '@/features/catalog/online/upcItemDb';
+import { isListingPage } from '@/features/capture/autofill/productFacts';
+import { normalizeGtin } from '@/lib/identifiers';
 import { withTimeout } from '@/lib/withTimeout';
 
 import { looksLikeStreetAddress } from './label/address';
@@ -77,7 +79,7 @@ export async function resolveScan(raw: string, deps: ScanDeps, labelText?: strin
   const parsedLabel = labelText && labelText.trim() !== '' ? parseLabelText(labelText) : undefined;
   const reading = parsedLabel && labelHasIdentity(parsedLabel) ? parsedLabel : undefined;
   const payload = parseQrAssetPayload(text);
-  const code = productCodeFromScan(text);
+  const code = productCodeFromScan(text) ?? payload.gtin ?? null;
   const url = pageUrl(text, payload);
   const fetchPage = deps.fetchPage ?? fetchPageText;
   const lookupCatalog = deps.lookupCatalog ?? lookupIcecat;
@@ -125,7 +127,7 @@ export async function resolveScan(raw: string, deps: ScanDeps, labelText?: strin
   // A registration link that only carries parameters is not a product page. Its preview image and copy stay out.
   // A maker's registration host is not a product page, even when the word "register" is missing from it.
   const registration = isRegistrationUrl(url) || Boolean(site);
-  const usePage = Boolean(page && (!registration || page.fromProduct));
+  const usePage = Boolean(page && (!registration || page.fromProduct) && !(url && isListingPage(url)));
   const learnedBrand = clean(listed?.brand) ?? (usePage ? clean(page?.brand) : undefined);
   const learnedModel = clean(listed?.model) ?? (usePage ? clean(page?.model) : undefined);
   const followUp: CatalogQuery = {
@@ -207,11 +209,17 @@ export async function resolveScan(raw: string, deps: ScanDeps, labelText?: strin
   if (usePage) for (const row of page?.specs ?? []) addSpec(specs, row.key, row.value);
   if (described && described.toLowerCase() !== name?.toLowerCase()) addSpec(specs, 'Description', described);
   if (chosen.size) addSpec(specs, 'Size', chosen.size);
+  const gtin = normalizeGtin(code ?? '') ?? clean(payload.gtin);
   if (code) addSpec(specs, 'Barcode', code);
-  if (reading?.batch) addSpec(specs, 'Batch / PO', reading.batch);
+  const batchLot = clean(reading?.batch) ?? clean(payload.batchLot);
+  if (batchLot) addSpec(specs, 'Batch / PO', batchLot);
+  const manufactureDate = clean(payload.manufactureDate);
+  if (manufactureDate) addSpec(specs, 'Manufacture date', manufactureDate);
+  const expiryDate = clean(payload.expiryDate);
+  if (expiryDate) addSpec(specs, 'Expiry', expiryDate);
   for (const fact of reading?.facts ?? []) addSpec(specs, fact.key, fact.value);
   if (url) addSpec(specs, 'Source', url);
-  const manual = sheet?.manualUrl ?? (usePage ? page?.manualUrl : undefined);
+  const manual = clean(payload.manualUrl) ?? sheet?.manualUrl ?? (usePage ? page?.manualUrl : undefined);
   if (manual) addSpec(specs, 'Manual', manual);
 
   const pageSteps = usePage ? (page?.setupSteps ?? []) : [];
@@ -230,6 +238,11 @@ export async function resolveScan(raw: string, deps: ScanDeps, labelText?: strin
     brand: hintedBrand,
     modelNumber,
     serialNumber,
+    ...(gtin ? { gtin } : {}),
+    ...(batchLot ? { batchLot } : {}),
+    ...(manufactureDate ? { manufactureDate } : {}),
+    ...(expiryDate ? { expiryDate } : {}),
+    ...(manual ? { manualUrl: manual } : {}),
     category,
     ...(categoryHint ? { categoryHint } : {}),
     purchaseDate: payload.purchaseDate,

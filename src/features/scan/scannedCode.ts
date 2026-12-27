@@ -4,37 +4,79 @@
  * or a web address with the number in a parameter. Anything else (a website, a Wi-Fi code) is not a product.
  */
 
-import { isValidGtin } from '@/lib/identifiers';
+import { isValidGtin, normalizeGtin } from '@/lib/identifiers';
+
+import { normalizeDateValue } from './qrValues';
 
 const DIGITS = /^\d{8}$|^\d{12,14}$/;
 
 /**
- * What a GS1 Digital Link carries beyond the product number: `/01/<gtin>/21/<serial>/10/<lot>`. The serial (AI 21)
- * and the lot (AI 10) belong in the item's Serial and Batch fields. Only a link that has a `/01/` product number is
- * read as one, so an ordinary web address with a `/10/` in its path is not mistaken for a lot.
+ * What a GS1 Digital Link carries beyond the product number: `/01/<gtin>/21/<serial>/10/<lot>`,
+ * plus production/packaging dates (AI 11/13), expiry/best-before (AI 15/17) and part/variant ids (AI 240/241).
+ * Only a link that has a `/01/` product number (or a `?01=` parameter with a product number) is read as one.
  */
-export function digitalLinkParts(url: URL): { gtin?: string; serial?: string; lot?: string } {
+export interface DigitalLinkParts {
+  gtin?: string;
+  serial?: string;
+  lot?: string;
+  part?: string;
+  manufactureDate?: string;
+  expiryDate?: string;
+}
+
+export interface Gs1Parts extends DigitalLinkParts {
+  gtin: string;
+}
+
+const GS1_OPTIONAL_AIS = ['10', '11', '13', '15', '17', '21', '240', '241'] as const;
+const GS1_LINK_VALUE_MAX = 40;
+const GS1_PART_VALUE_MAX = 30;
+
+function readLinkValue(raw: string | undefined, max: number): string | undefined {
+  if (raw === undefined) return undefined;
+  try {
+    const value = decodeURIComponent(raw).trim();
+    return value !== '' && value.length <= max ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** `10`→lot, `21`→serial, `240`/`241`→part, `11`/`13`→manufacture date, `15`/`17`→expiry date. */
+function gs1Fields(values: Map<string, string>, gtin: string): Gs1Parts {
+  const serial = values.get('21');
+  const lot = values.get('10');
+  const part = values.get('240') ?? values.get('241');
+  const made = values.get('11') ?? values.get('13');
+  const expires = values.get('17') ?? values.get('15');
+  const manufactureDate = made ? normalizeDateValue(made) : undefined;
+  const expiryDate = expires ? normalizeDateValue(expires) : undefined;
+  return {
+    gtin,
+    ...(serial ? { serial } : {}),
+    ...(lot ? { lot } : {}),
+    ...(part ? { part } : {}),
+    ...(manufactureDate ? { manufactureDate } : {}),
+    ...(expiryDate ? { expiryDate } : {}),
+  };
+}
+
+export function digitalLinkParts(url: URL): DigitalLinkParts {
   const segments = url.pathname.split('/').filter(Boolean);
   const at = segments.indexOf('01');
-  if (at === -1 || !DIGITS.test(segments[at + 1] ?? '')) return {};
-  const parts: { gtin?: string; serial?: string; lot?: string } = { gtin: segments[at + 1] };
-  const read = (index: number): string | undefined => {
-    const raw = segments[index + 1];
-    if (raw === undefined) return undefined;
-    try {
-      const value = decodeURIComponent(raw).trim();
-      return value !== '' && value.length <= 40 ? value : undefined;
-    } catch {
-      return undefined;
-    }
-  };
-  const serial = segments.indexOf('21', at + 2);
-  const lot = segments.indexOf('10', at + 2);
-  const serialValue = serial === -1 ? undefined : read(serial);
-  const lotValue = lot === -1 ? undefined : read(lot);
-  if (serialValue) parts.serial = serialValue;
-  if (lotValue) parts.lot = lotValue;
-  return parts;
+  const pathGtin = at === -1 ? '' : (segments[at + 1] ?? '');
+  const queryGtin = url.searchParams.get('01') ?? '';
+  const gtin = normalizeGtin(pathGtin) ?? normalizeGtin(queryGtin);
+  if (!gtin) return {};
+  const values = new Map<string, string>();
+  for (const ai of GS1_OPTIONAL_AIS) {
+    const index = at === -1 ? -1 : segments.indexOf(ai, at + 2);
+    if (at !== -1 && index === -1) continue;
+    const raw = at !== -1 ? segments[index + 1] : (url.searchParams.get(ai) ?? undefined);
+    const value = readLinkValue(raw, ai.length === 3 ? GS1_PART_VALUE_MAX : GS1_LINK_VALUE_MAX);
+    if (value) values.set(ai, value);
+  }
+  return gs1Fields(values, gtin);
 }
 
 function fromUrl(text: string): string | null {
@@ -45,29 +87,28 @@ function fromUrl(text: string): string | null {
     return null;
   }
 
-  // GS1 Digital Link: the GTIN follows the "01" application identifier in the path.
+  // GS1 Digital Link: the GTIN follows the "01" application identifier in the path or query.
   const segments = url.pathname.split('/').filter(Boolean);
   const at = segments.indexOf('01');
-  if (at !== -1 && DIGITS.test(segments[at + 1] ?? '')) return segments[at + 1];
+  if (at !== -1) {
+    const gtin = normalizeGtin(segments[at + 1] ?? '');
+    if (gtin) return gtin;
+  }
+  const queryGtin = normalizeGtin(url.searchParams.get('01') ?? '');
+  if (queryGtin) return queryGtin;
 
   for (const name of ['gtin', 'ean', 'upc', 'barcode']) {
-    const value = url.searchParams.get(name);
-    if (value && DIGITS.test(value)) return value;
+    const value = normalizeGtin(url.searchParams.get(name) ?? '');
+    if (value) return value;
   }
   return null;
 }
 
-/** What a GS1 element string carries: the product number (AI 01), the unit's serial (AI 21) and its lot (AI 10). */
-export interface Gs1Parts {
-  gtin: string;
-  serial?: string;
-  lot?: string;
-}
-
 /** Application identifiers with a fixed length, in digits, that can sit between the ones this reads. */
 const GS1_FIXED: Record<string, number> = { '00': 18, '02': 14, '11': 6, '12': 6, '13': 6, '15': 6, '16': 6, '17': 6, '20': 2 };
+const GS1_VARIABLE = new Set(['10', '21', '240', '241']);
 const GROUP_SEPARATOR = '\u001d';
-const MAX_GS1_VALUE = 20;
+const MAX_GS1_VALUE = 30;
 
 /** `(01)09506000134352(21)SN12345(10)LOT7`, or the same without brackets as a Data Matrix delivers it. */
 function gs1Pairs(text: string): Map<string, string> | null {
@@ -80,22 +121,28 @@ function gs1Pairs(text: string): Map<string, string> | null {
     return pairs;
   }
   if (!/^01\d{14}/.test(text)) return null;
-  pairs.set('01', text.slice(2, 16));
+  const prefix = text.slice(2, 16);
+  const prefixGtin = normalizeGtin(prefix);
+  if (!prefixGtin) return null;
+  pairs.set('01', prefixGtin);
   let rest = text.slice(16);
   while (rest !== '') {
     if (rest.startsWith(GROUP_SEPARATOR)) {
       rest = rest.slice(1);
       continue;
     }
-    const ai = rest.slice(0, 2);
+    const ai = rest.startsWith('240') ? '240' : rest.startsWith('241') ? '241' : rest.slice(0, 2);
     const fixed = GS1_FIXED[ai];
     if (fixed !== undefined) {
-      rest = rest.slice(2 + fixed);
+      const value = rest.slice(ai.length, ai.length + fixed);
+      if (value.length < fixed) break;
+      if (!pairs.has(ai)) pairs.set(ai, value);
+      rest = rest.slice(ai.length + fixed);
       continue;
     }
-    if (ai !== '10' && ai !== '21') break;
+    if (!GS1_VARIABLE.has(ai)) break;
     const end = rest.indexOf(GROUP_SEPARATOR);
-    const value = rest.slice(2, end === -1 ? undefined : end).slice(0, MAX_GS1_VALUE);
+    const value = rest.slice(ai.length, end === -1 ? undefined : end).slice(0, MAX_GS1_VALUE);
     if (value === '') break;
     if (!pairs.has(ai)) pairs.set(ai, value);
     rest = end === -1 ? '' : rest.slice(end + 1);
@@ -104,9 +151,9 @@ function gs1Pairs(text: string): Map<string, string> | null {
 }
 
 /**
- * The product, serial and lot in a GS1 element string, as printed under a Data Matrix or Aztec mark on electronics and
- * medicines. Only text whose product number has a correct check digit counts, so a long serial that happens to start
- * with `01` is not read as one. Anything else is null.
+ * The product, serial, lot, part/variant and dates in a GS1 element string, as printed under a Data Matrix or
+ * Aztec mark on electronics and medicines. Only text whose product number has a correct check digit counts, so a
+ * long serial that happens to start with `01` is not read as one. Anything else is null.
  */
 export function gs1Parts(scanned: string): Gs1Parts | null {
   const text = scanned
@@ -114,17 +161,18 @@ export function gs1Parts(scanned: string): Gs1Parts | null {
     // An AIM symbology identifier some readers put in front (`]d2`).
     .replace(/^\](?:d2|C1|e0|Q3|z\d)/i, '');
   const pairs = gs1Pairs(text);
-  const gtin = pairs?.get('01');
-  if (!pairs || !gtin || !/^\d{14}$/.test(gtin) || !isValidGtin(gtin)) return null;
-  const serial = pairs.get('21');
-  const lot = pairs.get('10');
-  return { gtin, ...(serial ? { serial } : {}), ...(lot ? { lot } : {}) };
+  const rawGtin = pairs?.get('01');
+  const gtin = rawGtin && /^\d{14}$/.test(rawGtin) && isValidGtin(rawGtin) ? rawGtin : undefined;
+  if (!pairs || !gtin) return null;
+  return gs1Fields(pairs, gtin);
 }
 
 /** The product number in a scanned value, without leading zero padding beyond what the barcode carries. */
 export function productCodeFromScan(scanned: string): string | null {
   const text = scanned.trim();
-  if (DIGITS.test(text)) return text;
+  const compact = text.replace(/[\s-]+/g, '');
+  const normalized = normalizeGtin(compact) ?? (DIGITS.test(compact) ? compact : null);
+  if (normalized) return normalized;
   return fromUrl(text) ?? gs1Parts(text)?.gtin ?? null;
 }
 

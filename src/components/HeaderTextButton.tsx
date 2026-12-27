@@ -25,7 +25,10 @@ export function HeaderTextButton({ label, onPress, destructive = false, compact 
         style={[
           compact ? styles.compactLabel : styles.label,
           { color: destructive ? colors.danger : colors.accent },
-        ]}>
+        ]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.8}>
         {label}
       </Text>
     </Pressable>

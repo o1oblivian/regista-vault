@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 
 import { BUSINESS_CATEGORY_IDS, PERSONAL_CATEGORY_IDS, type AssetCategory } from '@/types/asset';
 
-import { confidentCategory, suggestCategories } from './categorySuggestions';
+import { autoSelectedCategory, confidentCategory, suggestCategories, type CategorySuggestion } from './categorySuggestions';
 
 /** Names as they come off a listing or get typed in, and the category each one belongs in. */
 const CLEAR: readonly (readonly [string, AssetCategory])[] = [
@@ -11,6 +11,10 @@ const CLEAR: readonly (readonly [string, AssetCategory])[] = [
   ['iPhone 16 Pro Max 256GB', 'electronics'],
   ['Apple MacBook Pro 14', 'tech'],
   ['Samsung Galaxy S24 Ultra', 'electronics'],
+  ['Samsung Galaxy Z Fold8 Ultra 256GB Cream', 'electronics'],
+  ['Galaxy Z Flip7', 'electronics'],
+  ['Home Energy Storage System', 'garden'],
+  ['LG mobile', 'electronics'],
   ['Anker 737 Power Bank', 'accessories'],
   ['Nike Air Max 90', 'footwear'],
   ['Ray-Ban Wayfarer', 'eyewear'],
@@ -298,5 +302,44 @@ describe('confidentCategory', () => {
     assert.equal(confidentCategory({ name: 'Rolex Submariner' })?.category, 'watches');
     assert.equal(confidentCategory({ name: 'Thing 42' }), null);
     assert.equal(confidentCategory({ name: 'Samsung Galaxy S24 Case' }), null);
+  });
+});
+
+describe('power and storage hardware is not a phone', () => {
+  for (const name of ['Home Battery Storage 13.5kWh', 'Hybrid Inverter 10kW', 'Energy Storage System 5kW', 'Portable Power Unit 1200W']) {
+    it(`does not suggest Phones & Devices for "${name}"`, () => {
+      const [first] = suggestCategories({ name });
+      assert.notEqual(first?.category, 'electronics');
+    });
+  }
+
+  it('still files home energy storage under garden', () => {
+    const [first] = suggestCategories({ name: 'Home Battery Storage 13.5kWh' });
+    assert.equal(first?.category, 'garden');
+  });
+});
+
+describe('Step 2 suggestion and selection alignment', () => {
+  const ranked: readonly CategorySuggestion[] = [
+    { category: 'outdoor', reason: 'Top ranked', score: 4, best: false },
+    { category: 'furniture', reason: 'Second', score: 3, best: false },
+  ];
+
+  it('auto-selects the top-ranked suggestion when there is no manual choice', () => {
+    const suggestions = suggestCategories({ name: 'Wireless Headphones' });
+    assert.ok(suggestions.length > 0);
+    assert.equal(suggestions[0]?.category, 'audio');
+    assert.equal(autoSelectedCategory('', suggestions, false), suggestions[0]?.category);
+    assert.equal(autoSelectedCategory('', ranked, false), 'outdoor');
+  });
+
+  it('keeps a manual choice even when suggestions point elsewhere', () => {
+    assert.equal(autoSelectedCategory('bags', ranked, true), 'bags');
+    assert.equal(autoSelectedCategory('', ranked, true), '');
+  });
+
+  it('keeps the current choice when there is no suggestion to align with', () => {
+    assert.equal(autoSelectedCategory('bags', [], false), 'bags');
+    assert.equal(autoSelectedCategory('', [], false), '');
   });
 });

@@ -45,8 +45,8 @@ export const CATEGORY_KEYWORDS: Readonly<Record<PersonalCategory, readonly strin
   outdoor: ['tent', 'camping', 'kayak', 'surfboard', 'snowboard', 'ski', 'skis', 'golf', 'fishing', 'paddleboard', 'hiking', 'canoe', 'racquet', 'racket'],
   // Devices that carry an IMEI or a serial number and are not computers. Before tech, so a phone is not tech.
   electronics: [
-    'phone', 'iphone', 'smartphone', 'tablet', 'ipad', 'smartwatch', 'apple tv', 'fire tv', 'projector',
-    'kindle', 'ereader', 'e reader', 'fitbit',
+    'phone', 'iphone', 'smartphone', 'handset', 'mobile phone', 'cell phone', '5g phone', '5g handset', 'foldable phone',
+    'tablet', 'ipad', 'smartwatch', 'apple tv', 'fire tv', 'projector', 'kindle', 'ereader', 'e reader', 'fitbit',
   ],
   tech: [
     'laptop', 'macbook', 'notebook', 'desktop', 'imac', 'workstation', 'monitor', 'router', 'switch', 'printer',

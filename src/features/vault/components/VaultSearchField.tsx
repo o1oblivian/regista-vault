@@ -1,10 +1,12 @@
 import { SymbolView } from 'expo-symbols';
+import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Control, useTheme } from '@/core/theme';
 
 /** Search box used on the Vault: a query, and a clear control once something is typed. */
 export function VaultSearchField({ query, onChange }: { query: string; onChange: (next: string) => void }) {
+  const { t } = useTranslation();
   const colors = useTheme();
   return (
     <View style={[styles.search, { borderColor: colors.border, backgroundColor: colors.backgroundElement }]}>
@@ -15,16 +17,16 @@ export function VaultSearchField({ query, onChange }: { query: string; onChange:
         autoCorrect={false}
         autoCapitalize="none"
         returnKeyType="search"
-        placeholder="Search title, item, store, serial or date"
+        placeholder={t('vault.searchPlaceholder')}
         placeholderTextColor={colors.textMuted}
         selectionColor={colors.accent}
-        accessibilityLabel="Search vault documents"
+        accessibilityLabel={t('vault.searchA11y')}
         style={[styles.input, { color: colors.text }]}
       />
       {query !== '' ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Clear search"
+          accessibilityLabel={t('vault.clearSearch')}
           hitSlop={10}
           onPress={() => onChange('')}
           style={styles.clear}>

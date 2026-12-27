@@ -36,7 +36,8 @@ export type PageMessage =
   | { type: 'pickMiss' };
 
 const EMPTY_DETAILS: PageDetails = { name: '', brand: '', model: '', url: '' };
-const NOT_A_BRAND_HOST = /^(?:google|bing|duckduckgo|yahoo|localhost|m|shop|store|www)$/i;
+const NOT_A_BRAND_HOST =
+  /^(?:google|bing|duckduckgo|yahoo|localhost|m|shop|store|www|products?|collections?|categor(?:y|ies)|items?|catalog(?:ue)?s?|browse|search|deals)$/i;
 
 /** A trailing "| Saucony", or a style code sitting after a bar, comes off the product name. */
 function splitStoreOrCode(title: string): { title: string; code?: string } {

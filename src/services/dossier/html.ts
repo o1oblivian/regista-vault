@@ -1,5 +1,7 @@
 import { BUYER_DOSSIER_COLORS, DOSSIER_COLORS, type DossierPalette } from '@/core/theme/palettes';
 import { WORK_SPEC, workSpec } from '@/domain/assets/workRecord';
+import { sourceUrlFromSpecs, storeBadgeHtml } from '@/domain/stores/badge';
+import { resolveStoreName } from '@/features/assets/logic/retailers';
 import type { RightsNote } from '@/features/claims/consumerRights';
 import type { ClaimValues } from '@/features/claims/valuation';
 import { scheduleFigures } from '@/features/records/pack/accountantSchedule';
@@ -23,6 +25,11 @@ function field(label: string, value: string, mono = false): string {
   return `<div class="field"><div class="label">${esc(label)}</div><div class="value${mono ? ' mono' : ''}">${
     value === '' ? '<span class="muted">Not recorded</span>' : esc(value)
   }</div></div>`;
+}
+
+function storeField(store: string): string {
+  if (store === '') return field('Purchased from', '');
+  return `<div class="field"><div class="label">Purchased from</div><div class="value store">${storeBadgeHtml(store)}<span>${esc(store)}</span></div></div>`;
 }
 
 function ledgerSortKey(record: MaintenanceRecord): string {
@@ -212,6 +219,9 @@ export function buildHtml(content: DossierContent): string {
   .field { width: 50%; padding: 8px 12px 8px 0; border-bottom: 1px solid ${C.rule}; }
   .label { font-size: 7.5px; letter-spacing: 1.6px; text-transform: uppercase; color: ${C.inkMuted}; margin-bottom: 3px; }
   .value { font-size: 12px; font-weight: 600; }
+  .value.store { display: flex; align-items: center; gap: 5px; }
+  .store-badge { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; flex: none; border-radius: 4px; font-size: 7px; font-weight: 700; line-height: 1; letter-spacing: 0; }
+  .store-icon { color: #6B7280; }
   .value.mono { font-size: 11.5px; letter-spacing: 0.5px; }
   .value.big { font-size: 15px; }
   table { width: 100%; border-collapse: collapse; }
@@ -277,7 +287,7 @@ export function buildHtml(content: DossierContent): string {
       ${field('Purchase date', formatShortDate(asset.purchaseDate))}
       ${audience === 'buyer' ? '' : field('Acquisition value', money(asset.purchasePrice, asset.currency))}
       ${field('Warranty ends', formatShortDate(asset.warrantyEndDate))}
-      ${field('Purchased from', asset.store ?? '')}
+      ${storeField(resolveStoreName(asset.store ?? '', sourceUrlFromSpecs(asset.specs)))}
       ${field('Warranty provider', asset.warrantyProvider ?? '')}
       ${field('Storage location', asset.location)}
     </div>

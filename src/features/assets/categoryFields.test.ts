@@ -62,6 +62,22 @@ describe('category fields', () => {
       CATEGORY_FIELDS.footwear.map((field) => field.key)
     );
   });
+
+  it('does not show Petrol or power-tool battery examples without matching item text or specs', () => {
+    const placeholder = (category: (typeof ASSET_CATEGORIES)[number], key: string, ...text: string[]) =>
+      categoryFieldsFor(category, '', text).find((field) => sameKey(field.key, key))?.placeholder;
+
+    assert.equal(placeholder('garden', 'Fuel', 'Lawn mower'), undefined);
+    assert.equal(placeholder('garden', 'Fuel', 'Cordless mower'), undefined);
+    assert.equal(placeholder('garden', 'Fuel', 'Electric robotic mower'), undefined);
+    assert.equal(placeholder('garden', 'Fuel', 'Battery mower'), undefined);
+    assert.equal(placeholder('garden', 'Fuel', 'Li-ion mower'), undefined);
+    assert.equal(placeholder('garden', 'Fuel', 'Petrol lawn mower'), 'Petrol');
+
+    assert.equal(placeholder('machinery', 'Battery', 'Hybrid inverter 10kW'), undefined);
+    assert.equal(placeholder('appliances', 'Battery', 'Fridge freezer'), undefined);
+    assert.equal(placeholder('machinery', 'Battery', 'Cordless drill 18V 5Ah'), '18 V / 5 Ah');
+  });
 });
 
 describe('cellular IMEI', () => {

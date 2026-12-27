@@ -1,4 +1,4 @@
-import { useState, type ComponentRef, type Ref } from 'react';
+import { useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
@@ -22,6 +22,8 @@ interface FormFieldProps extends Omit<TextInputProps, 'style' | 'value' | 'onCha
   info?: InfoContent;
   /** A pin at the end of the field. Used to read this one number from a photo. */
   pin?: { label: string; onPress: () => void; disabled?: boolean };
+  /** A small badge or icon inside the field before the text, such as a shop logo. */
+  leadingIcon?: ReactNode;
 }
 
 /** Labelled text input drawn as a single underline (the chosen accent while focused) with an inline validation message. */
@@ -36,6 +38,7 @@ export function FormField({
   wrap = false,
   info,
   pin,
+  leadingIcon,
   onFocus,
   onBlur,
   secureTextEntry,
@@ -62,6 +65,7 @@ export function FormField({
       )}
       {/* The focused underline is 2px; the 1px margin it takes back keeps the form from shifting as focus moves. */}
       <View style={[styles.field, { borderBottomColor: borderColor }, isFocused && styles.fieldFocused]}>
+        {leadingIcon ? <View style={styles.leading}>{leadingIcon}</View> : null}
         <TextInput
           {...inputProps}
           ref={inputRef}
@@ -149,6 +153,7 @@ const styles = StyleSheet.create({
   field: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, marginBottom: 1 },
   fieldFocused: { borderBottomWidth: 2, marginBottom: 0 },
   input: { flex: 1, minHeight: Control.height, paddingHorizontal: 0, paddingVertical: 0, fontSize: 16 },
+  leading: { paddingRight: 10, justifyContent: 'center' },
   pin: { paddingLeft: 12, paddingVertical: 12 },
   pinDisabled: { opacity: 0.4 },
   eye: { paddingLeft: 12, paddingVertical: 12 },

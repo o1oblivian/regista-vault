@@ -89,7 +89,9 @@ const EXTRA: Partial<Record<AssetCategory, Cues>> = {
       'dream machine, intuos, cintiq',
   },
   electronics: {
-    nouns: 'smart ring, smart watch, e reader, streaming stick, doorbell, thermostat, smart lock, smart plug, smart bulb, dash cam, vr headset',
+    nouns:
+      'smart ring, smart watch, e reader, streaming stick, doorbell, thermostat, smart lock, smart plug, smart bulb, dash cam, vr headset, ' +
+      'handset, mobile, mobile phone, cell phone, 5g phone, 5g smartphone, 5g handset, foldable phone, foldable smartphone',
     brands: 'oneplus, xiaomi, oppo, realme, huawei, nokia, motorola, fairphone, nothing phone, fitbit',
     lines:
       'galaxy tab, galaxy note, apple watch, galaxy watch, pixel watch, garmin fenix, garmin forerunner, garmin venu, ' +
@@ -190,7 +192,9 @@ const EXTRA: Partial<Record<AssetCategory, Cues>> = {
     lines: 'bosch professional',
   },
   garden: {
-    nouns: 'lawn mower, ride on, ride-on, pressure washer, leaf blower, hedge trimmer, whipper snipper, brush cutter, line trimmer, solar panel, solar battery, battery system',
+    nouns:
+      'lawn mower, ride on, ride-on, pressure washer, leaf blower, hedge trimmer, whipper snipper, brush cutter, line trimmer, ' +
+      'solar panel, solar battery, home battery, battery storage, energy storage, energy storage system, battery system',
     brands: 'toro, john deere, victa, masport, rover',
     lines: 'honda eu',
   },
@@ -271,6 +275,7 @@ const EXTRA: Partial<Record<AssetCategory, Cues>> = {
 /** Model patterns for names that are a family plus a number, which a word list cannot hold. */
 export const LINE_PATTERNS: readonly { category: AssetCategory; pattern: RegExp; label: string }[] = [
   { category: 'electronics', pattern: /\bgalaxy (?:(?:s|z|a|m|f|note)\s*)?\d{1,2}\b/, label: 'Galaxy' },
+  { category: 'electronics', pattern: /\b(?:galaxy\s+)?z\s*(?:fold|flip)\s*\d{0,2}\b/, label: 'Galaxy Z' },
   { category: 'electronics', pattern: /\bpixel (?:\d{1,2}|fold|tablet)\b/, label: 'Pixel' },
   { category: 'cameras', pattern: /\bhero ?\d{1,2}\b/, label: 'Hero' },
   { category: 'gaming', pattern: /\bps ?[2-5]\b/, label: 'PlayStation' },

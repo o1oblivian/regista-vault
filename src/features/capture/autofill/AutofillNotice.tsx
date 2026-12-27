@@ -11,12 +11,20 @@ function message(state: Exclude<AutofillState, { status: 'idle' }>): string {
     case 'reading':
       return 'Reading the rating plate on this phone. You can carry on typing.';
     case 'filled': {
-      const names = (replaced: boolean) =>
-        listLabels(state.filled.filter((entry) => Boolean(entry.previous) === replaced).map((entry) => entry.label));
-      const added = names(false);
-      const replaced = names(true);
-      const did = [added && `Filled in ${added} from the ${state.source}.`, replaced && `Replaced the earlier automatic ${replaced} with what the ${state.source} says.`];
-      return `${did.filter(Boolean).join(' ')} Check ${state.filled.length === 1 ? 'it' : 'them'} before saving.`;
+      const names = (entries: typeof state.filled) => listLabels(entries.map((entry) => entry.label));
+      const confirmed = names(state.filled.filter((entry) => !entry.inferred && !entry.previous));
+      const replaced = names(state.filled.filter((entry) => !entry.inferred && Boolean(entry.previous)));
+      const guesses = state.filled.filter((entry) => entry.inferred);
+      const inferred = names(guesses);
+      const parts: string[] = [];
+      if (confirmed) parts.push(`Filled in ${confirmed} from the ${state.source}.`);
+      if (replaced) parts.push(`Replaced the earlier automatic ${replaced} with what the ${state.source} says.`);
+      if (inferred) {
+        parts.push(`Inferred ${inferred} from the ${state.source} — check ${guesses.length === 1 ? 'it' : 'them'} before saving.`);
+      } else {
+        parts.push(`Check ${state.filled.length === 1 ? 'it' : 'them'} before saving.`);
+      }
+      return parts.join(' ');
     }
     case 'nothing':
       return `Nothing new was clear enough to fill in from the ${state.source}.`;

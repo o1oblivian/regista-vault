@@ -34,6 +34,19 @@ const HOST_LABELS = new Set([
   'www',
   'shop',
   'store',
+  'products',
+  'product',
+  'collections',
+  'collection',
+  'categories',
+  'category',
+  'items',
+  'item',
+  'catalog',
+  'catalogue',
+  'browse',
+  'search',
+  'deals',
   'bit',
   'tinyurl',
   'goo',
@@ -103,5 +116,16 @@ export function qrFormParams(payload: QrAssetPayload): Record<string, string> {
   if (payload.notes) params.notes = payload.notes;
   if (payload.price) params.price = payload.price;
   if (payload.sourceUrl) params.sourceUrl = payload.sourceUrl;
+  const specs = [...(payload.specs ?? [])];
+  const addRow = (key: string, value: string | undefined) => {
+    if (!value || specs.some((row) => row.key.toLowerCase() === key.toLowerCase())) return;
+    specs.push({ key, value });
+  };
+  addRow('Barcode', payload.gtin);
+  addRow('Batch / PO', payload.batchLot);
+  addRow('Manufacture date', payload.manufactureDate);
+  addRow('Expiry', payload.expiryDate);
+  addRow('Manual', payload.manualUrl);
+  if (specs.length > 0) params.specsJson = JSON.stringify(specs);
   return params;
 }

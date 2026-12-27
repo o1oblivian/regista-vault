@@ -129,31 +129,183 @@ const PAGE_IMAGE_HELPERS = `
   }
   function readVisibleSpecs() {
     var rows = [];
-    var wanted = /^(sku|mpn|model|manufacturer|(dust )?bin |([a-z]+ )*(capacity|power|wattage|voltage|volts)|energy |place settings)/i;
+    var wanted = /^(?:brand|manufacturer|sku|mpn|model|colou?r|(?:product\\s+)?(?:size|weight)|mass|cable\\s+length|length|dimensions?|(?:internal\\s+|total\\s+)?storage(?: capacity)?|memory|ram|(?:battery\\s+)?(?:energy|capacity)|(?:usable|useable)\\s+energy|battery(?:\\s+(?:capacity|energy|type|voltage|life))?|compatible\\s+with|compatibility|works?\\s+with|(?:device\\s+)?(?:screen|display)\\s+(?:size|diagonal)|(?:dust )?bin |(?:[a-z]+ )*(?:capacity|power|wattage|voltage|volts)|energy |place settings)/i;
+    var unitCue = /(?:(?:\\d[\\d.,]*)\\s*(?:kwh|mwh|wh|mah|ah|kva|va|kw|watts?|w|volts?|v|tb|gb|mb|lbs?|litres?|liters?|liters?|ltrs?|ml|l|mm|cm|in(?:ch(?:es)?)?|kg|g)\\b)|(?:\\d+(?:\\.\\d+)?(?:\\s*(?:mm|cm|in))?\\s*[x×*]\\s*\\d+(?:\\.\\d+)?(?:\\s*(?:mm|cm|in))?\\s*[x×*]\\s*\\d+(?:\\.\\d+)?\\s*(?:mm|cm|in)\\b)/i;
+    function cleanLine(value) {
+      return textOf(String(value || '')).replace(/^[\\s\\u2022\\u00b7\\u2023\\u2219\\u25e6*•\\-–—]+/, '');
+    }
+    function pairOf(line) {
+      if (!line || line.length > 140) return null;
+      var colon = /^([^:]{2,40}):\\s*(.+)$/.exec(line);
+      if (colon) return [colon[1], colon[2]];
+      var dash = /^([^:]{2,40}?)\\s+[-–—]\\s+(.+)$/.exec(line);
+      if (dash) return [dash[1], dash[2]];
+      return null;
+    }
+    function keep(name, value) {
+      name = textOf(String(name || '').replace(/\\s*:\\s*$/, ''));
+      value = textOf(String(value || ''));
+      if (!name || !value || name.length > 40 || value.length > 120) return;
+      if (!wanted.test(name) && !(unitCue.test(value) && /^[A-Za-z][A-Za-z0-9 ()/._-]{1,38}$/.test(name))) return;
+      if (rows.length >= 60) return;
+      for (var r = 0; r < rows.length; r += 1) {
+        if (rows[r].name.toLowerCase() === name.toLowerCase()) return;
+      }
+      rows.push({ name: name, value: value });
+    }
+    function unitLine(line) {
+      if (!line || line.length > 140) return;
+      var energy = /(?<![\\w./-])(\\d[\\d.,]*)\\s*(?:kwh|mwh|wh|mah|ah)(?![a-z])(?!\\s*(?:\\/\\s*(?:year|yr|annum|a|pa|p\\.?\\s*a\\.?)|(?:per|a)\\s+(?:year|annum))\\b)/i.exec(line);
+      if (energy) keep('Capacity', energy[0]);
+      else {
+        var volume = /(?<![\\w./-])(\\d[\\d.,]*)\\s*(?:litres?|liters?|ltrs?|ml|l)(?![a-z])/i.exec(line);
+        if (volume) keep('Capacity', volume[0]);
+      }
+      var power = /(?<![\\w./-])(\\d[\\d.,]*)\\s*(?:kw|w)(?:atts?)?(?![a-z])/i.exec(line);
+      if (power) keep('Power', power[0]);
+    }
     try {
-      var nodes = document.querySelectorAll('tr, dt, li, div, p, span');
-      for (var i = 0; i < nodes.length && i < 6000 && rows.length < 60; i += 1) {
+      // Every node: shops with large menus push the specification table well past the first few thousand elements,
+      // and a collapsed accordion still holds its rows in the page. Only leaf and two-cell rows are read, so the
+      // sweep stays cheap on a long page.
+      var nodes = document.querySelectorAll('tr, dt, dd, li, div, p, span, h1, h2, h3, h4, h5, h6');
+      for (var i = 0; i < nodes.length && rows.length < 60; i += 1) {
         var node = nodes[i];
+        if (!node) continue;
+        if (typeof node.closest === 'function' && node.closest('nav, header, footer, script, style')) continue;
         var cells = node.children || [];
-        var name = '';
-        var value = '';
+        var stripped = textOf(node.textContent);
+        var line = cleanLine(stripped);
         if (node.tagName === 'DT') {
-          name = textOf(node.textContent);
-          value = textOf(node.nextElementSibling && node.nextElementSibling.textContent);
-        } else if (cells.length === 2 && textOf(cells[0].textContent)) {
-          name = textOf(cells[0].textContent);
-          value = textOf(cells[1].textContent);
-        } else {
-          var line = textOf(node.textContent);
-          var pair = line.length <= 80 ? /^([^:]{2,40}):(.+)$/.exec(line) : null;
-          if (pair) { name = pair[1]; value = pair[2]; }
+          keep(textOf(node.textContent), textOf(node.nextElementSibling && node.nextElementSibling.textContent));
+        } else if (cells.length === 2) {
+          keep(textOf(cells[0].textContent), textOf(cells[1].textContent));
+          if (node.tagName === 'LI') unitLine(line);
+        } else if (cells.length <= 1) {
+          var pair = pairOf(line);
+          if (pair) {
+            keep(pair[0], pair[1]);
+          } else {
+            unitLine(line);
+            if (cells.length === 1) {
+              var keyRaw = textOf(cells[0] && cells[0].textContent);
+              var keyText = keyRaw.replace(/\\s*:\\s*$/, '');
+              var rest = stripped.indexOf(keyRaw) === 0 ? textOf(stripped.slice(keyRaw.length)) : '';
+              if (keyText && keyText.length <= 40 && rest) keep(keyText, rest);
+            }
+          }
         }
-        name = name.replace(/\\s*:\\s*$/, '').trim();
-        value = value.trim();
-        if (name.length <= 40 && value && value.length <= 60 && wanted.test(name)) rows.push({ name: name, value: value });
       }
     } catch (e) {}
     return rows;
+  }
+  function readProductHeadings() {
+    var out = [];
+    try {
+      var nodes = document.querySelectorAll('h1, h2, h3, h4, h5, h6, [role="heading"]');
+      for (var i = 0; i < nodes.length && out.length < 30; i += 1) {
+        var node = nodes[i];
+        if (!node) continue;
+        if (typeof node.closest === 'function' && node.closest('nav, header, footer, script, style')) continue;
+        var heading = textOf(node.textContent);
+        if (!heading || heading.length > 160 || out.indexOf(heading) !== -1) continue;
+        out.push(heading);
+      }
+    } catch (e) {}
+    return out;
+  }
+  function expandSpecSections() {
+    var clicked = false;
+    try {
+      var details = document.querySelectorAll('details');
+      for (var i = 0; i < details.length; i += 1) {
+        if (details[i]) details[i].open = true;
+      }
+    } catch (e) {}
+    try {
+      var triggers = document.querySelectorAll('button, [role="button"], [role="tab"], summary, [aria-expanded]');
+      for (var j = 0; j < triggers.length && j < 40; j += 1) {
+        var trigger = triggers[j];
+        if (!trigger || !trigger.click || trigger.__registaSpecsOpened) continue;
+        var text = textOf(trigger.textContent);
+        if (text.length > 40 || !/^(?:specs?|specifications?|product\\s+(?:specs?|specifications?|details?|description|information)|details?|description|overview|technical\\s+(?:details?|specifications?)|additional\\s+information|item\\s+details?|at\\s+a\\s+glance|(?:view|show|full)\\s+(?:specs?|details?))\\b/i.test(text)) continue;
+        var attr = trigger.getAttribute;
+        if (attr && (attr.call(trigger, 'aria-expanded') === 'true' || attr.call(trigger, 'aria-selected') === 'true')) continue;
+        trigger.__registaSpecsOpened = true;
+        try { trigger.click(); clicked = true; } catch (e) {}
+      }
+    } catch (e) {}
+    return clicked;
+  }
+  function readDetailsCopy() {
+    var seen = {};
+    var parts = [];
+    var total = 0;
+    function add(value) {
+      var cleaned = textOf(value);
+      if (!cleaned || cleaned.length < 8) return;
+      var key = cleaned.toLowerCase();
+      if (seen[key]) return;
+      seen[key] = true;
+      var room = 1600 - total;
+      if (room <= 0) return;
+      parts.push(cleaned.length > room ? cleaned.slice(0, room) : cleaned);
+      total += Math.min(cleaned.length, room);
+    }
+    try {
+      add(metaContent('og:description'));
+      add(metaContent('description'));
+      add(metaContent('twitter:description'));
+    } catch (e) {}
+    try {
+      var blocks = document.querySelectorAll('[data-testid*="description" i], [class*="product-details" i], [class*="productDetails" i], [id*="description" i], [class*="description" i]');
+      for (var i = 0; i < blocks.length && i < 8; i += 1) add(blocks[i] && blocks[i].textContent);
+    } catch (e) {}
+    try {
+      var items = document.querySelectorAll('li, [role="listitem"]');
+      for (var k = 0; k < items.length && k < 120; k += 1) {
+        var item = items[k];
+        if (!item) continue;
+        if (typeof item.closest === 'function' && item.closest('nav, header, footer, script, style')) continue;
+        add(item.textContent);
+      }
+    } catch (e) {}
+    try {
+      var heads = document.querySelectorAll('h2, h3, h4, h5, h6, strong, summary, button, [role="heading"], [role="tab"]');
+      for (var j = 0; j < heads.length && j < 120; j += 1) {
+        var head = heads[j];
+        if (!head) continue;
+        var label = textOf(head.textContent);
+        if (!/^(?:product\\s+)?(?:details?|description|overview|about (?:this )?(?:product|item))$/i.test(label)) continue;
+        var next = head.nextElementSibling;
+        if (next) add(next.textContent);
+        var parent = head.parentElement;
+        if (parent && parent.textContent) {
+          var whole = textOf(parent.textContent);
+          if (whole.length <= 1800) add(whole);
+        }
+      }
+    } catch (e) {}
+    return parts.join(' ');
+  }
+  function readExplicitAttributes() {
+    var out = { color: '', size: '' };
+    function first(keys) {
+      if (!document.querySelectorAll) return '';
+      for (var k = 0; k < keys.length; k += 1) {
+        var nodes = document.querySelectorAll('[' + keys[k] + ']');
+        for (var i = 0; i < nodes.length && i < 6; i += 1) {
+          var value = textOf(attr(nodes[i], keys[k]));
+          if (value && value.length <= 30 && value.indexOf('#') !== 0 && !/^(?:default|none)$/i.test(value)) return value;
+        }
+      }
+      return '';
+    }
+    try {
+      out.color = first(['data-color', 'data-colour']);
+      out.size = first(['data-size', 'data-length']);
+    } catch (e) {}
+    return out;
   }
   function readProduct() {
     var products = [];
@@ -166,7 +318,8 @@ const PAGE_IMAGE_HELPERS = `
       if (!types.some(function (type) { return /(^|[/:])(product|productgroup|individualproduct|productmodel)$/.test(type); })) return;
       products.push({
         name: plain(node.name), brand: plain(node.brand), manufacturer: plain(node.manufacturer),
-        model: plain(node.model), mpn: plain(node.mpn), sku: plain(node.sku),
+        model: plain(node.model), mpn: plain(node.mpn), sku: plain(node.sku), color: plain(node.color),
+        size: plain(node.size), description: plain(node.description).slice(0, 800),
         specs: [].concat(node.additionalProperty || []).slice(0, 80).map(specRow).filter(Boolean)
       });
     }
@@ -181,7 +334,10 @@ const PAGE_IMAGE_HELPERS = `
     return {
       url: (location && location.href) || '', title: textOf(document.title).slice(0, 300),
       ogTitle: metaContent('og:title').slice(0, 300), ogBrand: metaContent('product:brand').slice(0, 200),
-      ogModel: metaContent('product:mfr_part_no').slice(0, 200), products: products, visible: readVisibleSpecs()
+      ogModel: metaContent('product:mfr_part_no').slice(0, 200),
+      ogColor: metaContent('product:color').slice(0, 80), ogSize: metaContent('product:size').slice(0, 80),
+      description: readDetailsCopy(), attributes: readExplicitAttributes(), headings: readProductHeadings(),
+      products: products, visible: readVisibleSpecs()
     };
   }
 `;
@@ -237,7 +393,37 @@ true;`;
 /** Runs when the page loads, and again when Continue is tapped. Reports the name, brand, model and page address. */
 export const PAGE_DETAILS_SCRIPT = `(function () {
   ${PAGE_IMAGE_HELPERS}
-  window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'details', details: readPageFacts(), product: readProduct() }));
+  function send() {
+    window.__registaDetailsPending = false;
+    var text = JSON.stringify({ type: 'details', details: readPageFacts(), product: readProduct() });
+    if (window.__registaLastDetails === text) return;
+    window.__registaLastDetails = text;
+    window.ReactNativeWebView.postMessage(text);
+  }
+  if (window.__registaDetailsPending) return;
+  var before = readVisibleSpecs().length;
+  var copyBefore = readDetailsCopy().length;
+  var clicked = expandSpecSections();
+  if (!clicked) {
+    send();
+    return;
+  }
+  // A closed SPECS or Details accordion fills in after the click's render. Wait briefly for it, then report once.
+  if (readVisibleSpecs().length > before || readDetailsCopy().length > copyBefore) {
+    send();
+    return;
+  }
+  window.__registaDetailsPending = true;
+  var waited = 0;
+  function settle() {
+    waited += 100;
+    if (readVisibleSpecs().length > before || readDetailsCopy().length > copyBefore || waited >= 500) {
+      send();
+      return;
+    }
+    setTimeout(settle, 100);
+  }
+  setTimeout(settle, 100);
 })();
 true;`;
 

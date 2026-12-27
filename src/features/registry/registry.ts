@@ -95,7 +95,7 @@ const TYPES: readonly RegistryType[] = [
   ...typesFor('home-computing', [
     { id: 'laptop', label: 'Laptop', category: 'tech', warrantyMonths: 12, specs: ['Processor', 'Memory', 'Storage'], keywords: 'notebook macbook' },
     { id: 'desktop', label: 'Desktop computer', category: 'tech', warrantyMonths: 12, specs: ['Processor', 'Memory', 'Storage'], keywords: 'pc imac' },
-    { id: 'phone', label: 'Phone', category: 'electronics', warrantyMonths: 12, specs: ['Storage', 'IMEI'], keywords: 'mobile iphone android smartphone' },
+    { id: 'phone', label: 'Phone', category: 'electronics', warrantyMonths: 12, specs: ['Storage', 'IMEI'], keywords: 'mobile iphone android smartphone galaxy pixel z fold z flip 5g handset' },
     { id: 'tablet', label: 'Tablet', category: 'electronics', warrantyMonths: 12, specs: ['Storage'], keywords: 'ipad' },
     { id: 'monitor', label: 'Monitor', category: 'tech', warrantyMonths: 36, specs: ['Size', 'Resolution'], keywords: 'screen display' },
     { id: 'printer', label: 'Printer', category: 'tech', warrantyMonths: 12 },

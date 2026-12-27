@@ -110,9 +110,15 @@ export interface ShareFileOptions {
  */
 export async function shareFile({ uri, fileName, mimeType, uti, dialogTitle }: ShareFileOptions): Promise<void> {
   const sharing = getSharing();
-  if (!sharing || !(await withTimeout(() => sharing.isAvailableAsync(), 'sharing.isAvailable'))) {
-    throw new ShareUnavailableError();
+  let available = false;
+  if (sharing) {
+    try {
+      available = await withTimeout(() => sharing.isAvailableAsync(), 'sharing.isAvailable', 5_000);
+    } catch (error) {
+      console.warn('Could not check sharing availability; using the print dialog instead', error);
+    }
   }
+  if (!sharing || !available) throw new ShareUnavailableError();
   const shareableUri = await stageForSharing(uri, fileName);
   await sharing.shareAsync(shareableUri, { mimeType, UTI: uti, dialogTitle });
 }
@@ -123,6 +129,21 @@ async function printPdf(uri: string): Promise<void> {
   } catch (printError) {
     if (printError instanceof Error && PRINT_DISMISSED.test(printError.message)) return;
     throw printError;
+  }
+}
+
+/**
+ * Shares the PDF straight away and runs the print dialog when sharing is not possible in this build. No viewer
+ * opens first, so one tap leads to one system dialog. Resolves true once the share sheet or the print dialog ran.
+ */
+export async function shareOrPrintPdf(options: ShareFileOptions): Promise<boolean> {
+  try {
+    await shareFile(options);
+    return true;
+  } catch (error) {
+    if (!(error instanceof ShareUnavailableError) && !(error instanceof ShareFileMissingError)) throw error;
+    await printPdf(options.uri);
+    return true;
   }
 }
 
@@ -144,12 +165,5 @@ export async function sharePdf(options: ShareFileOptions): Promise<boolean> {
     await printPdf(options.uri);
     return true;
   }
-  try {
-    await shareFile(options);
-    return true;
-  } catch (error) {
-    if (!(error instanceof ShareUnavailableError) && !(error instanceof ShareFileMissingError)) throw error;
-    await printPdf(options.uri);
-    return true;
-  }
+  return shareOrPrintPdf(options);
 }

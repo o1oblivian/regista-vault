@@ -22,6 +22,35 @@ export const CURRENCY_OPTIONS: readonly CurrencyOption[] = [
   { code: 'JPY', country: 'Japan', locale: 'ja-JP' },
   { code: 'AED', country: 'United Arab Emirates', locale: 'en-AE' },
   { code: 'ZAR', country: 'South Africa', locale: 'en-ZA' },
+  { code: 'CNY', country: 'China', locale: 'zh-CN' },
+  { code: 'KRW', country: 'South Korea', locale: 'ko-KR' },
+  { code: 'TWD', country: 'Taiwan', locale: 'zh-TW' },
+  { code: 'THB', country: 'Thailand', locale: 'th-TH' },
+  { code: 'MYR', country: 'Malaysia', locale: 'ms-MY' },
+  { code: 'IDR', country: 'Indonesia', locale: 'id-ID' },
+  { code: 'PHP', country: 'Philippines', locale: 'en-PH' },
+  { code: 'VND', country: 'Vietnam', locale: 'vi-VN' },
+  { code: 'BRL', country: 'Brazil', locale: 'pt-BR' },
+  { code: 'MXN', country: 'Mexico', locale: 'es-MX' },
+  { code: 'ARS', country: 'Argentina', locale: 'es-AR' },
+  { code: 'CLP', country: 'Chile', locale: 'es-CL' },
+  { code: 'COP', country: 'Colombia', locale: 'es-CO' },
+  { code: 'PEN', country: 'Peru', locale: 'es-PE' },
+  { code: 'SAR', country: 'Saudi Arabia', locale: 'en-SA' },
+  { code: 'QAR', country: 'Qatar', locale: 'en-QA' },
+  { code: 'KWD', country: 'Kuwait', locale: 'en-KW' },
+  { code: 'TRY', country: 'Türkiye', locale: 'tr-TR' },
+  { code: 'ILS', country: 'Israel', locale: 'en-IL' },
+  { code: 'PLN', country: 'Poland', locale: 'pl-PL' },
+  { code: 'CZK', country: 'Czechia', locale: 'cs-CZ' },
+  { code: 'HUF', country: 'Hungary', locale: 'hu-HU' },
+  { code: 'RON', country: 'Romania', locale: 'ro-RO' },
+  { code: 'SEK', country: 'Sweden', locale: 'sv-SE' },
+  { code: 'NOK', country: 'Norway', locale: 'nb-NO' },
+  { code: 'DKK', country: 'Denmark', locale: 'da-DK' },
+  { code: 'NGN', country: 'Nigeria', locale: 'en-NG' },
+  { code: 'KES', country: 'Kenya', locale: 'en-KE' },
+  { code: 'EGP', country: 'Egypt', locale: 'en-EG' },
 ];
 
 export function isSupportedCurrency(code: string): boolean {
@@ -37,6 +66,11 @@ export function getActiveCurrency(): string {
 
 export function setActiveCurrency(code: string): void {
   if (isSupportedCurrency(code)) activeCurrency = code;
+}
+
+/** Locale used for dates in receipts, dossiers and lists: the active currency's own country style. */
+export function activeLocale(): string {
+  return CURRENCY_OPTIONS.find((option) => option.code === activeCurrency)?.locale ?? 'en-AU';
 }
 
 const formatters = new Map<string, Intl.NumberFormat>();
@@ -86,10 +120,42 @@ export function fromCents(cents: number): number {
   return cents / 100;
 }
 
-/** Parses user input such as "1,799.50" or "$450". Returns null when it is not a non-negative number. */
+/**
+ * Parses user input such as "1,799.50", "1.799,50" or "$450". Returns null when it is not a non-negative number.
+ * Dots and commas are read by their position, so decimal-comma countries type amounts naturally.
+ */
 export function parseMoneyInput(text: string): number | null {
-  const cleaned = text.replace(/[^0-9.]/g, '');
-  if (cleaned === '' || cleaned.split('.').length > 2) return null;
+  let cleaned = text.replace(/[^\d.,]/g, '');
+  if (cleaned === '') return null;
+  const lastDot = cleaned.lastIndexOf('.');
+  const lastComma = cleaned.lastIndexOf(',');
+  if (lastDot >= 0 && lastComma >= 0) {
+    const decimal = lastDot > lastComma ? '.' : ',';
+    const thousands = decimal === '.' ? ',' : '.';
+    cleaned = cleaned.split(thousands).join('');
+    const parts = cleaned.split(decimal);
+    if (parts.length > 2) return null;
+    cleaned = parts.join('.');
+  } else if (lastComma >= 0) {
+    const parts = cleaned.split(',');
+    if (parts.length > 2) {
+      // "1,234,567" is thousands grouping; anything else with two commas is invalid.
+      if (!parts.every((part) => /^\d+$/.test(part))) return null;
+      cleaned = parts.join('');
+    } else {
+      const [whole = '', fraction = ''] = parts;
+      // "1,799" is a thousands group; "12,50" is a decimal comma.
+      cleaned = fraction.length === 3 && whole.length >= 1 && whole.length <= 3 ? `${whole}${fraction}` : `${whole}.${fraction}`;
+    }
+  } else if (lastDot >= 0) {
+    const parts = cleaned.split('.');
+    if (parts.length > 2) {
+      if (!parts.every((part) => /^\d+$/.test(part))) return null;
+      if (parts.slice(1).some((part) => part.length !== 3)) return null;
+      cleaned = parts.join('');
+    }
+  }
+  if (!/^\d+(?:\.\d+)?$|^\.\d+$/.test(cleaned)) return null;
   const value = Number(cleaned);
   return Number.isFinite(value) && value >= 0 ? value : null;
 }

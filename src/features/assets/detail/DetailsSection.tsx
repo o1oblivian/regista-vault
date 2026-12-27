@@ -8,6 +8,9 @@ import { useCanEditItem } from '@/db/hooks';
 import { WORK_SPEC, workSpec } from '@/domain/assets/workRecord';
 import { RECORD_CLASS_LABELS, isPackClass, shareHeading } from '@/domain/records/recordClass';
 import { itemTaxRegion, taxTitle } from '@/domain/tax/taxRegions';
+import { sourceUrlFromSpecs } from '@/domain/stores/badge';
+import { resolveStoreName } from '@/features/assets/logic/retailers';
+import { RetailerBadge } from '@/features/assets/form/components/RetailerBadge';
 import { scheduleFigures } from '@/features/records/pack/accountantSchedule';
 import { businessUseOf, claimLine, taxLine } from '@/features/tax/taxStatus';
 import { formatMoney } from '@/lib/money';
@@ -33,12 +36,14 @@ export function DetailsSection({ asset }: { asset: Asset }) {
   const work = asset.recordClass === 'work';
   const figures = work ? scheduleFigures(asset) : null;
   const moneyCurrency = asset.originalCurrency ?? asset.currency;
+  const sourceUrl = sourceUrlFromSpecs(asset.specs);
+  const boughtFrom = resolveStoreName(asset.store ?? '', sourceUrl);
   const depreciation = work ? workSpec(asset.specs, WORK_SPEC.depreciation) || figures?.classification || '' : '';
   const rows: [string, string][] = [
     ['Reference', asset.modelNumber],
     ['Serial number', asset.serialNumber ?? ''],
     ['Location', asset.location],
-    ['Bought from', asset.store ?? ''],
+    ['Bought from', boughtFrom],
     ['Filed as', asset.recordClass ? RECORD_CLASS_LABELS[asset.recordClass] : 'Not filed yet'],
     [taxTitle(region.name), taxLine(asset) || NOT_RECORDED],
     ['Tax deductible / claimable', claim || NOT_RECORDED],
@@ -58,7 +63,14 @@ export function DetailsSection({ asset }: { asset: Asset }) {
   return (
     <Section title="Details">
       {filled.map(([label, value]) => (
-        <InfoRow key={label} label={label} value={value} />
+        <InfoRow
+          key={label}
+          label={label}
+          value={value}
+          leading={
+            label === 'Bought from' && value !== '' ? <RetailerBadge store={value} source={sourceUrl} size={18} /> : undefined
+          }
+        />
       ))}
       {canEdit ? (
         <Pressable accessibilityRole="button" accessibilityLabel="Edit tax and claim details" onPress={editTax} hitSlop={LINK_HIT_SLOP}>

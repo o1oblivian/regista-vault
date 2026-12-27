@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 
 import { useTheme } from '@/core/theme';
@@ -20,6 +21,7 @@ interface ReviewStepProps {
 
 /** The last step: the item as it will be saved, with the receipt and the warranty card. */
 export function ReviewStep({ form, proof, extraction }: ReviewStepProps) {
+  const { t } = useTranslation();
   const colors = useTheme();
   const { values, setValue } = form;
   return (
@@ -27,7 +29,7 @@ export function ReviewStep({ form, proof, extraction }: ReviewStepProps) {
       <AddItemPreview values={values} />
       <FormProofMeter proof={proof} />
       <Text style={[styles.hint, { color: colors.textSecondary }]}>
-        This is the item that will be saved. Add the receipt and the warranty card, or skip them and add both later.
+        {t('wizard.reviewHint')}
       </Text>
       <SaveLocationLine style={styles.hint} />
       <ReceiptField
@@ -41,10 +43,10 @@ export function ReviewStep({ form, proof, extraction }: ReviewStepProps) {
       <ReceiptField
         uri={values.warrantyCardUri}
         onChange={(uri) => setValue('warrantyCardUri', uri)}
-        subject="Warranty card"
-        emptyHint="Add the warranty card. A receipt and a warranty card together make the item Verified."
-        filledHint="Warranty card attached. It is also saved in your Vault."
-        captureLabel="Scan warranty card"
+        subject={t('wizard.warrantyCard')}
+        emptyHint={t('wizard.warrantyCardEmpty')}
+        filledHint={t('wizard.warrantyCardFilled')}
+        captureLabel={t('wizard.scanWarrantyCard')}
       />
     </View>
   );

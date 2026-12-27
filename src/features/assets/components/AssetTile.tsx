@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AssetPhoto } from '@/components/AssetPhoto';
@@ -19,6 +20,7 @@ interface AssetTileProps {
 
 /** The gallery view of one holding: the photograph, the name, the cost, and a quiet proof word. */
 function AssetTileComponent({ asset, width, onPress }: AssetTileProps) {
+  const { t } = useTranslation();
   const colors = useTheme();
   const ripple = useRipple();
   const currency = asset.currency || getActiveCurrency();
@@ -27,15 +29,17 @@ function AssetTileComponent({ asset, width, onPress }: AssetTileProps) {
   const proof = sample
     ? ''
     : asset.listingStatus === 'sold'
-      ? 'Sold'
+      ? t('assets.sold')
       : asset.listingStatus === 'listed'
-        ? 'Listed'
-        : listProofLabel(asset.status);
+        ? t('assets.listed')
+        : listProofLabel(asset.status) === 'Partial proof'
+          ? t('assets.partialProof')
+          : listProofLabel(asset.status);
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${asset.name}, ${formatMoney(asset.listingStatus === 'sold' ? (asset.soldPrice ?? asset.purchasePrice) : asset.purchasePrice, currency)}${asset.listingStatus === 'sold' ? ', Sold' : asset.listingStatus === 'listed' ? ', Listed' : ''}${sample ? ', Sample item' : ''}`}
+      accessibilityLabel={`${asset.name}, ${formatMoney(asset.listingStatus === 'sold' ? (asset.soldPrice ?? asset.purchasePrice) : asset.purchasePrice, currency)}${asset.listingStatus === 'sold' ? `, ${t('assets.sold')}` : asset.listingStatus === 'listed' ? `, ${t('assets.listed')}` : ''}${sample ? `, ${t('assets.sampleItem')}` : ''}`}
       android_ripple={ripple}
       onPress={() => onPress(asset)}
       style={({ pressed }) => [{ width, opacity: pressed ? 0.85 : 1 }]}>

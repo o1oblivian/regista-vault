@@ -8,7 +8,7 @@ export const WIZARD_TITLES = [
   'Price & tax',
   'Purchase date & place',
   'Brand, model & source',
-  'Warranty',
+  'Warranty & upkeep',
   'Review',
 ] as const;
 
@@ -17,8 +17,8 @@ const STEP_FIELDS: (keyof AssetFormValues)[][] = [
   ['category'],
   ['purchasePrice', 'gstPaid', 'taxRate', 'recordClass', 'workUsePct'],
   ['purchaseDate', 'location'],
-  ['maintenanceIntervalDays'],
-  ['warrantyEndDate'],
+  [],
+  ['warrantyEndDate', 'maintenanceIntervalDays', 'nextServiceDate'],
   [],
 ];
 

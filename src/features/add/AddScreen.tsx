@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { SymbolView } from 'expo-symbols';
 import { useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ThemedView } from '@/components/ThemedView';
@@ -62,6 +63,7 @@ const NO_PRODUCTS: OnlineProduct[] = [];
  * receipt or document, or start an item from a receipt photo. Choosing a product opens the item form with the details already in it.
  */
 export function AddScreen() {
+  const { t } = useTranslation();
   const db = useSQLiteContext();
   const ledger = useLedger();
   const { data: owned } = useAssets();
@@ -156,7 +158,7 @@ export function AddScreen() {
           setQuery(text);
           setNotice(null);
         }}
-        placeholder="e.g. Breville espresso"
+        placeholder={t('add.searchPlaceholder')}
         accessibilityLabel="Search for a product to add"
         autoFocus
         style={styles.field}
@@ -197,8 +199,8 @@ export function AddScreen() {
           <View style={styles.actions}>
             <ActionRow
               icon={{ ios: 'camera.viewfinder', android: 'photo_camera' }}
-              title="Add from a receipt"
-              hint="A photo or PDF. Store, date and total fill in when they can be read"
+              title={t('add.receiptTitle')}
+              hint={t('add.receiptHint')}
               onPress={() => router.push('/receipt/import')}
             />
             <ActionRow
@@ -214,8 +216,8 @@ export function AddScreen() {
             />
             <ActionRow
               icon={{ ios: 'doc.text.viewfinder', android: 'document_scanner' }}
-              title="Add a receipt or document"
-              hint="Scan, photos or files, then save it to the Vault"
+              title={t('add.documentTitle')}
+              hint={t('add.documentHint')}
               onPress={() => router.push({ pathname: '/document/new', params: { from: 'add', kind: 'receipt' } })}
             />
           </View>
@@ -231,7 +233,7 @@ export function AddScreen() {
           closeScanner();
           router.push({ pathname: '/asset/new', params: name ? { name } : {} });
         }}
-        hint="Point at the barcode or QR code"
+        hint={t('add.scanHint')}
       />
     </ThemedView>
   );

@@ -1,4 +1,5 @@
 import { cleanText } from '@/lib/htmlText';
+import { guardBrand } from '@/features/capture/autofill/fieldGuards';
 
 import { cleanPageDetails } from './pageImage';
 import { bestHttpsImage } from './productImage';
@@ -129,7 +130,7 @@ function absorb(facts: PageFacts, node: unknown): void {
     if (named.size) addSpec(facts, 'Size', named.size);
     const price = offerPrice(record.offers);
     if (price && !facts.price) facts.price = price;
-    const brand = brandName(record.brand) || brandName(record.manufacturer);
+    const brand = guardBrand(brandName(record.brand)) || guardBrand(brandName(record.manufacturer));
     if (brand && !facts.brand) facts.brand = brand;
     const model = text(record.model) || text(record.mpn) || text(record.sku);
     if (model && !facts.model) facts.model = model;
@@ -202,7 +203,8 @@ export function parsePageFacts(body: string): PageFacts {
   }
   if (!facts.brand) {
     const brand = metaContent(body, 'product:brand') || metaContent(body, 'og:site_name');
-    if (brand && !looksLikeLocator(brand)) facts.brand = tidy(brand);
+    const guarded = brand && !looksLikeLocator(brand) ? guardBrand(tidy(brand)) : undefined;
+    if (guarded) facts.brand = guarded;
   }
   if (!facts.model) {
     const model = metaContent(body, 'product:mfr_part_no') ?? metaContent(body, 'product:retailer_item_id');

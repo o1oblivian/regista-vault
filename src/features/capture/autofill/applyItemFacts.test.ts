@@ -4,7 +4,17 @@ import { describe, it } from 'node:test';
 import { specValue } from '@/features/assets/categoryFields';
 import { emptyFormValues, newSpecRow, type AssetFormValues } from '@/features/assets/form/formValues';
 
-import { mergeItemFacts, noteOrigins, pruneOrigins, undoItemFacts, type FactOrigin, type FactOrigins, type FilledFact } from './applyItemFacts';
+import {
+  hasPageDetails,
+  mergeItemFacts,
+  noteOrigins,
+  pageFillOutcome,
+  pruneOrigins,
+  undoItemFacts,
+  type FactOrigin,
+  type FactOrigins,
+  type FilledFact,
+} from './applyItemFacts';
 import type { ItemFacts } from './itemFacts';
 
 type Step = [FactOrigin, ItemFacts];
@@ -88,6 +98,61 @@ describe('priority', () => {
     assert.deepEqual(mergeItemFacts(form(), {}, { brand: 'LG' }, 'rating plate', ['brand']).patch, {});
     const linked = run(form(), ['barcode lookup', { source: 'https://lg.com/a' }], ['product page', { source: 'https://shop.com/b' }]);
     assert.equal(specValue(linked.values.specs, 'Source'), 'https://lg.com/a');
+  });
+
+  it('treats a page result with only a link as no-op and suppresses a filled banner', () => {
+    assert.equal(hasPageDetails({ source: 'https://shop.com/a' }), false);
+    assert.equal(hasPageDetails({ source: 'https://shop.com/a', modelNumber: 'A1' }), true);
+    const sourceOnly = mergeItemFacts(form(), {}, { source: 'https://shop.com/a' }, 'product page');
+    assert.equal(pageFillOutcome(sourceOnly.filled), 'nothing');
+    assert.equal(pageFillOutcome([]), 'nothing');
+    const withModel = mergeItemFacts(form(), {}, { source: 'https://shop.com/a', modelNumber: 'A1' }, 'product page');
+    assert.equal(pageFillOutcome(withModel.filled), 'filled');
+  });
+
+  it('counts spec-only page fields as details and suppresses the banner when the delta is empty', () => {
+    const page = { source: 'https://shop.example/p/unit', capacity: '13.5 kWh', weight: '12.5 kg' };
+    assert.equal(hasPageDetails(page), true);
+    const first = run(form(), ['product page', page]);
+    assert.equal(specValue(first.values.specs, 'Capacity'), '13.5 kWh');
+    assert.equal(specValue(first.values.specs, 'Weight'), '12.5 kg');
+    assert.equal(pageFillOutcome(first.filled), 'filled');
+
+    const repeated = mergeItemFacts(first.values, first.origins, page, 'product page');
+    assert.deepEqual(repeated.filled, []);
+    assert.deepEqual(repeated.patch, {});
+    assert.equal(pageFillOutcome(repeated.filled), 'nothing');
+  });
+
+  it('fills size and compatible with, and marks inferred page hints for the banner', () => {
+    const { values, filled } = run(form({ category: 'accessories' }), [
+      'product page',
+      {
+        size: '1 m',
+        compatibleWith: 'Samsung Galaxy S / Z Fold / Z Flip',
+        brand: 'Samsung',
+        power: '45',
+        inferred: ['brand', 'compatibleWith', 'power'],
+      },
+    ]);
+    assert.equal(specValue(values.specs, 'Size'), '1 m');
+    assert.equal(specValue(values.specs, 'Compatible with'), 'Samsung Galaxy S / Z Fold / Z Flip');
+    assert.deepEqual(filled.filter((entry) => entry.inferred).map((entry) => entry.key), ['brand', 'compatibleWith', 'power']);
+    assert.equal(filled.find((entry) => entry.key === 'size')?.inferred, undefined);
+  });
+
+  it('fills model, colour and screen size from a product page and keeps what the owner typed', () => {
+    const page = { modelNumber: 'SM-S938BZKAATS_11901334143', colour: 'Titanium Black / Black', screenSize: '6.9"' };
+    const empty = run(form({ category: 'electronics' }), ['product page', page]);
+    assert.equal(empty.values.modelNumber, 'SM-S938BZKAATS_11901334143');
+    assert.equal(specValue(empty.values.specs, 'Colour'), 'Titanium Black / Black');
+    assert.equal(specValue(empty.values.specs, 'Screen size'), '6.9"');
+
+    const typed = form({ category: 'electronics', modelNumber: 'MINE-1', specs: [newSpecRow('Colour', 'Green')] });
+    const kept = run(typed, ['product page', page]);
+    assert.equal(kept.values.modelNumber, 'MINE-1');
+    assert.equal(specValue(kept.values.specs, 'Colour'), 'Green');
+    assert.equal(specValue(kept.values.specs, 'Screen size'), '6.9"');
   });
 });
 

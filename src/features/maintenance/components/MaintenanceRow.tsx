@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AssetPhoto } from '@/components/AssetPhoto';
@@ -18,21 +19,22 @@ interface MaintenanceRowProps {
   onDone?: (item: MaintenanceItem) => void;
 }
 
-function whenLine(item: MaintenanceItem): string {
-  if (item.completedDate) return `Done ${formatShortDate(item.completedDate)}`;
-  const due = `Due ${describeServiceWhen(item.dueDate, item.dueTime)}`;
-  const every = repeatLabel(item.intervalDays);
-  return every ? `${due} · ${every}` : due;
-}
-
 /** One task: its name first, then the item and where it is, then when it is due. Done stays on the row. */
 function MaintenanceRowComponent({ item, onOpen, onDone }: MaintenanceRowProps) {
+  const { t } = useTranslation();
   const colors = useTheme();
   const ripple = useRipple();
   const pending = !item.completedDate;
   const title = serviceLabel(item.title);
   const place = item.assetLocation ? placeLabel(item.assetLocation, item.assetRecordClass === 'work') : '';
   const where = place ? `${item.assetName} · ${place}` : item.assetName;
+  const when = item.completedDate
+    ? t('maintenance.doneDate', { date: formatShortDate(item.completedDate) })
+    : (() => {
+        const due = t('maintenance.dueDate', { when: describeServiceWhen(item.dueDate, item.dueTime) });
+        const every = repeatLabel(item.intervalDays);
+        return every ? `${due} · ${every}` : due;
+      })();
 
   return (
     <Card style={styles.row}>
@@ -51,14 +53,14 @@ function MaintenanceRowComponent({ item, onOpen, onDone }: MaintenanceRowProps) 
             {where}
           </Text>
           <Text style={[styles.when, { color: item.isOverdue ? colors.danger : colors.textSecondary }]} numberOfLines={2}>
-            {whenLine(item)}
+            {when}
           </Text>
         </View>
       </Pressable>
       {pending && onDone ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Mark ${title} for ${item.assetName} done`}
+          accessibilityLabel={t('maintenance.markDoneA11y', { title, asset: item.assetName })}
           android_ripple={ripple}
           onPress={() => onDone(item)}
           style={[
@@ -67,7 +69,7 @@ function MaintenanceRowComponent({ item, onOpen, onDone }: MaintenanceRowProps) 
               ? { backgroundColor: colors.accent, borderColor: colors.accent }
               : { borderColor: colors.border },
           ]}>
-          <Text style={[styles.doneLabel, { color: item.isOverdue ? colors.onBrand : colors.text }]}>Done</Text>
+          <Text style={[styles.doneLabel, { color: item.isOverdue ? colors.onBrand : colors.text }]}>{t('maintenance.done')}</Text>
         </Pressable>
       ) : null}
     </Card>

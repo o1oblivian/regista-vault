@@ -37,13 +37,13 @@ export async function insertAssetRow(
   await dbRun(
     db,
     `INSERT INTO assets (
-       id, name, second_name, brand, model_number, category, serial_number, purchase_price_cents, currency,
-       purchase_date, warranty_end_date, warranty_provider, photo_uri, receipt_uri, location,
+       id, name, second_name, brand, model_number, category, parent_asset_id, serial_number, purchase_price_cents,
+       currency, purchase_date, warranty_end_date, warranty_provider, photo_uri, receipt_uri, location,
        status, specs_json, maintenance_interval_days, next_service_date, service_notes,
        created_at, updated_at, store, item_type, filed_as, work_use_pct, gst_cents,
        extended_warranty, extended_warranty_note, price_tax, replacement_value_cents, acv_cents,
        tax_claimable, tax_region
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       input.name.trim(),
@@ -51,6 +51,7 @@ export async function insertAssetRow(
       input.brand.trim(),
       input.modelNumber.trim(),
       input.category,
+      input.parentAssetId?.trim() || null,
       input.serialNumber ?? null,
       toCents(input.purchasePrice),
       input.currency,

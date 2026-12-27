@@ -12,7 +12,7 @@ import { withTimeout } from '@/lib/withTimeout';
 import type { Asset, MaintenanceRecord, VaultDocument } from '@/types/asset';
 
 import { printHtml } from '../printHtml';
-import { sharePdf } from '../shareFile';
+import { shareOrPrintPdf } from '../shareFile';
 import { gatherAttachments, plateImageSource } from './attachments';
 import { buildVerifyUrl } from './format';
 import { fingerprintFile, sha256OfText } from './hashing';
@@ -131,7 +131,7 @@ export async function generateAssetDossierPDF(
   return { uri, base64, verificationHash, dossierId, verifyUrl, issuedAt: generatedAt.getTime() };
 }
 
-/** Generates the record pack, shows it for a zoomed check, then opens the share sheet so it can be saved, printed or sent. */
+/** Generates the record pack, then opens the share sheet, or the print dialog when sharing is unavailable. */
 export async function shareAssetDossier(
   asset: Asset,
   maintenance: readonly MaintenanceRecord[],
@@ -155,7 +155,7 @@ export async function shareAssetDossier(
     if (result.html) await printHtml(result.html);
     return true;
   }
-  return sharePdf({
+  return shareOrPrintPdf({
     uri: result.uri,
     base64: result.base64,
     fileName: recordPackFileName(asset.name),

@@ -139,6 +139,30 @@ export function isImeiKey(key: string): boolean {
   return sameKey(key, 'IMEI') || sameKey(key, 'IMEI 2');
 }
 
+/** The network hardware address row. Shown only for networked devices, or when a scan already filled one. */
+export function isMacKey(key: string): boolean {
+  return sameKey(key, 'MAC address');
+}
+
+const MAC_CATEGORIES = new Set<AssetCategory>(['tech', 'it', 'retail']);
+const NETWORK_DEVICE_FIELDS = /\b(?:laptop|desktop|computer|pc|macbook|imac|chromebook|smartphone|phone|iphone|ipad|tablet|pixel|galaxy|printer|scanner|router|modem|network|wi-?fi|bluetooth|smart\s?tv|stream(?:ing)?|console|playstation|xbox|switch|pos|terminal)\b/i;
+const NETWORK_TYPES = new Set(['laptop', 'desktop', 'phone', 'tablet', 'printer', 'terminal', 'pos', 'router', 'modem', 'server']);
+
+/** Computers and point-of-sale always can show a MAC address; other categories only for a networked device. */
+export function looksNetworked(category: AssetCategory | '', itemType: string, ...texts: string[]): boolean {
+  if (category !== '' && MAC_CATEGORIES.has(category)) return true;
+  if (NETWORK_TYPES.has(itemType)) return true;
+  return texts.some((text) => NETWORK_DEVICE_FIELDS.test(text));
+}
+
+/**
+ * A phone keeps IMEI / IMEI 2 as its primary identifiers, so its MAC address waits under More details unless a
+ * value has already been saved. Other networked devices keep MAC in the primary details.
+ */
+export function macInMoreDetails(phone: boolean, hasValue: boolean): boolean {
+  return phone && !hasValue;
+}
+
 /**
  * A phone, or another cellular device. The phone item types count, and so does a title or scan that names a
  * phone or carries an IMEI. A phone case or charger does not.
@@ -164,6 +188,27 @@ export function sameKey(a: string, b: string): boolean {
  * The fields to show for an item: its category's, then any the registered item type adds (a "Phone" type brings
  * "Storage" and "IMEI"; one the category already has is not repeated). Both sets are plain text fields at worst.
  */
+const ELECTRIC_OPERATION = /\b(?:battery|cordless|electric|li-ion|liion|lithium|robotic)\b/i;
+const FUEL_TOKEN = /\b(?:petrol|diesel|gasoline|gas|unleaded|lpg|fuel)\b/i;
+const flatKey = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/** A placeholder example is only shown when the item text or extracted specs actually support it. */
+function supportedField(field: CategoryField, context: string): CategoryField {
+  if (!field.placeholder) return field;
+  let placeholder: string | undefined = field.placeholder;
+  if (sameKey(field.key, 'Fuel')) {
+    if (ELECTRIC_OPERATION.test(context) || !FUEL_TOKEN.test(context) || !flatKey(context).includes(flatKey(field.placeholder))) {
+      placeholder = undefined;
+    }
+  } else if (sameKey(field.key, 'Battery') && /\d\s*v/i.test(field.placeholder) && /ah/i.test(field.placeholder)) {
+    if (!flatKey(context).includes(flatKey(field.placeholder))) placeholder = undefined;
+  }
+  if (placeholder === field.placeholder) return field;
+  if (placeholder) return { ...field, placeholder };
+  const { placeholder: _removed, ...rest } = field;
+  return rest;
+}
+
 export function categoryFieldsFor(category: AssetCategory | '', itemType = '', phoneText: readonly string[] = []): CategoryField[] {
   if (category === '') return [];
   const fields = [...CATEGORY_FIELDS[category]];
@@ -179,7 +224,8 @@ export function categoryFieldsFor(category: AssetCategory | '', itemType = '', p
       fields.splice(at + 1, 0, IMEI_2);
     }
   }
-  return fields;
+  const context = phoneText.join(' ');
+  return fields.map((field) => supportedField(field, context));
 }
 
 interface Row {

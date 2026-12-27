@@ -35,7 +35,7 @@ export function AccessoryPromptCard({ asset, onAnswered }: { asset: Asset; onAns
       await answer();
       router.push({
         pathname: '/asset/new',
-        params: { purchaseDate: asset.purchaseDate, store },
+        params: { purchaseDate: asset.purchaseDate, store, parentAssetId: asset.id },
       });
     } catch (error) {
       haptics.error();

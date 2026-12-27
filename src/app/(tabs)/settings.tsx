@@ -3,6 +3,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Alert, Platform, ScrollView, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -39,6 +40,7 @@ import { purchasesAvailable } from '@/services/purchases/purchasesService';
  * protected and backed up, your data, then the odds and ends.
  */
 export default function SettingsScreen() {
+  const { t } = useTranslation();
   const db = useSQLiteContext();
   const colors = useTheme();
   const { data: counts } = useLibraryCounts();
@@ -65,29 +67,31 @@ export default function SettingsScreen() {
 
       const summary = await importCollectionFromFile(db, await ensureCachedFile(file.uri, file.mimeType), ownerId);
       const lines = [
-        `${summary.imported} imported`,
-        summary.duplicates > 0 ? `${summary.duplicates} already in your collection` : null,
+        t('settings.importedCount', { count: summary.imported }),
+        summary.duplicates > 0 ? t('settings.importDuplicates', { count: summary.duplicates }) : null,
         summary.skippedForPlan > 0
-          ? `${summary.skippedForPlan} not imported: the ${STARTER_ITEM_LIMIT} free items on this phone are used. Choose a plan, then import the same file again. Rows already imported are skipped.`
+          ? t('settings.importSkippedPlan', { count: summary.skippedForPlan, limit: STARTER_ITEM_LIMIT })
           : null,
-        summary.problems.length > 0 ? `${summary.problems.length} rows skipped:` : null,
-        ...summary.problems.slice(0, 3).map((problem) => `Row ${problem.row}: ${problem.message}`),
-        summary.problems.length > 3 ? `and ${summary.problems.length - 3} more` : null,
+        summary.problems.length > 0 ? t('settings.importProblems', { count: summary.problems.length }) : null,
+        ...summary.problems
+          .slice(0, 3)
+          .map((problem) => t('settings.importProblemRow', { row: problem.row, message: problem.message })),
+        summary.problems.length > 3 ? t('settings.importMore', { count: summary.problems.length - 3 }) : null,
       ].filter((line): line is string => line !== null);
       if (summary.imported > 0) haptics.success();
       const signedIn = status === 'signedIn';
       Alert.alert(
-        summary.imported > 0 ? 'Import finished' : 'Nothing imported',
+        summary.imported > 0 ? t('settings.importFinished') : t('settings.nothingImported'),
         lines.join('\n'),
         summary.skippedForPlan > 0
           ? [
-              { text: 'Not now', style: 'cancel' },
+              { text: t('common.notNow'), style: 'cancel' },
               { text: planNeededCopy(signedIn).action, onPress: () => openPlanChooser(signedIn) },
             ]
           : undefined
       );
     } catch (error) {
-      Alert.alert('Could not import', errorMessage(error));
+      Alert.alert(t('settings.couldNotImport'), errorMessage(error));
     } finally {
       setIsImporting(false);
     }
@@ -95,7 +99,10 @@ export default function SettingsScreen() {
 
   const version = Constants.expoConfig?.version ?? '1.0.0';
   const itemCount = counts?.assets ?? 0;
-  const exportSummary = `Generate PDF reports or CSV spreadsheets · ${itemCount} ${itemCount === 1 ? 'item' : 'items'}`;
+  const exportSummary = t('settings.exportSummary', {
+    count: itemCount,
+    items: t(itemCount === 1 ? 'common.item' : 'common.items'),
+  });
   const sharedPlan = householdSource.coveringPlan;
   const planLoading = householdSource.loading && !subscription && !sharedPlan;
 
@@ -109,15 +116,18 @@ export default function SettingsScreen() {
           <AccountSection>
             <SettingRow
               icon={{ ios: 'star.circle', android: 'workspace_premium' }}
-              title={sharedPlan ? sharedPlan.title : subscription ? subscription.name : 'Choose a plan'}
+              title={sharedPlan ? sharedPlan.title : subscription ? subscription.name : t('settings.choosePlan')}
               subtitle={
                 sharedPlan
                   ? sharedPlan.subtitle
                   : planSubtitle(
                       subscription
                         ? purchasesAvailable()
-                          ? `Active · renews ${formatShortDate(subscription.renewsAt)}`
-                          : `Active · ${formatTierPrice(findTier(subscription.tierId).priceAud)} · renews ${formatShortDate(subscription.renewsAt)}`
+                          ? t('settings.activeRenews', { date: formatShortDate(subscription.renewsAt) })
+                          : t('settings.activeRenewsPrice', {
+                              price: formatTierPrice(findTier(subscription.tierId).priceAud),
+                              date: formatShortDate(subscription.renewsAt),
+                            })
                         : null,
                       commercial,
                       profile.trade,
@@ -129,8 +139,8 @@ export default function SettingsScreen() {
             />
             <SettingRow
               icon={{ ios: 'list.bullet.rectangle', android: 'view_list' }}
-              title="Plans & features"
-              subtitle="Compare tiers, seats and privacy"
+              title={t('settings.plansFeatures')}
+              subtitle={t('settings.plansFeaturesSub')}
               onPress={() => router.push('/plans-features')}
             />
           </AccountSection>
@@ -141,62 +151,62 @@ export default function SettingsScreen() {
 
           <CustomiseGroup />
 
-          <SettingGroup index={4} title="Security and reminders">
+          <SettingGroup index={4} title={t('settings.security')}>
             <VaultLockToggle />
             <ReminderToggle />
             <ReminderScheduleRow />
           </SettingGroup>
 
-          <SettingGroup index={6} title="Your data">
+          <SettingGroup index={6} title={t('settings.yourData')}>
             <SettingRow
               icon={{ ios: 'square.and.arrow.up', android: 'upload' }}
-              title="Export & Tax Summary"
+              title={t('settings.exportTitle')}
               subtitle={exportSummary}
               onPress={() => router.push('/tax-summary')}
             />
             <BusinessNameRow />
             <SettingRow
               icon={{ ios: 'square.and.arrow.down', android: 'download' }}
-              title="Import from CSV"
-              subtitle="Add items from a spreadsheet"
+              title={t('settings.importTitle')}
+              subtitle={t('settings.importSub')}
               onPress={importCsv}
               loading={isImporting}
             />
             <SettingRow
               icon={{ ios: 'trash', android: 'delete' }}
-              title="Bin"
-              subtitle="Deleted items wait here before they are removed"
+              title={t('settings.bin')}
+              subtitle={t('settings.binSub')}
               value={counts && counts.binned > 0 ? String(counts.binned) : undefined}
               onPress={() => router.push('/bin')}
             />
           </SettingGroup>
 
-          <SettingGroup index={7} title="Help and legal">
+          <SettingGroup index={7} title={t('settings.helpLegal')}>
             {supportAvailable() ? (
               <SettingRow
                 icon={{ ios: 'questionmark.circle', android: 'help' }}
-                title="Contact support"
-                subtitle="Questions about Regista"
+                title={t('settings.contactSupport')}
+                subtitle={t('settings.supportSub')}
                 onPress={() => router.push('/contact')}
               />
             ) : null}
             <SettingRow
               icon={{ ios: 'hand.raised', android: 'policy' }}
-              title="Privacy policy"
-              subtitle="What stays on your phone and what can leave it"
+              title={t('settings.privacyPolicy')}
+              subtitle={t('settings.privacySub')}
               onPress={() => router.push('/privacy')}
             />
             <SettingRow
               icon={{ ios: 'doc.text', android: 'description' }}
-              title="Terms of use"
-              subtitle="App usage and estimate disclaimers"
+              title={t('settings.termsOfUse')}
+              subtitle={t('settings.termsSub')}
               onPress={() => router.push('/terms')}
             />
             {__DEV__ ? (
               <SettingRow
                 icon={{ ios: 'clock', android: 'schedule' }}
-                title="Open timestamps"
-                subtitle="Developer tools · First open and ping debug"
+                title={t('settings.devTools')}
+                subtitle={t('settings.devToolsSub')}
                 onPress={() => router.push('/analytics-check')}
               />
             ) : null}

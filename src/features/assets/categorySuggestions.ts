@@ -333,3 +333,16 @@ export function confidentCategory(signals: CategorySignals, allowed: readonly As
   const [first] = suggestCategories(signals, allowed, 2);
   return first?.best ? first : null;
 }
+
+/**
+ * The category to show selected on the category step. A manual choice always stands; otherwise the top-ranked
+ * suggestion is selected, so the details step that follows uses the same category the suggestion list led with.
+ */
+export function autoSelectedCategory(
+  current: AssetCategory | '',
+  suggestions: readonly CategorySuggestion[],
+  manualChoice: boolean
+): AssetCategory | '' {
+  if (manualChoice) return current;
+  return suggestions[0]?.category ?? current;
+}

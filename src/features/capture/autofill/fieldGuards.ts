@@ -3,9 +3,13 @@ import { isRetailerName, productTitleParts, tidy } from '@/features/catalog/onli
 
 import { factFromSpec, flat } from './itemFacts';
 
-const NOT_A_BRAND = /^(?:unbranded|generic|no brand|none|n\/?a|unknown|does not apply|other)$/i;
-/** On the list of shops, but they make what they sell. */
-const ALSO_MAKERS = new Set(['apple', 'samsung', 'ikea']);
+const NOT_A_BRAND =
+  /^(?:unbranded|generic|no brand|none|n\/?a|unknown|does not apply|other|products?|collections?|categor(?:y|ies)|items?|shop|store|catalog(?:ue)?s?|browse|search|deals)$/i;
+/** On the list of shops, but they also make the things they sell. */
+const ALSO_MAKERS = new Set([
+  'apple', 'samsung', 'ikea', 'sony', 'lg', 'panasonic', 'dyson', 'anker', 'belkin', 'dell', 'hp', 'lenovo',
+  'asus', 'acer', 'microsoft', 'nike', 'adidas', 'uniqlo',
+]);
 
 function hostLabel(url: string): string {
   try {
@@ -43,7 +47,9 @@ export function guardSpecs(specs: readonly { key: string; value: string }[]): { 
   return specs.flatMap((row) => {
     const key = row.key.trim();
     if (!MEASURED.test(key)) return [row];
-    const value = Object.values(factFromSpec(key, row.value))[0];
+    const value = Object.values(factFromSpec(key, row.value)).find(
+      (found): found is string => typeof found === 'string' && found !== ''
+    );
     if (!value) return [];
     return [{ key: row.key, value: /^capacity \(/i.test(key) ? (value.split(' ')[0] ?? value) : value }];
   });

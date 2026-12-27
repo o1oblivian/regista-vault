@@ -92,6 +92,49 @@ describe('workspace sync, on the device', () => {
     assert.equal(get('a2'), undefined);
   });
 
+  it('sends and applies the main-item link, and clears it when the main item is deleted remotely', async () => {
+    const { db, raw } = createTestDb();
+    await runMigrations(db, MIGRATIONS);
+    const insert = raw.prepare(
+      `INSERT INTO assets (id, name, brand, model_number, category, parent_asset_id, purchase_price_cents,
+        purchase_date, warranty_end_date, photo_uri, location, created_at, updated_at, workspace_id)
+       VALUES (?, ?, 'Samsung', 'A1', ?, ?, 1000, '2026-01-01', '2028-01-01', '', 'Home', 1000, 5000, 'w1')`
+    );
+    insert.run('phone', 'Galaxy S25 Ultra', 'electronics', null);
+    insert.run('case', 'Clear case', 'accessories', 'phone');
+
+    const local = await collectLocalChanges(db, 'w1', 0);
+    const sent = local.assets.created.find((row) => row.id === 'case');
+    assert.equal(sent?.parent_asset_id, 'phone', 'the link is serialized for push');
+
+    const pulled = emptyChanges();
+    pulled.assets.created.push(asset('parent-2', 4000, 'Parent'), {
+      ...asset('child-2', 5000, 'Child'),
+      category: 'accessories',
+      parent_asset_id: 'parent-2',
+    });
+    await applyPulledChanges(db, 'w1', pulled);
+    const linkOf = (id: string) =>
+      raw.prepare('SELECT parent_asset_id FROM assets WHERE id = ?').get(id) as { parent_asset_id: string | null } | undefined;
+    assert.equal(linkOf('child-2')?.parent_asset_id, 'parent-2', 'a pulled link is stored');
+
+    const unlink = emptyChanges();
+    unlink.assets.updated.push({ ...asset('child-2', 6000, 'Child'), parent_asset_id: null });
+    await applyPulledChanges(db, 'w1', unlink);
+    assert.equal(linkOf('child-2')?.parent_asset_id, null, 'a pulled unlink clears the link');
+
+    const relink = emptyChanges();
+    relink.assets.updated.push({ ...asset('child-2', 7000, 'Child'), parent_asset_id: 'parent-2' });
+    await applyPulledChanges(db, 'w1', relink);
+    assert.equal(linkOf('child-2')?.parent_asset_id, 'parent-2');
+
+    const deletion = emptyChanges();
+    deletion.assets.deleted.push('parent-2');
+    await applyPulledChanges(db, 'w1', deletion);
+    assert.equal(linkOf('parent-2'), undefined);
+    assert.equal(linkOf('child-2')?.parent_asset_id, null, 'deleting the main item clears the child link');
+  });
+
   it('does not write a pulled sample item back onto the phone', async () => {
     const { db, raw } = createTestDb();
     await runMigrations(db, MIGRATIONS);

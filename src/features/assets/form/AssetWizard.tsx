@@ -1,6 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -11,6 +12,7 @@ import { categoryAllowed, categoryAllowedForFiling, categoryChoices, filingLedge
 import { suggestedTaxAmount, suggestionRate } from '@/domain/tax/taxAmount';
 import { keptLocalPhoto, takePendingFormPhoto, takePendingPageFacts, takePendingFormName } from '@/features/add/itemPhoto';
 import { categoryStandInImage } from '@/features/add/photoChoice';
+import { brandFromItemName } from '@/features/capture/autofill/listingHints';
 import { useItemAutofill } from '@/features/capture/autofill/useItemAutofill';
 import { useFormExtraction } from '@/features/capture/extract/useFormExtraction';
 import { usePhotoAssist } from '@/features/capture/vision/usePhotoAssist';
@@ -30,11 +32,11 @@ import { errorMessage } from '@/lib/errorMessage';
 import type { AssetCategory, NewAssetInput } from '@/types/asset';
 
 import { categoryFieldsFor, withSpecValue } from '../categoryFields';
+import { autoSelectedCategory } from '../categorySuggestions';
 import { applyScanToForm, withStoredScanPhoto } from './applyScanToForm';
 import { type LabelCodeField } from './components/LabelCodeChips';
 import { type PhotoFieldHandle } from './components/PhotoField';
 import { formTaxCode } from './fieldInfo';
-import { WRONG_CATEGORY } from './formChoices';
 import { computeFormProof } from './formProof';
 import { formErrors, newSpecRow, toAssetInput, type AssetFormValues, type PriceTaxMode } from './formValues';
 import { useAssetForm } from './useAssetForm';
@@ -47,7 +49,17 @@ import { PurchaseStep } from './wizard/PurchaseStep';
 import { ReviewStep } from './wizard/ReviewStep';
 import { WarrantyStep } from './wizard/WarrantyStep';
 import { WhenWhereStep } from './wizard/WhenWhereStep';
-import { WIZARD_STEP_COUNT, WIZARD_TITLES, errorsOnStep, firstStepWithErrors } from './wizardSteps';
+import { WIZARD_STEP_COUNT, errorsOnStep, firstStepWithErrors } from './wizardSteps';
+
+const WIZARD_TITLE_KEYS = [
+  'wizard.name',
+  'wizard.category',
+  'wizard.price',
+  'wizard.whenWhere',
+  'wizard.details',
+  'wizard.warranty',
+  'wizard.review',
+] as const;
 
 interface AssetWizardProps {
   initialValues: AssetFormValues;
@@ -66,6 +78,7 @@ interface AssetWizardProps {
  * back and forward. Save runs on the last step, or at once from Quick Save for an item a scan has filled in.
  */
 export function AssetWizard({ initialValues, scanSource, labelText, submitLabel, beforeSave, onSubmit }: AssetWizardProps) {
+  const { t } = useTranslation();
   const colors = useTheme();
   const db = useSQLiteContext();
   const { data: rateOverrides } = useTaxRateOverrides();
@@ -93,6 +106,8 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
   const allowedCategories = categoryOptions.map((choice) => choice.value);
   const assist = usePhotoAssist(form, allowedCategories, autofill.fillFromPhoto);
   const photoRef = useRef<PhotoFieldHandle>(null);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const scrollOffset = useRef(0);
   const [step, setStep] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
   const [resolvedScan, setResolvedScan] = useState<string | null>(null);
@@ -103,12 +118,29 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
   const isResolving = scanKey !== '' && resolvedScan !== scanKey;
   const formRef = useRef(form);
   const autofillRef = useRef(autofill);
+  const assistRef = useRef(assist);
   const insets = useSafeAreaInsets();
 
   useEffect(() => {
     formRef.current = form;
     autofillRef.current = autofill;
+    assistRef.current = assist;
   });
+
+  useEffect(() => {
+    scrollOffset.current = 0;
+  }, [step]);
+
+  // The banner above Brand/Model grows or shrinks as a page read lands or is dismissed. Moving the scroll by the
+  // same amount keeps the fields the owner is looking at where they were, instead of letting them jump.
+  const shiftScroll = useCallback((delta: number) => {
+    if (delta === 0) return;
+    const y = scrollOffset.current;
+    if (y <= 0) return;
+    const next = Math.max(0, y + delta);
+    scrollOffset.current = next;
+    scrollRef.current?.scrollTo({ y: next, animated: false });
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
@@ -119,6 +151,10 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
       if (pendingName) formRef.current.setValue('name', pendingName);
       const facts = takePendingPageFacts();
       if (facts) autofillRef.current.fillFromPage(facts);
+      // Returning from Find photo online with a product name or brand should suggest the category just like typing
+      // the name did on Step 1, so the Step 2 Suggested banner is not skipped on that path.
+      const after = formRef.current.current();
+      if ((pendingName || facts) && after.name.trim() !== '') assistRef.current.suggestFromName(after.name);
     }, [])
   );
 
@@ -164,6 +200,14 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
     remembered: scanHint?.remembered,
     allowed: allowedCategories,
   });
+  // With no manual category choice, the selected category follows the top-ranked suggestion, so Step 5's own
+  // fields always match the category Step 2 leads with.
+  useEffect(() => {
+    if (assist.categoryLocked) return;
+    const top = suggestions[0];
+    if (!top || top.category === values.category) return;
+    assist.adoptCategory(top.category);
+  }, [assist, suggestions, values.category]);
   const scanWarning = scanned
       ? scanNotice(
           {
@@ -244,12 +288,19 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
   const goNext = () => {
     if (step === 0) {
       photoRef.current?.commitPending();
-      // Leaving the name step is when the name, scan and the owner's history have all had their say. A clear answer is
-      // filled in; a category the owner chose, or the scan chose, is left alone.
+      // Leaving the name step is when the name, scan and the owner's history have all had their say. The top-ranked
+      // suggestion is selected; a category the owner chose is left alone.
       const top = suggestions[0];
-      if (top?.best && top.category !== values.category && (values.category === '' || assist.categoryNote !== null)) {
-        assist.adoptCategory(top.category);
+      const selected = autoSelectedCategory(values.category, suggestions, assist.categoryLocked);
+      if (top && selected !== '' && selected !== values.category) {
+        assist.adoptCategory(selected);
       }
+    }
+    // Entering Step 5 with no brand yet: a known maker named in the item name (for example "Charger Samsung")
+    // is filled in, while anything ambiguous stays blank for the owner.
+    if (step === 3 && values.brand.trim() === '') {
+      const inferred = brandFromItemName(values.name);
+      if (inferred) setValue('brand', inferred);
     }
     // A Commercial plan starts on Work. Leaving this step keeps that choice when the owner has not picked another.
     if (step === 2 && values.recordClass === '' && filedAs === 'work') {
@@ -287,7 +338,7 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
     const chosenType = findType(input.itemType);
     if (chosenType && !categoryAllowedForFiling(account, input.recordClass ?? '', chosenType.category, keptCategory)) input.itemType = undefined;
     if (!categoryAllowedForFiling(account, input.recordClass ?? '', input.category, keptCategory)) {
-      Alert.alert('Category stays on this plan', WRONG_CATEGORY);
+      Alert.alert(t('wizard.categoryPlanStays'), t('wizard.categoryPlanBody'));
       return;
     }
     // Last, so the plan prompt only ever appears for an item that could be saved: the form is filled in first.
@@ -296,7 +347,7 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
     try {
       await onSubmit(input);
     } catch (error) {
-      Alert.alert('Could not save', errorMessage(error));
+      Alert.alert(t('common.couldNotSave'), errorMessage(error));
       setIsSaving(false);
     }
   };
@@ -307,6 +358,11 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView
         key={step}
+        ref={scrollRef}
+        onScroll={(event) => {
+          scrollOffset.current = event.nativeEvent.contentOffset.y;
+        }}
+        scrollEventThrottle={16}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
@@ -318,9 +374,11 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
             ))}
           </View>
           <Text style={[styles.kicker, { color: colors.textSecondary }]}>
-            Step {step + 1} of {WIZARD_STEP_COUNT}
+            {t('wizard.stepOf', { step: step + 1, total: WIZARD_STEP_COUNT })}
           </Text>
-          <Text style={[styles.title, { color: colors.text }]}>{WIZARD_TITLES[step]}</Text>
+          <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>
+            {t(WIZARD_TITLE_KEYS[step] ?? 'wizard.review')}
+          </Text>
         </View>
         {step === 0 ? (
           <NameStep
@@ -362,6 +420,7 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
             scanWarning={scanWarning}
             detailFields={detailFields}
             onUseLabelCode={placeLabelCode}
+            onContentShift={shiftScroll}
           />
         ) : null}
         {step === 5 ? <WarrantyStep form={form} /> : null}
@@ -373,10 +432,10 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
           { backgroundColor: colors.background, borderTopColor: colors.border, paddingBottom: Math.max(insets.bottom, Spacing.three) },
         ]}>
         {step > 0 ? (
-          <PrimaryButton label="Back" variant="secondary" onPress={() => setStep((current) => current - 1)} style={styles.footerButton} />
+          <PrimaryButton label={t('common.back')} variant="secondary" onPress={() => setStep((current) => current - 1)} style={styles.footerButton} />
         ) : null}
         <PrimaryButton
-          label={last ? submitLabel : 'Next'}
+          label={last ? submitLabel : t('common.next')}
           onPress={last ? save : goNext}
           loading={isSaving}
           style={styles.footerButton}
@@ -392,8 +451,8 @@ export function AssetWizard({ initialValues, scanSource, labelText, submitLabel,
         wantedName={plateName(plate.scanning)}
         hint={
           plate.scanning === 'serialNumber'
-            ? 'Point at the serial number on the item, a plate, paper, or a receipt.'
-            : 'Point at the model number on the item, a plate, paper, or a receipt.'
+            ? t('wizard.scanSerialHint')
+            : t('wizard.scanModelHint')
         }
         onScan={(code, label) => plate.accept(code, label)}
       />

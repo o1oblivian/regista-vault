@@ -1,4 +1,5 @@
 import type { Ref } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 
 import { PrimaryButton } from '@/components/PrimaryButton';
@@ -26,6 +27,7 @@ interface NameStepProps {
 
 /** Step one: the photo and the name. The photo can suggest the name and the category. */
 export function NameStep({ form, assist, photoRef, isResolving, canFindPhoto, onFindPhoto }: NameStepProps) {
+  const { t } = useTranslation();
   const colors = useTheme();
   const { values, errors, setValue } = form;
   return (
@@ -48,10 +50,10 @@ export function NameStep({ form, assist, photoRef, isResolving, canFindPhoto, on
         })}
       />
       {values.photoUri.trim() === '' && canFindPhoto ? (
-        <PrimaryButton label="Find photo online" variant="secondary" onPress={onFindPhoto} />
+        <PrimaryButton label={t('wizard.findPhotoOnline')} variant="secondary" onPress={onFindPhoto} />
       ) : null}
       <FormField
-        label="Name"
+        label={t('wizard.nameLabel')}
         wrap
         autoCapitalize="sentences"
         value={values.name}

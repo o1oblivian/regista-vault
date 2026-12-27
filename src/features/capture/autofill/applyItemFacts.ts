@@ -23,7 +23,14 @@ type SpecFact = Exclude<FactKey, FormField>;
 
 /** The spec row each remaining detail is kept in. These are the names the category's own fields use. */
 const SPEC_KEYS: Record<SpecFact, string> = {
+  colour: 'Colour',
+  size: 'Size',
+  screenSize: 'Screen size',
+  compatibleWith: 'Compatible with',
   capacity: 'Capacity',
+  storage: 'Storage',
+  dimensions: 'Dimensions',
+  weight: 'Weight',
   power: 'Power (W)',
   voltage: 'Voltage',
   energyRating: 'Energy rating',
@@ -35,7 +42,14 @@ const LABELS: Record<FactKey, string> = {
   brand: 'brand',
   modelNumber: 'model number',
   serialNumber: 'serial number',
+  colour: 'colour',
+  size: 'size',
+  screenSize: 'screen size',
+  compatibleWith: 'compatible with',
   capacity: 'capacity',
+  storage: 'storage',
+  dimensions: 'dimensions',
+  weight: 'weight',
   power: 'power',
   voltage: 'voltage',
   energyRating: 'energy rating',
@@ -44,6 +58,16 @@ const LABELS: Record<FactKey, string> = {
 };
 
 /** One field that was filled in, and what it held before, so it can be put back. */
+/** True when a page result has anything besides its own URL to offer. */
+export function hasPageDetails(facts: ItemFacts): boolean {
+  return FACT_KEYS.some((key) => key !== 'source' && (facts[key] ?? '').trim() !== '');
+}
+
+/** A page fill only counts as "filled" when a field other than its source link was actually written. */
+export function pageFillOutcome(filled: readonly FilledFact[]): 'filled' | 'nothing' {
+  return filled.some((entry) => entry.key !== 'source') ? 'filled' : 'nothing';
+}
+
 export interface FilledFact {
   key: FactKey;
   label: string;
@@ -51,6 +75,8 @@ export interface FilledFact {
   value: string;
   /** Set when a weaker automatic value was replaced. */
   previous?: { row: string; value: string; origin: FactOrigin };
+  /** Set when the value was guessed from listing copy rather than stated as a product specification. */
+  inferred?: boolean;
 }
 
 type Values = Pick<AssetFormValues, FormField | 'specs' | 'category' | 'itemType'>;
@@ -151,7 +177,8 @@ export function mergeItemFacts(
     }
     const stored = currentFact({ ...values, ...patch }, key);
     next[key] = { origin, value: stored };
-    filled.push({ key, label: LABELS[key], value: stored, ...(previous ? { previous } : {}) });
+    const inferred = facts.inferred?.includes(key) ? true : false;
+    filled.push({ key, label: LABELS[key], value: stored, ...(previous ? { previous } : {}), ...(inferred ? { inferred: true } : {}) });
   }
   return { patch, filled, origins: next };
 }

@@ -9,11 +9,13 @@ import {
   SUPPORT_EMAIL_SPEC,
   type Retailer,
 } from '@/features/assets/logic/retailers';
+import { storeFieldView } from '@/features/assets/logic/storeFieldView';
 
 import { newSpecRow, type SpecRow } from '../formValues';
 
 import { FormField } from './FormField';
 import type { InfoContent } from './InfoButton';
+import { RetailerBadge } from './RetailerBadge';
 
 interface StoreFieldProps {
   store: string;
@@ -45,6 +47,9 @@ export function StoreField({ store, specs, onStore, onSpecs, info }: StoreFieldP
   const picked = useRef(false);
   const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const matches = open ? retailerSuggestions(store) : [];
+  const view = storeFieldView(store, specs);
+  const sourceRetailer = view.sourceRetailer;
+  const badgeName = view.badgeName;
 
   useEffect(
     () => () => {
@@ -74,7 +79,7 @@ export function StoreField({ store, specs, onStore, onSpecs, info }: StoreFieldP
         setOpen(false);
         return;
       }
-      const match = matchRetailer(store);
+      const match = matchRetailer(store) ?? (store.trim() === '' ? sourceRetailer : undefined);
       if (match) applyShop(match.name, match.email);
       else onSpecs(specsForShop(specs, undefined));
       setOpen(false);
@@ -86,6 +91,7 @@ export function StoreField({ store, specs, onStore, onSpecs, info }: StoreFieldP
       <FormField
         label="Purchased from"
         info={info}
+        leadingIcon={badgeName !== '' ? <RetailerBadge store={badgeName} size={24} /> : undefined}
         value={store}
         onChangeText={(text) => {
           picked.current = false;
@@ -103,11 +109,14 @@ export function StoreField({ store, specs, onStore, onSpecs, info }: StoreFieldP
             <Pressable
               key={retailer.name}
               accessibilityRole="button"
-              accessibilityLabel={retailer.name}
+              accessibilityLabel={`Use ${retailer.name}`}
               onPressIn={() => choose(retailer)}
               onPress={() => choose(retailer)}
               style={[styles.row, { borderTopColor: colors.border }]}>
-              <Text style={[styles.name, { color: colors.text }]}>{retailer.name}</Text>
+              <RetailerBadge retailer={retailer} size={22} />
+              <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
+                {retailer.name}
+              </Text>
             </Pressable>
           ))}
         </View>
@@ -119,6 +128,6 @@ export function StoreField({ store, specs, onStore, onSpecs, info }: StoreFieldP
 const styles = StyleSheet.create({
   wrap: { gap: 0 },
   list: { borderWidth: 1, borderTopWidth: 0 },
-  row: { borderTopWidth: 1, paddingVertical: 14, paddingHorizontal: 2 },
-  name: { fontSize: 16 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: 1, paddingVertical: 12, paddingHorizontal: 2 },
+  name: { flex: 1, fontSize: 16 },
 });

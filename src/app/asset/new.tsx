@@ -1,6 +1,7 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { StyleSheet } from 'react-native';
 
 import { HeaderTextButton } from '@/components/HeaderTextButton';
@@ -28,6 +29,7 @@ function firstParam(value: string | string[] | undefined): string | undefined {
  * plan offer stays off this flow so the steps keep the form in view. Saving then asks for a plan, and the form stays as it is.
  */
 export default function NewAssetScreen() {
+  const { t } = useTranslation();
   const db = useSQLiteContext();
   const params = useLocalSearchParams<NewAssetParams>();
   const [initialValues] = useState(() => buildInitialValues(params));
@@ -71,7 +73,7 @@ export default function NewAssetScreen() {
         options={{
           title: findType(params.type)?.label ? `Add ${findType(params.type)?.label}` : 'Add item',
           headerBackVisible: false,
-          headerLeft: () => <HeaderTextButton label="Cancel" onPress={router.back} />,
+          headerLeft: () => <HeaderTextButton label={t('common.cancel')} onPress={router.back} />,
         }}
       />
       {notice ? <PlanNeededNotice kind={notice} itemCount={itemCount ?? 0} /> : null}
@@ -79,7 +81,7 @@ export default function NewAssetScreen() {
         initialValues={initialValues}
         scanSource={firstParam(params.scanSource)}
         labelText={firstParam(params.labelText)}
-        submitLabel="Save to Regista"
+        submitLabel={t('common.saveToRegista')}
         beforeSave={beforeSave}
         onSubmit={handleSubmit}
       />

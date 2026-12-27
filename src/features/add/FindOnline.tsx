@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -40,6 +40,7 @@ import { persistMedia } from '@/lib/mediaStorage';
 import { getWebView } from '@/lib/webView';
 
 import { rememberItemPhoto, stagePendingFormPhoto, stagePendingPageFacts, stagePendingFormName } from './itemPhoto';
+import { initialWebViewLoadState, reduceWebViewLoad } from './webViewLoad';
 
 const Browser = getWebView();
 
@@ -77,6 +78,7 @@ export function FindOnline({ query, photoQuery, carry, detailsOnly = false }: Fi
   const canGoBack = useRef(false);
   const detailsRef = useRef<PageDetails | null>(null);
   const productRef = useRef<ItemFacts | null>(null);
+  const lastDetailsRef = useRef('');
   const goTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [typed, setTyped] = useState(query.trim());
   const [uri, setUri] = useState(() => webAddress(query));
@@ -84,6 +86,7 @@ export function FindOnline({ query, photoQuery, carry, detailsOnly = false }: Fi
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [load, reduceLoad] = useReducer(reduceWebViewLoad, initialWebViewLoadState);
   const [framing, setFraming] = useState<CapturedImage | null>(null);
   const prevQuery = useRef(query);
 
@@ -229,8 +232,10 @@ export function FindOnline({ query, photoQuery, carry, detailsOnly = false }: Fi
     const message = parsePageMessage(event.nativeEvent.data);
     if (!message) return;
     if (message.type === 'details') {
-      const details = remember(message.details, event.nativeEvent.data);
-      if (goTimer.current) goToItem(undefined, details);
+      const repeated = lastDetailsRef.current === event.nativeEvent.data;
+      lastDetailsRef.current = event.nativeEvent.data;
+      const details = repeated ? detailsRef.current : remember(message.details, event.nativeEvent.data);
+      if (goTimer.current && details) goToItem(undefined, details);
       return;
     }
     if (message.type === 'pickMiss') {
@@ -275,6 +280,7 @@ export function FindOnline({ query, photoQuery, carry, detailsOnly = false }: Fi
   };
 
   const canAct = Boolean(Browser) && uri !== '' && !busy;
+  const shownNotice = load.error ?? notice;
 
   return (
     <ThemedView style={styles.screen}>
@@ -317,22 +323,38 @@ export function FindOnline({ query, photoQuery, carry, detailsOnly = false }: Fi
             javaScriptEnabled
             domStorageEnabled
             onMessage={onMessage}
-            onLoadStart={() => {
+            onLoadStart={(event) => {
               // The page being left must not describe the one being opened.
               detailsRef.current = null;
               productRef.current = null;
+              lastDetailsRef.current = '';
+              reduceLoad({ type: 'loadStart', url: event.nativeEvent.url });
               setLoading(true);
               setPicking(false);
             }}
-            onLoadEnd={() => {
+            onLoadEnd={(event) => {
+              reduceLoad({ type: 'loadEnd', url: event.nativeEvent.url });
               setLoading(false);
               browser.current?.injectJavaScript(PAGE_DETAILS_SCRIPT);
             }}
             onNavigationStateChange={(state) => {
               canGoBack.current = state.canGoBack;
+              reduceLoad({ type: 'navigation', url: state.url });
             }}
-            onError={() => setNotice('That page could not be opened. Check the connection, or try another page.')}
-            onHttpError={() => setNotice('That page did not open. Try another one.')}
+            onError={(event) =>
+              reduceLoad({
+                type: 'error',
+                url: event.nativeEvent.url,
+                notice: 'That page could not be opened. Check the connection, or try another page.',
+              })
+            }
+            onHttpError={(event) =>
+              reduceLoad({
+                type: 'httpError',
+                url: event.nativeEvent.url,
+                notice: 'That page did not open. Try another one.',
+              })
+            }
             style={styles.browser}
           />
         )}
@@ -349,9 +371,9 @@ export function FindOnline({ query, photoQuery, carry, detailsOnly = false }: Fi
       </View>
 
       <View style={[styles.bar, { borderTopColor: colors.border, paddingBottom: Math.max(insets.bottom, Spacing.three) }]}>
-        {notice ? (
+        {shownNotice ? (
           <Text accessibilityLiveRegion="polite" style={[styles.notice, { color: colors.text }]}>
-            {notice}
+            {shownNotice}
           </Text>
         ) : null}
         {!detailsOnly ? (

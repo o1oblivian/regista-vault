@@ -1,5 +1,6 @@
 import { Tabs, useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { AppTabBar } from '@/components/navigation/AppTabBar';
 import { TabBarIcon } from '@/components/navigation/TabBarIcon';
@@ -8,6 +9,7 @@ import { endVaultEditing } from '@/db/vaultSession';
 
 export default function TabsLayout() {
   const colors = useTheme();
+  const { t } = useTranslation();
   // Back on the tabs means the Luxury item that was open has been left, so it is view only again.
   useFocusEffect(useCallback(() => endVaultEditing(), []));
 
@@ -18,7 +20,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Assets',
+          title: t('tabs.assets'),
           tabBarIcon: ({ color }) => (
             <TabBarIcon name={{ ios: 'shippingbox', android: 'inventory_2' }} color={color} />
           ),
@@ -27,7 +29,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="maintenance"
         options={{
-          title: 'Maintenance',
+          title: t('tabs.maintenance'),
           tabBarIcon: ({ color }) => (
             <TabBarIcon name={{ ios: 'wrench.and.screwdriver', android: 'build' }} color={color} />
           ),
@@ -36,7 +38,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="vault"
         options={{
-          title: 'Vault',
+          title: t('tabs.vault'),
           tabBarIcon: ({ color }) => (
             <TabBarIcon name={{ ios: 'lock.shield', android: 'lock' }} color={color} />
           ),
@@ -45,7 +47,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="settings"
         options={{
-          title: 'Settings',
+          title: t('tabs.settings'),
           tabBarIcon: ({ color }) => (
             <TabBarIcon name={{ ios: 'gearshape', android: 'settings' }} color={color} />
           ),

@@ -1,5 +1,5 @@
 import { useSQLiteContext } from 'expo-sqlite';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Alert } from 'react-native';
 
 import { useAssetDocuments, useAssetMaintenance, useAssetPhotos } from '@/db/hooks';
@@ -23,10 +23,13 @@ export function useRecordPackShare(asset: Asset) {
   const { data: documents } = useAssetDocuments(asset.id);
   const { data: photos } = useAssetPhotos(asset.id);
   const [busy, setBusy] = useState<RecordPackAudience | null>(null);
+  // Guards a second tap in the same frame, before the disabled button has rendered.
+  const running = useRef(false);
   const ready = maintenance !== undefined && documents !== undefined && photos !== undefined;
 
   const share = async (audience: RecordPackAudience): Promise<boolean> => {
-    if (!maintenance || !documents || !photos || busy) return false;
+    if (!maintenance || !documents || !photos || busy || running.current) return false;
+    running.current = true;
     setBusy(audience);
     try {
       const forwarded = await shareAssetDossier(
@@ -53,6 +56,7 @@ export function useRecordPackShare(asset: Asset) {
       Alert.alert('Could not create the record pack', errorMessage(error));
       return false;
     } finally {
+      running.current = false;
       setBusy(null);
     }
   };

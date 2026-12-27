@@ -48,11 +48,15 @@ export interface MaintenancePanelCopy {
   caption: string;
 }
 
+export type MaintenanceTranslator = (key: string, options?: Record<string, string | number>) => string;
+
 /** How long until (or since) a due date, in the same words the alert ribbon uses. */
-function timing(days: number): string {
-  if (days < 0) return `overdue by ${Math.abs(days)}d`;
-  if (days === 0) return 'due today';
-  return `due in ${days}d`;
+function timing(days: number, translate?: MaintenanceTranslator): string {
+  if (days < 0) {
+    return translate ? translate('maintenance.panelOverdueBy', { days: Math.abs(days) }) : `overdue by ${Math.abs(days)}d`;
+  }
+  if (days === 0) return translate ? translate('maintenance.panelDueToday') : 'due today';
+  return translate ? translate('maintenance.panelDueIn', { days }) : `due in ${days}d`;
 }
 
 /**
@@ -62,10 +66,18 @@ function timing(days: number): string {
 export function describeMaintenancePanel(
   items: readonly MaintenanceItem[],
   summary: MaintenanceSummary,
-  today: string
+  today: string,
+  translate?: MaintenanceTranslator
 ): MaintenancePanelCopy {
   const attention = summary.overdue + summary.dueSoon;
-  const headline = attention === 0 ? 'All up to date' : `${attention} ${attention === 1 ? 'needs' : 'need'} attention`;
+  const headline =
+    attention === 0
+      ? translate
+        ? translate('maintenance.panelHeadlineAll')
+        : 'All up to date'
+      : translate
+        ? translate(attention === 1 ? 'maintenance.panelHeadlineOne' : 'maintenance.panelHeadlineMany', { count: attention })
+        : `${attention} ${attention === 1 ? 'needs' : 'need'} attention`;
 
   const next = items
     .filter((item) => !item.completedDate)
@@ -73,12 +85,24 @@ export function describeMaintenancePanel(
     .sort((a, b) => a.days - b.days)[0];
 
   if (next) {
-    return { headline, caption: `Next up: ${next.item.assetName}, ${next.item.title}, ${timing(next.days)}.` };
+    return {
+      headline,
+      caption: translate
+        ? translate('maintenance.panelNextUp', {
+            asset: next.item.assetName,
+            title: next.item.title,
+            when: timing(next.days, translate),
+          })
+        : `Next up: ${next.item.assetName}, ${next.item.title}, ${timing(next.days)}.`,
+    };
   }
   return {
     headline,
-    caption:
-      summary.completed > 0
+    caption: translate
+      ? translate(
+          summary.completed > 0 ? 'maintenance.panelNothingDueDone' : 'maintenance.panelNothingDueEmpty'
+        )
+      : summary.completed > 0
         ? 'Nothing is due. Everything scheduled has been looked after.'
         : 'Set a service interval on an item and it will be tracked here.',
   };

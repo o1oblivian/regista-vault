@@ -110,6 +110,12 @@ export function applyResolvedScan(base: AssetFormValues, scan: ResolvedScan): As
     brand: base.brand.trim() ? undefined : scan.brand,
     modelNumber: base.modelNumber.trim() ? undefined : scan.modelNumber,
     category: base.category === '' ? scan.category : undefined,
+    purchaseDate: base.purchaseDate.trim() ? undefined : scan.purchaseDate,
+    warrantyMonths: base.warrantyEndDate.trim()
+      ? undefined
+      : scan.warrantyMonths
+        ? String(scan.warrantyMonths)
+        : undefined,
     notes: base.serviceNotes.trim() ? undefined : scan.notes,
     price: base.purchasePrice.trim() ? undefined : scan.price,
     photo: photoDraft(base.photoUri, scan.photo),
@@ -123,6 +129,11 @@ export function applyResolvedScan(base: AssetFormValues, scan: ResolvedScan): As
   return {
     ...next,
     serialNumber,
-    warrantyEndDate: scan.warrantyMonths || scan.purchaseDate ? next.warrantyEndDate : base.warrantyEndDate,
+    warrantyEndDate:
+      base.purchaseDate.trim() || base.warrantyEndDate.trim()
+        ? base.warrantyEndDate
+        : scan.warrantyMonths || scan.purchaseDate
+          ? next.warrantyEndDate
+          : base.warrantyEndDate,
   };
 }

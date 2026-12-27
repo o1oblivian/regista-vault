@@ -58,7 +58,13 @@ export function PrimaryButton({
       {loading ? (
         <ActivityIndicator color={palette.text} />
       ) : (
-        <Text style={[styles.label, { color: isQuiet ? theme.textMuted : palette.text }]}>{label}</Text>
+        <Text
+          style={[styles.label, { color: isQuiet ? theme.textMuted : palette.text }]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.75}>
+          {label}
+        </Text>
       )}
     </Pressable>
   );

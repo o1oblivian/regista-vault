@@ -1,5 +1,6 @@
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { RedRule } from '@/components/RedRule';
@@ -63,6 +64,7 @@ function Row({ label, count, icon, isSelected, onPress }: RowProps) {
 
 /** "Select category": All categories and Sold first, then the ledger's own categories as rows. Picking one closes the sheet. */
 export function CategorySheet({ visible, onClose, value, onSelect, counts, total, soldCount, accountType }: CategorySheetProps) {
+  const { t } = useTranslation();
   const colors = useTheme();
   const decks = decksFor(accountType);
   const [deckChoice, setDeckChoice] = useState<CategoryDeck | null>(null);
@@ -116,14 +118,14 @@ export function CategorySheet({ visible, onClose, value, onSelect, counts, total
       }>
       <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
         <Row
-          label="All categories"
+          label={t('assets.all')}
           count={total}
           icon={{ ios: 'square.grid.2x2', android: 'grid_view' }}
           isSelected={value === 'all'}
           onPress={() => choose('all')}
         />
         <Row
-          label="Sold"
+          label={t('assets.sold')}
           count={soldCount}
           icon={{ ios: 'checkmark.seal', android: 'verified' }}
           isSelected={value === 'sold'}

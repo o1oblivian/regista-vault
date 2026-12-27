@@ -1,5 +1,7 @@
 import { DOSSIER_COLORS as C } from '@/core/theme/palettes';
 import { RECORD_CLASS_LABELS, isPackClass, recordClassLabel, shareHeading, workUseOf } from '@/domain/records/recordClass';
+import { sourceUrlFromSpecs, storeBadgeHtml } from '@/domain/stores/badge';
+import { resolveStoreName } from '@/features/assets/logic/retailers';
 import { kindLabel } from '@/features/registry/registry';
 import { formatShortDate, toIsoDate } from '@/lib/dates';
 import { escapeHtml as esc } from '@/lib/htmlText';
@@ -63,13 +65,15 @@ function receiptCell({ receipts }: PackItem): string {
 function scheduleRow(item: PackItem, number: number): string {
   const { asset } = item;
   const money = formatMoney(asset.purchasePrice, asset.currency, true);
+  const store = resolveStoreName(asset.store ?? '', sourceUrlFromSpecs(asset.specs));
+  const storeLine = store !== '' ? `${storeBadgeHtml(store)}${esc(store)}` : '';
   return `<tr>
     <td class="mono small">${number}</td>
     <td><div class="strong clip">${esc(asset.name)}</div><div class="sub clip">${esc(
       [asset.brand, asset.modelNumber].filter(Boolean).join(' · ')
     )} · ${esc(kindLabel(asset))}</div></td>
     <td class="mono small clip">${asset.serialNumber ? esc(asset.serialNumber) : '<span class="muted">Not recorded</span>'}</td>
-    <td><div class="clip">${esc(formatShortDate(asset.purchaseDate))}</div><div class="sub clip">${esc(asset.store ?? '')}</div></td>
+    <td><div class="clip">${esc(formatShortDate(asset.purchaseDate))}</div><div class="sub clip">${storeLine}</div></td>
     <td class="num">${esc(money)}</td>
     <td><div class="cls">${esc(recordClassLabel(asset))}</div>${
       isPackClass(asset.recordClass) ? `<div class="sub">${shareHeading(asset.recordClass)} ${workUseOf(asset)}%</div>` : ''
@@ -206,6 +210,8 @@ export function buildPackHtml({ items, generatedAt, preparedFor }: PackHtmlConte
   .muted { color: ${C.inkMuted}; }
   .strong { font-weight: 700; }
   .sub { color: ${C.inkMuted}; font-size: 12px; margin-top: 2px; }
+  .store-badge { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; border-radius: 3px; font-size: 6.5px; font-weight: 700; line-height: 1; margin-right: 4px; vertical-align: middle; }
+  .store-icon { color: ${C.inkMuted}; }
   .cls { font-size: 13px; line-height: 1.3; font-weight: 600; }
   .clip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .masthead { border-top: 3px solid ${C.ink}; padding-top: 10px; display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }

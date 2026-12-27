@@ -62,6 +62,7 @@ export function rowToAsset(row: AssetRow): Asset {
     brand: row.brand,
     modelNumber: row.model_number,
     category: row.category,
+    ...(row.parent_asset_id?.trim() ? { parentAssetId: row.parent_asset_id.trim() } : {}),
     itemType: row.item_type ?? undefined,
     recordClass: row.filed_as ?? undefined,
     workUsePct: row.work_use_pct ?? 100,

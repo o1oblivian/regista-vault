@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -30,6 +31,7 @@ const NO_ITEMS: MaintenanceItem[] = [];
 
 /** Service schedule across every item: an open queue, a completed log, and a way to schedule the next one. */
 export default function MaintenanceScreen() {
+  const { t } = useTranslation();
   const colors = useTheme();
   const ripple = useRipple();
   const { data, error, isLoading } = useMaintenanceItems();
@@ -43,7 +45,8 @@ export default function MaintenanceScreen() {
   const summary = summarizeMaintenance(items);
   const today = todayIso();
   const sections = groupMaintenance(items, queue, today);
-  const panel = describeMaintenancePanel(items, summary, today);
+  const tr = t as unknown as (key: string, options?: Record<string, string | number>) => string;
+  const panel = describeMaintenancePanel(items, summary, today, tr);
   const task = taskId ? items.find((item) => item.id === taskId) : undefined;
   const logging = logId ? items.find((item) => item.id === logId) : undefined;
 
@@ -60,23 +63,23 @@ export default function MaintenanceScreen() {
   const header = (
     <View style={styles.header}>
       <ScreenHeader
-        eyebrow="Service schedule"
-        title="Maintenance"
+        eyebrow={t('maintenance.eyebrow')}
+        title={t('tabs.maintenance')}
         trailing={
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Schedule a service"
+            accessibilityLabel={t('maintenance.scheduleA11y')}
             android_ripple={ripple}
             onPress={() => setScheduling(true)}
             style={[styles.schedule, { borderColor: colors.border }]}>
-            <Text style={[styles.scheduleLabel, { color: colors.text }]}>+ Schedule</Text>
+            <Text style={[styles.scheduleLabel, { color: colors.text }]}>{t('maintenance.schedule')}</Text>
           </Pressable>
         }
       />
       <SegmentedTabs
         options={[
-          { id: 'open', label: 'Open' },
-          { id: 'completed', label: 'Completed' },
+          { id: 'open', label: t('maintenance.open') },
+          { id: 'completed', label: t('maintenance.completed') },
         ]}
         value={queue}
         onChange={setQueue}
@@ -85,36 +88,36 @@ export default function MaintenanceScreen() {
         headline={panel.headline}
         caption={panel.caption}
         stats={[
-          { label: 'Overdue', value: String(summary.overdue), color: summary.overdue > 0 ? colors.danger : undefined },
-          { label: 'Next 30 days', value: String(summary.dueSoon) },
-          { label: 'Completed', value: String(summary.completed) },
+          { label: t('maintenance.overdue'), value: String(summary.overdue), color: summary.overdue > 0 ? colors.danger : undefined },
+          { label: t('maintenance.next30'), value: String(summary.dueSoon) },
+          { label: t('maintenance.completed'), value: String(summary.completed) },
         ]}
       />
       <View style={styles.links}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Coverage"
+          accessibilityLabel={t('maintenance.coverage')}
           android_ripple={ripple}
           onPress={() => router.push('/coverage')}
           style={({ pressed }) => [styles.coverageLink, { borderColor: colors.border, opacity: pressed ? 0.7 : 1 }]}>
           <View style={styles.coverageText}>
-            <ThemedText style={styles.coverageTitle}>Coverage</ThemedText>
+            <ThemedText style={styles.coverageTitle}>{t('maintenance.coverage')}</ThemedText>
             <ThemedText themeColor="textSecondary" style={styles.coverageSub}>
-              Warranty standing and expiring cover across your items
+              {t('maintenance.coverageSub')}
             </ThemedText>
           </View>
           <SymbolView name={{ ios: 'chevron.right', android: 'chevron_right' }} tintColor={colors.textMuted} size={16} />
         </Pressable>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Recall watch"
+          accessibilityLabel={t('maintenance.recallA11y')}
           android_ripple={ripple}
           onPress={() => router.push('/recalls')}
           style={({ pressed }) => [styles.coverageLink, { borderColor: colors.border, opacity: pressed ? 0.7 : 1 }]}>
           <View style={styles.coverageText}>
-            <ThemedText style={styles.coverageTitle}>Recall watch</ThemedText>
+            <ThemedText style={styles.coverageTitle}>{t('maintenance.recalls')}</ThemedText>
             <ThemedText themeColor="textSecondary" style={styles.coverageSub}>
-              Product notices that may match an item you own
+              {t('maintenance.recallsSub')}
             </ThemedText>
           </View>
           <SymbolView name={{ ios: 'chevron.right', android: 'chevron_right' }} tintColor={colors.textMuted} size={16} />
@@ -124,13 +127,13 @@ export default function MaintenanceScreen() {
   );
 
   const emptyState = error ? (
-    <StudioEmptyState title="Could not load maintenance" hint={error.message} />
+    <StudioEmptyState title={t('maintenance.couldNotLoad')} hint={error.message} />
   ) : queue === 'completed' ? (
-    <StudioEmptyState title="Nothing completed" hint="Finished services are kept here, with who did the work, the cost and the receipt." />
+    <StudioEmptyState title={t('maintenance.nothingCompleted')} hint={t('maintenance.nothingCompletedHint')} />
   ) : (
     <StudioEmptyState
-      title="Nothing scheduled"
-      hint="Set a service, calibration, or safety inspection interval on an item and the next date appears here."
+      title={t('maintenance.nothingScheduled')}
+      hint={t('maintenance.nothingScheduledHint')}
     />
   );
 
@@ -160,7 +163,7 @@ export default function MaintenanceScreen() {
                 themeColor={section.key === 'overdue' ? 'danger' : 'text'}
                 style={styles.sectionTitle}
                 accessibilityRole="header">
-                {section.title}
+                {t(`maintenance.section${section.key.charAt(0).toUpperCase()}${section.key.slice(1)}`)}
               </ThemedText>
             )}
             ListHeaderComponent={header}

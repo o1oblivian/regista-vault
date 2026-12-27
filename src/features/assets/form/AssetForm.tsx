@@ -25,6 +25,7 @@ import { EditItemPhotos } from './components/EditItemPhotos';
 import { FormField } from './components/FormField';
 import { FormProofMeter } from './components/FormProofMeter';
 import { LocationField } from './components/LocationField';
+import { ParentAssetField } from './components/ParentAssetField';
 import { PhotoField } from './components/PhotoField';
 import { SpecsEditor } from './components/SpecsEditor';
 import { WorkRecordFields } from './components/WorkRecordFields';
@@ -93,9 +94,11 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
   // The category's own fields (an IMEI, a size) are edited above; the free-form list holds only the rest.
   const detailFields = categoryFieldsFor(values.category, values.itemType, [values.name]);
   const work = values.recordClass === 'work';
-  const ownedFields: CategoryField[] = work
-    ? [...detailFields, ...Object.values(WORK_SPEC).map((key) => ({ key, label: key }))]
-    : detailFields;
+  const ownedFields: CategoryField[] = [
+    ...detailFields,
+    { key: 'Source', label: 'Source URL' },
+    ...(work ? Object.values(WORK_SPEC).map((key) => ({ key, label: key })) : []),
+  ];
   const extraSpecs = otherSpecRows(values.specs, ownedFields);
   const [choosingCategory, setChoosingCategory] = useState(values.category === '' || focus === 'category');
   const [namingAgain, setNamingAgain] = useState(values.secondName.trim() !== '' || focus === 'secondName');
@@ -194,6 +197,9 @@ export function AssetForm({ initialValues, submitLabel, showReceipt, assetId, fo
             </Pressable>
           )}
         </FocusAnchor>
+        {values.category === 'accessories' || values.parentAssetId !== '' ? (
+          <ParentAssetField value={values.parentAssetId} onChange={(parentAssetId) => setValue('parentAssetId', parentAssetId)} itemId={assetId} />
+        ) : null}
         <IdentitySection form={form} focus={focus} targeting={targeting} plate={plate} />
         <FocusAnchor name="price" active={focus === 'price'} handles={targeting}>
           <FormField

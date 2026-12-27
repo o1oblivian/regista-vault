@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 
 import { useTheme } from '@/core/theme';
@@ -22,23 +23,22 @@ interface CategoryStepProps {
 
 /** Step two: the category, with the likeliest matches first and the reason for each. */
 export function CategoryStep({ form, assist, suggestions, categoryOptions, onChooseCategory, tradeList = false }: CategoryStepProps) {
+  const { t } = useTranslation();
   const colors = useTheme();
   const { values, errors } = form;
   return (
     <View style={styles.block}>
       {!assist.categoryNote && assist.reading ? (
-        <Text style={[styles.hint, { color: colors.textSecondary }]}>Checking the photo. Pick a category if you already know it.</Text>
+        <Text style={[styles.hint, { color: colors.textSecondary }]}>{t('wizard.categoryChecking')}</Text>
       ) : null}
       {!assist.categoryNote && !assist.reading ? (
         <Text style={[styles.hint, { color: colors.textSecondary }]}>
-          {suggestions.length > 0
-            ? 'Likely matches are first, with the reason. Choose any other below. You can change it any time.'
-            : 'Choose the one that fits. You can change it any time.'}
+          {suggestions.length > 0 ? t('wizard.categoryMatches') : t('wizard.categoryChoose')}
         </Text>
       ) : null}
       {tradeList ? (
         <Text style={[styles.hint, { color: colors.textSecondary }]}>
-          Trade and equipment categories, for an item filed as Work / Business.
+          {t('wizard.categoryTrade')}
         </Text>
       ) : null}
       <CategoryPicker

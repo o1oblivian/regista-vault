@@ -87,6 +87,8 @@ export interface Asset {
   category: AssetCategory;
   /** Registry type id such as "fridge", when the item was registered by type. Older items have none. */
   itemType?: string;
+  /** The main item this accessory belongs to. Absent when it is standalone or is itself a main item. */
+  parentAssetId?: string;
   /** The owner's own filing label. Absent until they choose one. */
   recordClass?: RecordClass;
   /** Share of use (1 to 100) the owner recorded for a work item. Treated as 100 when absent. */

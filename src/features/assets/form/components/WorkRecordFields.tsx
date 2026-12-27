@@ -26,7 +26,7 @@ function write(rows: SpecRow[], key: string, value: string): SpecRow[] {
   return withSpecValue(rows, key, value, newSpecRow);
 }
 
-/** Asset tag, assignee, supplier and the calibration schedule for an item filed as Work / Business. */
+/** Asset tag, assignee, supplier and the calibration schedule, shown only for an item filed as Work / Business. */
 export function WorkRecordFields({ recordClass, rows, onChange, part = 'both' }: WorkRecordFieldsProps) {
   const colors = useTheme();
   if (recordClass !== 'work') return null;
@@ -54,27 +54,23 @@ export function WorkRecordFields({ recordClass, rows, onChange, part = 'both' }:
             value={specValue(rows, WORK_SPEC.assetTag)}
             onChangeText={(text) => onChange(write(rows, WORK_SPEC.assetTag, text))}
             autoCapitalize="characters"
-            placeholder="AT-0142"
           />
           <FormField
             label="Assigned staff / department"
             value={specValue(rows, WORK_SPEC.assigned)}
             onChangeText={(text) => onChange(write(rows, WORK_SPEC.assigned, text))}
-            placeholder="Workshop, Alex Chen"
           />
           <FormField
             label="Supplier ABN"
             value={specValue(rows, WORK_SPEC.abn)}
             onChangeText={(text) => onChange(write(rows, WORK_SPEC.abn, text.replace(/[^\d\s]/g, '')))}
             keyboardType="number-pad"
-            placeholder="12 345 678 901"
           />
           <FormField
             label="Invoice number"
             value={specValue(rows, WORK_SPEC.invoice)}
             onChangeText={(text) => onChange(write(rows, WORK_SPEC.invoice, text))}
             autoCapitalize="characters"
-            placeholder="INV-1044"
           />
           <Text style={[styles.heading, { color: colors.textSecondary }]}>Depreciation</Text>
           <ChoiceChips
@@ -94,7 +90,6 @@ export function WorkRecordFields({ recordClass, rows, onChange, part = 'both' }:
             value={specValue(rows, WORK_SPEC.calibrationEvery)}
             onChangeText={(text) => setEvery(WORK_SPEC.calibrationEvery, WORK_SPEC.calibrationDue, text)}
             keyboardType="number-pad"
-            placeholder="365"
           />
           <DateField
             label="Calibration due"
@@ -108,7 +103,6 @@ export function WorkRecordFields({ recordClass, rows, onChange, part = 'both' }:
             value={specValue(rows, WORK_SPEC.inspectionEvery)}
             onChangeText={(text) => setEvery(WORK_SPEC.inspectionEvery, WORK_SPEC.inspectionDue, text)}
             keyboardType="number-pad"
-            placeholder="365"
           />
           <DateField
             label="Inspection due"

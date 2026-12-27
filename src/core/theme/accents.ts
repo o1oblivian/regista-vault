@@ -1,27 +1,28 @@
 import type { ThemePalette, ThemeScheme } from './themeTypes';
 
 export const ACCENT_IDS = [
-  'ink',
   'signal',
   'oxblood',
   'rust',
-  'mustard',
   'bottle',
-  'verdigris',
   'prussian',
   'aubergine',
   'rose',
   'sepia',
 ] as const;
-export type AccentId = (typeof ACCENT_IDS)[number];
+export type AccentId = (typeof ACCENT_IDS)[number] | 'ink';
 
+/** Ink is no longer selectable, but it stays the internal default when the owner has not chosen an accent. */
 export const DEFAULT_ACCENT: AccentId = 'ink';
 
-/** The short-lived eight-swatch palette, kept so a saved choice lands on the nearest swatch instead of resetting. */
+/** Older palettes, kept so a saved choice lands on the nearest remaining swatch instead of breaking. */
 const LEGACY_ACCENTS: Record<string, AccentId> = {
-  amber: 'mustard',
+  ink: 'ink',
+  amber: 'rust',
+  mustard: 'rust',
   orange: 'rust',
   emerald: 'bottle',
+  verdigris: 'bottle',
   cobalt: 'prussian',
   titanium: 'ink',
 };
@@ -37,6 +38,8 @@ interface AccentTone {
 
 interface AccentDefinition {
   label: string;
+  /** The dark-mode name when the same slot is called something else there (Aubergine / Pink). */
+  darkLabel?: string;
   dark: AccentTone;
   light: AccentTone;
 }
@@ -44,7 +47,8 @@ interface AccentDefinition {
 /**
  * Personal colors for the one accent the app uses. Only the accent changes; surfaces, status colors and
  * category colors stay put so every choice keeps the same contrast and the same meaning for red and green.
- * Light values are deep enough for 4.5:1 against white; dark values are bright enough against black.
+ * Dark values are bright enough against black; Light values clear white, with the two vivid swatches using
+ * dark button text and a deeper ledger tint so their UI text stays readable on the ivory canvas.
  */
 export const ACCENTS: Record<AccentId, AccentDefinition> = {
   ink: {
@@ -65,22 +69,12 @@ export const ACCENTS: Record<AccentId, AccentDefinition> = {
   rust: {
     label: 'Rust',
     dark: { color: '#F2A06A', fill: '#F2A06A', on: '#240D00' },
-    light: { color: '#A04312', fill: '#A04312', on: '#FFFFFF' },
-  },
-  mustard: {
-    label: 'Mustard',
-    dark: { color: '#E8B93C', fill: '#E8B93C', on: '#241A00' },
-    light: { color: '#8A6200', fill: '#8A6200', on: '#FFFFFF' },
+    light: { color: '#FF5E00', fill: '#FF5E00', on: '#000000' },
   },
   bottle: {
     label: 'Bottle green',
     dark: { color: '#7CCBA0', fill: '#7CCBA0', on: '#04180E' },
     light: { color: '#1F5C3F', fill: '#1F5C3F', on: '#FFFFFF' },
-  },
-  verdigris: {
-    label: 'Verdigris',
-    dark: { color: '#5BC9C3', fill: '#5BC9C3', on: '#021615' },
-    light: { color: '#0E6A68', fill: '#0E6A68', on: '#FFFFFF' },
   },
   prussian: {
     label: 'Prussian blue',
@@ -89,8 +83,9 @@ export const ACCENTS: Record<AccentId, AccentDefinition> = {
   },
   aubergine: {
     label: 'Aubergine',
+    darkLabel: 'Pink',
     dark: { color: '#D9A3D2', fill: '#D9A3D2', on: '#1A0618' },
-    light: { color: '#6A2C63', fill: '#6A2C63', on: '#FFFFFF' },
+    light: { color: '#E6007E', fill: '#E6007E', on: '#000000' },
   },
   rose: {
     label: 'Dusty rose',
@@ -108,9 +103,20 @@ export function isAccentId(value: string | null | undefined): value is AccentId 
   return ACCENT_IDS.some((id) => id === value);
 }
 
-/** The saved accent, including a choice made on the previous palette. Unknown values become Ink. */
+export function accentLabel(id: AccentId, scheme: ThemeScheme): string {
+  const accent = ACCENTS[id];
+  return scheme === 'dark' && accent.darkLabel ? accent.darkLabel : accent.label;
+}
+
+export function accentLabelKey(id: AccentId, scheme: ThemeScheme): string {
+  const accent = ACCENTS[id];
+  return scheme === 'dark' && accent.darkLabel ? `accents.${accent.darkLabel.toLowerCase()}` : `accents.${id}`;
+}
+
+/** The saved accent, including a choice made on a previous palette. Ink remains the internal default. */
 export function resolveAccentId(value: string | null | undefined): AccentId {
   if (isAccentId(value)) return value;
+  if (value === 'ink') return DEFAULT_ACCENT;
   return (value && LEGACY_ACCENTS[value]) || DEFAULT_ACCENT;
 }
 
@@ -152,7 +158,7 @@ export function mixHex(source: string, target: string, weight: number): string {
  */
 export function subtleAccent(color: string, scheme: ThemeScheme): string {
   const quiet = scheme === 'dark' ? '#8E8E8E' : '#4E4E4E';
-  const weight = scheme === 'dark' ? 0.58 : 0.78;
+  const weight = scheme === 'dark' ? 0.58 : 0.55;
   return mixHex(color, quiet, weight);
 }
 

@@ -1,12 +1,14 @@
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { LABEL_FONT, useTheme } from '@/core/theme';
 import { CATEGORY_LABELS } from '@/domain/assets/categories';
 import {
   categoryFieldsFor,
   isImeiKey,
+  isMacKey,
   looksCellular,
+  looksNetworked,
+  macInMoreDetails,
   sameKey,
   specValue,
   withSpecValue,
@@ -14,6 +16,7 @@ import {
 } from '@/features/assets/categoryFields';
 import type { AssetCategory } from '@/types/asset';
 
+import { isSecondaryFieldKey } from '../fieldGates';
 import { newSpecRow, type SpecRow } from '../formValues';
 import { FormField } from './FormField';
 
@@ -28,6 +31,8 @@ interface CategoryDetailsProps {
   onChange: (rows: SpecRow[]) => void;
   /** Keys the work block already edits, so they are not asked twice. */
   omitKeys?: readonly string[];
+  /** Splits the common fields from Colour, Size, Material and Compatible with, which live under More details. */
+  group?: 'all' | 'primary' | 'secondary';
 }
 
 /**
@@ -35,8 +40,8 @@ interface CategoryDetailsProps {
  * a bike. They are spec rows underneath, so a scan fills them and they are saved like any other spec. A value that
  * looks wrong gets a plain note, never a block: the person decides.
  *
- * IMEI and IMEI 2 stay hidden until the item is a phone or cellular device, a scan already found one, or the owner
- * asks for them. Leaving them blank never blocks the next step.
+ * IMEI and IMEI 2 only show for a phone or cellular device, or when a scan already found one. MAC address only shows
+ * where a network device can have one, or when one was already filled in. Leaving them blank never blocks the next step.
  */
 export function CategoryDetails({
   category,
@@ -46,15 +51,28 @@ export function CategoryDetails({
   rows,
   onChange,
   omitKeys = [],
+  group = 'all',
 }: CategoryDetailsProps) {
   const colors = useTheme();
-  const [imeiOpen, setImeiOpen] = useState(false);
-  const allFields = categoryFieldsFor(category, itemType, [itemName, scanText]).filter((field) => !omitKeys.some((key) => sameKey(field.key, key)));
+  const allFields = categoryFieldsFor(category, itemType, [
+    itemName,
+    scanText,
+    ...rows.map((row) => `${row.key} ${row.value}`),
+  ]).filter((field) => !omitKeys.some((key) => sameKey(field.key, key)));
   const imeiFilled = allFields.some((field) => isImeiKey(field.key) && specValue(rows, field.key).trim() !== '');
-  const showImei = imeiOpen || imeiFilled || looksCellular(itemType, itemName, scanText);
-  const fields = showImei ? allFields : allFields.filter((field) => !isImeiKey(field.key));
-  const offerImei = allFields.some((field) => isImeiKey(field.key)) && !showImei;
-  if (category === '' || (fields.length === 0 && !offerImei)) return null;
+  const macFilled = allFields.some((field) => isMacKey(field.key) && specValue(rows, field.key).trim() !== '');
+  const phone = looksCellular(itemType, itemName, scanText);
+  const showImei = imeiFilled || phone;
+  const showMac = macFilled || looksNetworked(category, itemType, itemName, scanText);
+  const macInMore = macInMoreDetails(phone, macFilled);
+  const fields = allFields.filter((field) => {
+    if (isImeiKey(field.key) && !showImei) return false;
+    if (isMacKey(field.key) && !showMac) return false;
+    if (group === 'primary') return !isSecondaryFieldKey(field.key) && !(isMacKey(field.key) && macInMore);
+    if (group === 'secondary') return isSecondaryFieldKey(field.key) || (isMacKey(field.key) && macInMore);
+    return true;
+  });
+  if (category === '' || fields.length === 0) return null;
 
   const set = (field: CategoryField, typed: string) => {
     // Tidy as the person types only where it cannot fight them: digits for numbers. The rest is tidied on leaving.
@@ -91,11 +109,6 @@ export function CategoryDetails({
           </View>
         );
       })}
-      {offerImei ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="Add IMEI / Dual SIM" onPress={() => setImeiOpen(true)}>
-          <Text style={[styles.add, { color: colors.accent }]}>+ Add IMEI / Dual SIM</Text>
-        </Pressable>
-      ) : null}
     </View>
   );
 }
@@ -105,5 +118,4 @@ const styles = StyleSheet.create({
   title: { fontFamily: LABEL_FONT, fontSize: 11, letterSpacing: 1.2, textTransform: 'uppercase' },
   field: { gap: 4 },
   note: { fontSize: 12 },
-  add: { fontFamily: LABEL_FONT, fontSize: 12, letterSpacing: 1.4, textTransform: 'uppercase' },
 });

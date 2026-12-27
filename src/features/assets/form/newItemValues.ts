@@ -21,6 +21,8 @@ export type NewAssetParams = AddDraft & {
   labelProblem?: string | string[];
   /** Short id for a cropped photo kept in memory. The file address itself is not put in the route. */
   photoRef?: string | string[];
+  /** The main item a new accessory is being added for, from its detail page or the post-save accessory card. */
+  parentAssetId?: string | string[];
 };
 
 /** Starts the form blank, from a registry type, or from a product chosen on the Add screen or a scan. */
@@ -33,6 +35,7 @@ export function buildInitialValues({
   labelText: _labelText,
   labelProblem: _labelProblem,
   photoRef,
+  parentAssetId,
   ...draft
 }: NewAssetParams): AssetFormValues {
   const base = emptyFormValues();
@@ -46,9 +49,11 @@ export function buildInitialValues({
   });
   // A scan or a chosen type can name the category. Otherwise it stays unselected, rather than Tech.
   const pinned = Boolean(registered || categoryFromDraft(draft.category));
+  const linkedParent = Array.isArray(parentAssetId) ? parentAssetId[0] : parentAssetId;
   return {
     ...start,
     category: pinned ? start.category : '',
+    parentAssetId: linkedParent?.trim() ?? '',
     location: pinned ? start.location : '',
     serialNumber: serialNumber ?? start.serialNumber,
     receiptUri: receiptUri ?? start.receiptUri,

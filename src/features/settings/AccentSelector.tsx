@@ -1,22 +1,24 @@
+import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { SETTING_ROW_INDENT } from '@/components/SettingRow';
-import { ACCENT_IDS, ACCENTS, Spacing, Typography, useAccent, useTheme, useThemeScheme } from '@/core/theme';
+import { ACCENT_IDS, ACCENTS, accentLabelKey, Spacing, Typography, useAccent, useTheme, useThemeScheme } from '@/core/theme';
 import { haptics } from '@/lib/haptics';
 
 const SWATCH = 40;
 
-/** Eleven editorial accents in rows of four. Only the accent changes; status colors keep their meaning. */
+/** Eight editorial accents in rows of four. Only the accent changes; status colors keep their meaning. */
 export function AccentSelector() {
   const colors = useTheme();
   const scheme = useThemeScheme();
+  const { t } = useTranslation();
   const { accent, setAccent } = useAccent();
 
   return (
     <View accessibilityRole="radiogroup" style={styles.row}>
       {ACCENT_IDS.map((id) => {
         const isSelected = id === accent;
-        const { label } = ACCENTS[id];
+        const label = t(accentLabelKey(id, scheme));
         return (
           <Pressable
             key={id}

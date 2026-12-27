@@ -31,6 +31,39 @@ export function warrantyMonthsFromText(value: string): number | undefined {
   return undefined;
 }
 
+/** `YYYY-MM-DD`, a day-first date, a month/year, or a GS1 `YYMMDD`/`YYYYMMDD` value. */
+export function normalizeDateValue(value: string): string | undefined {
+  const text = tidy(value);
+  if (isValidIsoDate(text)) return text;
+  const yearFirst = /^(\d{4})[./-](\d{1,2})[./-](\d{1,2})$/.exec(text);
+  if (yearFirst) {
+    const iso = `${yearFirst[1]}-${yearFirst[2]!.padStart(2, '0')}-${yearFirst[3]!.padStart(2, '0')}`;
+    return isValidIsoDate(iso) ? iso : undefined;
+  }
+  const dayFirst = /^(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})$/.exec(text);
+  if (dayFirst) {
+    const year = dayFirst[3]!.length === 2 ? `20${dayFirst[3]}` : dayFirst[3]!;
+    const iso = `${year}-${dayFirst[2]!.padStart(2, '0')}-${dayFirst[1]!.padStart(2, '0')}`;
+    return isValidIsoDate(iso) ? iso : undefined;
+  }
+  const monthYear = /^(\d{1,2})[./-](\d{4})$/.exec(text);
+  if (monthYear) {
+    const month = Number(monthYear[1]);
+    return month >= 1 && month <= 12 ? `${monthYear[2]}-${String(month).padStart(2, '0')}-01` : undefined;
+  }
+  const compact = /^(\d{2})(\d{2})(\d{2})$/.exec(text) ?? /^(\d{4})(\d{2})(\d{2})$/.exec(text);
+  if (!compact) return undefined;
+  const year = compact[1]!.length === 2 ? `20${compact[1]}` : compact[1]!;
+  const month = Number(compact[2]);
+  const day = Number(compact[3]);
+  if (month < 1 || month > 12 || day > 31) return undefined;
+  const lastDay = new Date(Number(year), month, 0).getDate();
+  const actualDay = day === 0 ? lastDay : day;
+  if (actualDay > lastDay) return undefined;
+  const iso = `${year}-${String(month).padStart(2, '0')}-${String(actualDay).padStart(2, '0')}`;
+  return isValidIsoDate(iso) ? iso : undefined;
+}
+
 /** `YYYY-MM-DD` or a day-first date. Anything else is left unset. */
 export function purchaseDateFromText(value: string): string | undefined {
   const text = tidy(value);

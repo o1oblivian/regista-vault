@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
 import type { AccountType } from '@/domain/account/accountType';
@@ -10,11 +11,12 @@ import { stepStyles as styles } from './stepStyles';
 
 /** Step four: when it was bought and where it is kept. */
 export function WhenWhereStep({ form, account }: { form: AssetFormState; account: AccountType }) {
+  const { t } = useTranslation();
   const { values, errors, setValue } = form;
   return (
     <View style={styles.block}>
       <DateField
-        label="Purchase date"
+        label={t('wizard.purchaseDate')}
         value={values.purchaseDate}
         onChange={(date) => form.setMany(purchaseDatePatch(form.current(), date))}
         error={errors.purchaseDate}

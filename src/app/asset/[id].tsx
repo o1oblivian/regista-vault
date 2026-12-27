@@ -17,6 +17,7 @@ import { canEditItem } from '@/domain/vault/vaultPrivacy';
 import { AssetHero } from '@/features/assets/detail/AssetHero';
 import { DetailsSection } from '@/features/assets/detail/DetailsSection';
 import { DocumentsSection } from '@/features/assets/detail/DocumentsSection';
+import { LinkedAccessoriesSection, LinkedToSection } from '@/features/assets/detail/LinkedSection';
 import { RecordPack } from '@/features/assets/detail/RecordPack';
 import { ProofSection } from '@/features/assets/detail/ProofSection';
 import { ReminderSheet } from '@/features/assets/detail/ReminderSheet';
@@ -102,10 +103,12 @@ function AssetDetailScreen() {
           <RecallAlertBanner alerts={recalls.alerts} scope="item" onAcknowledge={() => void recalls.acknowledge(recalls.alerts)} />
           <AssetHero asset={asset} />
           <View style={styles.body}>
+            <LinkedToSection asset={asset} />
             <ProofSection asset={asset} />
             <DocumentsSection asset={asset} />
             <WarrantySection asset={asset} />
             <DetailsSection asset={asset} />
+            <LinkedAccessoriesSection asset={asset} />
             <ServiceSection asset={asset} />
             <ResaleSection asset={asset} />
             <RecordPack asset={asset} />

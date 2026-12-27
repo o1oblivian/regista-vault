@@ -4,11 +4,13 @@
 
 import { findBrand, findModel, findSerial } from '@/features/capture/extract/parseDocumentText';
 import { looksLikeLocator, tidy } from '@/features/catalog/online/textClean';
+import { normalizeGtin } from '@/lib/identifiers';
 
 import {
   httpUrl,
   labelKey,
   moneyAmount,
+  normalizeDateValue,
   promoteUrl,
   purchaseDateFromText,
   textOf,
@@ -22,6 +24,14 @@ export interface QrAssetPayload {
   brand?: string;
   model?: string;
   serialNumber?: string;
+  /** A UPC/EAN/GTIN-14 product number carried by a GS1 payload, URL or JSON QR code. */
+  gtin?: string;
+  /** Lot, batch or purchase-order number, kept apart from the unit serial. */
+  batchLot?: string;
+  /** Production/packaging date (GS1 AI 11/13) or a JSON manufacture date, as `YYYY-MM-DD`. */
+  manufactureDate?: string;
+  /** Expiry or best-before date (GS1 AI 15/17), as `YYYY-MM-DD`. */
+  expiryDate?: string;
   /** `YYYY-MM-DD` when the code gave a real calendar date. */
   purchaseDate?: string;
   warrantyMonths?: number;
@@ -29,6 +39,8 @@ export interface QrAssetPayload {
   /** What a label or code printed as the price. A lookup estimate is not written here. */
   price?: string;
   sourceUrl?: string;
+  /** A product manual linked by the code; separate from the page the code pointed at. */
+  manualUrl?: string;
   /** Labelled pairs the code actually carried, such as `Weight: 4 kg`. */
   specs?: { key: string; value: string }[];
   /** Steps the code listed under Setup, Steps or Instructions. */
@@ -52,10 +64,38 @@ export const FIELD_LABELS: Record<string, keyof QrAssetPayload> = {
   pn: 'model',
   mdl: 'model',
   m: 'model',
+  part: 'model',
+  partnumber: 'model',
+  partno: 'model',
+  variant: 'model',
+  variantpart: 'model',
   serial: 'serialNumber',
   serialnumber: 'serialNumber',
   sn: 'serialNumber',
   s: 'serialNumber',
+  gtin: 'gtin',
+  ean: 'gtin',
+  upc: 'gtin',
+  barcode: 'gtin',
+  batch: 'batchLot',
+  batchlot: 'batchLot',
+  batchpo: 'batchLot',
+  lot: 'batchLot',
+  lotnumber: 'batchLot',
+  lotno: 'batchLot',
+  po: 'batchLot',
+  manufacturedate: 'manufactureDate',
+  mfgdate: 'manufactureDate',
+  mfg: 'manufactureDate',
+  productiondate: 'manufactureDate',
+  dateofmanufacture: 'manufactureDate',
+  dom: 'manufactureDate',
+  expirydate: 'expiryDate',
+  expiry: 'expiryDate',
+  expirationdate: 'expiryDate',
+  bestbefore: 'expiryDate',
+  bestbeforedate: 'expiryDate',
+  exp: 'expiryDate',
   purchasedate: 'purchaseDate',
   purchased: 'purchaseDate',
   bought: 'purchaseDate',
@@ -75,6 +115,10 @@ export const FIELD_LABELS: Record<string, keyof QrAssetPayload> = {
   url: 'sourceUrl',
   link: 'sourceUrl',
   source: 'sourceUrl',
+  manualurl: 'manualUrl',
+  manualhref: 'manualUrl',
+  guideurl: 'manualUrl',
+  instructionsurl: 'manualUrl',
 };
 
 export const SPEC_LABELS = new Set(['specs', 'specifications', 'additionalproperty', 'properties']);
@@ -95,6 +139,29 @@ export function assign(payload: QrAssetPayload, field: keyof QrAssetPayload, raw
   const value = tidy(raw);
   if (value === '') return false;
   if ((field === 'name' || field === 'brand' || field === 'model') && (looksLikeLocator(value) || isOpaqueToken(value))) return false;
+  if (field === 'gtin') {
+    const gtin = normalizeGtin(value);
+    if (!gtin) return false;
+    payload.gtin = gtin;
+    return true;
+  }
+  if (field === 'batchLot') {
+    if (value.length > 60 || looksLikeLocator(value)) return false;
+    payload.batchLot = value;
+    return true;
+  }
+  if (field === 'manufactureDate' || field === 'expiryDate') {
+    const date = normalizeDateValue(value);
+    if (!date) return false;
+    payload[field] = date;
+    return true;
+  }
+  if (field === 'manualUrl') {
+    const url = httpUrl(promoteUrl(value));
+    if (!url) return false;
+    payload.manualUrl = url;
+    return true;
+  }
   if (field === 'warrantyMonths') {
     const months = warrantyMonthsFromText(value);
     if (months === undefined) return false;

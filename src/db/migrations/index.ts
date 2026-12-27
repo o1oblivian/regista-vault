@@ -32,6 +32,7 @@ import { MIGRATION_V31 } from './v31';
 import { MIGRATION_V32 } from './v32';
 import { MIGRATION_V33 } from './v33';
 import { MIGRATION_V34 } from './v34';
+import { MIGRATION_V35 } from './v35';
 
 /**
  * Ordered migrations. Index 0 upgrades user_version 0 -> 1, and so on.
@@ -72,6 +73,7 @@ export const MIGRATIONS: readonly string[] = [
   MIGRATION_V32,
   MIGRATION_V33,
   MIGRATION_V34,
+  MIGRATION_V35,
 ];
 
 export const DATABASE_VERSION = MIGRATIONS.length;

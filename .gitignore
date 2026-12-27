@@ -48,6 +48,7 @@ yarn-error.*
 
 # local editor state
 .claude/
+.kilo/
 
 # lookup responses saved by the dev preview server
 scripts/dev/preview/.cache.json

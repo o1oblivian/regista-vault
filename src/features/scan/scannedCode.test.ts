@@ -178,8 +178,18 @@ describe('gs1Parts', () => {
     assert.deepEqual(gs1Parts(`]d2${raw}`), { gtin: '09506000134352', serial: 'SN12345', lot: 'LOT7' });
   });
 
-  it('skips fixed-length fields such as an expiry date', () => {
-    assert.deepEqual(gs1Parts('0109506000134352' + '17261231' + '10LOT7'), { gtin: '09506000134352', lot: 'LOT7' });
+  it('reads fixed-length dates and keeps them apart from the lot and serial', () => {
+    assert.deepEqual(gs1Parts('0109506000134352' + '17261231' + '10LOT7'), {
+      gtin: '09506000134352',
+      lot: 'LOT7',
+      expiryDate: '2026-12-31',
+    });
+    assert.deepEqual(gs1Parts('(01)09506000134352(11)250101(13)250102(15)261230(17)271231(240)PART-9(241)CUST-4'), {
+      gtin: '09506000134352',
+      part: 'PART-9',
+      manufactureDate: '2025-01-01',
+      expiryDate: '2027-12-31',
+    });
   });
 
   it('refuses a string whose product number has the wrong check digit', () => {

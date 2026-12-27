@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AssetPhoto } from '@/components/AssetPhoto';
@@ -30,28 +31,31 @@ interface AssetCardProps {
  * The brand lives on the lower line, with the date and proof. Red is used only when the warranty has already lapsed.
  */
 function AssetCardComponent({ asset, onPress, onLongPress, selected, hideVerified }: AssetCardProps) {
+  const { t } = useTranslation();
   const colors = useTheme();
   const scheme = useThemeScheme();
   const ripple = useRipple();
   const currency = asset.currency || getActiveCurrency();
   const price = formatMoney(asset.listingStatus === 'sold' ? (asset.soldPrice ?? asset.purchasePrice) : asset.purchasePrice, currency, true);
-  const holding = asset.listingStatus === 'sold' ? 'Sold' : asset.listingStatus === 'listed' ? 'Listed' : '';
+  const holding = asset.listingStatus === 'sold' ? t('assets.sold') : asset.listingStatus === 'listed' ? t('assets.listed') : '';
   const expired = describeWarranty(daysUntil(asset.warrantyEndDate)).tone === 'danger';
   const sample = isSampleId(asset.id);
+  const warrantyExpired = t('assets.warrantyExpired');
+  const sampleItem = t('assets.sampleItem');
   const title = ledgerItemTitle(asset.name, asset.brand);
   const meta = ledgerMeta({
     brand: asset.brand,
     modelNumber: asset.modelNumber,
     title,
     date: formatShortDate(asset.purchaseDate),
-    status: listProofLabel(asset.status, hideVerified),
+    status: listProofLabel(asset.status, hideVerified) === 'Partial proof' ? t('assets.partialProof') : listProofLabel(asset.status, hideVerified),
   });
 
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={selected === undefined ? undefined : { selected }}
-      accessibilityLabel={`${title}, ${meta}${holding ? `, ${holding}` : ''}${expired ? ', Warranty expired' : ''}${sample ? ', Sample item' : ''}, ${price}`}
+      accessibilityLabel={`${title}, ${meta}${holding ? `, ${holding}` : ''}${expired ? `, ${warrantyExpired}` : ''}${sample ? `, ${sampleItem}` : ''}, ${price}`}
       android_ripple={ripple}
       onPress={() => onPress(asset)}
       onLongPress={onLongPress ? () => onLongPress(asset) : undefined}
@@ -66,7 +70,7 @@ function AssetCardComponent({ asset, onPress, onLongPress, selected, hideVerifie
           {holding ? (
             <Text style={{ color: asset.listingStatus === 'sold' ? colors.danger : colors.text }}>{` · ${holding}`}</Text>
           ) : null}
-          {expired ? <Text style={{ color: colors.danger }}> · Warranty expired</Text> : null}
+          {expired ? <Text style={{ color: colors.danger }}>{` · ${warrantyExpired}`}</Text> : null}
         </Text>
       </View>
       <View style={styles.end}>

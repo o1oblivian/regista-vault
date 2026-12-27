@@ -48,17 +48,21 @@ describe('accents', () => {
     assert.deepEqual(ACCENT_IDS, ['signal', 'oxblood', 'rust', 'bottle', 'prussian', 'aubergine', 'rose', 'sepia']);
     assert.deepEqual(
       ACCENT_IDS.map((id) => ACCENTS[id].label),
-      ['Signal red', 'Oxblood', 'Rust', 'Bottle green', 'Prussian blue', 'Aubergine', 'Dusty rose', 'Sepia']
+      ['Signal red', 'Oxblood', 'Orange', 'Bottle green', 'Prussian blue', 'Pink', 'Dusty rose', 'Sepia']
     );
     assert.equal(isAccentId('ink'), false);
     assert.equal(isAccentId('mustard'), false);
     assert.equal(isAccentId('verdigris'), false);
   });
 
-  it('names the Aubergine/Pink slot by scheme and uses the vivid Light Rust and Aubergine colours', () => {
-    assert.equal(accentLabel('aubergine', 'light'), 'Aubergine');
+  it('names the Orange/Rust and Pink slots by scheme and uses the vivid Light colours', () => {
+    assert.equal(accentLabel('rust', 'light'), 'Orange');
+    assert.equal(accentLabel('rust', 'dark'), 'Rust');
+    assert.equal(accentLabel('aubergine', 'light'), 'Pink');
     assert.equal(accentLabel('aubergine', 'dark'), 'Pink');
-    assert.equal(accentLabelKey('aubergine', 'light'), 'accents.aubergine');
+    assert.equal(accentLabelKey('rust', 'light'), 'accents.orange');
+    assert.equal(accentLabelKey('rust', 'dark'), 'accents.rust');
+    assert.equal(accentLabelKey('aubergine', 'light'), 'accents.pink');
     assert.equal(accentLabelKey('aubergine', 'dark'), 'accents.pink');
     assert.equal(ACCENTS.rust.light.color, '#FF5E00');
     assert.equal(ACCENTS.rust.light.fill, '#FF5E00');

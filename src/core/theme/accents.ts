@@ -37,9 +37,14 @@ interface AccentTone {
 }
 
 interface AccentDefinition {
+  /** Light-mode display label. */
   label: string;
-  /** The dark-mode name when the same slot is called something else there (Aubergine / Pink). */
+  /** i18n key when the Light-mode label differs from the stored accent id. */
+  labelKey?: string;
+  /** The dark-mode name when the same slot is called something else there (Pink / Rust). */
   darkLabel?: string;
+  /** i18n key for the dark-mode label, when it differs from `accents.<id>`. */
+  darkLabelKey?: string;
   dark: AccentTone;
   light: AccentTone;
 }
@@ -67,7 +72,10 @@ export const ACCENTS: Record<AccentId, AccentDefinition> = {
     light: { color: '#8B2E2A', fill: '#8B2E2A', on: '#FFFFFF' },
   },
   rust: {
-    label: 'Rust',
+    label: 'Orange',
+    labelKey: 'accents.orange',
+    darkLabel: 'Rust',
+    darkLabelKey: 'accents.rust',
     dark: { color: '#F2A06A', fill: '#F2A06A', on: '#240D00' },
     light: { color: '#FF5E00', fill: '#FF5E00', on: '#000000' },
   },
@@ -82,8 +90,10 @@ export const ACCENTS: Record<AccentId, AccentDefinition> = {
     light: { color: '#24456E', fill: '#24456E', on: '#FFFFFF' },
   },
   aubergine: {
-    label: 'Aubergine',
+    label: 'Pink',
+    labelKey: 'accents.pink',
     darkLabel: 'Pink',
+    darkLabelKey: 'accents.pink',
     dark: { color: '#D9A3D2', fill: '#D9A3D2', on: '#1A0618' },
     light: { color: '#E6007E', fill: '#E6007E', on: '#000000' },
   },
@@ -110,7 +120,10 @@ export function accentLabel(id: AccentId, scheme: ThemeScheme): string {
 
 export function accentLabelKey(id: AccentId, scheme: ThemeScheme): string {
   const accent = ACCENTS[id];
-  return scheme === 'dark' && accent.darkLabel ? `accents.${accent.darkLabel.toLowerCase()}` : `accents.${id}`;
+  if (scheme === 'dark') {
+    return accent.darkLabelKey ?? (accent.darkLabel ? `accents.${accent.darkLabel.toLowerCase()}` : accent.labelKey ?? `accents.${id}`);
+  }
+  return accent.labelKey ?? `accents.${id}`;
 }
 
 /** The saved accent, including a choice made on a previous palette. Ink remains the internal default. */

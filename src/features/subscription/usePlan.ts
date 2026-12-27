@@ -4,7 +4,12 @@ import { useCallback, useSyncExternalStore } from 'react';
 import { getActiveSubscription } from '@/db/repositories/subscriptions';
 import { useLiveQuery } from '@/db/useLiveQuery';
 import { ledgerForTier, type AccountType } from '@/domain/account/accountType';
+import { revenueCatOnlyQuotaGateEnabled } from '@/config/featureFlags';
 import { useAuth } from '@/features/auth/AuthContext';
+import { resolveBridgedEntitlement } from '@/services/purchases/entitlementBridge';
+import { purchasesAvailable } from '@/services/purchases/purchasesService';
+import { useRevenueCatShadow } from '@/services/purchases/revenueCatShadow';
+import type { SubscriptionTierId } from '@/types/subscription';
 
 import { entitlementForAccount } from './householdEntitlement';
 import { useHouseholdTier } from './householdEntitlementStore';
@@ -28,16 +33,39 @@ export function useActiveSubscription() {
 }
 
 /**
- * The tier that unlocks the ledger and removes the free-item limit. A partner or technician inherits the
- * owner's paid household plan. Undefined while that lookup is still in flight.
+ * The paid tier that unlocks the ledger and removes the free-item limit, plus whether that entitlement is still
+ * loading. Reads the RevenueCat shadow first and unions it with local/manual/legacy subscriptions and the
+ * Supabase/inherited household grant unless the RevenueCat-only rollback flag is enabled.
  */
-export function useEffectiveTierId() {
+export function useEntitlement(): {
+  tierId: SubscriptionTierId | null | undefined;
+  hasPlan: boolean;
+  loading: boolean;
+} {
+  const { status, user } = useAuth();
   const { data, isLoading } = useActiveSubscription();
   const householdTierId = useHouseholdTier();
-  return entitlementForAccount({
+  const shadow = useRevenueCatShadow();
+  const userId = status === 'signedIn' && user ? user.id : null;
+  const legacyTierId = entitlementForAccount({
     localTierId: isLoading ? undefined : (data?.tierId ?? null),
     householdTierId,
   });
+  const revenueCatTierId = userId ? (shadow?.userId === userId ? shadow.tierId : undefined) : null;
+  const tierId = userId
+    ? resolveBridgedEntitlement({
+        legacyTierId,
+        revenueCatTierId,
+        revenueCatAvailable: purchasesAvailable(),
+        revenueCatOnly: revenueCatOnlyQuotaGateEnabled(),
+      })
+    : legacyTierId;
+  return { tierId, hasPlan: tierId !== undefined && tierId !== null, loading: tierId === undefined };
+}
+
+/** The tier that unlocks the ledger and removes the free-item limit. Undefined while that lookup is pending. */
+export function useEffectiveTierId(): SubscriptionTierId | null | undefined {
+  return useEntitlement().tierId;
 }
 
 /** The ledger the active plan allows. No plan, and every Residential plan, is the household list. */

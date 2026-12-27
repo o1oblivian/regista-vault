@@ -3,6 +3,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { Platform } from 'react-native';
 
 import { ENV } from '@/config/env';
+import { revenueCatOnlyQuotaGateEnabled } from '@/config/featureFlags';
 import { setAccountType } from '@/db/repositories/preferences';
 import { deactivateSubscriptions, activateSubscription, getActiveSubscription } from '@/db/repositories/subscriptions';
 import { ledgerForTier } from '@/domain/account/accountType';
@@ -15,12 +16,16 @@ import { withTimeout } from '@/lib/withTimeout';
 import type { SubscriptionTierId } from '@/types/subscription';
 
 import { entitlementForTier, isoDay, tierFromActiveEntitlements } from './entitlements';
-import { MISSING_PACKAGE_MESSAGE, describeOfferings, packageForTier } from './offeringLookup';
+import { planLocalTierSync } from './entitlementBridge';
+import { MISSING_PACKAGE_MESSAGE, describeOfferings, offeringForPurchase, packageForTier } from './offeringLookup';
 import { customerInfoFromPurchase, isPurchaseCancelled } from './purchaseResult';
+import { clearRevenueCatShadow, publishRevenueCatTier } from './revenueCatShadow';
 import { auditPricing, storePricesFrom, type StorePrices } from './storePricing';
 
 type PurchasesModule = typeof import('react-native-purchases');
-type CustomerInfo = Awaited<ReturnType<PurchasesModule['default']['getCustomerInfo']>>;
+export type CustomerInfo = Awaited<ReturnType<PurchasesModule['default']['getCustomerInfo']>>;
+type Offerings = Awaited<ReturnType<PurchasesModule['default']['getOfferings']>>;
+export type CurrentOffering = NonNullable<Offerings['current']>;
 
 // Native-backed and absent from Expo Go, so it is loaded lazily: without it the Plans screen simply says
 // purchases are unavailable and the rest of the app is untouched.
@@ -76,7 +81,10 @@ export async function identifyPurchaser(userId: string | null): Promise<void> {
   const purchases = getModule()?.default;
   try {
     if (userId) await purchases?.logIn(userId);
-    else if (!(await purchases?.isAnonymous())) await purchases?.logOut();
+    else {
+      clearRevenueCatShadow();
+      if (!(await purchases?.isAnonymous())) await purchases?.logOut();
+    }
   } catch (error) {
     console.warn('Could not update the purchaser', error);
   }
@@ -135,6 +143,33 @@ export async function fetchStorePrices(): Promise<StorePrices | null> {
   }
 }
 
+/**
+ * Reads the customer info again from RevenueCat after a purchase or restore, so the local plan is written from the
+ * store's latest answer rather than only the callback payload. Null when purchases are unavailable or the read fails.
+ */
+export async function refreshCustomerInfo(): Promise<CustomerInfo | null> {
+  if (!configurePurchases()) return null;
+  try {
+    return await withTimeout(() => getModule()!.default.getCustomerInfo(), 'getCustomerInfo', 10_000);
+  } catch (error) {
+    console.warn('Could not refresh the customer info', error);
+    return null;
+  }
+}
+
+/** RevenueCat's current offering (or `default` when there is no current one). Null when unavailable or unreachable. */
+export async function fetchCurrentOffering(): Promise<CurrentOffering | null> {
+  if (!configurePurchases()) return null;
+  try {
+    const offerings = await withTimeout(() => getModule()!.default.getOfferings(), 'getOfferings', 10_000);
+    const offering = offeringForPurchase(offerings);
+    return offering ? (offering as CurrentOffering) : null;
+  } catch (error) {
+    console.warn('Could not read the current offering', error);
+    return null;
+  }
+}
+
 export async function restorePurchases(): Promise<PurchaseResult> {
   if (!configurePurchases()) return { ok: false, message: 'Purchases are not available in this build.' };
   const purchases = getModule()?.default;
@@ -153,8 +188,8 @@ export async function manageSubscription(): Promise<void> {
 }
 
 /**
- * Makes the local plan record match what the store says. The store is the truth: a plan bought elsewhere shows
- * up, and one that lapsed or was refunded goes away.
+ * Non-destructive migration sync: RevenueCat's active tier updates the shadow and upgrades the local record, but
+ * legacy/manual/household grants are never deactivated or downgraded unless the RevenueCat-only rollback flag is on.
  */
 export async function syncSubscription(db: SQLiteDatabase, ownerId: string, info?: CustomerInfo): Promise<void> {
   if (ownerId === '') return;
@@ -164,29 +199,44 @@ export async function syncSubscription(db: SQLiteDatabase, ownerId: string, info
 
   const active = customer.entitlements.active;
   const tierId = tierFromActiveEntitlements(active);
+  const revenueCatOnly = revenueCatOnlyQuotaGateEnabled();
+  publishRevenueCatTier(ownerId, tierId);
   const current = await getActiveSubscription(db, ownerId);
+  const next = planLocalTierSync({
+    currentTierId: current?.tierId ?? null,
+    revenueCatTierId: tierId,
+    revenueCatOnly,
+  });
 
-  if (!tierId) {
+  if (next.keepCurrent && current) {
+    // Keep existing legacy/manual/household grant records intact during the cutover.
+    publishPlan(ownerId, current);
+    return;
+  }
+  if (!next.tierId) {
     if (current) await deactivateSubscriptions(db, ownerId);
     await setAccountType(db, 'personal');
-  } else {
-    const entitlement = entitlementForTier(active, tierId);
-    const today = todayIso();
-    const startedAt = isoDay(entitlement?.latestPurchaseDate, today);
-    const renewsAt = isoDay(entitlement?.expirationDate, addMonthsIso(today, 1));
-    await setAccountType(db, ledgerForTier(tierId));
-    if (!(current?.tierId === tierId && current.renewsAt === renewsAt)) {
-      const tier = findTier(tierId);
-      await activateSubscription(db, {
-        ownerId,
-        tierId,
-        name: tier.name,
-        priceAud: tier.priceAud,
-        maxScreens: tier.maxScreens,
-        startedAt,
-        renewsAt,
-      });
-    }
+    publishPlan(ownerId, await getActiveSubscription(db, ownerId));
+    return;
+  }
+
+  const effectiveTierId = next.tierId;
+  const entitlement = entitlementForTier(active, effectiveTierId) ?? entitlementForTier(active, tierId ?? effectiveTierId);
+  const today = todayIso();
+  const startedAt = isoDay(entitlement?.latestPurchaseDate, today);
+  const renewsAt = isoDay(entitlement?.expirationDate, addMonthsIso(today, 1));
+  await setAccountType(db, ledgerForTier(effectiveTierId));
+  if (!(current?.tierId === effectiveTierId && current.renewsAt === renewsAt)) {
+    const tier = findTier(effectiveTierId);
+    await activateSubscription(db, {
+      ownerId,
+      tierId: effectiveTierId,
+      name: tier.name,
+      priceAud: tier.priceAud,
+      maxScreens: tier.maxScreens,
+      startedAt,
+      renewsAt,
+    });
   }
 
   publishPlan(ownerId, await getActiveSubscription(db, ownerId));

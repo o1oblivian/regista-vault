@@ -14,6 +14,10 @@
 #   4. Variable group regista_env:
 #        EXPO_PUBLIC_SUPABASE_URL
 #        EXPO_PUBLIC_SUPABASE_ANON_KEY
+#        EXPO_PUBLIC_REVENUECAT_IOS_API_KEY
+#        EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY
+#        EXPO_PUBLIC_REVENUECAT_HOSTED_PAYWALL       (true by default; false rolls back to custom Plans)
+#        EXPO_PUBLIC_REVENUECAT_ONLY_GATE           (false by default; true enables RevenueCat-only gate)
 #   5. Variable group google_play:
 #        GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS   (the whole JSON key, marked secret)
 #   6. Variable group appstore_credentials:

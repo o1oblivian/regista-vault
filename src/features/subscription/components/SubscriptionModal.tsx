@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
@@ -16,6 +16,7 @@ import { STARTER_ITEM_LIMIT, findTier, formatTierAmount, groupOfTier, tiersForGr
 import { useHousehold } from '@/features/household/useHousehold';
 import { formatShortDate } from '@/lib/dates';
 import { errorMessage } from '@/lib/errorMessage';
+import { hostedPaywallAvailable } from '@/services/purchases/paywallService';
 import { manageSubscription, restorePurchases, syncSubscription } from '@/services/purchases/purchasesService';
 import { billingNote, offeringCurrency, planPriceLabel } from '@/services/purchases/storePricing';
 import { cancelActivePlan } from '@/services/purchases/subscriptionService';
@@ -40,6 +41,7 @@ import { PlanCard } from './PlanCard';
 import { PlanManager } from './PlanManager';
 import { PlanSegmentedControl } from './PlanSegmentedControl';
 import { PriceContextLine } from './PriceContextLine';
+import { RevenueCatPaywallModal } from './RevenueCatPaywallModal';
 
 const GROUP_HEADLINE: Readonly<Record<PlanGroup, { title: string; blurb: string }>> = {
   residential: {
@@ -80,6 +82,12 @@ export function SubscriptionModal() {
   const { ownerId, isStoreBilling, canTestLocally } = picker;
   const [pickedGroup, setPickedGroup] = useState<PlanGroup | null>(() => readPlanGroup(params.group));
   const [pendingTrade, setPendingTrade] = useState<SubscriptionTier | null>(null);
+  const [paywallUnavailable, setPaywallUnavailable] = useState(false);
+  const dismissPaywall = useCallback(() => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/(tabs)');
+  }, []);
+  const fallbackToCustomPlans = useCallback(() => setPaywallUnavailable(true), []);
   const [otherBusy, setOtherBusy] = useState<'cancel' | 'restore' | null>(null);
   const busyTier: SubscriptionTierId | 'cancel' | 'restore' | null = picker.busyTier ?? otherBusy;
   const storedProfile = useBusinessProfile();
@@ -251,6 +259,16 @@ export function SubscriptionModal() {
           />
         ) : null}
       </ScrollView>
+    );
+  }
+
+  if (hostedPaywallAvailable() && !paywallUnavailable) {
+    return (
+      <RevenueCatPaywallModal
+        visible
+        onDismiss={dismissPaywall}
+        onUnavailable={fallbackToCustomPlans}
+      />
     );
   }
 

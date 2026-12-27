@@ -1,5 +1,6 @@
 import { SymbolView } from 'expo-symbols';
 import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { RedRule } from '@/components/RedRule';
@@ -54,6 +55,7 @@ function Fact({ label, value, note, alert, first }: FactProps) {
  * look for first (what it cost, how long it is covered, how well it is documented), each said once.
  */
 export function AssetHero({ asset }: { asset: Asset }) {
+  const { t } = useTranslation();
   const colors = useTheme();
   const ripple = useRipple();
   const canEdit = useCanEditItem(asset);
@@ -95,7 +97,7 @@ export function AssetHero({ asset }: { asset: Asset }) {
         </Text>
         {asset.listingStatus ? (
           <Text style={[styles.badge, { color: asset.listingStatus === 'sold' ? colors.danger : colors.accent }]}>
-            {asset.listingStatus === 'sold' ? 'Sold' : 'Listed'}
+            {asset.listingStatus === 'sold' ? t('assets.sold') : t('assets.listed')}
           </Text>
         ) : null}
         <Text style={[styles.name, { color: colors.text }]}>{asset.name}</Text>

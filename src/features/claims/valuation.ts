@@ -1,5 +1,6 @@
 import { daysBetweenIso } from '@/lib/dates';
 import { convertAmount } from '@/lib/exchange';
+import { roundMoney } from '@/lib/money';
 import type { Asset, AssetCategory } from '@/types/asset';
 
 /**
@@ -71,14 +72,12 @@ export interface ClaimValues {
   acvNote: string;
 }
 
-const round2 = (value: number): number => Math.round(value * 100) / 100;
-
 /** Straight-line decline from `base` over the useful life, never below `ESTIMATE_FLOOR`; flat for lasting kinds. */
 export function estimateCurrentValue(base: number, category: AssetCategory, purchaseDate: string, today: string): number {
   const life = USEFUL_LIFE_YEARS[category];
-  if (life === null) return round2(base);
+  if (life === null) return roundMoney(base);
   const years = Math.max(0, daysBetweenIso(purchaseDate, today)) / DAYS_PER_YEAR;
-  return round2(base * Math.max(ESTIMATE_FLOOR, 1 - years / life));
+  return roundMoney(base * Math.max(ESTIMATE_FLOOR, 1 - years / life));
 }
 
 /** The three figures a claim asks for, with where each came from. */
@@ -156,10 +155,10 @@ export function rollUp(
     groups.set(label, row);
   }
   const rows = [...groups.values()]
-    .map((row) => ({ ...row, purchase: round2(row.purchase), replacement: round2(row.replacement), acv: round2(row.acv) }))
+    .map((row) => ({ ...row, purchase: roundMoney(row.purchase), replacement: roundMoney(row.replacement), acv: roundMoney(row.acv) }))
     .sort((a, b) => b.replacement - a.replacement || a.label.localeCompare(b.label));
   return {
     rows,
-    total: { ...total, purchase: round2(total.purchase), replacement: round2(total.replacement), acv: round2(total.acv) },
+    total: { ...total, purchase: roundMoney(total.purchase), replacement: roundMoney(total.replacement), acv: roundMoney(total.acv) },
   };
 }

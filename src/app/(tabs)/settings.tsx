@@ -10,8 +10,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { SettingGroup, SettingRow } from '@/components/SettingRow';
 import { ThemedView } from '@/components/ThemedView';
 import { Spacing, useTheme } from '@/core/theme';
-import { useBusinessProfile, useLibraryCounts } from '@/db/hooks';
-import { STARTER_ITEM_LIMIT, findTier, formatTierPrice } from '@/domain/subscription/tiers';
+import { useActiveCurrency, useBusinessProfile, useLibraryCounts } from '@/db/hooks';
+import { STARTER_ITEM_LIMIT, findTier, formatTierAmount } from '@/domain/subscription/tiers';
 import { useAuth } from '@/features/auth/AuthContext';
 import { HouseholdSection } from '@/features/household/HouseholdSection';
 import { useHousehold } from '@/features/household/useHousehold';
@@ -27,6 +27,8 @@ import { planSubtitle } from '@/features/settings/planSummary';
 import { openPlanChooser } from '@/features/subscription/openPlanChooser';
 import { planNeededCopy } from '@/features/subscription/planGate';
 import { useActiveSubscription, useLedger } from '@/features/subscription/usePlan';
+import { useStorePrices } from '@/features/subscription/useStorePrices';
+import { planPriceLabel } from '@/services/purchases/storePricing';
 import { formatShortDate } from '@/lib/dates';
 import { errorMessage } from '@/lib/errorMessage';
 import { haptics } from '@/lib/haptics';
@@ -47,6 +49,8 @@ export default function SettingsScreen() {
   const { status, user } = useAuth();
   const ownerId = status === 'signedIn' && user ? user.id : '';
   const { data: subscription } = useActiveSubscription();
+  const pricing = useStorePrices();
+  const activeCurrency = useActiveCurrency();
   const householdSource = useHousehold();
   const commercial = useLedger() === 'business';
   const profile = useBusinessProfile();
@@ -105,6 +109,16 @@ export default function SettingsScreen() {
   });
   const sharedPlan = householdSource.coveringPlan;
   const planLoading = householdSource.loading && !subscription && !sharedPlan;
+  const translate = t as unknown as (key: string, options?: Record<string, string | number>) => string;
+  const activeTier = subscription ? findTier(subscription.tierId) : null;
+  const livePrice = activeTier
+    ? planPriceLabel(
+        activeTier,
+        pricing.forTier(activeTier.id).storePrice,
+        formatTierAmount,
+        activeCurrency
+      )
+    : '';
 
   return (
     <ThemedView style={styles.screen}>
@@ -125,13 +139,14 @@ export default function SettingsScreen() {
                         ? purchasesAvailable()
                           ? t('settings.activeRenews', { date: formatShortDate(subscription.renewsAt) })
                           : t('settings.activeRenewsPrice', {
-                              price: formatTierPrice(findTier(subscription.tierId).priceAud),
+                              price: livePrice,
                               date: formatShortDate(subscription.renewsAt),
                             })
                         : null,
                       commercial,
                       profile.trade,
-                      profile.crew
+                      profile.crew,
+                      translate
                     )
               }
               onPress={planLoading ? undefined : () => router.push('/subscription')}

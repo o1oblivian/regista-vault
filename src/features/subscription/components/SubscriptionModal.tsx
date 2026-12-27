@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Alert, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -63,6 +64,7 @@ function readPlanGroup(value: string | string[] | undefined): PlanGroup | null {
 }
 
 export function SubscriptionModal() {
+  const { t } = useTranslation();
   const db = useSQLiteContext();
   const colors = useTheme();
   const scheme = useThemeScheme();
@@ -172,15 +174,16 @@ export function SubscriptionModal() {
   const storeCode = offeringCurrency(pricing.prices);
   const priceContext =
     pricing.status === 'loading' ? null : <PriceContextLine currency={storeCode ?? currency} viaStore={storeCode !== null} />;
+  const translate = t as unknown as (key: string, options?: Record<string, string | number>) => string;
   const priceTag = (tierId: SubscriptionTierId): string => {
     const offer = pricing.forTier(tierId);
     if (offer.priceState === 'loading') return '…';
-    if (offer.priceState === 'unavailable') return 'Not in the store yet';
+    if (offer.priceState === 'unavailable') return t('subscription.notInStoreYet');
     return planPriceLabel(findTier(tierId), offer.storePrice, formatTierAmount, currency);
   };
 
   const note = isStoreBilling
-    ? billingNote(pricing.prices, Platform.OS === 'ios' ? 'App Store' : 'Google Play')
+    ? billingNote(pricing.prices, Platform.OS === 'ios' ? 'App Store' : 'Google Play', translate)
     : canTestLocally
       ? 'Test build: choosing a plan records it on this device only and nothing is charged.'
       : 'Plans are not available in this build yet. Nothing can be bought or charged.';

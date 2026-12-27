@@ -65,10 +65,19 @@ export function periodShort(period: BillingPeriod | null): string {
   return period.count === 1 ? SHORT[period.unit] : `${period.count} ${SHORT[period.unit]}`;
 }
 
+type PricingTranslator = (key: string, options?: Record<string, string | number>) => string;
+
 /** "monthly", "every 3 months", "yearly"; null when unknown. */
-export function periodWords(period: BillingPeriod | null): string | null {
+export function periodWords(period: BillingPeriod | null, translate?: PricingTranslator): string | null {
   if (!period) return null;
-  if (period.count === 1) return period.unit === 'year' ? 'yearly' : period.unit === 'month' ? 'monthly' : 'weekly';
+  if (period.count === 1) {
+    if (translate) return translate(`subscription.billing${period.unit.charAt(0).toUpperCase()}${period.unit.slice(1)}ly`);
+    return period.unit === 'year' ? 'yearly' : period.unit === 'month' ? 'monthly' : 'weekly';
+  }
+  if (translate) {
+    const tail = period.unit === 'year' ? 'Years' : period.unit === 'month' ? 'Months' : 'Weeks';
+    return translate(`subscription.billingEvery${tail}`, { count: period.count });
+  }
   return `every ${period.count} ${LONG[period.unit]}s`;
 }
 
@@ -197,9 +206,14 @@ export function auditPricing(tiers: readonly SubscriptionTier[], prices: StorePr
  * The billing sentence under the cards. It names the interval the store actually reports; when the plans disagree or
  * none is known it says the store shows the exact terms, instead of promising "monthly".
  */
-export function billingNote(prices: StorePrices, storeName: string): string {
-  const words = new Set(Object.values(prices).map((price) => periodWords(price.period)));
+export function billingNote(prices: StorePrices, storeName: string, translate?: PricingTranslator): string {
+  const words = new Set(Object.values(prices).map((price) => periodWords(price.period, translate)));
   const only = words.size === 1 ? [...words][0] : null;
+  if (translate) {
+    return only
+      ? translate('subscription.billingNoteBilled', { period: only, store: storeName })
+      : translate('subscription.billingNoteTerms', { store: storeName });
+  }
   const how = only ? `Billed ${only}` : 'Billing terms are shown by the store before you confirm';
   return `${how} through your ${storeName} account. It renews until you cancel in your store settings.`;
 }

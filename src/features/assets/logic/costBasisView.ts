@@ -1,3 +1,4 @@
+import { roundMoney } from '@/lib/money';
 import type { Asset, AssetCategory } from '@/types/asset';
 
 /** `all` is every purchase year. A year is the four digits of the purchase date. */
@@ -51,7 +52,7 @@ export function bandsByYear<T extends Pick<Asset, 'purchaseDate' | 'purchasePric
     .map(([year, items]) => ({
       year,
       count: items.length,
-      total: Math.round(items.reduce((sum, item) => sum + item.purchasePrice, 0) * 100) / 100,
+      total: roundMoney(items.reduce((sum, item) => sum + item.purchasePrice, 0)),
       assets: items,
     }));
 }

@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next';
 
 import { SettingGroup, SettingRow } from '@/components/SettingRow';
 import { accentLabelKey, useAccent, useThemePreference, useThemeScheme, type ThemePreference } from '@/core/theme';
-import { useCurrency } from '@/db/hooks';
-import { CURRENCY_OPTIONS, DEFAULT_CURRENCY } from '@/lib/money';
+import { useActiveCurrency } from '@/db/hooks';
+import { CURRENCY_OPTIONS } from '@/lib/money';
 
 import { AccentSelector } from './AccentSelector';
 import { CurrencySelector } from './CurrencySelector';
@@ -16,8 +16,8 @@ import { useAppLanguage } from './useAppLanguage';
 /** How Regista is used and how it looks. Each row opens its own controls; Language opens a sheet. */
 export function CustomiseGroup() {
   const { t } = useTranslation();
-  const { data: currencyCode } = useCurrency();
-  const currency = CURRENCY_OPTIONS.find((option) => option.code === (currencyCode ?? DEFAULT_CURRENCY));
+  const currencyCode = useActiveCurrency();
+  const currency = CURRENCY_OPTIONS.find((option) => option.code === currencyCode);
   const { preference } = useThemePreference();
   const scheme = useThemeScheme();
   const { accent } = useAccent();
@@ -38,7 +38,7 @@ export function CustomiseGroup() {
         <SettingRow
           icon={{ ios: 'dollarsign.circle', android: 'payments' }}
           title={t('settings.countryCurrency')}
-          value={currency?.code ?? DEFAULT_CURRENCY}
+          value={currency?.code ?? currencyCode}
           expanded={currencyPanel.expanded}
           onPress={currencyPanel.toggle}>
           <CurrencySelector />

@@ -1,11 +1,10 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Control, LABEL_FONT, Spacing, useTheme } from '@/core/theme';
 import { clockFromTime, timeFromClock, type Meridiem } from '@/domain/reminders/reminderSchedule';
 import { haptics } from '@/lib/haptics';
-
-const TIME_ERROR = 'Use an hour from 1 to 12 and minutes from 0 to 59.';
 
 interface TimeFieldProps {
   /** `HH:mm`, 24 hour. */
@@ -26,6 +25,7 @@ function digits(value: string): string {
  * under the boxes. It is typed, needs no native picker, and looks the same on the phone and the web.
  */
 export function TimeField({ value, onChange, label, error }: TimeFieldProps) {
+  const { t } = useTranslation();
   const colors = useTheme();
   const [draft, setDraft] = useState(() => clockFromTime(value));
   const [synced, setSynced] = useState(value);
@@ -41,7 +41,7 @@ export function TimeField({ value, onChange, label, error }: TimeFieldProps) {
   const change = (next: { hour: string; minute: string; meridiem: Meridiem }) => {
     setDraft(next);
     const time = timeFromClock(next.hour, next.minute, next.meridiem);
-    setOwnError(time ? undefined : TIME_ERROR);
+    setOwnError(time ? undefined : t('settings.timeError'));
     if (time) {
       setSynced(time);
       onChange(time);
@@ -57,7 +57,7 @@ export function TimeField({ value, onChange, label, error }: TimeFieldProps) {
         <View style={styles.part}>
           <View style={[styles.box, { borderColor }]}>
             <TextInput
-              accessibilityLabel={`${label} hour`}
+              accessibilityLabel={`${label} ${t('settings.timeHour')}`}
               value={draft.hour}
               onChangeText={(next) => change({ ...draft, hour: digits(next) })}
               keyboardType="number-pad"
@@ -69,13 +69,13 @@ export function TimeField({ value, onChange, label, error }: TimeFieldProps) {
               style={[styles.input, { color: colors.text }]}
             />
           </View>
-          <Text style={[styles.caption, { color: colors.textMuted }]}>Hour</Text>
+          <Text style={[styles.caption, { color: colors.textMuted }]}>{t('settings.timeHour')}</Text>
         </View>
         <Text style={[styles.colon, { color: colors.textSecondary }]}>:</Text>
         <View style={styles.part}>
           <View style={[styles.box, { borderColor }]}>
             <TextInput
-              accessibilityLabel={`${label} minute`}
+              accessibilityLabel={`${label} ${t('settings.timeMinute')}`}
               value={draft.minute}
               onChangeText={(next) => change({ ...draft, minute: digits(next) })}
               keyboardType="number-pad"
@@ -87,7 +87,7 @@ export function TimeField({ value, onChange, label, error }: TimeFieldProps) {
               style={[styles.input, { color: colors.text }]}
             />
           </View>
-          <Text style={[styles.caption, { color: colors.textMuted }]}>Minute</Text>
+          <Text style={[styles.caption, { color: colors.textMuted }]}>{t('settings.timeMinute')}</Text>
         </View>
         <View style={[styles.meridiem, { borderColor }]}>
           {(['AM', 'PM'] as const).map((half, index) => {

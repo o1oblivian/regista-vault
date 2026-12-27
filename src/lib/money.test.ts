@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { formatCompactMoney, formatMoney, fromCents, parseMoneyInput, toCents } from './money';
+import { formatCompactMoney, formatMoney, fromCents, getActiveCurrency, parseMoneyInput, roundMoney, setActiveCurrency, subscribeActiveCurrency, toCents } from './money';
 
 describe('money', () => {
   it('converts to integer cents without floating point drift', () => {
@@ -12,6 +12,25 @@ describe('money', () => {
 
   it('round-trips cents', () => {
     assert.equal(fromCents(toCents(1234.56)), 1234.56);
+    assert.equal(roundMoney(0.1 + 0.2), 0.3);
+  });
+
+  it('notifies currency subscribers immediately and ignores no-op changes', () => {
+    const before = getActiveCurrency();
+    let calls = 0;
+    const unsubscribe = subscribeActiveCurrency(() => {
+      calls += 1;
+    });
+    setActiveCurrency(before);
+    assert.equal(calls, 0);
+    setActiveCurrency('USD');
+    assert.equal(getActiveCurrency(), 'USD');
+    assert.equal(calls, 1);
+    setActiveCurrency('USD');
+    assert.equal(calls, 1);
+    unsubscribe();
+    setActiveCurrency(before);
+    assert.equal(calls, 1);
   });
 
   it('parses typed amounts and rejects nonsense', () => {

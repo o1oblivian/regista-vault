@@ -127,6 +127,15 @@ describe('filterAssets', () => {
 });
 
 describe('computePortfolioStats', () => {
+  it('rounds the cost-basis total to cents regardless of item order', () => {
+    const first = makeAsset({ purchasePrice: 0.1 });
+    const second = makeAsset({ purchasePrice: 0.2 });
+    const third = makeAsset({ purchasePrice: 0.3 });
+    assert.equal(computePortfolioStats([first, second, third]).totalValue, 0.6);
+    assert.equal(computePortfolioStats([third, second, first]).totalValue, 0.6);
+    assert.equal(computePortfolioStats([second, first]).totalValue, 0.3);
+  });
+
   it('assembles totals and insights deterministically for a given day', () => {
     const stats = computePortfolioStats(
       [

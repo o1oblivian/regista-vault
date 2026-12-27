@@ -1,4 +1,5 @@
 import { isSampleId } from '@/domain/assets/sampleItems';
+import { roundMoney } from '@/lib/money';
 import type { Asset } from '@/types/asset';
 
 import { computePortfolioStats } from './assetSelectors';
@@ -47,5 +48,5 @@ export function portfolioForHome(assets: readonly Asset[], category: CategoryCho
   const stats = computePortfolioStats(inView);
   const all = everything.filter(counts);
   if (!whole || all.length === live.length) return { stats, preview, includesLocked: false };
-  return { stats: { ...stats, totalValue: all.reduce((sum, asset) => sum + asset.purchasePrice, 0) }, preview, includesLocked: true };
+  return { stats: { ...stats, totalValue: roundMoney(all.reduce((sum, asset) => sum + asset.purchasePrice, 0)) }, preview, includesLocked: true };
 }

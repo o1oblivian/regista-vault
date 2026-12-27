@@ -2,7 +2,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 
 import { canEditItem, isVaultItem, visibleItems, visibleRecords } from '@/domain/vault/vaultPrivacy';
-import { getActiveCurrency } from '@/lib/money';
+import { getActiveCurrency, subscribeActiveCurrency } from '@/lib/money';
 
 import { listAssetPhotos } from './repositories/assetPhotos';
 import { listLinkedAccessories } from './repositories/assetLinks';
@@ -243,12 +243,12 @@ export function useTaxRateOverrides() {
 }
 
 /**
- * The owner's currency code, always a string. Components must use this (not getActiveCurrency()) when they print
- * money: the React Compiler caches a call with no arguments, so a screen would keep the old currency after a change.
+ * The owner's currency code, always a string. It subscribes to the currency store so a Settings change updates
+ * every price and the Country and currency row immediately, before the database live query debounces. Components
+ * must use this (not getActiveCurrency()) when they print money: the React Compiler caches a call with no arguments.
  */
 export function useActiveCurrency(): string {
-  const { data } = useCurrency();
-  return data ?? getActiveCurrency();
+  return useSyncExternalStore(subscribeActiveCurrency, getActiveCurrency, getActiveCurrency);
 }
 
 /** When the exchange rates in use were published; null while only the built-in estimates exist. */

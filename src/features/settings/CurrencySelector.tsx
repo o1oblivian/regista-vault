@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Control, Spacing, useTheme } from '@/core/theme';
-import { useCurrency, useRatesDate, useTaxRateOverrides } from '@/db/hooks';
+import { useActiveCurrency, useRatesDate, useTaxRateOverrides } from '@/db/hooks';
 import { changeCurrency } from '@/db/repositories/currency';
 import { setTaxRateOverride } from '@/db/repositories/preferences';
 import { formatTaxRate, parseTaxRate, resolvedTaxRate, taxPresetFor } from '@/domain/tax/taxPresets';
@@ -11,7 +11,7 @@ import { taxRegionFor, taxTitle } from '@/domain/tax/taxRegions';
 import { errorMessage } from '@/lib/errorMessage';
 import { haptics } from '@/lib/haptics';
 import { FormField } from '@/features/assets/form/components/FormField';
-import { CURRENCY_OPTIONS, DEFAULT_CURRENCY } from '@/lib/money';
+import { CURRENCY_OPTIONS } from '@/lib/money';
 
 /**
  * Choose your home currency. Every item keeps the price and currency it was bought in; the app shows it in this
@@ -20,10 +20,9 @@ import { CURRENCY_OPTIONS, DEFAULT_CURRENCY } from '@/lib/money';
 export function CurrencySelector() {
   const db = useSQLiteContext();
   const colors = useTheme();
-  const { data } = useCurrency();
   const { data: ratesDate } = useRatesDate();
   const { data: rateOverrides } = useTaxRateOverrides();
-  const current = data ?? DEFAULT_CURRENCY;
+  const current = useActiveCurrency();
   const preset = taxPresetFor(current);
   const savedRate = formatTaxRate(resolvedTaxRate(current, rateOverrides ?? {}));
   const [rateDraft, setRateDraft] = useState<string | null>(null);

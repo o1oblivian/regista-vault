@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
+import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { LINK_HIT_SLOP } from '@/components/hitSlop';
@@ -23,6 +24,7 @@ interface PlanSummaryProps {
 
 /** The plan as one card: the name, the status, and the benefits that belong to this plan. */
 export function PlanSummary({ name, status, detail, includes, group, included = false }: PlanSummaryProps) {
+  const { t } = useTranslation();
   const colors = useTheme();
   const scheme = useThemeScheme();
   const tone = planTone(group, scheme);
@@ -32,7 +34,7 @@ export function PlanSummary({ name, status, detail, includes, group, included = 
     <View style={[styles.card, { backgroundColor: colors.backgroundElement, borderColor: colors.border, borderTopColor: tone.edge }]}>
       {included ? (
         <View style={[styles.included, { backgroundColor: shared.fill, borderColor: shared.edge }]}>
-          <Text style={[styles.includedText, { color: shared.label }]}>Included</Text>
+          <Text style={[styles.includedText, { color: shared.label }]}>{t('subscription.included')}</Text>
         </View>
       ) : null}
       <Text style={[styles.name, { color: colors.text }]}>{name}</Text>

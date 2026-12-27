@@ -1,4 +1,5 @@
 import { SymbolView } from 'expo-symbols';
+import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { PrimaryButton } from '@/components/PrimaryButton';
@@ -31,6 +32,7 @@ interface PlanCardProps {
 
 /** One plan: micro-badge, name, price, feature checklist and a single call to action. */
 export function PlanCard({ tier, isCurrent, isBusy, isDisabled, onChoose, quiet = false, fits = false, storePrice, priceState }: PlanCardProps) {
+  const { t } = useTranslation();
   const colors = useTheme();
   const tone = planTone(tier.group, useThemeScheme());
   const currency = useActiveCurrency();
@@ -38,9 +40,9 @@ export function PlanCard({ tier, isCurrent, isBusy, isDisabled, onChoose, quiet 
   const known = priceDisplay(tier, storePrice, formatTierAmount, currency);
   const price =
     priceState === 'loading'
-      ? { amount: '…', interval: 'getting the store price', spoken: `${tier.name}, getting the store price` }
+      ? { amount: '…', interval: t('subscription.gettingStorePrice'), spoken: `${tier.name}, ${t('subscription.gettingStorePrice')}` }
       : priceState === 'unavailable'
-        ? { amount: '–', interval: 'not in the store yet', spoken: `${tier.name}, not available in the store yet` }
+        ? { amount: '–', interval: t('subscription.notInStoreYet'), spoken: `${tier.name}, ${t('subscription.notInStoreYet')}` }
         : known;
 
   return (
@@ -63,9 +65,9 @@ export function PlanCard({ tier, isCurrent, isBusy, isDisabled, onChoose, quiet 
           numberOfLines={1}>
           {tier.badge.toUpperCase()}
         </Text>
-        {fits ? <Text style={[Typography.micro, { color: colors.accent }]}>FITS YOU</Text> : null}
+        {fits ? <Text style={[Typography.micro, { color: colors.accent }]}>{t('subscription.fitsYou').toUpperCase()}</Text> : null}
         {isCurrent ? (
-          <Text style={[Typography.micro, { color: colors.accent }]}>ACTIVE</Text>
+          <Text style={[Typography.micro, { color: colors.accent }]}>{t('subscription.active').toUpperCase()}</Text>
         ) : null}
       </View>
 
@@ -94,7 +96,7 @@ export function PlanCard({ tier, isCurrent, isBusy, isDisabled, onChoose, quiet 
       </View>
 
       <PrimaryButton
-        label={isCurrent ? 'Current plan' : tier.callToAction}
+        label={isCurrent ? t('subscription.currentPlan') : tier.callToAction}
         variant={isCurrent || quiet ? 'secondary' : 'primary'}
         disabled={isCurrent || isDisabled || priceState === 'unavailable'}
         loading={isBusy}

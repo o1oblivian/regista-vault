@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { LABEL_FONT, useTheme } from '@/core/theme';
@@ -7,6 +8,7 @@ import { LABEL_FONT, useTheme } from '@/core/theme';
  * glass so it reads against any picture. Nothing else on the row says "sample", so the details line stays clean.
  */
 export function SamplePill({ overlay = false }: { overlay?: boolean }) {
+  const { t } = useTranslation();
   const colors = useTheme();
   return (
     <View
@@ -16,7 +18,7 @@ export function SamplePill({ overlay = false }: { overlay?: boolean }) {
           ? { backgroundColor: 'rgba(0,0,0,0.62)', borderColor: 'rgba(255,255,255,0.4)' }
           : { borderColor: colors.border },
       ]}>
-      <Text style={[styles.label, { color: overlay ? '#FFFFFF' : colors.textSecondary }]}>Sample</Text>
+      <Text style={[styles.label, { color: overlay ? '#FFFFFF' : colors.textSecondary }]}>{t('assets.sample')}</Text>
     </View>
   );
 }

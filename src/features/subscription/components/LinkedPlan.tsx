@@ -1,10 +1,11 @@
+import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Spacing, useTheme } from '@/core/theme';
 import { findTier } from '@/domain/subscription/tiers';
 import type { SubscriptionTierId } from '@/types/subscription';
 
-import { linkedPlanNotice, linkedPlanPays, linkedPlanStatus, planIncludes } from '../planLayout';
+import { planIncludes } from '../planLayout';
 import { PlanDeviceLine, PlanSummary } from './PlanSummary';
 
 interface LinkedPlanProps {
@@ -19,9 +20,10 @@ interface LinkedPlanProps {
  * The owner is the only one who can change it, end it, or buy another.
  */
 export function LinkedPlan({ tierId, seatLine, priceLine }: LinkedPlanProps) {
+  const { t } = useTranslation();
   const colors = useTheme();
   const tier = findTier(tierId);
-  const shared = linkedPlanStatus(seatLine);
+  const shared = t('subscription.sharedViaOwner', { seat: seatLine });
 
   return (
     <View style={styles.block}>
@@ -30,11 +32,11 @@ export function LinkedPlan({ tierId, seatLine, priceLine }: LinkedPlanProps) {
         group={tier.group}
         included
         status={priceLine ? `${priceLine} · ${shared}` : shared}
-        detail={linkedPlanPays()}
+        detail={t('subscription.ownerPays')}
         includes={planIncludes(tierId)}
       />
       <PlanDeviceLine />
-      <Text style={[styles.notice, { color: colors.textSecondary }]}>{linkedPlanNotice()}</Text>
+      <Text style={[styles.notice, { color: colors.textSecondary }]}>{t('subscription.unlinkNotice')}</Text>
     </View>
   );
 }

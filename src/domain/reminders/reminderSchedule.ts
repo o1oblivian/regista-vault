@@ -293,8 +293,21 @@ export function diffOverride(
 }
 
 /** "7 days, 3 days, on the day" for the row value in Settings. */
-export function summarizeOffsets(offsets: readonly number[]): string {
-  return offsets.map((offset) => (offset === 0 ? 'Day of' : `${offset}d`)).join(' · ');
+export function summarizeOffsets(
+  offsets: readonly number[],
+  translate?: (key: string, options?: Record<string, string | number>) => string
+): string {
+  return offsets
+    .map((offset) =>
+      offset === 0
+        ? translate
+          ? translate('settings.reminderDayOf')
+          : 'Day of'
+        : translate
+          ? translate('settings.reminderDaysShort', { count: offset })
+          : `${offset}d`
+    )
+    .join(' · ');
 }
 
 export function timeForStage(schedule: ResolvedSchedule, offset: number): string {

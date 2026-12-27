@@ -13,7 +13,7 @@ export type DocumentFilterId = 'all' | DocumentKind;
 export const DOCUMENT_FILTERS: readonly { id: DocumentFilterId; label: string }[] = [
   { id: 'all', label: 'All' },
   { id: 'receipt', label: 'Receipts' },
-  { id: 'warranty', label: 'Warranty' },
+  { id: 'warranty', label: 'Warranties' },
   { id: 'manual', label: 'Manuals' },
   { id: 'insurance', label: 'Insurance' },
   { id: 'other', label: 'Other' },

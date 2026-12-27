@@ -1,4 +1,5 @@
 import { SymbolView } from 'expo-symbols';
+import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -6,19 +7,28 @@ import { Radius, Spacing, Typography, useTheme, useThemeScheme } from '@/core/th
 import { useActiveCurrency } from '@/db/hooks';
 import { SUBSCRIPTION_TIERS, formatTierAmount } from '@/domain/subscription/tiers';
 import { offeringCurrency, priceDisplay } from '@/services/purchases/storePricing';
+import type { SubscriptionTierId } from '@/types/subscription';
 
 import { useHouseholdTier } from '../householdEntitlementStore';
 import { includedTone, planTone } from '../planAccents';
-import { PLAN_BIOMETRIC_NOTE, planBrowseStatus, planScope } from '../planLayout';
+import { PLAN_BIOMETRIC_NOTE, planBrowseStatus } from '../planLayout';
 import { useActiveSubscription } from '../usePlan';
 import { useStorePrices } from '../useStorePrices';
 import { PlanDeviceLine } from './PlanSummary';
 import { PriceContextLine } from './PriceContextLine';
 
+const SCOPE_KEYS: Record<SubscriptionTierId, string> = {
+  RESIDENTIAL_SINGLE: 'subscription.planScopeSingle',
+  RESIDENTIAL_DUO: 'subscription.planScopeDuo',
+  INDUSTRIAL_SOLO: 'subscription.planScopeSolo',
+  INDUSTRIAL_FLEET: 'subscription.planScopeFleet',
+};
+
 /**
  * Every plan, for reading only. No purchase, subscribe, change, or end control: opening a card does nothing.
  */
 export function PlanBrowse() {
+  const { t } = useTranslation();
   const colors = useTheme();
   const scheme = useThemeScheme();
   const insets = useSafeAreaInsets();
@@ -41,17 +51,19 @@ export function PlanBrowse() {
           offer.priceState === 'loading'
             ? { amount: '…', interval: '' }
             : offer.priceState === 'unavailable'
-              ? { amount: '–', interval: 'not in the store yet' }
+              ? { amount: '–', interval: t('subscription.notInStoreYet') }
               : priceDisplay(tier, offer.storePrice, formatTierAmount, currency);
         const status = tagsReady ? planBrowseStatus(tier.id, active?.tierId ?? null, inherited ?? null) : null;
+        const statusLabel = status === 'Current' ? t('subscription.current') : status === 'Included' ? t('subscription.included') : null;
+        const scopeLabel = t(SCOPE_KEYS[tier.id]);
         const tone = planTone(tier.group, scheme);
-        const spoken = `${tier.name}${status ? `, ${status}` : ''}, ${price.amount} ${price.interval}, ${planScope(tier.id)}`;
+        const spoken = `${tier.name}${statusLabel ? `, ${statusLabel}` : ''}, ${price.amount} ${price.interval}, ${scopeLabel}`;
 
         return (
           <View key={tier.id} style={styles.slice}>
             {!previous || previous.group !== tier.group ? (
               <Text style={[Typography.micro, styles.group, { color: tone.label }]}>
-                {tier.group === 'residential' ? 'Residential' : 'Commercial'}
+                {tier.group === 'residential' ? t('subscription.residential') : t('subscription.commercial')}
               </Text>
             ) : null}
             <View
@@ -70,12 +82,12 @@ export function PlanBrowse() {
                 <Text style={[Typography.micro, styles.badge, { color: tone.label }]} numberOfLines={1}>
                   {tier.badge.toUpperCase()}
                 </Text>
-                {status === 'Included' ? (
+                {statusLabel === t('subscription.included') ? (
                   <View style={[styles.included, { backgroundColor: included.fill, borderColor: included.edge }]}>
-                    <Text style={[styles.includedText, { color: included.label }]}>{status}</Text>
+                    <Text style={[styles.includedText, { color: included.label }]}>{statusLabel}</Text>
                   </View>
-                ) : status ? (
-                  <Text style={[styles.status, { color: colors.textSecondary }]}>{status}</Text>
+                ) : statusLabel ? (
+                  <Text style={[styles.status, { color: colors.textSecondary }]}>{statusLabel}</Text>
                 ) : null}
               </View>
 
@@ -85,7 +97,7 @@ export function PlanBrowse() {
                 <Text style={[styles.amount, Typography.tabular, { color: colors.text }]}>{price.amount}</Text>
                 {price.interval ? <Text style={[styles.interval, { color: colors.textSecondary }]}>{price.interval}</Text> : null}
               </View>
-              <Text style={[styles.scope, { color: colors.textSecondary }]}>{planScope(tier.id)}</Text>
+              <Text style={[styles.scope, { color: colors.textSecondary }]}>{scopeLabel}</Text>
 
               <View style={[styles.features, { borderTopColor: colors.border }]}>
                 {tier.features.map((feature) => (

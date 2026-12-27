@@ -5,11 +5,12 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AssetPhoto } from '@/components/AssetPhoto';
 import { useRipple } from '@/components/useRipple';
 import { HEADING_FONT, Typography, useTheme } from '@/core/theme';
-import { CATEGORY_ICONS, listProofLabel } from '@/domain/assets/categories';
+import { CATEGORY_ICONS } from '@/domain/assets/categories';
 import { isSampleId } from '@/domain/assets/sampleItems';
 import { formatMoney, getActiveCurrency } from '@/lib/money';
 import type { Asset } from '@/types/asset';
 
+import { proofBadgeLabel } from '../logic/proofBadge';
 import { SamplePill } from './SamplePill';
 
 interface AssetTileProps {
@@ -32,9 +33,7 @@ function AssetTileComponent({ asset, width, onPress }: AssetTileProps) {
       ? t('assets.sold')
       : asset.listingStatus === 'listed'
         ? t('assets.listed')
-        : listProofLabel(asset.status) === 'Partial proof'
-          ? t('assets.partialProof')
-          : listProofLabel(asset.status);
+        : proofBadgeLabel(asset.status, t);
 
   return (
     <Pressable

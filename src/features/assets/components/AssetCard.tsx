@@ -5,12 +5,13 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AssetPhoto } from '@/components/AssetPhoto';
 import { useRipple } from '@/components/useRipple';
 import { HEADING_FONT, subtleAccent, Typography, useTheme, useThemeScheme } from '@/core/theme';
-import { CATEGORY_ICONS, listProofLabel } from '@/domain/assets/categories';
+import { CATEGORY_ICONS } from '@/domain/assets/categories';
 import { isSampleId } from '@/domain/assets/sampleItems';
 import { daysUntil, formatShortDate } from '@/lib/dates';
 import { formatMoney, getActiveCurrency } from '@/lib/money';
 import type { Asset } from '@/types/asset';
 
+import { proofBadgeLabel } from '../logic/proofBadge';
 import { ledgerItemTitle, ledgerMeta } from '../logic/ledgerLine';
 import { describeWarranty } from '../logic/warrantyCountdown';
 import { SamplePill } from './SamplePill';
@@ -48,7 +49,7 @@ function AssetCardComponent({ asset, onPress, onLongPress, selected, hideVerifie
     modelNumber: asset.modelNumber,
     title,
     date: formatShortDate(asset.purchaseDate),
-    status: listProofLabel(asset.status, hideVerified) === 'Partial proof' ? t('assets.partialProof') : listProofLabel(asset.status, hideVerified),
+    status: proofBadgeLabel(asset.status, t, hideVerified),
   });
 
   return (

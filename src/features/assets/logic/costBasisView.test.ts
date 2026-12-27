@@ -36,4 +36,10 @@ describe('cost basis years', () => {
       ]
     );
   });
+
+  it('keeps a decimal year total free of floating-point drift', () => {
+    const a = makeAsset({ purchaseDate: '2026-01-01', purchasePrice: 0.1 });
+    const b = makeAsset({ purchaseDate: '2026-02-01', purchasePrice: 0.2 });
+    assert.equal(bandsByYear([a, b])[0]?.total, 0.3);
+  });
 });

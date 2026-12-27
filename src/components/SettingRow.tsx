@@ -69,7 +69,7 @@ export function SettingRow({
     <>
       {icon ? <SymbolView name={icon} tintColor={tint} size={CHIP} /> : null}
       <View style={styles.text}>
-        <Text style={[styles.title, { color: destructive ? colors.danger : colors.text }]} numberOfLines={2}>
+        <Text style={[styles.title, { color: destructive ? colors.danger : colors.text }]} numberOfLines={3}>
           {title}
         </Text>
         {subtitle ? (
@@ -81,7 +81,7 @@ export function SettingRow({
         ) : null}
       </View>
       {value ? (
-        <Text style={[styles.value, { color: colors.textMuted }]} numberOfLines={1}>
+        <Text style={[styles.value, { color: colors.textMuted }]} numberOfLines={2}>
           {value}
         </Text>
       ) : null}
@@ -163,10 +163,10 @@ const styles = StyleSheet.create({
   wrap: { borderTopWidth: StyleSheet.hairlineWidth, marginLeft: 0 },
   muted: { opacity: 0.4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: Control.pad, minHeight: Control.height, paddingVertical: Control.gap },
-  text: { flex: 1, gap: 2 },
+  text: { flex: 1, minWidth: 0, gap: 2 },
   title: { fontSize: 16, fontWeight: '500' },
   subtitle: { fontSize: 13, lineHeight: 18 },
-  value: { flexShrink: 1, fontSize: 14, maxWidth: '40%' },
+  value: { flexShrink: 1, fontSize: 14, maxWidth: '45%', textAlign: 'right' },
   open: { transform: [{ rotate: '90deg' }] },
   body: { paddingHorizontal: Control.pad, paddingBottom: Control.pad, paddingLeft: Control.pad + SETTING_ROW_INDENT, gap: Control.gap },
 });

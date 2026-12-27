@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { LABEL_FONT, Spacing, useTheme } from '@/core/theme';
 import type { ReminderSchedule } from '@/domain/reminders/reminderSchedule';
@@ -13,6 +14,7 @@ interface ReminderScheduleEditorProps {
   onChange: (next: ReminderSchedule) => void;
   /** Date and repeat fields, between the days and the time. */
   middle?: ReactNode;
+  style?: StyleProp<ViewStyle>;
 }
 
 function Heading({ children }: { children: string }) {
@@ -24,7 +26,8 @@ function Heading({ children }: { children: string }) {
  * Days, then one time, for every reminder schedule. Per-day times and quick times are not edited here:
  * the one time is what every selected day uses.
  */
-export function ReminderScheduleEditor({ draft, onChange, middle }: ReminderScheduleEditorProps) {
+export function ReminderScheduleEditor({ draft, onChange, middle, style }: ReminderScheduleEditorProps) {
+  const { t } = useTranslation();
   const selected = selectedReminderDays(draft.offsets);
 
   const apply = (offsets: number[], time: string) =>
@@ -36,11 +39,11 @@ export function ReminderScheduleEditor({ draft, onChange, middle }: ReminderSche
   };
 
   return (
-    <View style={styles.root}>
-      <Heading>Days</Heading>
+    <View style={[styles.root, style]}>
+      <Heading>{t('settings.reminderDays')}</Heading>
       <DayChips days={REMINDER_DAY_CHOICES} selected={selected} onToggle={toggleDay} />
       {middle}
-      <TimeField label="Reminder time" value={draft.defaultTime} onChange={(time) => apply(selected, time)} />
+      <TimeField label={t('settings.reminderTime')} value={draft.defaultTime} onChange={(time) => apply(selected, time)} />
     </View>
   );
 }

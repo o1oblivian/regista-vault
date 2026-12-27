@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Alert } from 'react-native';
 
 import { SettingGroup, SettingRow } from '@/components/SettingRow';
@@ -13,16 +14,17 @@ import { BackupControls } from './BackupControls';
 
 /** Who is signed in, with a way out; otherwise an invitation to sign in. */
 export function AccountSection({ children }: { children?: ReactNode }) {
+  const { t } = useTranslation();
   const { status, user } = useAuth();
 
   if (status === 'signedIn' && user) {
     return (
-      <SettingGroup index={1} title="Account">
+      <SettingGroup index={1} title={t('settings.account')}>
         {children}
         <SettingRow
           icon={{ ios: 'rectangle.portrait.and.arrow.right', android: 'logout' }}
-          title="Sign out"
-          subtitle="Items stay on this phone"
+          title={t('settings.signOut')}
+          subtitle={t('settings.itemsStayOnPhone')}
           onPress={() => void signOut()}
         />
       </SettingGroup>
@@ -30,14 +32,14 @@ export function AccountSection({ children }: { children?: ReactNode }) {
   }
 
   return (
-    <SettingGroup index={1} title="Account">
+    <SettingGroup index={1} title={t('settings.account')}>
       <SettingRow
         icon={{ ios: 'person.crop.circle', android: 'person' }}
-        title="Sign in or create account"
+        title={t('settings.signInOrCreate')}
         subtitle={
           ACCOUNTS_AVAILABLE
-            ? `Sync, backup and plans need an account. The first ${STARTER_ITEM_LIMIT} items do not.`
-            : 'Works without an account'
+            ? t('settings.accountNote', { limit: STARTER_ITEM_LIMIT })
+            : t('settings.worksWithoutAccount')
         }
         onPress={() => router.push('/account')}
         loading={status === 'loading'}
@@ -49,10 +51,11 @@ export function AccountSection({ children }: { children?: ReactNode }) {
 
 /** Keeping the collection safe and in step across devices. Backup stays visible when signed out so the reason is on screen. */
 export function SyncBackupSection() {
+  const { t } = useTranslation();
   const { status, user } = useAuth();
   const signedIn = status === 'signedIn' && user;
   return (
-    <SettingGroup index={5} title="Sync and backup">
+    <SettingGroup index={5} title={t('settings.syncBackup')}>
       {signedIn ? <SyncControls user={user} /> : null}
       <BackupControls userId={signedIn ? user.id : null} />
     </SettingGroup>
@@ -61,39 +64,36 @@ export function SyncBackupSection() {
 
 /** The one irreversible action, kept apart at the bottom of the page. Only shown when signed in. */
 export function DeleteAccountSection() {
+  const { t } = useTranslation();
   const { status, user } = useAuth();
   const [isDeleting, setIsDeleting] = useState(false);
 
   if (status !== 'signedIn' || !user) return null;
 
   const remove = async () => {
-    const owner = await confirmOwner('Confirm it is you to delete your Regista account');
+    const owner = await confirmOwner(t('settings.confirmDeleteAccount'));
     if (!owner.ok) {
-      if (owner.reason === 'failed') Alert.alert('Account not deleted', owner.message);
+      if (owner.reason === 'failed') Alert.alert(t('settings.accountNotDeleted'), owner.message);
       return;
     }
     setIsDeleting(true);
     const result = await deleteAccount();
     setIsDeleting(false);
-    if (!result.ok) Alert.alert('Could not delete your account', result.message);
+    if (!result.ok) Alert.alert(t('settings.couldNotDeleteAccount'), result.message);
   };
 
   const confirmDelete = () =>
-    Alert.alert(
-      'Delete your account?',
-      'This permanently deletes your account, your synced records and your backup. Items and documents on this phone are kept.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Delete account', style: 'destructive', onPress: () => void remove() },
-      ]
-    );
+    Alert.alert(t('settings.deleteAccountTitle'), t('settings.deleteAccountBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('settings.deleteAccount'), style: 'destructive', onPress: () => void remove() },
+    ]);
 
   return (
     <SettingGroup>
       <SettingRow
         icon={{ ios: 'trash', android: 'delete' }}
-        title="Delete my account"
-        subtitle="Removes the account, synced records and backup. Items on this phone stay."
+        title={t('settings.deleteMyAccount')}
+        subtitle={t('settings.deleteMyAccountSub')}
         destructive
         onPress={confirmDelete}
         loading={isDeleting}

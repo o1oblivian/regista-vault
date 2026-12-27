@@ -1,3 +1,5 @@
+import { roundMoney } from './money';
+
 /**
  * Exchange rates, so an item bought in one currency can be shown in the owner's home currency.
  * Every rate is "units of this currency per 1 US dollar". The built-in table is only a fallback for a phone that
@@ -66,7 +68,7 @@ export function convertAmount(amount: number, from: string, to: string): number 
   const fromRate = table.rates[from];
   const toRate = table.rates[to];
   if (!fromRate || !toRate) return amount;
-  return Math.round((amount / fromRate) * toRate * 100) / 100;
+  return roundMoney((amount / fromRate) * toRate);
 }
 
 /** Validates a downloaded payload into a rate table, or null when it is not usable. */

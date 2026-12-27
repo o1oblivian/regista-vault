@@ -58,6 +58,7 @@ export function isSupportedCurrency(code: string): boolean {
 }
 
 let activeCurrency = DEFAULT_CURRENCY;
+const activeCurrencyListeners = new Set<() => void>();
 
 /** The currency the owner picked in Settings. New items use it and totals are shown in it. */
 export function getActiveCurrency(): string {
@@ -65,7 +66,15 @@ export function getActiveCurrency(): string {
 }
 
 export function setActiveCurrency(code: string): void {
-  if (isSupportedCurrency(code)) activeCurrency = code;
+  if (!isSupportedCurrency(code) || code === activeCurrency) return;
+  activeCurrency = code;
+  for (const listener of activeCurrencyListeners) listener();
+}
+
+/** Lets mounted screens refresh the moment a currency change is written, before the live query debounce. */
+export function subscribeActiveCurrency(listener: () => void): () => void {
+  activeCurrencyListeners.add(listener);
+  return () => activeCurrencyListeners.delete(listener);
 }
 
 /** Locale used for dates in receipts, dossiers and lists: the active currency's own country style. */
@@ -118,6 +127,11 @@ export function toCents(amount: number): number {
 
 export function fromCents(cents: number): number {
   return cents / 100;
+}
+
+/** Rounds to whole cents, so sums and conversions stay stable across re-renders and reloads. */
+export function roundMoney(amount: number): number {
+  return Number.isFinite(amount) ? fromCents(toCents(amount)) : 0;
 }
 
 /**

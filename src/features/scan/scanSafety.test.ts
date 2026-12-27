@@ -44,6 +44,11 @@ const NOT_PRODUCTS = [
   '{"model":"DB351SDANZ","serial":"R13X',
   '[{"model":"X1"',
   'fb://profile/123',
+  'javascript:alert(1)',
+  'vbscript:msgbox(1)',
+  'data:text/html,<script>alert(1)</script>',
+  'file:///etc/passwd',
+  '(01)123',
 ];
 
 describe('parseQrAssetPayload on a code that is not a product', () => {

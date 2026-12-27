@@ -1,3 +1,4 @@
+import { roundMoney } from '@/lib/money';
 import { ASSET_CATEGORIES, type Asset, type AssetCategory } from '@/types/asset';
 
 import type { CategorySlice } from '../types';
@@ -15,13 +16,14 @@ export function computeCategoryBreakdown(assets: readonly Asset[]): CategorySlic
     totals.set(asset.category, { value: current.value + asset.purchasePrice, count: current.count + 1 });
   }
 
-  const grand = [...totals.values()].reduce((sum, entry) => sum + entry.value, 0);
+  const grand = roundMoney([...totals.values()].reduce((sum, entry) => sum + entry.value, 0));
   if (grand <= 0) return [];
 
   const slices = ALL_CATEGORIES.flatMap((category) => {
     const entry = totals.get(category);
     if (!entry || entry.value <= 0) return [];
-    const { value, count } = entry;
+    const { count } = entry;
+    const value = roundMoney(entry.value);
     const exact = (value / grand) * 100;
     return [{ category, count, value, percent: Math.floor(exact), remainder: exact - Math.floor(exact) }];
   });

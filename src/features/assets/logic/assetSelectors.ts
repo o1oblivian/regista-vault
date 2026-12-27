@@ -1,4 +1,5 @@
 import { daysBetweenIso, todayIso } from '@/lib/dates';
+import { roundMoney } from '@/lib/money';
 import type { Asset } from '@/types/asset';
 
 import type { PortfolioStats } from '../types';
@@ -17,7 +18,7 @@ export function computePortfolioStats(assets: readonly Asset[], today: string = 
   const owned = ownedAssets(assets);
   return {
     assetCount: owned.length,
-    totalValue: owned.reduce((sum, asset) => sum + asset.purchasePrice, 0),
+    totalValue: roundMoney(owned.reduce((sum, asset) => sum + asset.purchasePrice, 0)),
     alertCount: owned.filter(isAlertDue).length,
     breakdown: computeCategoryBreakdown(owned),
     proofCoverage: computeProofCoverage(owned),

@@ -1,5 +1,6 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Alert, Linking } from 'react-native';
 
 import { SettingRow } from '@/components/SettingRow';
@@ -13,6 +14,7 @@ import { haptics } from '@/lib/haptics';
 
 /** Opt-in switch for warranty and service reminders. Turning it on asks the system for notification permission. */
 export function ReminderToggle() {
+  const { t } = useTranslation();
   const db = useSQLiteContext();
   const { data: isOn } = useRemindersEnabled();
   const plan = useReminderPlan();
@@ -24,16 +26,16 @@ export function ReminderToggle() {
     setIsBusy(true);
     try {
       if (next && !(await requestReminderPermission())) {
-        Alert.alert('Notifications are off', 'Allow notifications for Regista in your phone settings to get reminders.', [
-          { text: 'Not now', style: 'cancel' },
-          { text: 'Open Settings', onPress: () => void Linking.openSettings() },
+        Alert.alert(t('settings.remindersAlertTitle'), t('settings.remindersAlertBody'), [
+          { text: t('common.notNow'), style: 'cancel' },
+          { text: t('settings.openSettings'), onPress: () => void Linking.openSettings() },
         ]);
         return;
       }
       await setRemindersEnabled(db, next);
       if (next) haptics.success();
     } catch (error) {
-      Alert.alert('Could not save', errorMessage(error));
+      Alert.alert(t('common.couldNotSave'), errorMessage(error));
     } finally {
       setIsBusy(false);
     }
@@ -42,14 +44,12 @@ export function ReminderToggle() {
   // No native scheduler in this build, so there is nothing to turn on.
   if (!isSupported) return null;
 
-  const caption = isOn
-    ? `Expirations and services · ${plan.length} scheduled`
-    : 'Off';
+  const caption = isOn ? t('settings.remindersCaption', { count: plan.length }) : t('settings.remindersOff');
 
   return (
     <SettingRow
       icon={{ ios: 'bell', android: 'notifications' }}
-      title="Warranty and service reminders"
+      title={t('settings.reminderToggleTitle')}
       subtitle={caption}
       switchValue={isSupported && (isOn ?? false)}
       onSwitch={change}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, PanResponder, Pressable, StyleSheet, View, type DimensionValue } from 'react-native';
+import { KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, StyleSheet, View, type DimensionValue } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -82,9 +82,9 @@ export function SheetModal({
       onRequestClose={onRequestClose ?? onClose}
       onShow={onShow}
       statusBarTranslucent>
-      {/* Padding on Android too: a modal with a translucent status bar is not resized by the keyboard, so without it the
-          keyboard covers the lower fields and the button. Where the window does resize, no extra padding is added. */}
-      <KeyboardAvoidingView style={styles.root} behavior="padding">
+      {/* Padding on iOS moves the sheet with the keyboard. On Android a translucent modal is not resized by the
+          keyboard, so shrinking its height keeps the focused field and Save button above the keys. */}
+      <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <Pressable accessibilityLabel={closeLabel} style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]} onPress={onClose} />
         <Animated.View
           style={[

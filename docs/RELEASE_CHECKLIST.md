@@ -44,7 +44,7 @@ Every new build gets the next version in `app.json` (`expo.version`), one step a
 
 Apple closes a version once it has been accepted, and then refuses any further build of it with "Invalid Pre-Release Train. The train version '1.0.1' is closed for new build submissions." Codemagic reads the version from `app.json` and picks the build number itself (one above the latest on TestFlight and Play), so the version is the only number to change by hand.
 
-Last bumped: 1.0.10 (ivory and navy light theme, records pack preview and share, accessory prompt). Play `versionCode` 22 / iOS `buildNumber` 22. After that build, start from 1.0.11.
+Last bumped: 1.0.12 (RevenueCat hosted paywall migration, currency/rounding polish, Maintenance Schedule UX, i18n and accent labels). Play `versionCode` 24 / iOS `buildNumber` 24. After that build, start from 1.0.13.
 
 When the free-items limit, the plan cards or what an account is needed for changes, change the privacy policy (`features/legal/privacyCopy.ts` and `public/privacy.html`), `public/delete-account.html`, the README and the Settings account row in the same commit.
 

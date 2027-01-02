@@ -13,6 +13,7 @@ import { Spacing, useTheme } from '@/core/theme';
 import { useActiveCurrency, useBusinessProfile, useLibraryCounts } from '@/db/hooks';
 import { STARTER_ITEM_LIMIT, findTier, formatTierAmount } from '@/domain/subscription/tiers';
 import { useAuth } from '@/features/auth/AuthContext';
+import { resetWelcomeFlow } from '@/features/auth/resetWelcome';
 import { HouseholdSection } from '@/features/household/HouseholdSection';
 import { useHousehold } from '@/features/household/useHousehold';
 import { AccountSection, DeleteAccountSection, SyncBackupSection } from '@/features/settings/AccountSection';
@@ -55,6 +56,11 @@ export default function SettingsScreen() {
   const commercial = useLedger() === 'business';
   const profile = useBusinessProfile();
   const [isImporting, setIsImporting] = useState(false);
+
+  const resetWelcome = async () => {
+    await resetWelcomeFlow(db, status === 'signedIn');
+    router.replace('/welcome');
+  };
 
   const importCsv = async () => {
     setIsImporting(true);
@@ -218,12 +224,20 @@ export default function SettingsScreen() {
               onPress={() => router.push('/terms')}
             />
             {__DEV__ ? (
-              <SettingRow
-                icon={{ ios: 'clock', android: 'schedule' }}
-                title={t('settings.devTools')}
-                subtitle={t('settings.devToolsSub')}
-                onPress={() => router.push('/analytics-check')}
-              />
+              <>
+                <SettingRow
+                  icon={{ ios: 'arrow.counterclockwise', android: 'restart_alt' }}
+                  title="Reset Welcome / Onboarding"
+                  subtitle="Clear local guest setup and reopen /welcome"
+                  onPress={() => void resetWelcome()}
+                />
+                <SettingRow
+                  icon={{ ios: 'clock', android: 'schedule' }}
+                  title={t('settings.devTools')}
+                  subtitle={t('settings.devToolsSub')}
+                  onPress={() => router.push('/analytics-check')}
+                />
+              </>
             ) : null}
           </SettingGroup>
 

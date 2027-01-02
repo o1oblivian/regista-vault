@@ -37,9 +37,11 @@ export interface GateInput {
 export function decideGate({ authReady, signedIn, localOnly, guestCompleted, local, remote }: GateInput): OnboardingGate {
   if (!authReady) return 'checking';
   if (!signedIn) {
+    // Launching signed out always opens the welcome screen. A guest setup only continues inside the session where
+    // "Explore offline first" was tapped; relaunching with no Supabase session returns to /welcome.
+    if (!localOnly) return 'welcome';
     if (guestCompleted === undefined) return 'checking';
-    if (guestCompleted) return 'done';
-    return localOnly ? 'required' : 'welcome';
+    return guestCompleted ? 'done' : 'required';
   }
   if (local === undefined) return 'checking';
   if (local === true) return 'done';

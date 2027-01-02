@@ -17,7 +17,7 @@ const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 /**
  * The marque: a gold-edged black shield with the name in the middle. `open` lifts the shackle. `sparkle` sends
- * one bright point and a few smaller glints around the thin edge.
+ * one bright point around the thin edge.
  */
 export function VaultCrest({
   width = 168,
@@ -42,7 +42,6 @@ export function VaultCrest({
   }, [sparkle, travel]);
 
   const sparkleProps = useAnimatedProps(() => ({ strokeDashoffset: -travel.get() * PERIMETER }));
-  const microProps = useAnimatedProps(() => ({ strokeDashoffset: -travel.get() * PERIMETER * 1.7 }));
 
   return (
     <Svg width={width} height={height} viewBox="0 0 200 240">
@@ -60,26 +59,15 @@ export function VaultCrest({
       <Path d={SHIELD} fill="url(#crestBlack)" stroke="url(#crestGold)" strokeWidth={1.35} strokeLinejoin="round" />
       <Path d={SHIELD_INNER} fill="none" stroke="url(#crestGold)" strokeWidth={0.6} />
       {sparkle ? (
-        <>
-          <AnimatedPath
-            d={SHIELD}
-            fill="none"
-            stroke="#FFF6D2"
-            strokeWidth={1.6}
-            strokeLinecap="round"
-            strokeDasharray={`9 ${PERIMETER - 9}`}
-            animatedProps={sparkleProps}
-          />
-          <AnimatedPath
-            d={SHIELD}
-            fill="none"
-            stroke={GOLD_LIGHT}
-            strokeWidth={1}
-            strokeLinecap="round"
-            strokeDasharray="2 34 1.2 52 2.4 78"
-            animatedProps={microProps}
-          />
-        </>
+        <AnimatedPath
+          d={SHIELD}
+          fill="none"
+          stroke="#FFF6D2"
+          strokeWidth={1.6}
+          strokeLinecap="round"
+          strokeDasharray={`9 ${PERIMETER - 9}`}
+          animatedProps={sparkleProps}
+        />
       ) : null}
       <Rect x={87} y={78} width={26} height={20} fill="url(#crestGold)" />
       <Path

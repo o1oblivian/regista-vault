@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { RedRule } from '@/components/RedRule';
 import { LINK_HIT_SLOP } from '@/components/hitSlop';
-import { LABEL_FONT, Spacing, Typography, useTheme } from '@/core/theme';
+import { ACCENTS, LABEL_FONT, Spacing, Typography, useTheme } from '@/core/theme';
 import { FormField } from '@/features/assets/form/components/FormField';
 import { ACCOUNTS_AVAILABLE, sendPasswordReset, signIn, signUp, type AuthResult } from '@/services/auth/authService';
 
@@ -42,6 +42,7 @@ const COPY: Record<AuthMode, { eyebrow: string; title: string; submit: string; s
 /** One form for both directions: sign in or sign up, with an always-available way to carry on without. */
 export function AuthForm({ mode, onChangeMode, onSuccess, onSkip, skipLabel = 'Continue without an account' }: AuthFormProps) {
   const colors = useTheme();
+  const accent = ACCENTS.signal.dark.fill;
   const copy = COPY[mode];
   const isSignUp = mode === 'sign-up';
 
@@ -124,6 +125,7 @@ export function AuthForm({ mode, onChangeMode, onSuccess, onSkip, skipLabel = 'C
           value={name}
           onChangeText={setName}
           error={errors.name}
+          accentColor={accent}
           autoCapitalize="words"
           autoComplete="name"
           textContentType="name"
@@ -134,6 +136,7 @@ export function AuthForm({ mode, onChangeMode, onSuccess, onSkip, skipLabel = 'C
         value={email}
         onChangeText={setEmail}
         error={errors.email}
+        accentColor={accent}
         keyboardType="email-address"
         autoCapitalize="none"
         autoCorrect={false}
@@ -145,6 +148,7 @@ export function AuthForm({ mode, onChangeMode, onSuccess, onSkip, skipLabel = 'C
         value={password}
         onChangeText={setPassword}
         error={errors.password}
+        accentColor={accent}
         secureTextEntry
         autoCapitalize="none"
         autoCorrect={false}
@@ -165,7 +169,7 @@ export function AuthForm({ mode, onChangeMode, onSuccess, onSkip, skipLabel = 'C
         </Text>
       ) : null}
 
-      <PrimaryButton label={copy.submit} onPress={() => void submit()} loading={isSubmitting} />
+      <PrimaryButton label={copy.submit} variant="coral" onPress={() => void submit()} loading={isSubmitting} />
 
       <View style={styles.links}>
         <Pressable accessibilityRole="button" onPress={switchMode} hitSlop={LINK_HIT_SLOP}>

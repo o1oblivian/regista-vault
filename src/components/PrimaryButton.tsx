@@ -1,17 +1,24 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
 
-import { Control, LABEL_FONT, Radius, useTheme } from '@/core/theme';
+import { ACCENTS, Control, LABEL_FONT, Radius, useTheme } from '@/core/theme';
 
 import { withAlpha } from './useRipple';
 
-type ButtonVariant = 'primary' | 'ink' | 'secondary' | 'danger';
+type ButtonVariant = 'primary' | 'ink' | 'secondary' | 'danger' | 'coral';
+
+const CORAL_BUTTON = {
+  background: ACCENTS.signal.dark.fill,
+  border: ACCENTS.signal.dark.fill,
+  text: ACCENTS.signal.dark.on,
+} as const;
 
 type PrimaryButtonProps = {
   label: string;
   onPress: () => void;
   /**
    * `primary` follows the accent. `ink` is the solid confirm and stays light on a dark screen, even when the
-   * accent is red. `secondary` is a hairline. `danger` is a red hairline for a destructive action.
+   * accent is red. `secondary` is a hairline. `danger` is a red hairline for a destructive action. `coral` is the
+   * fixed Regista coral/salmon CTA used by the auth flow, with dark ink for readable contrast.
    */
   variant?: ButtonVariant;
   disabled?: boolean;
@@ -35,9 +42,10 @@ export function PrimaryButton({
     ink: { background: theme.inverse, border: theme.inverse, text: theme.onInverse },
     secondary: { background: 'transparent', border: theme.text, text: theme.text },
     danger: { background: 'transparent', border: theme.tones.danger.border, text: theme.tones.danger.foreground },
+    coral: CORAL_BUTTON,
   }[variant];
   // A disabled solid button dimmed to 45% leaves its label unreadable. A quiet panel keeps it legible and plainly off.
-  const isQuiet = disabled && !loading && (variant === 'primary' || variant === 'ink');
+  const isQuiet = disabled && !loading && (variant === 'primary' || variant === 'ink' || variant === 'coral');
 
   return (
     <Pressable

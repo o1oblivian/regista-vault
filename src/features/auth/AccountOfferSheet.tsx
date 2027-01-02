@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomSheet } from '@/components/BottomSheet';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { LINK_HIT_SLOP } from '@/components/hitSlop';
-import { LABEL_FONT, Spacing, useTheme } from '@/core/theme';
+import { ACCENTS, LABEL_FONT, Spacing, useTheme } from '@/core/theme';
 
 interface AccountOfferSheetProps {
   visible: boolean;
@@ -31,8 +31,13 @@ export function AccountOfferSheet({ visible, onDismiss }: AccountOfferSheetProps
         Keep this on this phone only, or create a free account so it can sync and back up?
       </Text>
       <View style={styles.actions}>
-        <PrimaryButton label="Create account" onPress={() => go('sign-up')} />
-        <PrimaryButton label="Sign in" variant="secondary" onPress={() => go('sign-in')} style={{ borderColor: colors.border }} />
+        <PrimaryButton label="Create account" variant="coral" onPress={() => go('sign-up')} />
+        <PrimaryButton
+          label="Sign in"
+          variant="secondary"
+          onPress={() => go('sign-in')}
+          style={{ borderColor: ACCENTS.signal.dark.fill }}
+        />
         <Pressable accessibilityRole="button" hitSlop={LINK_HIT_SLOP} onPress={onDismiss}>
           <Text style={[styles.skip, { color: colors.text }]}>Not now</Text>
         </Pressable>

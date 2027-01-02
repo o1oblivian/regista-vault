@@ -24,6 +24,8 @@ interface FormFieldProps extends Omit<TextInputProps, 'style' | 'value' | 'onCha
   pin?: { label: string; onPress: () => void; disabled?: boolean };
   /** A small badge or icon inside the field before the text, such as a shop logo. */
   leadingIcon?: ReactNode;
+  /** Highlight colour for the focused underline, label and cursor. Defaults to the theme accent. */
+  accentColor?: string;
 }
 
 /** Labelled text input drawn as a single underline (the chosen accent while focused) with an inline validation message. */
@@ -39,29 +41,31 @@ export function FormField({
   info,
   pin,
   leadingIcon,
+  accentColor,
   onFocus,
   onBlur,
   secureTextEntry,
   ...inputProps
 }: FormFieldProps) {
   const colors = useTheme();
+  const accent = accentColor ?? colors.accent;
   const [isFocused, setIsFocused] = useState(false);
   const [isHidden, setIsHidden] = useState(true);
   const grows = Boolean(multiline || wrap);
   const leading = useLeadingSelection(value, !grows);
 
-  const borderColor = error ? colors.danger : isFocused ? colors.accent : colors.border;
+  const borderColor = error ? colors.danger : isFocused ? accent : colors.border;
   const canReveal = Boolean(secureTextEntry) && !multiline;
 
   return (
     <View style={styles.container}>
       {hideLabel ? null : info ? (
         <View style={styles.labelRow}>
-          <Text style={[styles.label, { color: isFocused ? colors.accent : colors.textSecondary }]}>{label}</Text>
+          <Text style={[styles.label, { color: isFocused ? accent : colors.textSecondary }]}>{label}</Text>
           <InfoButton info={info} label={`About ${label.toLowerCase()}`} />
         </View>
       ) : (
-        <Text style={[styles.label, { color: isFocused ? colors.accent : colors.textSecondary }]}>{label}</Text>
+        <Text style={[styles.label, { color: isFocused ? accent : colors.textSecondary }]}>{label}</Text>
       )}
       {/* The focused underline is 2px; the 1px margin it takes back keeps the form from shifting as focus moves. */}
       <View style={[styles.field, { borderBottomColor: borderColor }, isFocused && styles.fieldFocused]}>
@@ -87,7 +91,7 @@ export function FormField({
           multiline={grows}
           secureTextEntry={canReveal ? isHidden : secureTextEntry}
           placeholderTextColor={colors.textMuted}
-          selectionColor={colors.accent}
+          selectionColor={accent}
           style={[styles.input, multiline && styles.multiline, wrap && !multiline && styles.wrap, { color: colors.text, textAlign: 'left' }]}
         />
         {pin ? (

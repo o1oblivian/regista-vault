@@ -19,14 +19,15 @@ describe('onboarding gate', () => {
     assert.equal(gate({ local: undefined }), 'checking');
   });
 
-  it('sends nobody-signed-in to the auth screen, and into setup once they continue without an account', () => {
-    assert.equal(gate({ signedIn: false, guestCompleted: undefined }), 'checking');
+  it('sends nobody-signed-in to the welcome screen on launch, and into setup once they continue without an account', () => {
+    assert.equal(gate({ signedIn: false, guestCompleted: undefined }), 'welcome');
     assert.equal(gate({ signedIn: false, guestCompleted: false }), 'welcome');
     assert.equal(gate({ signedIn: false, guestCompleted: false, localOnly: true }), 'required');
   });
 
-  it('opens the vault on the next launch after setup was finished without an account', () => {
-    assert.equal(gate({ signedIn: false, guestCompleted: true, localOnly: false }), 'done');
+  it('returns to the welcome screen on the next launch even after a guest finished setup', () => {
+    assert.equal(gate({ signedIn: false, guestCompleted: true, localOnly: false }), 'welcome');
+    assert.equal(gate({ signedIn: false, guestCompleted: true, localOnly: true }), 'done');
   });
 
   it('lets a completed account through without asking the server', () => {
